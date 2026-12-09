@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDocumentComponents } from "./check.ts";
+import { checkPageComponents } from "./check.ts";
 
 const page = [
   "# Page",
@@ -21,9 +21,9 @@ const page = [
   'A <Term title="A folder Tack reads">source</Term> and a <Term>bare</Term> one.',
 ].join("\n");
 
-describe("checkDocumentComponents", () => {
+describe("checkPageComponents", () => {
   it("counts the author components and finds each misuse by file and line", () => {
-    const report = checkDocumentComponents(page, "/docs/page.mdx");
+    const report = checkPageComponents(page, "/docs/page.mdx");
     expect(report.components).toBe(11);
     expect(report.findings).toEqual([
       {
@@ -77,7 +77,7 @@ describe("checkDocumentComponents", () => {
       '  <Tab label="Bun">bun</Tab>',
       "</Tabs>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/tabs.mdx")).toEqual({
+    expect(checkPageComponents(source, "/docs/tabs.mdx")).toEqual({
       components: 3,
       findings: [],
     });
@@ -94,7 +94,7 @@ describe("checkDocumentComponents", () => {
       "# Page",
     ].join("\n");
 
-    expect(checkDocumentComponents(imports, "/docs/page.mdx").findings).toEqual([
+    expect(checkPageComponents(imports, "/docs/page.mdx").findings).toEqual([
       {
         path: "/docs/page.mdx",
         line: 1,
@@ -127,14 +127,14 @@ describe("checkDocumentComponents", () => {
   });
 
   it("checks no Markdown, which renders no components", () => {
-    expect(checkDocumentComponents('<Callout kind="danger" />', "/docs/a.md")).toEqual({
+    expect(checkPageComponents('<Callout kind="danger" />', "/docs/a.md")).toEqual({
       components: 0,
       findings: [],
     });
   });
 });
 
-describe("checkDocumentComponents on questions", () => {
+describe("checkPageComponents on questions", () => {
   const questions = [
     '<Question id="storage" title="Where do batches live?">',
     '  <Option value="state" recommended>In the state directory</Option>',
@@ -150,7 +150,7 @@ describe("checkDocumentComponents on questions", () => {
   ].join("\n");
 
   it("passes a single-choice, a multiple-choice and a free-answer question", () => {
-    expect(checkDocumentComponents(questions, "/docs/plan.mdx")).toEqual({
+    expect(checkPageComponents(questions, "/docs/plan.mdx")).toEqual({
       components: 7,
       findings: [],
     });
@@ -196,7 +196,7 @@ describe("checkDocumentComponents on questions", () => {
       message: "a single-choice Question recommends at most one Option",
     },
   ])("finds a Question with $misuse on its line", ({ source, message }) => {
-    expect(checkDocumentComponents(`# Plan\n\n${source}`, "/docs/plan.mdx").findings).toEqual([
+    expect(checkPageComponents(`# Plan\n\n${source}`, "/docs/plan.mdx").findings).toEqual([
       { path: "/docs/plan.mdx", line: 3, component: expect.any(String), message },
     ]);
   });
@@ -214,7 +214,7 @@ describe("checkDocumentComponents on questions", () => {
       "  - A list after them",
       "</Question>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it.each([
@@ -230,7 +230,7 @@ describe("checkDocumentComponents on questions", () => {
       "",
       "</Question>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 4,
@@ -251,7 +251,7 @@ describe("checkDocumentComponents on questions", () => {
       "",
       "</Question>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it("counts only a question's own options, not those of a question inside it", () => {
@@ -265,7 +265,7 @@ describe("checkDocumentComponents on questions", () => {
       "  </Question>",
       "</Question>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 1,
@@ -289,7 +289,7 @@ describe("checkDocumentComponents on questions", () => {
       "",
       "</Question>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 5,
@@ -386,7 +386,7 @@ describe("checkDocumentComponents on questions", () => {
       "an Option goes directly in its Question, with a blank line before and after",
     ],
   ])("finds %s", (_, source, component, message) => {
-    const { findings } = checkDocumentComponents(source, "/docs/plan.mdx");
+    const { findings } = checkPageComponents(source, "/docs/plan.mdx");
     expect(findings.map((found) => [found.component, found.message])).toEqual([
       [component, message],
     ]);
@@ -402,7 +402,7 @@ describe("checkDocumentComponents on questions", () => {
       '<Option value="b" recommended={false}>B</Option>',
       "</Question>",
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it("finds an id used twice and an Option outside a Question, each on its own line", () => {
@@ -413,7 +413,7 @@ describe("checkDocumentComponents on questions", () => {
       "",
       '<Option value="loose">Loose</Option>',
     ].join("\n");
-    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 3,

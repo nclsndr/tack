@@ -34,7 +34,7 @@ import {
   DraftTargetSchema,
   type ReviewDrafts,
 } from "./review-drafts.ts";
-import { documentText, findQuote, quoteOf } from "./review-quote.ts";
+import { pageText, findQuote, quoteOf } from "./review-quote.ts";
 
 /** A page's drafts: loaded once, and saved as they change, also when the page closes. */
 function useDrafts(page: string, token: string) {
@@ -165,7 +165,7 @@ function useHighlights(
   useEffect(() => {
     const element = root.current;
     if (element === null || canHighlight() === false) return undefined;
-    const words = documentText(element);
+    const words = pageText(element);
     const ranges = comments
       .filter(({ page }) => page === version)
       .flatMap(({ quote, block }) => {

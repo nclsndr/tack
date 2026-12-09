@@ -2,22 +2,16 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  analyzeDocument,
-  formatCopy,
-  linkTargets,
-  remarkSourceBlocks,
-  servedFacts,
-} from "./source.ts";
+import { analyzePage, formatCopy, linkTargets, remarkSourceBlocks, servedFacts } from "./source.ts";
 import { contentVersion } from "./content-version.ts";
-import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
+import { loadPages, readerSettingsFor } from "./source.test-support.ts";
 import { unified } from "unified";
 import type { Root, RootContent } from "mdast";
 import remarkParse from "remark-parse";
 import remarkMdx from "remark-mdx";
 import remarkFrontmatter from "remark-frontmatter";
 
-const document = `---\ntitle: Reader example\ntype: walkthrough\nstatus: draft\ntags: [example]\n---\n\nimport { steps } from './steps.ts'\nimport Custom from './custom.tsx'\n\n# Physical heading\n\nA **readable** paragraph.\n\n<Walkthrough steps={steps} />\n\n<Custom />\n`;
+const pageSource = `---\ntitle: Reader example\ntype: walkthrough\nstatus: draft\ntags: [example]\n---\n\nimport { steps } from './steps.ts'\nimport Custom from './custom.tsx'\n\n# Physical heading\n\nA **readable** paragraph.\n\n<Walkthrough steps={steps} />\n\n<Custom />\n`;
 const temporary: string[] = [];
 
 async function corpusFixture(files: Record<string, string>) {
@@ -57,7 +51,7 @@ describe("contentVersion", () => {
 
 describe("authored source provenance", () => {
   it("preserves physical frontmatter offsets and separates authored blocks", () => {
-    const result = analyzeDocument("/project/reader/example.mdx", document);
+    const result = analyzePage("/project/reader/example.mdx", pageSource);
     expect(result.title).toBe("Reader example");
     expect(
       result.blocks.map((block) => [block.kind, block.source.startLine, block.source.endLine]),
@@ -78,18 +72,18 @@ describe("authored source provenance", () => {
   });
 
   it("requires authored titles and validates frontmatter instead of manufacturing defaults", () => {
-    expect(() => analyzeDocument("/a.mdx", "# Only heading")).toThrow(/title/);
-    expect(() => analyzeDocument("/a.mdx", "---\ntitle: Test\ntags: wrong\n---\n")).toThrow(/tags/);
-    expect(() => analyzeDocument("/a.mdx", "---\ntitle: [invalid\n---\n")).toThrow(
+    expect(() => analyzePage("/a.mdx", "# Only heading")).toThrow(/title/);
+    expect(() => analyzePage("/a.mdx", "---\ntitle: Test\ntags: wrong\n---\n")).toThrow(/tags/);
+    expect(() => analyzePage("/a.mdx", "---\ntitle: [invalid\n---\n")).toThrow(
       /invalid frontmatter/,
     );
-    expect(() => analyzeDocument("/a.mdx", "---\ntitle: Test\n---\n<Broken>")).toThrow(
+    expect(() => analyzePage("/a.mdx", "---\ntitle: Test\n---\n<Broken>")).toThrow(
       /cannot parse authored MDX/,
     );
   });
 
   it("extracts readable inline JSX, literal expressions, image descriptions, lists, and code", () => {
-    const result = analyzeDocument(
+    const result = analyzePage(
       "/mixed.mdx",
       '---\ntitle: Mixed\nlayout: compact\n---\n\nText <span title="Tooltip">inline</span> {"literal expression"}.\n\n<div hidden aria-label="Label" {...{}}>Children</div>\n\n![Image description](image.png)\n\n- First\n- Second\n\n```ts\nconst example = 1\n```\n\n---\n',
     );
@@ -111,27 +105,27 @@ describe("authored source provenance", () => {
     );
     await writeFile(join(directory, "custom.tsx"), "export default () => <div>Custom</div>;\n");
     const path = join(directory, "example.mdx");
-    await writeFile(path, document);
+    await writeFile(path, pageSource);
     const processor = unified()
       .use(remarkParse)
       .use(remarkMdx)
       .use(remarkFrontmatter)
       .use(remarkSourceBlocks);
-    const tree = await processor.run(processor.parse({ path, value: document }), {
+    const tree = await processor.run(processor.parse({ path, value: pageSource }), {
       path,
-      value: document,
+      value: pageSource,
     });
-    const binaryTree = await processor.run(processor.parse({ path, value: document }), {
+    const binaryTree = await processor.run(processor.parse({ path, value: pageSource }), {
       path,
-      value: new TextEncoder().encode(document),
+      value: new TextEncoder().encode(pageSource),
     });
     expect(binaryTree).toEqual(tree);
     const serialized = JSON.stringify(tree);
     expect(serialized).toContain("SourceBlock");
-    expect(serialized).toContain(analyzeDocument(path, document).blocks[0]?.id);
+    expect(serialized).toContain(analyzePage(path, pageSource).blocks[0]?.id);
     expect(serialized).toContain("data-source-file");
     expect(serialized).toContain(
-      contentVersion(analyzeDocument(path, document).blocks[0]?.raw ?? ""),
+      contentVersion(analyzePage(path, pageSource).blocks[0]?.raw ?? ""),
     );
     expect(contentVersion("before")).not.toBe(contentVersion("after"));
     await expect(
@@ -142,7 +136,7 @@ describe("authored source provenance", () => {
     ).rejects.toThrow(/no physical source position/);
   });
 
-  it("resolves authored document links from physical files while preserving citation source", async () => {
+  it("resolves authored page links from physical files while preserving citation source", async () => {
     const path = "/project/docs/specs/nested/page.mdx";
     const target = "/project/docs/specs/2026-10-19-23:44-target.mdx";
     const links = [
@@ -186,7 +180,7 @@ describe("authored source provenance", () => {
       ...links.map(([, expected]) => expected),
       "/declared-target#reference",
     ]);
-    const analyzed = analyzeDocument(path, source);
+    const analyzed = analyzePage(path, source);
     expect(formatCopy({ blocks: analyzed.blocks, mode: "raw" })).toContain(
       "[Link 0](../2026-10-19-23:44-target.mdx)",
     );
@@ -236,7 +230,7 @@ describe("authored source provenance", () => {
   });
 
   it("copies disjoint selection references, readable state, raw source and implementation context deliberately", () => {
-    const blocks = analyzeDocument("/example.mdx", document).blocks.slice(0, 2);
+    const blocks = analyzePage("/example.mdx", pageSource).blocks.slice(0, 2);
     const readable = formatCopy({ blocks, readable: "heading\nA readable", state: { step: 2 } });
     expect(readable).toContain("heading\nA readable");
     expect(readable).toContain("/example.mdx:11-11");
@@ -274,7 +268,7 @@ describe("authored source provenance", () => {
   it("indexes all inline exported visual data and cites its physical declaration", () => {
     const source =
       '---\ntitle: Inline data\n---\n\nexport const steps = [{ title: "Hidden inline step", body: "Longer explanation" }]\n\n<Walkthrough steps={steps} />\n';
-    const result = analyzeDocument("/inline.mdx", source);
+    const result = analyzePage("/inline.mdx", source);
     expect(result.searchText).toContain("Hidden inline step");
     expect(result.blocks[0]?.contributors).toContainEqual({
       path: "/inline.mdx",
@@ -289,7 +283,7 @@ describe("authored source provenance", () => {
       "page.mdx":
         '---\ntitle: Standard component\n---\n\nimport { Walkthrough } from "@tackup/docs"\n\n<Walkthrough id="example" steps={[]} />\n',
     });
-    const corpus = await loadDocuments(config);
+    const corpus = await loadPages(config);
     const block = corpus[0]?.blocks[0];
     expect(block?.implementations?.[0]?.path).toMatch(/packages\/docs\/src\/visuals.tsx$/);
     expect(formatCopy({ blocks: block === undefined ? [] : [block] })).not.toContain("visuals.tsx");
@@ -305,7 +299,7 @@ describe("authored source provenance", () => {
       "custom.tsx":
         "export default function Custom() { return <div>Arbitrary generated output</div>; }\n\nexport const readerReadable = `Shared readable explanation\nSecond declared line`;\n",
     });
-    const first = (await loadDocuments(config))[0];
+    const first = (await loadPages(config))[0];
     const block = first?.blocks[0];
     expect(first?.searchText).toContain("Shared readable explanation");
     expect(first?.searchText).not.toContain("Arbitrary generated output");
@@ -322,7 +316,7 @@ describe("authored source provenance", () => {
       join(directory, "reader/custom.tsx"),
       "export default function Custom() { return <div>Arbitrary generated output</div>; }\n\nexport const readerReadable = `Updated readable explanation\nSecond declared line`;\n",
     );
-    expect((await loadDocuments(config))[0]?.blocks[0]?.version).not.toBe(block?.version);
+    expect((await loadPages(config))[0]?.blocks[0]?.version).not.toBe(block?.version);
   });
 
   it("resolves extensionless data directory imports without executing source", async () => {
@@ -332,7 +326,7 @@ describe("authored source provenance", () => {
       "data/index.ts":
         'throw new Error("Never execute imported data");\nexport const steps = [{ title: "Directory hidden step" }];\n',
     });
-    const corpus = await loadDocuments(config);
+    const corpus = await loadPages(config);
     expect(corpus[0]?.searchText).toContain("Directory hidden step");
     expect(corpus[0]?.blocks[0]?.contributors[0]?.path).toMatch(/data\/index.ts$/);
   });
@@ -344,7 +338,7 @@ describe("authored source provenance", () => {
       "custom.tsx":
         "export const readerReadable = `Generated ${Math.random()}`;\nexport default () => <figure />;\n",
     });
-    const page = (await loadDocuments(config))[0];
+    const page = (await loadPages(config))[0];
     expect(page?.blocks[0]?.contributors).toEqual([]);
     expect(page?.blocks[0]?.readable).toBe("");
   });
@@ -357,7 +351,7 @@ describe("authored source provenance", () => {
       "steps.ts":
         'import { first } from "./data.ts";\nimport type { ReactNode } from "react";\nimport type { WalkthroughProps } from "@tackup/docs";\nexport const steps = [{ title: "Cyclic authored step" }];\n',
     });
-    const page = (await loadDocuments(config))[0];
+    const page = (await loadPages(config))[0];
     expect(page?.searchText).toContain("Cyclic authored step");
     expect(page?.blocks[0]?.contributors).toHaveLength(2);
   });
@@ -371,7 +365,7 @@ describe("authored source provenance", () => {
         'import { detail } from "./detail.json";\nexport const steps = [{ title: "Hidden reexported step", body: detail }];\n',
       "detail.json": '{ "detail": "Hidden third file text" }\n',
     });
-    const first = await loadDocuments(config);
+    const first = await loadPages(config);
     expect(first[0]?.searchText).toContain("Hidden reexported step");
     expect(first[0]?.searchText).toContain("Hidden third file text");
     expect(first[0]?.blocks[0]?.contributors.map((reference) => reference.path)).toEqual(
@@ -381,7 +375,7 @@ describe("authored source provenance", () => {
       join(directory, "reader/detail.json"),
       '{ "detail": "Changed third file text" }\n',
     );
-    const second = await loadDocuments(config);
+    const second = await loadPages(config);
     expect(second[0]?.blocks[0]?.version).not.toBe(first[0]?.blocks[0]?.version);
   });
 
@@ -393,7 +387,7 @@ describe("authored source provenance", () => {
         "style.css": "body { color: green; }\n",
         "steps.ts": 'export const steps = [{ title: "Aliased hidden step" }];\n',
       });
-      expect((await loadDocuments(config))[0]?.searchText).toContain("Aliased hidden step");
+      expect((await loadPages(config))[0]?.searchText).toContain("Aliased hidden step");
     },
   );
 
@@ -403,7 +397,7 @@ describe("authored source provenance", () => {
       const { config } = await corpusFixture({
         "page.mdx": `---\ntitle: Invalid vocabulary\n${field}\n---\n\nPage.\n`,
       });
-      await expect(loadDocuments(config)).rejects.toThrow(/undeclared metadata/);
+      await expect(loadPages(config)).rejects.toThrow(/undeclared metadata/);
     },
   );
 
@@ -411,18 +405,18 @@ describe("authored source provenance", () => {
     const { directory, config } = await corpusFixture({ "page.mdx": "# Page\n" });
     const file = join(directory, "reader", "page.mdx");
     await expect(
-      loadDocuments({
+      loadPages({
         ...config,
         content: config.content.map((entry) => ({ ...entry, root: file })),
       }),
     ).rejects.toMatchObject({ code: "ENOTDIR" });
   });
 
-  it("loads document tags without a matching configuration declaration", async () => {
+  it("loads page tags without a matching configuration declaration", async () => {
     const { config } = await corpusFixture({
       "page.mdx": "---\ntitle: Tagged page\ntags: [cli, automation]\n---\n\nPage.\n",
     });
-    expect((await loadDocuments(config))[0]?.metadata.tags).toEqual(["cli", "automation"]);
+    expect((await loadPages(config))[0]?.metadata.tags).toEqual(["cli", "automation"]);
   });
 
   it("reports missing relative imports and imported symlinks escaping the registered source", async () => {
@@ -430,12 +424,12 @@ describe("authored source provenance", () => {
       "page.mdx":
         '---\ntitle: Missing import\n---\n\nimport { data } from "./missing.ts"\n\n<Chart data={data} />\n',
     });
-    await expect(loadDocuments(config)).rejects.toThrow(/imported source .* cannot be read/);
+    await expect(loadPages(config)).rejects.toThrow(/imported source .* cannot be read/);
     const outside = await corpusFixture({
       "data.ts": 'export const data = [{ label: "Outside" }];',
     });
     await symlink(join(outside.directory, "reader/data.ts"), join(directory, "reader/missing.ts"));
-    await expect(loadDocuments(config)).rejects.toThrow(
+    await expect(loadPages(config)).rejects.toThrow(
       `${join(directory, "reader/page.mdx")}: imported source ./missing.ts resolves outside the registered source.`,
     );
   });
@@ -445,7 +439,7 @@ describe("authored source provenance", () => {
       "page.mdx":
         '---\ntitle: External component host\n---\n\nimport External from "third-party-component"\n\n<External />\n',
     });
-    const corpus = await loadDocuments(config);
+    const corpus = await loadPages(config);
     expect(corpus[0]?.searchText).toContain("External component host");
     expect(corpus[0]?.blocks[0]?.contributors).toEqual([]);
   });
@@ -457,7 +451,7 @@ describe("authored source provenance", () => {
     });
     await symlink(join(directory, "reader/page.mdx"), join(directory, "reader/alias.mdx"));
     const content = { root: join(directory, "reader"), include: ["**/*.mdx"], exclude: [] };
-    const corpus = await loadDocuments({ ...config, content: [content, content] });
+    const corpus = await loadPages({ ...config, content: [content, content] });
     expect(corpus.map((page) => page.title)).toEqual(["Earlier", "Later"]);
     expect(corpus[0]?.route).toBe("/docs/source/docs/reader/nested/first");
   });
@@ -476,12 +470,12 @@ describe("authored source provenance", () => {
       "skill/page.mdx": page("Skill content"),
     });
     const content = { root: join(directory, "reader"), include: ["**/*.mdx"], exclude: [] };
-    const corpus = await loadDocuments({ ...config, content: [content] });
+    const corpus = await loadPages({ ...config, content: [content] });
     expect(corpus.map(({ title }) => title)).toEqual(["Welcome", "Skill content"]);
   });
 
   it("indexes numeric authored chart data in inline and imported structures", async () => {
-    const inline = analyzeDocument(
+    const inline = analyzePage(
       "/numeric.mdx",
       '---\ntitle: Numeric data\n---\n\nexport const points = [{ label: "Setup", value: 456.25 }]\n\n<Chart data={points} />\n',
     );
@@ -491,7 +485,7 @@ describe("authored source provenance", () => {
         '---\ntitle: Imported numeric data\n---\n\nimport { points } from "./points.ts"\n\n<Chart data={points} />\n',
       "points.ts": 'export const points = [{ label: "Edit", value: -321.5 }];\n',
     });
-    expect((await loadDocuments(config))[0]?.searchText).toContain("-321.5");
+    expect((await loadPages(config))[0]?.searchText).toContain("-321.5");
   });
 
   it("maps and versions nested fragments with inline declared data", async () => {
@@ -502,7 +496,7 @@ describe("authored source provenance", () => {
       "second.mdx":
         'export const points = [{ label: "Nested value", value: 12 }]\n\n<Chart data={points} />\n',
     });
-    const page = (await loadDocuments(config))[0];
+    const page = (await loadPages(config))[0];
     expect(page?.searchText).toContain("Nested value");
     const leaf = page?.blocks.find((block) => block.source.path.endsWith("second.mdx"));
     expect(leaf?.contributors).toContainEqual({
@@ -561,7 +555,7 @@ describe("authored source provenance", () => {
     const config = await readerSettingsFor(directory, {
       content: [{ root: "reader", include: ["page.mdx"], exclude: [] }],
     });
-    const corpus = await loadDocuments(config);
+    const corpus = await loadPages(config);
     const host = corpus[0];
     const leaf = host?.blocks.find(
       (block) => block.source.path.endsWith("fragment.mdx") && block.source.startLine === 3,
@@ -591,7 +585,7 @@ describe("authored source provenance", () => {
       join(directory, "reader/data.ts"),
       'export const data = [{ label: "Updated fragment data", value: 3 }];\n',
     );
-    const updated = await loadDocuments(config);
+    const updated = await loadPages(config);
     expect(updated[0]?.blocks[0]?.raw).toBe(host?.blocks[0]?.raw);
     expect(updated[0]?.blocks[0]?.version).not.toBe(host?.blocks[0]?.version);
     const visual = updated[0]?.blocks.find(
@@ -617,7 +611,7 @@ describe("authored source provenance", () => {
     const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-source-")));
     temporary.push(directory);
     await mkdir(join(directory, "reader"));
-    await writeFile(join(directory, "reader/example.mdx"), document);
+    await writeFile(join(directory, "reader/example.mdx"), pageSource);
     await writeFile(join(directory, "reader/legacy.md"), "# Never automatically included");
     await writeFile(join(directory, "reader/fragment.mdx"), "Excluded fragment");
     await writeFile(
@@ -631,7 +625,7 @@ describe("authored source provenance", () => {
     const config = await readerSettingsFor(directory, {
       content: [{ root: "reader", include: ["**/*.mdx"], exclude: ["fragment.mdx"] }],
     });
-    const first = await loadDocuments(config);
+    const first = await loadPages(config);
     expect(first).toHaveLength(1);
     expect(first[0]?.searchText).toContain("Hidden second step");
     const visual = first[0]?.blocks[2];
@@ -644,13 +638,13 @@ describe("authored source provenance", () => {
     expect(first[0]?.blocks[3]?.contributors).toEqual([]);
     await writeFile(
       join(directory, "reader/example.mdx"),
-      document.replace("# Physical heading", "\n\n# Edited heading"),
+      pageSource.replace("# Physical heading", "\n\n# Edited heading"),
     );
     await writeFile(
       join(directory, "reader/steps.ts"),
       'export const steps = [{ title: "Updated hidden step" }];\n',
     );
-    const second = await loadDocuments(config);
+    const second = await loadPages(config);
     expect(second[0]?.blocks[0]?.source.startLine).toBe(13);
     expect(second[0]?.searchText).toContain("Updated hidden step");
     expect(second[0]?.searchText).not.toContain("Hidden second step");
@@ -661,7 +655,7 @@ describe("authored source provenance", () => {
       .use(remarkMdx)
       .use(remarkFrontmatter)
       .use(remarkSourceBlocks, { sourceRoot: directory });
-    const current = document.replace("# Physical heading", "\n\n# Edited heading");
+    const current = pageSource.replace("# Physical heading", "\n\n# Edited heading");
     const compiled = await processor.run(
       processor.parse({ path: second[0]?.path, value: current }),
       { path: second[0]?.path, value: current },

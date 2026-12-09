@@ -9,7 +9,7 @@ import {
   rootLabel,
   rootName,
 } from "./project-summary.ts";
-import type { ReaderDocument, ReaderResourceIssue } from "./types.ts";
+import type { ReaderPage, ReaderResourceIssue } from "./types.ts";
 
 describe("projectMonogram", () => {
   it.each([
@@ -57,7 +57,7 @@ describe("firstClause", () => {
 });
 
 const handbook = { sourceRegistrationId: "source-2", name: "handbook" };
-const documentIssue: ReaderResourceIssue = {
+const pageIssue: ReaderResourceIssue = {
   resource: handbook,
   sourcePath: "/src/platform-handbook",
   code: "document-load",
@@ -67,34 +67,34 @@ const documentIssue: ReaderResourceIssue = {
 };
 
 describe("issueEntry", () => {
-  it("names a skipped document by its file and states the cause without its path", () => {
-    expect(issueEntry(documentIssue)).toEqual({
+  it("names a skipped page by its file and states the cause without its path", () => {
+    expect(issueEntry(pageIssue)).toEqual({
       name: "rollback.mdx",
       summary: "cannot parse authored MDX",
-      message: documentIssue.message,
+      message: pageIssue.message,
     });
   });
 
   it("strips a line and column the cause adds after the path", () => {
     expect(
       issueEntry({
-        ...documentIssue,
-        message: `${documentIssue.path ?? ""}:3:14: Expected a closing tag`,
+        ...pageIssue,
+        message: `${pageIssue.path ?? ""}:3:14: Expected a closing tag`,
       }).summary,
     ).toBe("Expected a closing tag");
   });
 
-  it("names the line of a skipped document, from its prefix or from the MDX position", () => {
+  it("names the line of a skipped page, from its prefix or from the MDX position", () => {
     expect(
       issueEntry({
-        ...documentIssue,
-        message: `${documentIssue.path ?? ""}:3:14: Expected a closing tag`,
+        ...pageIssue,
+        message: `${pageIssue.path ?? ""}:3:14: Expected a closing tag`,
       }).name,
     ).toBe("rollback.mdx:3");
     expect(
       issueEntry({
-        ...documentIssue,
-        message: `${documentIssue.path ?? ""}: cannot parse authored MDX: Expected a closing tag for \`<Note>\` (13:68-13:74) before the end of \`paragraph\``,
+        ...pageIssue,
+        message: `${pageIssue.path ?? ""}: cannot parse authored MDX: Expected a closing tag for \`<Note>\` (13:68-13:74) before the end of \`paragraph\``,
       }).name,
     ).toBe("rollback.mdx:13");
   });
@@ -116,8 +116,8 @@ describe("issueEntry", () => {
 
   it("keeps a cause that mentions the path further in", () => {
     expect(
-      issueEntry({ ...documentIssue, message: `Cannot read ${documentIssue.path ?? ""}` }).summary,
-    ).toBe(`Cannot read ${documentIssue.path ?? ""}`);
+      issueEntry({ ...pageIssue, message: `Cannot read ${pageIssue.path ?? ""}` }).summary,
+    ).toBe(`Cannot read ${pageIssue.path ?? ""}`);
   });
 
   it("names an unavailable resource by its source folder and name", () => {
@@ -143,14 +143,14 @@ describe("issueEntry", () => {
 });
 
 describe("issueCount", () => {
-  const resourceIssue = { ...documentIssue, path: undefined, code: "resource-load" };
+  const resourceIssue = { ...pageIssue, path: undefined, code: "resource-load" };
 
   it.each([
     [[], ""],
-    [[documentIssue], "1 doc skipped"],
-    [[documentIssue, documentIssue], "2 docs skipped"],
+    [[pageIssue], "1 doc skipped"],
+    [[pageIssue, pageIssue], "2 docs skipped"],
     [[resourceIssue], "1 resource unavailable"],
-    [[resourceIssue, resourceIssue, documentIssue], "1 doc skipped · 2 resources unavailable"],
+    [[resourceIssue, resourceIssue, pageIssue], "1 doc skipped · 2 resources unavailable"],
   ])("counts %# as %j", (issues, label) => {
     expect(issueCount(issues)).toBe(label);
   });
@@ -159,17 +159,17 @@ describe("issueCount", () => {
 describe("issueLabel", () => {
   it.each([
     [[], "", ""],
-    [[documentIssue], "", "1 doc skipped"],
+    [[pageIssue], "", "1 doc skipped"],
     [[], "Compilation failed", "Updates paused"],
-    [[documentIssue], "Compilation failed", "1 doc skipped · Updates paused"],
+    [[pageIssue], "Compilation failed", "1 doc skipped · Updates paused"],
   ])("labels %# as %j", (issues, failure, label) => {
     expect(issueLabel(issues, failure)).toBe(label);
   });
 
-  it("counts unknown icons after the skipped documents and before paused updates", () => {
+  it("counts unknown icons after the skipped pages and before paused updates", () => {
     const icon = { path: "/docs/a.mdx", line: 3, message: 'unknown icon "home"', suggestions: [] };
     expect(issueLabel([], "", [icon])).toBe("1 unknown icon");
-    expect(issueLabel([documentIssue], "Compilation failed", [icon, icon])).toBe(
+    expect(issueLabel([pageIssue], "Compilation failed", [icon, icon])).toBe(
       "1 doc skipped · 2 unknown icons · Updates paused",
     );
     expect(issueLabel([], "", [], [icon])).toBe("1 component issue");
@@ -184,7 +184,7 @@ describe("attachedDocs", () => {
     sourcePath: "/work/atlas",
     directoryPath: "/work/atlas/docs/specs",
   };
-  const document = (resource: typeof specs): ReaderDocument => ({
+  const page = (resource: typeof specs): ReaderPage => ({
     id: resource.directoryPath,
     path: resource.directoryPath,
     relativePath: "page.md",
@@ -198,14 +198,14 @@ describe("attachedDocs", () => {
     resource: { ...resource, sourcePath: "/elsewhere/real-path" },
   });
 
-  it("counts each resource's documents by its identity, keeping resources with none", () => {
+  it("counts each resource's pages by its identity, keeping resources with none", () => {
     const whole = {
       ...handbook,
       sourcePath: "/src/platform-handbook",
       directoryPath: "/src/platform-handbook",
     };
 
-    expect(attachedDocs([specs, whole], [document(specs), document(specs)])).toEqual([
+    expect(attachedDocs([specs, whole], [page(specs), page(specs)])).toEqual([
       { identity: "source-1:specs", label: "atlas / specs", count: 2, directory: "docs/specs" },
       {
         identity: "source-2:handbook",

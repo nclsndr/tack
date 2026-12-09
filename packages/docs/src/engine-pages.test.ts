@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pagesModule, readerServes } from "./engine-pages.ts";
 import { resourceIdentity } from "./resource.ts";
 import type {
-  ReaderDocument,
+  ReaderPage,
   ReaderProjectCorpus,
   ReaderProjectInput,
   ReaderResource,
@@ -19,10 +19,7 @@ const resource = (name: string, sourcePath: string): ReaderResource => ({
 const handbook = resource("handbook", "/Users/ada/handbook");
 const notes = resource("notes", "/Users/ada/notes");
 
-const document = (
-  path: string,
-  cited: { contributors?: string[]; implementations?: string[] } = {},
-) =>
+const page = (path: string, cited: { contributors?: string[]; implementations?: string[] } = {}) =>
   ({
     id: path,
     path,
@@ -57,7 +54,7 @@ const document = (
     imports: [],
     searchText: "x",
     source: "x",
-  }) satisfies ReaderDocument;
+  }) satisfies ReaderPage;
 
 const settings = (navigation: string): ReaderSettings => ({
   sourceRoot: handbook.sourcePath,
@@ -71,22 +68,22 @@ const settings = (navigation: string): ReaderSettings => ({
 
 describe("pagesModule", () => {
   const corpus: ReaderProjectCorpus = {
-    documents: [document("/Users/ada/handbook/docs/a.md"), document("/Users/ada/notes/docs/b.mdx")],
+    pages: [page("/Users/ada/handbook/docs/a.md"), page("/Users/ada/notes/docs/b.mdx")],
     resources: [
       {
         resource: handbook,
-        documents: [],
+        pages: [],
         issues: [],
         settings: settings("/Users/ada/handbook/navigation.tsx"),
       },
-      { resource: notes, documents: [], issues: [] },
+      { resource: notes, pages: [], issues: [] },
     ],
     issues: [],
     complete: true,
   };
   const source = pagesModule(corpus);
 
-  it("makes each document a page of its own, loaded on first opening", () => {
+  it("makes each page a lazy import of its own, loaded on first opening", () => {
     expect(source).toContain(
       '"/Users/ada/handbook/docs/a.md": () => import("/Users/ada/handbook/docs/a.md")',
     );
@@ -114,8 +111,8 @@ describe("readerServes", () => {
     resources: [{ ...handbook, sourcePath: "/Users/ada/app/handbook" }],
     issues: [],
   };
-  const documents = [
-    document("/Users/ada/app/handbook/a.md", {
+  const pages = [
+    page("/Users/ada/app/handbook/a.md", {
       contributors: ["/Users/ada/app/lib/fragment.mdx"],
       implementations: ["/Users/ada/app/kit/chart.tsx"],
     }),
@@ -131,6 +128,6 @@ describe("readerServes", () => {
     ["another file of the project", "/Users/ada/app/src/main.ts", false],
     ["a file outside the project", "/Users/ada/elsewhere/a.md", false],
   ])("reads a save of %s ($1) as served: $2", (_case, path, expected) => {
-    expect(readerServes(path, input, documents)).toBe(expected);
+    expect(readerServes(path, input, pages)).toBe(expected);
   });
 });

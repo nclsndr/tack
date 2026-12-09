@@ -14,7 +14,7 @@ import { loadProjectForSearch } from "./corpus-effects.ts";
 import { writeStamps } from "./engine-stamps.ts";
 import { corpusIconNames } from "./icons/collect.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
+import type { ReaderPage, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 const temporary: string[] = [];
 
@@ -67,7 +67,7 @@ describe("project reader corpus", () => {
     const corpus = await loadProjectCorpus(input);
 
     expect(corpus.complete).toBe(false);
-    expect(corpus.documents).toMatchObject([
+    expect(corpus.pages).toMatchObject([
       {
         title: "Shared guide",
         relativePath: "guide.md",
@@ -96,7 +96,7 @@ describe("project reader corpus", () => {
     expect(corpus.resources).toHaveLength(2);
   });
 
-  it("reports every malformed document once and keeps valid siblings available", async () => {
+  it("reports every malformed page once and keeps valid siblings available", async () => {
     const entry = await resource("mixed");
     await Promise.all([
       writeFile(join(entry.directoryPath, "one.md"), "# One\n"),
@@ -115,7 +115,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
 
-    expect(corpus.documents.map((document) => document.relativePath)).toEqual([
+    expect(corpus.pages.map((page) => page.relativePath)).toEqual([
       "one.md",
       "three.mdx",
       "two.md",
@@ -153,7 +153,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
 
-    expect(corpus.documents.map((document) => document.title)).toEqual(["Visible"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["Visible"]);
     expect(corpus.issues).toHaveLength(1);
     expect(corpus.issues[0]).toMatchObject({
       resource: { name: "broken" },
@@ -201,11 +201,11 @@ describe("project reader corpus", () => {
     } satisfies ReaderProjectInput;
 
     const searched = await loadProjectCorpus(input, { renderModules: "skip" });
-    expect(searched.documents.map((document) => document.title)).toEqual(["Plain"]);
+    expect(searched.pages.map((page) => page.title)).toEqual(["Plain"]);
     expect(searched.complete).toBe(true);
 
     const served = await loadProjectCorpus(input);
-    expect(served.documents).toEqual([]);
+    expect(served.pages).toEqual([]);
     expect(served.issues[0]?.code).toBe("resource-load");
   });
 
@@ -233,7 +233,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
 
-    expect(corpus.documents).toEqual([]);
+    expect(corpus.pages).toEqual([]);
     expect(corpus.issues[0]?.message).toBe(
       `docs-a: reader settings content must stay inside the docs resource ${entry.directoryPath}.`,
     );
@@ -270,13 +270,13 @@ describe("project reader corpus", () => {
     const before = await loadProjectCorpus(input);
     expect(before.issues).toEqual([]);
     expect(before.complete).toBe(true);
-    expect(before.documents.map((document) => document.relativePath)).toEqual(["guide.md"]);
+    expect(before.pages.map((page) => page.relativePath)).toEqual(["guide.md"]);
 
     await mkdir(join(entry.directoryPath, "decisions"));
     await writeFile(join(entry.directoryPath, "decisions", "choice.md"), "# Choice\n");
     const after = await loadProjectCorpus(input);
     expect(after.issues).toEqual([]);
-    expect(after.documents.map((document) => document.relativePath)).toEqual([
+    expect(after.pages.map((page) => page.relativePath)).toEqual([
       "decisions/choice.md",
       "guide.md",
     ]);
@@ -314,7 +314,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
     expect(corpus.complete).toBe(true);
-    expect(corpus.documents[0]).toMatchObject({
+    expect(corpus.pages[0]).toMatchObject({
       title: "Guide",
       metadata: { tags: ["source-tag"] },
     });
@@ -354,7 +354,7 @@ describe("project reader corpus", () => {
     } satisfies ReaderProjectInput;
 
     const failed = await loadProjectCorpus(input);
-    expect(failed.documents.map((document) => document.title)).toEqual(["Healthy"]);
+    expect(failed.pages.map((page) => page.title)).toEqual(["Healthy"]);
     expect(failed.issues[0]).toMatchObject({
       resource: { sourceRegistrationId: "source-b" },
       code: "resource-load",
@@ -363,10 +363,10 @@ describe("project reader corpus", () => {
     await writeFile(join(broken.directoryPath, "missing.ts"), 'export const label = "Recovered"\n');
     const repaired = await loadProjectCorpus(input);
     expect(repaired.complete).toBe(true);
-    expect(repaired.documents.map((document) => document.title)).toEqual(["Healthy", "guide"]);
+    expect(repaired.pages.map((page) => page.title)).toEqual(["Healthy", "guide"]);
   });
 
-  it("isolates an MDX document with a missing bare package import", async () => {
+  it("isolates an MDX page with a missing bare package import", async () => {
     const healthy = await resource("bare-import-healthy");
     const broken = await resource("bare-import-broken");
     await Promise.all([
@@ -384,7 +384,7 @@ describe("project reader corpus", () => {
       ],
       issues: [],
     });
-    expect(corpus.documents.map((document) => document.title)).toEqual(["Healthy"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["Healthy"]);
     expect(corpus.issues).toMatchObject([
       { resource: { sourceRegistrationId: "broken", name: "docs" } },
     ]);
@@ -408,7 +408,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
     expect(corpus.issues).toEqual([]);
-    expect(corpus.documents.map((document) => document.title)).toEqual(["Portal page"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["Portal page"]);
   });
 
   it("provides its own components to a page as @tackup/docs", async () => {
@@ -423,7 +423,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
     expect(corpus.issues).toEqual([]);
-    expect(corpus.documents.map((document) => document.title)).toEqual(["Components page"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["Components page"]);
   });
 
   it("rejects an absolute MDX import without losing a healthy resource", async () => {
@@ -444,7 +444,7 @@ describe("project reader corpus", () => {
       ],
       issues: [],
     });
-    expect(corpus.documents.map((document) => document.title)).toEqual(["Healthy"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["Healthy"]);
     expect(corpus.issues[0]?.message).toContain("must stay relative");
   });
   it("compiles extensionless, cyclic and package imports of source components", async () => {
@@ -486,7 +486,7 @@ describe("project reader corpus", () => {
     });
 
     expect(corpus.issues).toEqual([]);
-    expect(corpus.documents.map((document) => document.title)).toEqual(["First", "Second"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["First", "Second"]);
   });
 
   it("loads a .jsx source component that contains JSX", async () => {
@@ -510,7 +510,7 @@ describe("project reader corpus", () => {
     });
 
     expect(corpus.issues).toEqual([]);
-    expect(corpus.documents.map((document) => document.title)).toEqual(["Guide"]);
+    expect(corpus.pages.map((page) => page.title)).toEqual(["Guide"]);
   });
 
   it("names the file and line of a source component that does not parse", async () => {
@@ -554,7 +554,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
 
-    expect(corpus.documents).toEqual([]);
+    expect(corpus.pages).toEqual([]);
     expect(corpus.issues).toMatchObject([
       {
         code: "resource-load",
@@ -585,7 +585,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
 
-    expect(corpus.documents).toEqual([]);
+    expect(corpus.pages).toEqual([]);
     expect(corpus.issues).toMatchObject([
       {
         code: "resource-load",
@@ -667,7 +667,7 @@ describe("project reader corpus", () => {
       issues: [],
     });
 
-    expect(corpus.documents).toEqual([]);
+    expect(corpus.pages).toEqual([]);
     expect(corpus.issues[0]?.message).toBe(
       `docs-a: reader settings archive folders must stay inside the docs resource ${entry.directoryPath}.`,
     );
@@ -714,10 +714,10 @@ describe("parsing a project corpus", () => {
     loader: CorpusLoader,
     input: ReaderProjectInput,
   ) {
-    const facts = (document: ReaderDocument) => loader.factsFor(document);
-    const names = await corpusIconNames(corpus, (document) => facts(document).icons);
+    const facts = (page: ReaderPage) => loader.factsFor(page);
+    const names = await corpusIconNames(corpus, (page) => facts(page).icons);
     const boot = readerBoot({
-      checksOf: (document) => facts(document).checks,
+      checksOf: (page) => facts(page).checks,
       input,
       corpus,
       generation: "one",
@@ -726,25 +726,25 @@ describe("parsing a project corpus", () => {
     });
     const cache = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-stamps-")));
     temporary.push(cache);
-    await writeStamps(cache, corpus.documents, new Map(), (document) => facts(document).links);
+    await writeStamps(cache, corpus.pages, new Map(), (page) => facts(page).links);
     return { names, boot };
   }
 
-  it("parses each document once from its load through the icons, the checks and the stamps", async () => {
+  it("parses each page once from its load through the icons, the checks and the stamps", async () => {
     const { input, parses } = await parsedCorpus();
     const loader = createCorpusLoader();
 
     const corpus = await loadProjectCorpus(input, { loader });
     const { names, boot } = await serve(corpus, loader, input);
 
-    expect(corpus.documents.map((document) => document.relativePath)).toEqual(Object.keys(texts));
+    expect(corpus.pages.map((page) => page.relativePath)).toEqual(Object.keys(texts));
     expect(names).toEqual(["house", "rocket"]);
     expect(boot.iconIssues).toEqual([]);
     expect(boot.componentIssues).toEqual([]);
     expect(parses()).toEqual({ "guide.md": 1, "icons.mdx": 1, "shared.mdx": 1 });
   });
 
-  it("reloads and serves without parsing again, but a document that came back", async () => {
+  it("reloads and serves without parsing again, but a page that came back", async () => {
     const { docs, input, parse, parses } = await parsedCorpus();
     const guide = join(docs.directoryPath, "guide.md");
     const loader = createCorpusLoader();
@@ -757,7 +757,7 @@ describe("parsing a project corpus", () => {
     const corpus = await loadProjectCorpus(input, { loader });
     await serve(corpus, loader, input);
 
-    expect(corpus.documents).toHaveLength(3);
+    expect(corpus.pages).toHaveLength(3);
     expect(parses()).toEqual({ "guide.md": 1, "icons.mdx": 0, "shared.mdx": 0 });
   });
 
@@ -773,7 +773,7 @@ describe("parsing a project corpus", () => {
     const corpus = await loadProjectCorpus(input, { loader });
     const { names } = await serve(corpus, loader, input);
 
-    expect(corpus.documents).toHaveLength(3);
+    expect(corpus.pages).toHaveLength(3);
     expect(names).toEqual(["house", "rocket"]);
     expect(parses()).toEqual({ "guide.md": 0, "icons.mdx": 0, "shared.mdx": 0 });
   });
@@ -799,7 +799,7 @@ describe("parsing a project corpus", () => {
     expect(await folderBytes(cacheDirectory)).toEqual(kept);
   });
 
-  it("parses every document on each load without a loader", async () => {
+  it("parses every page on each load without a loader", async () => {
     const { input, parse, parses } = await parsedCorpus();
     await loadProjectCorpus(input);
     parse.mockClear();

@@ -10,7 +10,7 @@ import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
 import type { SourceModules } from "./runtime.tsx";
 import { pageContentVersion } from "./content-version.ts";
-import type { ReaderDocument } from "./types.ts";
+import type { ReaderPage } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
 const route = vi.hoisted(() => ({ pathname: "/page", navigate: vi.fn(), failing: false }));
@@ -20,8 +20,7 @@ vi.mock("./app/router.tsx", () => ({
   useNavigate: () => route.navigate,
   useNavigationType: () => "POP",
   NavigationType: { Pop: "POP", Push: "PUSH", Replace: "REPLACE" },
-  pathnameToRouteService: (pathname: string) =>
-    boot.documents.find((document) => document.route === pathname),
+  pathnameToRouteService: (pathname: string) => boot.pages.find((page) => page.route === pathname),
 }));
 
 function authored(id: string, children: ReactNode): ReactNode {
@@ -99,7 +98,7 @@ const sourceBlocks = ["heading", "prose", "diagram", "chart", "next", "opaque", 
     contributors: [],
   }),
 );
-const page: ReaderDocument = {
+const page: ReaderPage = {
   id: "/repo/page.mdx",
   path: "/repo/page.mdx",
   relativePath: "guides/page.mdx",
@@ -111,7 +110,7 @@ const page: ReaderDocument = {
   searchText: "hidden steps alpha",
   source: "",
 };
-const secondPage: ReaderDocument = {
+const secondPage: ReaderPage = {
   ...page,
   id: "/repo/cost.mdx",
   path: "/repo/cost.mdx",
@@ -126,7 +125,7 @@ const boot: ReaderBoot = {
   project: { name: "tack" },
   resources: [],
   checkout: { kind: "branch", name: "main" },
-  documents: [page, secondPage],
+  pages: [page, secondPage],
   revision: "revision-one",
   token: "session-token",
   metadata: {
@@ -259,7 +258,7 @@ describe("questions", () => {
     ];
     const served = {
       ...boot,
-      documents: [
+      pages: [
         { ...page, questions: asked("1") },
         { ...secondPage, questions: asked("2.1") },
       ],
@@ -273,7 +272,7 @@ describe("questions", () => {
 });
 
 describe("review mode", () => {
-  it("keys the page's review by its document, and needs a session that takes reviews", async () => {
+  it("keys the review by its page, and needs a session that takes reviews", async () => {
     await mount();
     expect(ui.container.querySelector('[aria-label="Review"]')).toBeNull();
     expect(ui.container.querySelector(".tack-comment-block")).toBeNull();
@@ -314,7 +313,7 @@ describe("review mode", () => {
 });
 
 describe("reader browser copy", () => {
-  it("opens the current document in the remembered editor after route changes", async () => {
+  it("opens the current page in the remembered editor after route changes", async () => {
     localStorage.setItem("tack-reader-editor", "cursor");
     await mount();
     expect(element(".tack-editor-link").getAttribute("href")).toBe("cursor://file/repo/page.mdx:1");
@@ -568,7 +567,7 @@ describe("reader browser copy", () => {
         {},
         {
           ...boot,
-          documents: [
+          pages: [
             {
               ...page,
               blocks: sourceBlocks.map((block) =>
@@ -601,9 +600,9 @@ describe("reader browser copy", () => {
     });
     expect(ui.container.querySelector('[role="status"]')).toBeNull();
   });
-  it("names the current document's resource in the copy request", async () => {
+  it("names the current page's resource in the copy request", async () => {
     const resource = { sourceRegistrationId: "team", name: "guides", sourcePath: "/repo" };
-    await mount({}, { ...boot, documents: [{ ...page, resource }] });
+    await mount({}, { ...boot, pages: [{ ...page, resource }] });
     await click(element('[data-source-id="prose"] .tack-cite'));
     expect(copiedRequest()["resource"]).toEqual(resource);
   });
@@ -878,7 +877,7 @@ describe("reader views and live saved files", () => {
             createElement("strong", { "data-repo": "component" }, "Repository component"),
         },
       },
-      { ...boot, documents: [{ ...page, metadata: { ...page.metadata, layout: "focus" } }] },
+      { ...boot, pages: [{ ...page, metadata: { ...page.metadata, layout: "focus" } }] },
     );
     expect(element('[data-repo="nav"]').textContent).toContain("First reader");
     expect(element('[data-repo="layout"]').textContent).toContain("Alpha authored prose");
@@ -932,7 +931,7 @@ describe("reader views and live saved files", () => {
   });
 });
 
-it("keeps app appearance separate from document actions", async () => {
+it("keeps app appearance separate from page actions", async () => {
   await mount();
   const appearance = element('.tack-sidebar footer [role="group"][aria-label="Appearance"]');
   expect(
@@ -964,22 +963,22 @@ it("toggles inline filters without dismissing them on outside interaction or los
   expect(panel.hidden).toBe(false);
 });
 
-it("exposes a compact document list with the current page and full titles", async () => {
-  const documents = Array.from({ length: 40 }, (_, index) => ({
+it("exposes a compact page list with the current page and full titles", async () => {
+  const pages = Array.from({ length: 40 }, (_, index) => ({
     ...page,
     id: `doc-${index}`,
     route: `/doc-${index}`,
     title: `Working document ${index}`,
   }));
   route.pathname = "/doc-20";
-  await mount({}, { ...boot, documents });
+  await mount({}, { ...boot, pages });
   expect(ui.container.querySelectorAll('nav[aria-label="Folders"] a')).toHaveLength(40);
   expect(
     element('nav[aria-label="Folders"] a[aria-current="page"]').getAttribute("title"),
   ).toContain("Working document 20");
 });
 
-describe("document drawer on a narrow viewport", () => {
+describe("page drawer on a narrow viewport", () => {
   /** Matches the reader's narrow-viewport query, the way a phone-width browser does. */
   const narrow = () =>
     vi.stubGlobal(
@@ -993,7 +992,7 @@ describe("document drawer on a narrow viewport", () => {
     );
   const drawer = () => ui.container.querySelector<HTMLElement>('[role="dialog"]');
 
-  it("keeps the documents out of the page until the Files trigger opens them", async () => {
+  it("keeps the page list out of view until the Files trigger opens it", async () => {
     narrow();
     await mount();
     const toggle = element<HTMLButtonElement>(".tack-navigation-toggle");
@@ -1068,7 +1067,7 @@ describe("document drawer on a narrow viewport", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("closes from its close button, a press outside it, and a followed document link", async () => {
+  it("closes from its close button, a press outside it, and a followed page link", async () => {
     narrow();
     await mount();
     const toggle = element<HTMLButtonElement>(".tack-navigation-toggle");
@@ -1132,7 +1131,7 @@ describe("sidebar layout", () => {
     Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
   });
 
-  it("hides and restores the document sidebar and keeps the choice across reloads", async () => {
+  it("hides and restores the page sidebar and keeps the choice across reloads", async () => {
     await mount();
     const hide = element<HTMLButtonElement>(".tack-sidebar-hide");
     const show = element<HTMLButtonElement>(".tack-sidebar-show");
@@ -1253,7 +1252,7 @@ describe("sidebar layout", () => {
 });
 
 describe("folder navigation", () => {
-  const working = (relativePath: string, title: string, status: string): ReaderDocument => ({
+  const working = (relativePath: string, title: string, status: string): ReaderPage => ({
     ...page,
     id: `/repo/${relativePath}`,
     path: `/repo/${relativePath}`,
@@ -1264,7 +1263,7 @@ describe("folder navigation", () => {
   });
   const corpus: ReaderBoot = {
     ...boot,
-    documents: [
+    pages: [
       working("docs/2026-10-19-23:44-index.mdx", "Index", "active"),
       working("docs/archive/decisions/2026-09-18-10:11-layout.mdx", "Symlink layout", "superseded"),
       working("docs/archive/done/todo.mdx", "Skill todo", "complete"),
@@ -1307,7 +1306,7 @@ describe("folder navigation", () => {
     route.pathname = "/docs/specs/2026-09-22-22:44-source-spec/2026-10-18-22:15-catalog";
   });
 
-  it("opens only the current document's folders and keeps the archive on a closed shelf", async () => {
+  it("opens only the current page's folders and keeps the archive on a closed shelf", async () => {
     await mount({}, corpus);
     expect(titles(".tack-tree-active")).toEqual(["Index", "Catalog", "Model"]);
     expect(folder("docs/wip").getAttribute("aria-expanded")).toBe("false");
@@ -1348,7 +1347,7 @@ describe("folder navigation", () => {
     expect(folder("docs/wip").getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens the shelf and folders that hold an archived current document", async () => {
+  it("opens the shelf and folders that hold an archived current page", async () => {
     route.pathname = "/docs/archive/decisions/2026-09-18-10:11-layout";
     await mount({}, corpus);
     expect(shelf().getAttribute("aria-expanded")).toBe("true");
@@ -1363,7 +1362,7 @@ describe("folder navigation", () => {
       {},
       {
         ...corpus,
-        documents: [
+        pages: [
           { ...working("a/one.mdx", "One", "active"), resource },
           { ...working("b/two.mdx", "Two", "active"), resource },
           { ...working("archive/old.mdx", "Old", "complete"), resource },
@@ -1380,7 +1379,7 @@ describe("folder navigation", () => {
     expect(titles(".tack-archive")).toEqual(["Old"]);
   });
 
-  it("brings the current document into view in the index", async () => {
+  it("brings the current page into view in the index", async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     try {

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { filterDocuments as browserFilterDocuments } from "./browser.ts";
+import { filterPages as browserFilterPages } from "./browser.ts";
 import {
   defaultSearchLimit,
-  filterDocuments,
+  filterPages,
   maximumSearchLimit,
   maximumSearchQueryLength,
-  searchDocuments,
+  searchPages,
 } from "./search.ts";
-import type { ReaderDocument, SourceBlock } from "./types.ts";
+import type { ReaderPage, SourceBlock } from "./types.ts";
 import * as definitions from "@tackup/definitions";
 
 function block(readable: string, overrides: Partial<SourceBlock> = {}): SourceBlock {
@@ -23,7 +23,7 @@ function block(readable: string, overrides: Partial<SourceBlock> = {}): SourceBl
   };
 }
 
-function document(overrides: Partial<ReaderDocument> = {}): ReaderDocument {
+function page(overrides: Partial<ReaderPage> = {}): ReaderPage {
   const blocks = overrides.blocks ?? [block("Configure the reader source")];
   return {
     id: "page",
@@ -42,15 +42,15 @@ function document(overrides: Partial<ReaderDocument> = {}): ReaderDocument {
 
 describe("shared reader search", () => {
   it("shares filename, relative and absolute path matching with browser filters", () => {
-    const guide = document({
+    const guide = page({
       path: "/repo/docs/guides/page.mdx",
       relativePath: "docs/guides/page.mdx",
     });
-    const archived = document({
+    const archived = page({
       path: "/repo/docs/archive/page.mdx",
       relativePath: "docs/archive/page.mdx",
     });
-    const documents = [guide, archived];
+    const pages = [guide, archived];
     for (const [query, expected] of [
       ["page.mdx", [guide.path, archived.path]],
       ["guides/page.mdx", [guide.path]],
@@ -63,45 +63,45 @@ describe("shared reader search", () => {
     ] as const) {
       const filters = { query, type: "reference", status: "draft", tag: "setup" };
       expect(
-        browserFilterDocuments(documents, filters)
+        browserFilterPages(pages, filters)
           .map((entry) => entry.path)
           .sort(),
       ).toEqual([...expected].sort());
       expect(
-        searchDocuments(documents, filters)
+        searchPages(pages, filters)
           .hits.map((hit) => hit.document.path)
           .sort(),
       ).toEqual([...expected].sort());
     }
-    const pathOnly = searchDocuments(documents, { query: "./docs/guides/page.mdx" });
+    const pathOnly = searchPages(pages, { query: "./docs/guides/page.mdx" });
     expect(pathOnly.hits[0]).toMatchObject({ score: 0, matches: [] });
     expect(
-      searchDocuments(documents, { query: "./docs/guides/page.mdx source" }).hits[0]!.matches,
+      searchPages(pages, { query: "./docs/guides/page.mdx source" }).hits[0]!.matches,
     ).toHaveLength(1);
   });
 
   it("shares browser matching with case-insensitive whitespace AND terms across fields", () => {
-    const documents = [document(), document({ title: "Other", searchText: "irrelevant" })];
+    const pages = [page(), page({ title: "Other", searchText: "irrelevant" })];
     const filters = { query: "  READER\tSOURCE \n", type: "", status: "", tag: "" };
-    expect(browserFilterDocuments).toBe(filterDocuments);
-    expect(filterDocuments(documents, filters)).toEqual([documents[0]]);
-    expect(searchDocuments(documents, filters).hits.map((hit) => hit.document.path)).toEqual(
-      filterDocuments(documents, filters).map((entry) => entry.path),
+    expect(browserFilterPages).toBe(filterPages);
+    expect(filterPages(pages, filters)).toEqual([pages[0]]);
+    expect(searchPages(pages, filters).hits.map((hit) => hit.document.path)).toEqual(
+      filterPages(pages, filters).map((entry) => entry.path),
     );
-    expect(searchDocuments(documents, { query: "reader absent" }).total).toBe(0);
-    expect(filterDocuments(documents, { ...filters, query: " \t" })).toEqual(documents);
+    expect(searchPages(pages, { query: "reader absent" }).total).toBe(0);
+    expect(filterPages(pages, { ...filters, query: " \t" })).toEqual(pages);
   });
 
   it("names the docs resource of a hit that has one", () => {
     const resource = { sourceRegistrationId: "team", name: "guides", sourcePath: "/repo" };
-    const [hit] = searchDocuments([document({ resource })], { query: "reader" }).hits;
+    const [hit] = searchPages([page({ resource })], { query: "reader" }).hits;
     expect(hit?.document.resource).toEqual(resource);
   });
 
   it("intersects exact metadata filters and admits metadata-only hits without source claims", () => {
-    const entry = document({ blocks: [], searchText: "" });
+    const entry = page({ blocks: [], searchText: "" });
     expect(
-      searchDocuments([entry], {
+      searchPages([entry], {
         query: "reference draft setup",
         type: "reference",
         status: "draft",
@@ -127,28 +127,28 @@ describe("shared reader search", () => {
       ],
     });
     for (const filter of [{ type: "Reference" }, { status: "done" }, { tag: "set" }]) {
-      expect(searchDocuments([entry], { query: "reader", ...filter }).total).toBe(0);
+      expect(searchPages([entry], { query: "reader", ...filter }).total).toBe(0);
     }
     expect(
-      searchDocuments([document({ metadata: { title: "Reader guide", tags: [] } })], {
+      searchPages([page({ metadata: { title: "Reader guide", tags: [] } })], {
         query: "reader",
       }).total,
     ).toBe(1);
   });
 
   it("ranks title matches above headings above body, with code-unit path ties", () => {
-    const documents = [
-      document({ title: "Other", relativePath: "z.mdx", blocks: [block("needle")] }),
-      document({ title: "Other", relativePath: "ä.mdx", blocks: [block("needle")] }),
-      document({
+    const pages = [
+      page({ title: "Other", relativePath: "z.mdx", blocks: [block("needle")] }),
+      page({ title: "Other", relativePath: "ä.mdx", blocks: [block("needle")] }),
+      page({
         title: "Other",
         relativePath: "a.mdx",
         blocks: [block("needle", { kind: "heading" })],
       }),
-      document({ title: "Needle", relativePath: "title.mdx", blocks: [] }),
-      document({ title: "Other", relativePath: "Z.mdx", blocks: [block("needle")] }),
+      page({ title: "Needle", relativePath: "title.mdx", blocks: [] }),
+      page({ title: "Other", relativePath: "Z.mdx", blocks: [block("needle")] }),
     ];
-    const result = searchDocuments(documents, { query: "needle" });
+    const result = searchPages(pages, { query: "needle" });
     expect(result.hits.map((hit) => hit.document.relativePath)).toEqual([
       "title.mdx",
       "a.mdx",
@@ -158,14 +158,12 @@ describe("shared reader search", () => {
     ]);
     expect(result.hits[0]!.score).toBeGreaterThan(result.hits[1]!.score);
     expect(result.hits[1]!.score).toBeGreaterThan(result.hits[2]!.score);
-    expect(searchDocuments([...documents].reverse(), { query: "needle" })).toEqual(result);
-    expect(searchDocuments([documents[0]!, documents[0]!], { query: "needle" }).total).toBe(2);
+    expect(searchPages([...pages].reverse(), { query: "needle" })).toEqual(result);
+    expect(searchPages([pages[0]!, pages[0]!], { query: "needle" }).total).toBe(2);
   });
 
-  it("counts documents before limiting and accepts the inclusive limit bounds", () => {
-    const documents = Array.from({ length: 51 }, (_, index) =>
-      document({ relativePath: `${index}.mdx` }),
-    );
+  it("counts pages before limiting and accepts the inclusive limit bounds", () => {
+    const pages = Array.from({ length: 51 }, (_, index) => page({ relativePath: `${index}.mdx` }));
     // The docs search spec declares the same limits; the payload compiles this file without it.
     expect({ defaultSearchLimit, maximumSearchLimit, maximumSearchQueryLength }).toEqual({
       defaultSearchLimit: definitions.defaultSearchLimit,
@@ -175,40 +173,38 @@ describe("shared reader search", () => {
     expect(defaultSearchLimit).toBe(10);
     expect(maximumSearchLimit).toBe(50);
     expect(maximumSearchQueryLength).toBe(512);
-    const result = searchDocuments(documents, { query: "  reader  ", limit: 1 });
+    const result = searchPages(pages, { query: "  reader  ", limit: 1 });
     expect(result).toMatchObject({ query: "reader", limit: 1, total: 51, truncated: true });
     expect(result.hits).toHaveLength(1);
-    expect(searchDocuments(documents, { query: "reader" }).hits).toHaveLength(10);
-    expect(searchDocuments(documents, { query: "reader", limit: 50 }).hits).toHaveLength(50);
-    expect(searchDocuments([], { query: "reader" })).toEqual({
+    expect(searchPages(pages, { query: "reader" }).hits).toHaveLength(10);
+    expect(searchPages(pages, { query: "reader", limit: 50 }).hits).toHaveLength(50);
+    expect(searchPages([], { query: "reader" })).toEqual({
       query: "reader",
       limit: 10,
       total: 0,
       truncated: false,
       hits: [],
     });
-    expect(searchDocuments([document()], { query: "reader", limit: 1 }).truncated).toBe(false);
-    expect(
-      searchDocuments([document({ title: "x".repeat(512) })], { query: "x".repeat(512) }).total,
-    ).toBe(1);
+    expect(searchPages([page()], { query: "reader", limit: 1 }).truncated).toBe(false);
+    expect(searchPages([page({ title: "x".repeat(512) })], { query: "x".repeat(512) }).total).toBe(
+      1,
+    );
   });
 
   it("rejects invalid programmatic query and limit bounds clearly", () => {
     for (const query of ["", " \n\t", "x".repeat(513)]) {
-      expect(() => searchDocuments([], { query })).toThrow(/query.*1.*512/i);
+      expect(() => searchPages([], { query })).toThrow(/query.*1.*512/i);
     }
     for (const limit of [0, -1, 51, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => searchDocuments([], { query: "reader", limit })).toThrow(
-        /limit.*integer.*1.*50/i,
-      );
+      expect(() => searchPages([], { query: "reader", limit })).toThrow(/limit.*integer.*1.*50/i);
     }
   });
 
   it("treats punctuation literally and uses locale-independent Unicode lowercase", () => {
-    const documents = [document({ blocks: [block("ÉTÉ [a+b] Привет İSTANBUL")] })];
-    expect(searchDocuments(documents, { query: "été [A+B] привет i̇stanbul" }).total).toBe(1);
-    expect(searchDocuments(documents, { query: ".*" }).total).toBe(0);
-    expect(searchDocuments(documents, { query: "[a+b] missing" }).total).toBe(0);
+    const pages = [page({ blocks: [block("ÉTÉ [a+b] Привет İSTANBUL")] })];
+    expect(searchPages(pages, { query: "été [A+B] привет i̇stanbul" }).total).toBe(1);
+    expect(searchPages(pages, { query: ".*" }).total).toBe(0);
+    expect(searchPages(pages, { query: "[a+b] missing" }).total).toBe(0);
   });
 
   it("returns at most three distinct authored blocks with saved identities and contributor citations", () => {
@@ -220,7 +216,7 @@ describe("shared reader search", () => {
       source: { path: "/repo/fragment.mdx", startLine: 3, endLine: 3 },
       contributors: [{ path: "/repo/page.mdx", startLine: 9, endLine: 9 }],
     });
-    const entry = document({
+    const entry = page({
       blocks: [
         first,
         first,
@@ -229,7 +225,7 @@ describe("shared reader search", () => {
         block("needle fourth", { id: "fourth" }),
       ],
     });
-    const matches = searchDocuments([entry], { query: "needle" }).hits[0]!.matches;
+    const matches = searchPages([entry], { query: "needle" }).hits[0]!.matches;
     expect(matches).toEqual(
       [first, fragment, entry.blocks[3]!].map(
         ({ id, version, source, contributors, readable }) => ({
@@ -241,12 +237,12 @@ describe("shared reader search", () => {
         }),
       ),
     );
-    expect(JSON.stringify(searchDocuments([entry], { query: "needle" }))).not.toContain("PRIVATE");
+    expect(JSON.stringify(searchPages([entry], { query: "needle" }))).not.toContain("PRIVATE");
     expect(entry.blocks).toHaveLength(5);
   });
 
-  it("finds matching blocks for terms split across a document and prefers matching headings", () => {
-    const entry = document({
+  it("finds matching blocks for terms split across a page and prefers matching headings", () => {
+    const entry = page({
       title: "Alpha",
       blocks: [
         block("beta body"),
@@ -255,7 +251,7 @@ describe("shared reader search", () => {
       ],
     });
     expect(
-      searchDocuments([entry], { query: "alpha beta" }).hits[0]!.matches.map((match) => match.id),
+      searchPages([entry], { query: "alpha beta" }).hits[0]!.matches.map((match) => match.id),
     ).toEqual(["heading", "/repo/page.mdx:6:8"]);
   });
 
@@ -267,7 +263,7 @@ describe("shared reader search", () => {
       ...first,
       contributors: [first.contributors[0]!, { path: "/repo/two.mdx", startLine: 4, endLine: 4 }],
     };
-    const result = searchDocuments([document({ blocks: [first, second] })], { query: "needle" });
+    const result = searchPages([page({ blocks: [first, second] })], { query: "needle" });
     expect(result.hits[0]!.matches).toHaveLength(1);
     expect(result.hits[0]!.matches[0]!.contributors).toEqual(second.contributors);
     expect(first.contributors).toHaveLength(1);
@@ -281,13 +277,13 @@ describe("shared reader search", () => {
       "İ".repeat(700) + " needle " + "y".repeat(500),
     ];
     for (const text of texts) {
-      const excerpt = searchDocuments([document({ blocks: [block(text)] })], { query: "needle" })
-        .hits[0]!.matches[0]!.excerpt;
+      const excerpt = searchPages([page({ blocks: [block(text)] })], { query: "needle" }).hits[0]!
+        .matches[0]!.excerpt;
       expect(excerpt.length).toBeLessThanOrEqual(400);
       expect(excerpt).toContain("needle");
     }
     expect(
-      searchDocuments([document({ blocks: [block("short needle")] })], { query: "needle" }).hits[0]!
+      searchPages([page({ blocks: [block("short needle")] })], { query: "needle" }).hits[0]!
         .matches[0]!.excerpt,
     ).toBe("short needle");
   });

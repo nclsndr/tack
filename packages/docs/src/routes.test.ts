@@ -178,32 +178,32 @@ describe("reader corpus routes", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it("serves one document whole by its path, and refuses a path the boot does not hold", async () => {
+  it("serves one page whole by its path, and refuses a path the boot does not hold", async () => {
     const { routes } = session();
     routes.publish(served(corpus, "generation-one"), "generation-one");
-    const document = corpus.documents[1]!;
+    const page = corpus.pages[1]!;
     const path = (value: string) =>
-      request(`${readerEndpoints.document}?path=${encodeURIComponent(value)}`);
-    const found = await routes.handle(path(document.path));
+      request(`${readerEndpoints.page}?path=${encodeURIComponent(value)}`);
+    const found = await routes.handle(path(page.path));
     const missing = await routes.handle(path("/Users/ada/app/docs/missing.md"));
-    const unnamed = await routes.handle(request(readerEndpoints.document));
+    const unnamed = await routes.handle(request(readerEndpoints.page));
 
-    expect(await found.json()).toEqual(JSON.parse(JSON.stringify(document)));
+    expect(await found.json()).toEqual(JSON.parse(JSON.stringify(page)));
     expect([missing.status, await missing.json()]).toEqual([404, { error: "No such document." }]);
     expect(unnamed.status).toBe(404);
   });
 
-  it("serves every document's search text by path", async () => {
+  it("serves every page's search text by path", async () => {
     const { routes } = session();
     routes.publish(served(corpus, "generation-one"), "generation-one");
     const body: unknown = await (await routes.handle(request(readerEndpoints.searchText))).json();
 
     expect(body).toEqual(
-      Object.fromEntries(corpus.documents.map((document) => [document.path, document.searchText])),
+      Object.fromEntries(corpus.pages.map((page) => [page.path, page.searchText])),
     );
   });
 
-  it.each([readerEndpoints.boot, readerEndpoints.document, readerEndpoints.searchText])(
+  it.each([readerEndpoints.boot, readerEndpoints.page, readerEndpoints.searchText])(
     "answers %s with 503 before a corpus is published",
     async (path) => {
       const { routes } = session();
@@ -216,12 +216,12 @@ describe("reader corpus routes", () => {
     routes.publish(served(corpus, "generation-one"), "generation-one");
     const renamed = {
       ...corpus,
-      documents: corpus.documents.map((document) => ({ ...document, title: "Renamed" })),
+      pages: corpus.pages.map((page) => ({ ...page, title: "Renamed" })),
     };
     routes.publish(served(renamed, "generation-one"), "generation-one");
     const body: unknown = await (await routes.handle(request(readerEndpoints.boot))).json();
 
-    expect(body).toMatchObject({ documents: renamed.documents.map(() => ({ title: "Renamed" })) });
+    expect(body).toMatchObject({ pages: renamed.pages.map(() => ({ title: "Renamed" })) });
   });
 });
 
@@ -247,7 +247,7 @@ describe("reader action routes", () => {
     expect(body).toMatchObject({ revision, token: "session", complete: true, error: "" });
   });
 
-  it("joins every resource and document issue into the corpus diagnostic, one per line", async () => {
+  it("joins every resource and page issue into the corpus diagnostic, one per line", async () => {
     const resource = { sourceRegistrationId: "generated", name: "notes" };
     const issues = [
       { resource, sourcePath: "/source", code: "resource-load", message: "First problem." },
@@ -262,8 +262,8 @@ describe("reader action routes", () => {
   it("copies and opens declared blocks for a request carrying the session token", async () => {
     const { routes } = session();
     const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
-    const document = corpus.documents[0]!;
-    const block = document.blocks[0]!;
+    const page = corpus.pages[0]!;
+    const block = page.blocks[0]!;
     const copied = await routes.handle(
       action(
         "/__tack/copy",
@@ -271,7 +271,7 @@ describe("reader action routes", () => {
       ),
     );
     const opened = await routes.handle(
-      action("/__tack/editor", JSON.stringify({ path: document.path, line: 2 })),
+      action("/__tack/editor", JSON.stringify({ path: page.path, line: 2 })),
     );
 
     expect(await copied.json()).toMatchObject({ revision });
@@ -350,9 +350,9 @@ describe("the host a reader is reached by", () => {
 
 describe("reader review route", () => {
   const project = { name: "demo", root: "/Users/ada/app" };
-  const note = (document: ReaderProjectCorpus["documents"][number], revision = "") =>
+  const note = (page: ReaderProjectCorpus["pages"][number], revision = "") =>
     JSON.stringify({
-      page: document.path,
+      page: page.path,
       revision,
       url: "http://127.0.0.1:4173/",
       comments: [],
@@ -368,7 +368,7 @@ describe("reader review route", () => {
       load: async () => corpus,
       reviews: { directory, project, saved },
     });
-    const response = await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
+    const response = await routes.handle(action("/__tack/review", note(corpus.pages[0]!)));
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -387,12 +387,12 @@ describe("reader review route", () => {
       load: async () => corpus,
       reviews: { directory, project },
     });
-    const page = corpus.documents[0]!.path;
+    const page = corpus.pages[0]!.path;
     const empty = { comments: [], answers: [], note: "" };
     const ask = async (body: object) =>
       (await routes.handle(action("/__tack/review/drafts", JSON.stringify(body)))).json();
     const send = async (revision: string) =>
-      (await routes.handle(action("/__tack/review", note(corpus.documents[0]!, revision)))).json();
+      (await routes.handle(action("/__tack/review", note(corpus.pages[0]!, revision)))).json();
     const drafts = { ...empty, note: "Half" };
     const saved = await ask({ page, save: { revision: "", drafts } });
     expect(await ask({ page })).toEqual({ drafts, revision: saved.revision, saved: false });
@@ -409,16 +409,14 @@ describe("reader review route", () => {
     const reader = () =>
       readerRoutes({ token: "session", load: async () => corpus, reviews: { directory, project } });
     const drafts = { comments: [], answers: [], note: "Looks good." };
-    const page = corpus.documents[0]!.path;
+    const page = corpus.pages[0]!.path;
     const saved = await reader().handle(
       action("/__tack/review/drafts", JSON.stringify({ page, save: { revision: "", drafts } })),
     );
     const { revision } = await saved.json();
     const answers = await Promise.all(
       [reader(), reader(), reader()].map(async (routes) =>
-        (
-          await routes.handle(action("/__tack/review", note(corpus.documents[0]!, revision)))
-        ).json(),
+        (await routes.handle(action("/__tack/review", note(corpus.pages[0]!, revision)))).json(),
       ),
     );
     expect(answers.filter(({ batch }) => batch !== undefined)).toHaveLength(1);
@@ -433,7 +431,7 @@ describe("reader review route", () => {
       load: async () => corpus,
       reviews: { directory: "/Users/ada/never-written", project },
     });
-    const refused = await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
+    const refused = await routes.handle(action("/__tack/review", note(corpus.pages[0]!)));
     const drafts = await routes.handle(action("/__tack/review/drafts", "{}"));
     expect(drafts.status).toBe(404);
     const oversized = await withReviews.handle(action("/__tack/review", "x".repeat(4_000_001)));

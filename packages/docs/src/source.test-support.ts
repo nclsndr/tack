@@ -1,18 +1,17 @@
 import { join } from "node:path";
 import { resolveReaderSettings } from "./config.ts";
 import { loadCorpusReport, servedFacts, type CorpusLoadOptions } from "./source.ts";
-import type { ReaderDocument, ReaderSettings } from "./types.ts";
+import type { ReaderPage, ReaderSettings } from "./types.ts";
 
 /**
- * The served facts of a document a test built or loaded without a loader, computed from its text as
+ * The served facts of a page a test built or loaded without a loader, computed from its text as
  * an analysis computes them: for a boot, stamps or icons the test makes by hand.
  */
-export const servedFactsOf = (document: Pick<ReaderDocument, "path" | "source">) =>
-  servedFacts(document.path, document.source);
+export const servedFactsOf = (page: Pick<ReaderPage, "path" | "source">) =>
+  servedFacts(page.path, page.source);
 
-/** A document's findings, for a boot a test makes by hand. */
-export const checksOf = (document: Pick<ReaderDocument, "path" | "source">) =>
-  servedFactsOf(document).checks;
+/** A page's findings, for a boot a test makes by hand. */
+export const checksOf = (page: Pick<ReaderPage, "path" | "source">) => servedFactsOf(page).checks;
 
 /** The complete reader settings a docs entry resolves to, with each part's settings given. */
 export function readerSettingsFor(
@@ -34,7 +33,7 @@ export function readerSettingsFor(
   );
 }
 
-/** The resource a test's documents belong to: the source at the settings' root, named `docs`. */
+/** The resource a test's pages belong to: the source at the settings' root, named `docs`. */
 export const testResource = (settings: ReaderSettings) => ({
   sourceRegistrationId: "source",
   name: "docs",
@@ -42,14 +41,14 @@ export const testResource = (settings: ReaderSettings) => ({
 });
 
 /**
- * Loads every selected document, or rejects with the first document's original error. The documents
+ * Loads every selected page, or rejects with the first page's original error. The pages
  * belong to `testResource`, and their paths are relative to the source root, unless `options`
  * says otherwise.
  */
-export async function loadDocuments(
+export async function loadPages(
   settings: ReaderSettings,
   options: Partial<CorpusLoadOptions> = {},
-): Promise<ReaderDocument[]> {
+): Promise<ReaderPage[]> {
   const report = await loadCorpusReport(settings, {
     relativeRoot: settings.sourceRoot,
     resource: testResource(settings),
@@ -57,5 +56,5 @@ export async function loadDocuments(
   });
   const [first] = report.failures;
   if (first !== undefined) throw first.cause;
-  return report.documents;
+  return report.pages;
 }

@@ -414,5 +414,5 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
   );
 }
 
-/** The author components the reader gives every MDX document. */
+/** The author components the reader gives every MDX page. */
 export const authoringComponents = { Callout, Tabs, Tab, Term, Question, Option };

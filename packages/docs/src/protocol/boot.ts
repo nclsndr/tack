@@ -1,5 +1,5 @@
 /**
- * The payloads the engine sends the browser - the boot, one document whole and a delta - as
+ * The payloads the engine sends the browser - the boot, one page whole and a delta - as
  * Schemas, so the browser checks each answer before it shows it. This module loads only `effect` and
  * the author component names, so both the engine and the browser load it.
  */
@@ -7,14 +7,14 @@ import { Schema } from "effect";
 import { authorComponentNames } from "../authoring/kinds.ts";
 import type { ComponentFinding } from "../authoring/check.ts";
 import type { PageQuestion } from "../authoring/questions.ts";
-import type { DocumentIconIssue } from "../icons/collect.ts";
+import type { PageIconIssue } from "../icons/collect.ts";
 import type { AttachedResource } from "../project-summary.ts";
 import type {
-  DocumentImport,
-  DocumentMetadata,
+  PageImport,
+  PageMetadata,
   ReaderCheckout,
-  ReaderDocument,
-  ReaderDocumentResource,
+  ReaderPage,
+  ReaderPageResource,
   ReaderResourceIssue,
   SourceBlock,
   SourceReference,
@@ -41,19 +41,19 @@ const SourceBlockSchema = Schema.Struct({
   implementations: Schema.optionalKey(List(SourceReferenceSchema)),
 }) satisfies Schema.Codec<SourceBlock>;
 
-const DocumentMetadataSchema = Schema.Struct({
+const PageMetadataSchema = Schema.Struct({
   title: Schema.String,
   type: Schema.optionalKey(Schema.String),
   status: Schema.optionalKey(Schema.String),
   tags: List(Schema.String),
   layout: Schema.optionalKey(Schema.String),
-}) satisfies Schema.Codec<DocumentMetadata>;
+}) satisfies Schema.Codec<PageMetadata>;
 
-const DocumentImportSchema = Schema.Struct({
+const PageImportSchema = Schema.Struct({
   specifier: Schema.String,
   identifiers: List(Schema.String),
   source: SourceReferenceSchema,
-}) satisfies Schema.Codec<DocumentImport>;
+}) satisfies Schema.Codec<PageImport>;
 
 const PageQuestionSchema = Schema.Struct({
   id: Schema.String,
@@ -73,27 +73,27 @@ const PageQuestionSchema = Schema.Struct({
   version: Schema.String,
 }) satisfies Schema.Codec<PageQuestion>;
 
-const DocumentResourceSchema = Schema.Struct({
+const PageResourceSchema = Schema.Struct({
   sourceRegistrationId: Schema.String,
   name: Schema.String,
   sourcePath: Schema.String,
-}) satisfies Schema.Codec<ReaderDocumentResource>;
+}) satisfies Schema.Codec<ReaderPageResource>;
 
-/** One document whole, as `/__tack/document` answers and a delta carries it. */
-export const ReaderDocumentSchema = Schema.Struct({
+/** One page whole, as `/__tack/document` answers and a delta carries it. */
+export const ReaderPageSchema = Schema.Struct({
   id: Schema.String,
   path: Schema.String,
   relativePath: Schema.String,
   route: Schema.String,
   title: Schema.String,
-  metadata: DocumentMetadataSchema,
+  metadata: PageMetadataSchema,
   blocks: List(SourceBlockSchema),
-  imports: List(DocumentImportSchema),
+  imports: List(PageImportSchema),
   questions: Schema.optionalKey(Schema.Array(PageQuestionSchema)),
   searchText: Schema.String,
   source: Schema.String,
-  resource: Schema.optionalKey(DocumentResourceSchema),
-}) satisfies Schema.Codec<ReaderDocument>;
+  resource: Schema.optionalKey(PageResourceSchema),
+}) satisfies Schema.Codec<ReaderPage>;
 
 /** What the project root had checked out; the status carries it too. */
 export const ReaderCheckoutSchema = Schema.Union([
@@ -125,7 +125,7 @@ const IconIssueSchema = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   message: Schema.String,
   suggestions: Schema.Array(Schema.String),
-}) satisfies Schema.Codec<DocumentIconIssue>;
+}) satisfies Schema.Codec<PageIconIssue>;
 
 const ComponentFindingSchema = Schema.Struct({
   path: Schema.String,
@@ -134,7 +134,7 @@ const ComponentFindingSchema = Schema.Struct({
   message: Schema.String,
 }) satisfies Schema.Codec<ComponentFinding>;
 
-/** Every field of the boot but its documents, which a delta carries apart. */
+/** Every field of the boot but its pages, which a delta carries apart. */
 const bootFields = {
   /** The project root this reader serves. */
   projectRoot: Schema.String,
@@ -157,9 +157,9 @@ const bootFields = {
   /** Archive-shelf folders, each as its resource's identity and its path inside the resource. */
   archive: List(Schema.String),
   issues: Schema.optionalKey(List(ResourceIssueSchema)),
-  /** `<Icon>` uses of served documents the reader cannot draw; they join the issue popover. */
+  /** `<Icon>` uses of served pages the reader cannot draw; they join the issue popover. */
   iconIssues: Schema.optionalKey(List(IconIssueSchema)),
-  /** Author components of served documents used so they cannot work; they join the popover. */
+  /** Author components of served pages used so they cannot work; they join the popover. */
   componentIssues: Schema.optionalKey(List(ComponentFindingSchema)),
   complete: Schema.optionalKey(Schema.Boolean),
 };
@@ -167,7 +167,7 @@ const bootFields = {
 /** The corpus the reader boots with, as `/__tack/boot` answers it. */
 export const ReaderBootSchema = Schema.Struct({
   ...bootFields,
-  documents: List(ReaderDocumentSchema),
+  pages: List(ReaderPageSchema),
 });
 
 /** The payload the reader boots with in the browser for one served corpus. */
@@ -175,16 +175,16 @@ export type ReaderBoot = typeof ReaderBootSchema.Type;
 
 /**
  * The change from the boot at revision `since` to the boot at `revision`: every field but the
- * documents, the documents that are new or changed, and the order of the documents by path when
- * it changed. A save of one document leaves the order out, so the event does not carry the path of
- * every document.
+ * pages, the pages that are new or changed, and the order of the pages by path when
+ * it changed. A save of one page leaves the order out, so the event does not carry the path of
+ * every page.
  */
 export const BootDeltaSchema = Schema.Struct({
   since: Schema.String,
   revision: Schema.String,
   boot: Schema.Struct(bootFields),
   order: Schema.optionalKey(Schema.Array(Schema.String)),
-  documents: Schema.Array(ReaderDocumentSchema),
+  pages: Schema.Array(ReaderPageSchema),
 });
 
 /** A boot delta, as the `delta` event carries it. */

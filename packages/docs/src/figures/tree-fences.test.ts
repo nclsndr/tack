@@ -87,7 +87,7 @@ describe("tree fences", () => {
     expect(props(fileTrees(parsed)[0])).toEqual({ id: "x" });
   });
 
-  it("draws the same figure from a .md and a .mdx document through the reader's plugin", async () => {
+  it("draws the same figure from a .md and a .mdx page through the reader's plugin", async () => {
     const directory = await mkdtemp(join(tmpdir(), "tack-tree-fence-"));
     const rendered = await Promise.all(
       [

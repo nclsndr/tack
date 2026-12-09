@@ -1,21 +1,21 @@
 import type { Quote } from "./review-drafts.ts";
 
-/** Elements whose text is the reader's own or a reader's words, never the document's. */
+/** Elements whose text is the reader's own or a reader's words, never the page's. */
 const chrome =
   "[data-reader-controls],[data-review-ui],textarea,input,select,button,style,script,svg title";
 
 /** How many characters of context a quote keeps on each side. */
 const contextLength = 32;
 
-/** The document text under an element, with the text nodes it is made of and where each starts. */
-export type DocumentText = {
+/** The page text under an element, with the text nodes it is made of and where each starts. */
+export type PageText = {
   readonly nodes: readonly Text[];
   readonly starts: readonly number[];
   readonly text: string;
 };
 
-/** Reads the document text of `root` once, without the reader's own controls. */
-export function documentText(root: Element): DocumentText {
+/** Reads the page text of `root` once, without the reader's own controls. */
+export function pageText(root: Element): PageText {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) =>
       node instanceof Element
@@ -41,15 +41,15 @@ export function documentText(root: Element): DocumentText {
 
 /**
  * The words of a selected range, without blank space around them, with their context from the
- * document text of `root`, and the element their first character is in.
+ * page text of `root`, and the element their first character is in.
  *
- * @returns `undefined` when the range holds no document words.
+ * @returns `undefined` when the range holds no page words.
  */
 export function quoteOf(
   range: Range,
   root: Element,
 ): { readonly quote: Quote; readonly element: Element | null } | undefined {
-  const { nodes, starts, text } = documentText(root);
+  const { nodes, starts, text } = pageText(root);
   const offsetOf = (container: Node, offset: number) => {
     const index = nodes.findIndex((node) => node === container);
     if (index !== -1) return (starts[index] ?? 0) + offset;
@@ -77,14 +77,14 @@ export function quoteOf(
 }
 
 /**
- * Finds a quote in the document text of `root` again, on the version of the page it was made on: the
+ * Finds a quote in the page text of `root` again, on the version of the page it was made on: the
  * first copy of the words in their context, from the start of their block on.
  *
  * @returns The range, or `null` when the page does not show the words, as in a closed tab.
  */
 export function findQuote(
   root: Element,
-  { nodes, starts, text }: DocumentText,
+  { nodes, starts, text }: PageText,
   { exact, prefix, suffix }: Quote,
   blockId: string,
 ): Range | null {

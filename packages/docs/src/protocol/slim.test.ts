@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ReaderDocument } from "../types.ts";
+import type { ReaderPage } from "../types.ts";
 import type { ReaderBoot } from "./boot.ts";
 import { searchTexts, slimBoot, viewBoot } from "./slim.ts";
 
-const document = (path: string): ReaderDocument => ({
+const page = (path: string): ReaderPage => ({
   id: path,
   path,
   relativePath: path,
@@ -31,7 +31,7 @@ const boot: ReaderBoot = {
   project: { name: "app" },
   resources: [],
   checkout: null,
-  documents: [document("a.md"), document("b.md")],
+  pages: [page("a.md"), page("b.md")],
   revision: "r1",
   token: "token",
   metadata: { types: [], statuses: [], tags: [] },
@@ -41,19 +41,19 @@ const boot: ReaderBoot = {
 describe("slim corpus", () => {
   it("leaves out blocks, source and search text, and keeps what the index shows", () => {
     const slim = slimBoot(boot);
-    expect(slim.documents.map((item) => [item.blocks, item.source, item.searchText])).toEqual([
+    expect(slim.pages.map((item) => [item.blocks, item.source, item.searchText])).toEqual([
       [[], "", ""],
       [[], "", ""],
     ]);
-    expect(slim.documents.map((item) => item.title)).toEqual(["a.md", "b.md"]);
+    expect(slim.pages.map((item) => item.title)).toEqual(["a.md", "b.md"]);
   });
 
-  it("renders a document whole once its details are loaded, and searchable once texts are", () => {
+  it("renders a page whole once its details are loaded, and searchable once texts are", () => {
     const slim = slimBoot(boot);
-    const whole = document("a.md");
+    const whole = page("a.md");
     const view = viewBoot(slim, new Map([["a.md", whole]]), searchTexts(boot));
-    expect(view.documents[0]).toBe(whole);
-    expect(view.documents[1]?.searchText).toBe("words of b.md");
-    expect(view.documents[1]?.blocks).toEqual([]);
+    expect(view.pages[0]).toBe(whole);
+    expect(view.pages[1]?.searchText).toBe("words of b.md");
+    expect(view.pages[1]?.blocks).toEqual([]);
   });
 });

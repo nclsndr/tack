@@ -4,9 +4,9 @@ import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
-import { checkDocumentComponents } from "./authoring/check.ts";
+import { checkPageComponents } from "./authoring/check.ts";
 import { outsideSource, ReaderConfigurationError } from "./config.ts";
-import { factsOf, rebuildDocument, type DocumentPlace, type ServedFacts } from "./corpus/facts.ts";
+import { factsOf, rebuildPage, type PagePlace, type ServedFacts } from "./corpus/facts.ts";
 import {
   createCorpusLoader,
   directReads,
@@ -14,9 +14,9 @@ import {
   type CorpusLoad,
 } from "./corpus/loader.ts";
 import { globMatcher } from "./host.ts";
-import { checkDocumentIcons, documentIconUses } from "./icons/usage.ts";
+import { checkPageIcons, pageIconUses } from "./icons/usage.ts";
 import { pageQuestions } from "./authoring/questions.ts";
-import { documentRoute } from "./model/document-route.ts";
+import { pageRoute } from "./model/page-route.ts";
 import { blockId, physicalSlice } from "./source-lines.ts";
 import { contentVersion } from "./content-version.ts";
 import { authoredTree, type ParsedTrees } from "./parsed-source.ts";
@@ -25,11 +25,11 @@ import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges
 import { treeFences } from "./figures/tree-fences.ts";
 import type {
   CopyInput,
-  DocumentImport,
-  DocumentMetadata,
+  PageImport,
+  PageMetadata,
   ReaderSettings,
-  ReaderDocument,
-  ReaderDocumentResource,
+  ReaderPage,
+  ReaderPageResource,
   SourceBlock,
   SourceReference,
 } from "./types.ts";
@@ -42,7 +42,7 @@ const metadataFields = {
   layout: Schema.optional(named),
 };
 const titleField = Schema.Trim.check(Schema.isMinLength(1));
-/** Frontmatter that must name its title; an unknown key refuses the document. */
+/** Frontmatter that must name its title; an unknown key refuses the page. */
 const decodeMetadata = Schema.decodeUnknownResult(
   Schema.Struct({ title: titleField, ...metadataFields }),
   {
@@ -124,7 +124,7 @@ function readableNode(node: RootContent): string {
   return "";
 }
 
-function documentImports(path: string, tree: Root): DocumentImport[] {
+function pageImports(path: string, tree: Root): PageImport[] {
   return tree.children.flatMap((node) => {
     if (node.type !== "mdxjsEsm") return [];
     return (
@@ -188,7 +188,7 @@ function parsedBlocks(path: string, text: string, tree: Root): SourceBlock[] {
     });
 }
 
-type ParsedSource = { tree: Root; blocks: SourceBlock[]; imports: DocumentImport[] };
+type ParsedSource = { tree: Root; blocks: SourceBlock[]; imports: PageImport[] };
 
 /**
  * What one analysis reads with: the source root its imports must stay in, how it reads them, and the
@@ -210,15 +210,15 @@ function analyzedSource(path: string, text: string, trees?: ParsedTrees): Parsed
   const parsed = {
     tree,
     blocks: parsedBlocks(path, text, tree),
-    imports: documentImports(path, tree),
+    imports: pageImports(path, tree),
   };
   analyses.set(tree, parsed);
   return parsed;
 }
 
 /**
- * Parses one authored document. With a load's trees, it reuses the result for a path and text the
- * load parsed before: analysis and contributor resolution of the same saved document share one
+ * Parses one authored page. With a load's trees, it reuses the result for a path and text the
+ * load parsed before: analysis and contributor resolution of the same saved page share one
  * parse.
  */
 function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSource {
@@ -234,11 +234,11 @@ function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSou
 }
 
 /** Analyzes a saved Markdown page using physical authored-source positions, including frontmatter. */
-export function analyzeDocument(
+export function analyzePage(
   path: string,
   text: string,
   options: { requireTitle?: boolean; trees?: ParsedTrees } = {},
-): ReaderDocument {
+): ReaderPage {
   const absolute = resolve(path);
   const parsed = parseSource(absolute, text, options.trees);
   const frontmatter = parsed.tree.children.find((node) => node.type === "yaml");
@@ -265,7 +265,7 @@ export function analyzeDocument(
     metadata.title ??
     (firstHeading === undefined ? "" : readableNode(firstHeading).trim()) ??
     basename(absolute, extname(absolute));
-  const normalized: DocumentMetadata = {
+  const normalized: PageMetadata = {
     title: title.length === 0 ? basename(absolute, extname(absolute)) : title,
     ...(metadata.type === undefined ? {} : { type: metadata.type }),
     ...(metadata.status === undefined ? {} : { status: metadata.status }),
@@ -293,7 +293,7 @@ export function analyzeDocument(
   };
 }
 
-function documentLink(url: string, path: string, routes: ReadonlyMap<string, string>): string {
+function pageLink(url: string, path: string, routes: ReadonlyMap<string, string>): string {
   if (url === "" || /^(?:[a-z][a-z\d+.-]*:|[/?#])/i.test(url) === true) return url;
   const suffixAt = url.search(/[?#]/);
   const pathname = suffixAt === -1 ? url : url.slice(0, suffixAt);
@@ -307,7 +307,7 @@ function documentLink(url: string, path: string, routes: ReadonlyMap<string, str
   }
 }
 
-/** The URL of each link and link definition of a tree, in document order. */
+/** The URL of each link and link definition of a tree, in page order. */
 function authoredLinks(tree: Root): string[] {
   const urls: string[] = [];
   const visit = (node: Root | RootContent) => {
@@ -319,29 +319,29 @@ function authoredLinks(tree: Root): string[] {
 }
 
 /**
- * What each link of a document resolves to against the routes, in document order: what
+ * What each link of a page resolves to against the routes, in page order: what
  * {@link remarkSourceBlocks} writes into the compiled page. A reader that keeps compiled pages
  * compiles a page again when this changes, for example once the page a link names is added.
- * @param links - The document's authored link URLs, as its facts keep them.
+ * @param links - The page's authored link URLs, as its facts keep them.
  */
 export function linkTargets(
   path: string,
   links: readonly string[],
   routes: ReadonlyMap<string, string>,
 ): string[] {
-  return links.map((url) => documentLink(url, path, routes));
+  return links.map((url) => pageLink(url, path, routes));
 }
 
-function resolveDocumentLinks(
+function resolvePageLinks(
   node: Root | RootContent,
   path: string,
   routes: ReadonlyMap<string, string>,
 ) {
   if (node.type === "link" || node.type === "definition") {
-    node.url = documentLink(node.url, path, routes);
+    node.url = pageLink(node.url, path, routes);
   }
   if ("children" in node) {
-    node.children.forEach((child) => resolveDocumentLinks(child, path, routes));
+    node.children.forEach((child) => resolvePageLinks(child, path, routes));
   }
 }
 
@@ -349,7 +349,7 @@ function resolveDocumentLinks(
 export function remarkSourceBlocks(
   options: {
     sourceRoot?: string | ((path: string) => string);
-    pages?: readonly Pick<ReaderDocument, "path" | "route">[];
+    pages?: readonly Pick<ReaderPage, "path" | "route">[];
   } = {},
 ) {
   const routes = new Map((options.pages ?? []).map((page) => [resolve(page.path), page.route]));
@@ -374,7 +374,7 @@ export function remarkSourceBlocks(
       // One parse of each file this compile reaches.
       trees: new Map(),
     });
-    resolveDocumentLinks(tree, path, routes);
+    resolvePageLinks(tree, path, routes);
     treeFences(tree);
     const occurrences = new Map<string, number>();
     tree.children = tree.children.map((node) => {
@@ -448,7 +448,7 @@ function wholeFile(
 }
 
 /**
- * The file an import of a document names, read through `reads`: each path it may resolve to is
+ * The file an import of a page names, read through `reads`: each path it may resolve to is
  * probed in turn, and the first that exists inside the source root and can be read is the import.
  */
 async function localImport(
@@ -696,40 +696,40 @@ async function contributorsFor(
   };
 }
 
-function validateVocabulary(document: ReaderDocument, settings: ReaderSettings) {
+function validateVocabulary(page: ReaderPage, settings: ReaderSettings) {
   const invalid = [
-    ...(document.metadata.type !== undefined &&
-    settings.metadata.types.includes(document.metadata.type) === false
-      ? [`type '${document.metadata.type}'`]
+    ...(page.metadata.type !== undefined &&
+    settings.metadata.types.includes(page.metadata.type) === false
+      ? [`type '${page.metadata.type}'`]
       : []),
-    ...(document.metadata.status !== undefined &&
-    settings.metadata.statuses.includes(document.metadata.status) === false
-      ? [`status '${document.metadata.status}'`]
+    ...(page.metadata.status !== undefined &&
+    settings.metadata.statuses.includes(page.metadata.status) === false
+      ? [`status '${page.metadata.status}'`]
       : []),
   ];
   if (invalid.length > 0)
     throw new ReaderConfigurationError(
-      `${document.path}: undeclared metadata ${invalid.join(", ")}. Extend the metadata vocabularies in ${settings.settingsPath}.`,
+      `${page.path}: undeclared metadata ${invalid.join(", ")}. Extend the metadata vocabularies in ${settings.settingsPath}.`,
     );
 }
 
 export type CorpusLoadOptions = {
   extensions?: readonly string[];
-  /** The resource's directory: a document's relative path, and so its route, start there. */
+  /** The resource's directory: a page's relative path, and so its route, start there. */
   relativeRoot: string;
-  /** The resource the documents belong to: each carries it, and its route names it. */
-  resource: ReaderDocumentResource;
+  /** The resource the pages belong to: each carries it, and its route names it. */
+  resource: ReaderPageResource;
   requireTitle?: boolean;
   validateMetadata?: boolean;
 };
 
-/** One selected document that failed to load, with the original error for strict callers. */
-export type CorpusDocumentFailure = { path: string; cause: unknown };
+/** One selected page that failed to load, with the original error for strict callers. */
+export type CorpusPageFailure = { path: string; cause: unknown };
 
-/** Every document that loaded, and every selected document that did not. */
+/** Every page that loaded, and every selected page that did not. */
 export type CorpusLoadReport = {
-  documents: ReaderDocument[];
-  failures: CorpusDocumentFailure[];
+  pages: ReaderPage[];
+  failures: CorpusPageFailure[];
 };
 
 async function selectedFiles(settings: ReaderSettings, extensions: readonly string[]) {
@@ -756,20 +756,20 @@ async function selectedFiles(settings: ReaderSettings, extensions: readonly stri
 }
 
 /**
- * Analyzes one selected document in full: the document, its facts, the texts its blocks were cut
- * from and where it sits. Rebuilding the document from the other three gives the document.
+ * Analyzes one selected page in full: the page, its facts, the texts its blocks were cut
+ * from and where it sits. Rebuilding the page from the other three gives the page.
  */
-export async function analyzeCorpusDocument(
+export async function analyzeCorpusPage(
   settings: ReaderSettings,
   options: CorpusLoadOptions,
   selected: string,
   reads: AnalysisReads = directReads,
   trees: ParsedTrees = new Map(),
 ) {
-  // One spelling of the path: the document's own and the one its blocks and texts are keyed by.
+  // One spelling of the path: the page's own and the one its blocks and texts are keyed by.
   const path = resolve(selected);
   const source = await readFile(path, "utf8");
-  const analyzed = analyzeDocument(path, source, {
+  const analyzed = analyzePage(path, source, {
     ...(options.requireTitle === undefined ? {} : { requireTitle: options.requireTitle }),
     trees,
   });
@@ -780,18 +780,18 @@ export async function analyzeCorpusDocument(
     trees,
   });
   const place = placeOf(options, path);
-  const document: ReaderDocument = {
+  const page: ReaderPage = {
     ...analyzed,
     relativePath: place.relativePath,
-    route: documentRoute(options.resource, place.relativePath),
+    route: pageRoute(options.resource, place.relativePath),
     blocks: [...contributions.blocks, ...contributions.fragments],
     searchText: [analyzed.searchText, contributions.readable].join("\n"),
     resource: options.resource,
   };
   return {
-    document,
+    page,
     facts: factsOf(
-      document,
+      page,
       analyzed.blocks.map((block) => block.readable.length),
       servedFacts(path, source, trees),
     ),
@@ -801,30 +801,30 @@ export async function analyzeCorpusDocument(
   };
 }
 
-/** Where the selected document at the resolved `path` sits, in its resource. */
-const placeOf = (options: CorpusLoadOptions, path: string): DocumentPlace => ({
+/** Where the selected page at the resolved `path` sits, in its resource. */
+const placeOf = (options: CorpusLoadOptions, path: string): PagePlace => ({
   path,
   relativePath: relative(options.relativeRoot, path).split(sep).join("/"),
   resource: options.resource,
 });
 
 /**
- * What serving a document needs from its parse: its authored links, its icon names and the
- * findings the reader shows. With the load's trees, the document's parse is not repeated.
+ * What serving a page needs from its parse: its authored links, its icon names and the
+ * findings the reader shows. With the load's trees, the page's parse is not repeated.
  */
 export function servedFacts(path: string, source: string, trees?: ParsedTrees): ServedFacts {
   return {
     links: authoredLinks(authoredTree(path, source, trees)),
-    icons: documentIconUses(source, path, trees).flatMap(({ name }) => name ?? []),
+    icons: pageIconUses(source, path, trees).flatMap(({ name }) => name ?? []),
     checks: {
-      icons: checkDocumentIcons(source, path, trees),
-      components: checkDocumentComponents(source, path, trees).findings,
+      icons: checkPageIcons(source, path, trees),
+      components: checkPageComponents(source, path, trees).findings,
     },
   };
 }
 
 /**
- * What a document's analysis depends on beyond the files it reads: the resource, where its paths
+ * What a page's analysis depends on beyond the files it reads: the resource, where its paths
  * start, and the settings that decide whether its metadata is accepted.
  */
 const analysisKey = (settings: ReaderSettings, options: CorpusLoadOptions) =>
@@ -838,36 +838,36 @@ const analysisKey = (settings: ReaderSettings, options: CorpusLoadOptions) =>
     options.validateMetadata ?? null,
   ]);
 
-/** One selected document, rebuilt from its facts as the reader cache rebuilds it. */
-function loadDocument(
+/** One selected page, rebuilt from its facts as the reader cache rebuilds it. */
+function loadPage(
   settings: ReaderSettings,
   options: CorpusLoadOptions,
   path: string,
   load: CorpusLoad,
-): Promise<ReaderDocument> {
+): Promise<ReaderPage> {
   const resolved = resolve(path);
-  return load.document(
+  return load.page(
     analysisKey(settings, options),
     resolved,
     async (reads, trees) => {
-      const { facts, texts, place, source } = await analyzeCorpusDocument(
+      const { facts, texts, place, source } = await analyzeCorpusPage(
         settings,
         options,
         path,
         reads,
         trees,
       );
-      return { document: rebuildDocument(facts, texts, place), facts, source };
+      return { page: rebuildPage(facts, texts, place), facts, source };
     },
-    (facts, texts) => rebuildDocument(facts, texts, placeOf(options, resolved)),
+    (facts, texts) => rebuildPage(facts, texts, placeOf(options, resolved)),
   );
 }
 
 /**
  * Reads only explicitly included pages, walking the content roots on every call. Each selected
- * document loads on its own, so one bad document is reported without hiding its healthy siblings.
- * @param load - The load of a loader that may reuse a document analyzed before; without one, every
- *   document is analyzed.
+ * page loads on its own, so one bad page is reported without hiding its healthy siblings.
+ * @param load - The load of a loader that may reuse a page analyzed before; without one, every
+ *   page is analyzed.
  */
 export async function loadCorpusReport(
   settings: ReaderSettings,
@@ -880,14 +880,14 @@ export async function loadCorpusReport(
   const results = await Promise.all(
     paths.map(async (path) => {
       try {
-        return { path, document: await loadDocument(settings, options, path, load) };
+        return { path, page: await loadPage(settings, options, path, load) };
       } catch (cause) {
         return { path, cause };
       }
     }),
   );
   return {
-    documents: results.flatMap((result) => ("document" in result ? [result.document] : [])),
+    pages: results.flatMap((result) => ("page" in result ? [result.page] : [])),
     failures: results.flatMap((result) =>
       "cause" in result ? [{ path: result.path, cause: result.cause }] : [],
     ),

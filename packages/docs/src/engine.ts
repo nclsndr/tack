@@ -4,7 +4,7 @@
  *
  * The browser loads the app once. It fetches a slim corpus over HTTP, and each page is a module
  * compiled with Rspress's MDX loader, on first opening. The dev server never restarts: on a save
- * the watcher reloads the corpus and sends open readers the documents that changed over
+ * the watcher reloads the corpus and sends open readers the pages that changed over
  * server-sent events, and Rspack's hot updates replace the changed pages in place.
  */
 import { randomUUID } from "node:crypto";
@@ -39,8 +39,8 @@ import { readerEndpoints } from "./protocol/endpoints.ts";
 import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
 import { readerMarkdown } from "./markdown.ts";
-import { servesRoute } from "./model/document-route.ts";
-import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
+import { servesRoute } from "./model/page-route.ts";
+import type { ReaderPage, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 import { appearanceScript } from "./app/appearance.ts";
 import { bootDelta, largeDelta, sessionGeneration } from "./protocol/delta.ts";
 
@@ -96,13 +96,13 @@ type SiteOptions = {
  */
 function rsbuildConfig(
   options: SiteOptions,
-  state: { documents: ReaderDocument[]; pages: { path: string; route: string }[] },
+  state: { pages: ReaderPage[]; routes: { path: string; route: string }[] },
   cacheKey: string,
   server: RsbuildConfig["server"],
 ): RsbuildConfig {
   const sourceOptions = {
     sourceRoot: (path: string) =>
-      state.documents.find((document) => document.path === path)?.resource?.sourcePath ??
+      state.pages.find((page) => page.path === path)?.resource?.sourcePath ??
       options.input.resources.find((resource) => {
         const withinSource = relative(resource.sourcePath, path);
         return (
@@ -110,8 +110,8 @@ function rsbuildConfig(
         );
       })?.sourcePath ??
       options.input.project.root,
-    // The same array, updated in place: each page compile reads the routes as they are then.
-    pages: state.pages,
+    // `state.routes`, updated in place: each page compile reads the routes as they are then.
+    pages: state.routes,
   };
   return {
     // The project is the root, as for Rspress: its tsconfig and PostCSS configuration apply to the
@@ -268,8 +268,8 @@ function startSite(
         }),
   });
   const state = {
-    documents: [] as ReaderDocument[],
-    pages: [] as { path: string; route: string }[],
+    pages: [] as ReaderPage[],
+    routes: [] as { path: string; route: string }[],
   };
   let boot: ReaderBoot | undefined;
   /** The generation `boot` was published under, kept so a good compile republishes it as is. */
@@ -313,21 +313,21 @@ function startSite(
 
   /** Makes a loaded corpus the one served, and tells every open reader its revision. */
   async function serve(corpus: ReaderProjectCorpus) {
-    state.documents = corpus.documents;
-    state.pages.splice(
+    state.pages = corpus.pages;
+    state.routes.splice(
       0,
-      state.pages.length,
-      ...corpus.documents.map(({ path, route }) => ({ path, route })),
+      state.routes.length,
+      ...corpus.pages.map(({ path, route }) => ({ path, route })),
     );
     // Stamps first: a page `pages.ts` adds is compiled with its stamp in place.
     await writeStamps(
       options.buildCache,
-      corpus.documents,
+      corpus.pages,
       stamps,
-      (document) => loader.factsFor(document).links,
+      (page) => loader.factsFor(page).links,
     );
     const icons = iconModuleSource(
-      await corpusIconNames(corpus, (document) => loader.factsFor(document).icons),
+      await corpusIconNames(corpus, (page) => loader.factsFor(page).icons),
       lucideIconsDirectory(),
     );
     await writeChanged(join(options.generated, "icons.tsx"), icons);
@@ -342,16 +342,16 @@ function startSite(
       checkout: await checkout(),
       version: options.version,
       reviews: options.reviews !== undefined,
-      checksOf: (document) => loader.factsFor(document).checks,
+      checksOf: (page) => loader.factsFor(page).checks,
     });
     routes.publish(boot, published);
     if (previous === undefined || previous.revision === boot.revision) return;
-    // Each open reader gets the documents that changed; one that missed a delta fetches the boot.
-    // A change to many documents at once, a branch switch say, only names the new revision: each
-    // reader then fetches the slim corpus instead of every changed document whole.
+    // Each open reader gets the pages that changed; one that missed a delta fetches the boot.
+    // A change to many pages at once, a branch switch say, only names the new revision: each
+    // reader then fetches the slim corpus instead of every changed page whole.
     const delta = bootDelta(previous, boot);
     const message =
-      delta.documents.length > largeDelta
+      delta.pages.length > largeDelta
         ? `event: hello\ndata: ${boot.revision}\n\n`
         : `event: delta\ndata: ${JSON.stringify(delta)}\n\n`;
     listeners.forEach((response) => response.write(message));
@@ -429,7 +429,7 @@ function startSite(
           if (context.action !== "dev") return undefined;
           const shell = () => context.server.environments["web"]?.getTransformedHtml("index");
           // Runs after Rsbuild's assets, before its fallback serves the shell at any address: a
-          // page request no document answers gets the same shell with 404, so a wrong link, or a
+          // request for a route no page has gets the same shell with 404, so a wrong link, or a
           // probe of one, does not pass for a page.
           return () => {
             instance.middlewares.use((req, res, next) => {
@@ -437,7 +437,7 @@ function startSite(
               if (
                 (req.method !== "GET" && req.method !== "HEAD") ||
                 (accept.includes("text/html") === false && accept.includes("*/*") === false) ||
-                servesRoute(state.documents, new URL(req.url ?? "/", url).pathname) === true
+                servesRoute(state.pages, new URL(req.url ?? "/", url).pathname) === true
               ) {
                 next();
                 return;
@@ -514,7 +514,7 @@ function startSite(
   return {
     start,
     refresh,
-    relevant: (path: string) => readerServes(path, options.input, state.documents),
+    relevant: (path: string) => readerServes(path, options.input, state.pages),
     close: async () => {
       clearInterval(heartbeat);
       clearTimeout(compileErrors.timer);

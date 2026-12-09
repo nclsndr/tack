@@ -13,7 +13,7 @@ import { inspectDocs } from "./docs.ts";
 import { DocsError } from "./docs-error.ts";
 
 /**
- * Attached docs per project: resources or documents that fail to load and conflicting mounts fail
+ * Attached docs per project: resources or pages that fail to load and conflicting mounts fail
  * the check; mounts still to create or settle only warn. A project whose root cannot be used is
  * left to the `projects` check. Any other failure to observe a project's docs fails the check with
  * its cause: an observation that did not happen is never reported as healthy.
@@ -86,7 +86,7 @@ export const docsCheck = Effect.fnUntraced(function* (
       ? `${plural(problems.length, "project")} with a docs resource or document that fails to load, or a conflicting mount.`
       : `${plural(problems.length, "project")} with an attached docs resource that is not mounted.`,
     subjects: sorted(problems.map(({ projectName }) => projectName)),
-    // Mounts are repaired by reconciling; a document or resource that fails to load is inspected.
+    // Mounts are repaired by reconciling; a page or resource that fails to load is inspected.
     next: next(
       first.unloadable && !first.conflict && !first.pending
         ? ["tack", "docs", "--project", first.projectName]

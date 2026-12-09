@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RsbuildPlugin } from "@rsbuild/core";
 import { stampPath, stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
-import { loadDocuments, readerSettingsFor, servedFactsOf } from "./source.test-support.ts";
-import type { ReaderDocument } from "./types.ts";
+import { loadPages, readerSettingsFor, servedFactsOf } from "./source.test-support.ts";
+import type { ReaderPage } from "./types.ts";
 
 const temporary: string[] = [];
-/** A document's authored links, as an analysis keeps them. */
-const linksOf = (document: ReaderDocument) => servedFactsOf(document).links;
+/** A page's authored links, as an analysis keeps them. */
+const linksOf = (page: ReaderPage) => servedFactsOf(page).links;
 /** A page's text with the title its frontmatter needs. */
 const titled = (title: string, body: string) => `---\ntitle: ${title}\n---\n\n${body}`;
 afterEach(async () => {
@@ -45,9 +45,9 @@ async function site() {
     root,
     page,
     cache,
-    /** Loads the documents again and writes their stamps, as the engine does after a save. */
+    /** Loads the pages again and writes their stamps, as the engine does after a save. */
     stamp: async () =>
-      (await writeStamps(cache, await loadDocuments(config), written, linksOf))
+      (await writeStamps(cache, await loadPages(config), written, linksOf))
         .map((path) => path.slice(root.length + "/pages/".length))
         .sort(),
   };
@@ -114,16 +114,16 @@ describe("a cited file removed before the stamps are written", () => {
       titled("A", 'import Fragment from "./fragment.mdx"\n\n<Fragment />\n'),
     );
     await writeFile(join(root, "pages", "fragment.mdx"), "Fragment text.\n");
-    const documents = await loadDocuments(
+    const pages = await loadPages(
       await readerSettingsFor(root, {
         content: [{ root: "pages", include: ["a.mdx"], exclude: [] }],
       }),
     );
     const written = new Map<string, string>();
-    await writeStamps(join(root, ".cache"), documents, written, linksOf);
+    await writeStamps(join(root, ".cache"), pages, written, linksOf);
     await rm(join(root, "pages", "fragment.mdx"));
 
-    expect(await writeStamps(join(root, ".cache"), documents, written, linksOf)).toEqual([
+    expect(await writeStamps(join(root, ".cache"), pages, written, linksOf)).toEqual([
       join(root, "pages", "a.mdx"),
     ]);
   });

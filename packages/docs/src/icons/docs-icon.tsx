@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { DocsIconName } from "./catalog.ts";
 
 /**
- * The docs icons the published corpus bundled, by name. The engine collects the names documents
+ * The docs icons the published corpus bundled, by name. The engine collects the names pages
  * and their components use and provides only those; outside a reader the set is empty.
  */
 export const DocsIconSet = createContext<Readonly<Record<string, LucideIcon>>>({});

@@ -44,7 +44,7 @@ export const loadProjectForSearch = (
   });
 
 /**
- * Checks the figures of documents and folders of documents, without a browser. A path that does
+ * Checks the figures of pages and folders of pages, without a browser. A path that does
  * not exist fails as `path`, the caller's mistake; any other failure as `read`.
  */
 export const checkFiguresIn = (

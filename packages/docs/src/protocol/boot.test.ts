@@ -6,18 +6,8 @@ import type { PageQuestion } from "../authoring/questions.ts";
 import { readerBoot } from "../boot.ts";
 import { generatedCorpus } from "../generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "../project-corpus.ts";
-import type {
-  ReaderDocument,
-  ReaderResourceIssue,
-  SourceBlock,
-  SourceReference,
-} from "../types.ts";
-import {
-  BootDeltaSchema,
-  ReaderBootSchema,
-  ReaderDocumentSchema,
-  type ReaderBoot,
-} from "./boot.ts";
+import type { ReaderPage, ReaderResourceIssue, SourceBlock, SourceReference } from "../types.ts";
+import { BootDeltaSchema, ReaderBootSchema, ReaderPageSchema, type ReaderBoot } from "./boot.ts";
 import { bootDelta } from "./delta.ts";
 import { slimBoot } from "./slim.ts";
 
@@ -50,8 +40,8 @@ const question = {
   version: "q1",
 } satisfies Required<PageQuestion>;
 
-/** A document with every field the type allows, so a field the Schema leaves out shows. */
-const document = {
+/** A page with every field the type allows, so a field the Schema leaves out shows. */
+const page = {
   id: "guide",
   path: "/Users/ada/app/docs/guide.mdx",
   relativePath: "guide.mdx",
@@ -64,7 +54,7 @@ const document = {
   searchText: "Guide Install the app.",
   source: "# Guide\n\nInstall the app.\n",
   resource: { sourceRegistrationId: "app", name: "docs", sourcePath: "/Users/ada/app" },
-} satisfies Required<ReaderDocument>;
+} satisfies Required<ReaderPage>;
 
 const issue = {
   resource: { sourceRegistrationId: "app", name: "docs" },
@@ -89,7 +79,7 @@ const boot = {
   ],
   checkout: { kind: "detached", commit: "abc1234" },
   version: "0.2.0",
-  documents: [document],
+  pages: [page],
   revision: "r1",
   token: "token",
   reviews: true,
@@ -98,7 +88,7 @@ const boot = {
   issues: [issue],
   iconIssues: [
     {
-      path: document.path,
+      path: page.path,
       line: 4,
       name: "rocket-ship",
       message: "No icon is named rocket-ship.",
@@ -106,7 +96,7 @@ const boot = {
     },
   ],
   componentIssues: [
-    { path: document.path, line: 5, component: "Callout", message: "Callout needs a kind." },
+    { path: page.path, line: 5, component: "Callout", message: "Callout needs a kind." },
   ],
   complete: false,
 } satisfies Required<ReaderBoot>;
@@ -115,9 +105,9 @@ const boot = {
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 describe("the reader payload Schemas", () => {
-  it("cover every field of the boot, its documents and a delta, so a decode drops nothing", () => {
-    const { documents, ...fields } = boot;
-    const delta = { since: "r0", revision: "r1", boot: fields, order: [document.path], documents };
+  it("cover every field of the boot, its pages and a delta, so a decode drops nothing", () => {
+    const { pages, ...fields } = boot;
+    const delta = { since: "r0", revision: "r1", boot: fields, order: [page.path], pages };
 
     expect(Schema.decodeUnknownSync(ReaderBootSchema)(wire(boot))).toEqual(boot);
     expect(Schema.decodeUnknownSync(BootDeltaSchema)(wire(delta))).toEqual(delta);
@@ -145,39 +135,39 @@ describe("the reader payload Schemas", () => {
       });
     });
 
-    it("accepts the boot, its slim form, one document and a delta", () => {
-      const next = { ...served, revision: "r2", documents: served.documents.slice(1) };
+    it("accepts the boot, its slim form, one page and a delta", () => {
+      const next = { ...served, revision: "r2", pages: served.pages.slice(1) };
 
       expect(served.issues).not.toEqual([]);
       expect(Schema.is(ReaderBootSchema)(wire(served))).toBe(true);
       expect(Schema.is(ReaderBootSchema)(wire(slimBoot(served)))).toBe(true);
-      expect(Schema.is(ReaderDocumentSchema)(wire(served.documents[0]))).toBe(true);
+      expect(Schema.is(ReaderPageSchema)(wire(served.pages[0]))).toBe(true);
       expect(Schema.is(BootDeltaSchema)(wire(bootDelta(served, next)))).toBe(true);
     });
   });
 
   it.each([
     ["a boot without a revision", ReaderBootSchema, { ...boot, revision: undefined }],
-    ["a boot whose documents are not a list", ReaderBootSchema, { ...boot, documents: {} }],
+    ["a boot whose pages are not a list", ReaderBootSchema, { ...boot, pages: {} }],
     ["a boot whose checkout is unknown", ReaderBootSchema, { ...boot, checkout: { kind: "tag" } }],
-    ["a document without a path", ReaderDocumentSchema, { ...document, path: undefined }],
-    ["a document whose blocks are not a list", ReaderDocumentSchema, { ...document, blocks: "" }],
+    ["a page without a path", ReaderPageSchema, { ...page, path: undefined }],
+    ["a page whose blocks are not a list", ReaderPageSchema, { ...page, blocks: "" }],
     [
-      "a document with a block without a version",
-      ReaderDocumentSchema,
-      { ...document, blocks: [{ ...block, version: undefined }] },
+      "a page with a block without a version",
+      ReaderPageSchema,
+      { ...page, blocks: [{ ...block, version: undefined }] },
     ],
     [
       "a delta whose order is not a list",
       BootDeltaSchema,
-      { since: "r0", revision: "r1", boot, order: "a.md", documents: [] },
+      { since: "r0", revision: "r1", boot, order: "a.md", pages: [] },
     ],
     [
       "a delta without a boot",
       BootDeltaSchema,
-      { since: "r0", revision: "r1", boot: null, documents: [] },
+      { since: "r0", revision: "r1", boot: null, pages: [] },
     ],
-    ["a delta without documents", BootDeltaSchema, { since: "r0", revision: "r1", boot }],
+    ["a delta without pages", BootDeltaSchema, { since: "r0", revision: "r1", boot }],
     ["a value that is no object", BootDeltaSchema, "delta"],
   ] as const)("refuse %s", (_case, schema, value) => {
     expect(Schema.is(schema)(wire(value))).toBe(false);

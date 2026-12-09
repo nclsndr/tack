@@ -19,13 +19,13 @@ export type ReaderCorpusService = {
     input: ReaderProjectInput,
     cacheDirectory?: string,
   ) => Effect.Effect<ReaderProjectCorpus, ReaderSearchError>;
-  /** Checks the figures of documents and folders of documents, without a browser. */
+  /** Checks the figures of pages and folders of pages, without a browser. */
   readonly checkFigures: (
     paths: ReadonlyArray<string>,
   ) => Effect.Effect<FigureCheckReport, FigureCheckError>;
 };
 
-/** Saved project documents load independently from the browser lifecycle. */
+/** Saved project pages load independently from the browser lifecycle. */
 export class ReaderCorpus extends Context.Service<ReaderCorpus, ReaderCorpusService>()(
   "tack/extension-docs/services/reader-corpus/ReaderCorpus",
 ) {}

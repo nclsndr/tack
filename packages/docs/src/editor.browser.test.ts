@@ -97,7 +97,7 @@ it.each([
   );
 });
 
-it("keeps the selected editor when the current document changes", async () => {
+it("keeps the selected editor when the current page changes", async () => {
   await mount();
   await choose("Cursor");
   await mount("/repo/next.mdx");
@@ -122,7 +122,7 @@ it("allows editor selection when browser storage is unavailable", async () => {
   expect(controls().link.getAttribute("href")).toBe("vscode://file/repo/page.mdx:1");
 });
 
-it("disables opening when there is no current document", async () => {
+it("disables opening when there is no current page", async () => {
   await ui.render(createElement(EditorControl, { path: undefined }));
   expect(controls().link.hasAttribute("href")).toBe(false);
   expect(controls().link.getAttribute("aria-disabled")).toBe("true");

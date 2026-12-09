@@ -16,7 +16,7 @@ export type ReaderService = {
   ) => Effect.Effect<ReaderSession, ReaderEngineStartError, Scope.Scope>;
 };
 
-/** Local document reader capability. */
+/** Local page reader capability. */
 export class Reader extends Context.Service<Reader, ReaderService>()(
   "tack/extension-docs/services/reader/Reader",
 ) {}

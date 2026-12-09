@@ -76,7 +76,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         const input = yield* resolveProjectDocs(options, { projectName: "demo" });
         expect(input.resources).toHaveLength(3);
         const corpus = yield* Effect.promise(() => loadProjectCorpus(input));
-        expect(corpus.documents.map((doc) => [doc.title, doc.resource?.name])).toEqual([
+        expect(corpus.pages.map((doc) => [doc.title, doc.resource?.name])).toEqual([
           ["Hello", "handbook"],
           ["Hidden", "linked"],
         ]);

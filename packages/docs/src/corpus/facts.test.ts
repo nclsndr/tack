@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { exampleRoot } from "../../examples/example.ts";
-import { analyzeCorpusDocument, type CorpusLoadOptions } from "../source.ts";
+import { analyzeCorpusPage, type CorpusLoadOptions } from "../source.ts";
 import { readerSettingsFor, testResource } from "../source.test-support.ts";
-import { rebuildDocument } from "./facts.ts";
+import { rebuildPage } from "./facts.ts";
 
 /** Pages that use every part of the analysis, and the files they import from `parts/`. */
 const files = {
@@ -97,7 +97,7 @@ async function analyzedPages(
   });
   const settled = await Promise.allSettled(
     pages.map((page) =>
-      analyzeCorpusDocument(
+      analyzeCorpusPage(
         config,
         { relativeRoot: root, resource: testResource(config), validateMetadata: false, ...options },
         `${root}/${page}`,
@@ -117,7 +117,7 @@ const fixture = (options: Partial<CorpusLoadOptions> = {}) =>
     options,
   );
 
-describe("rebuildDocument", () => {
+describe("rebuildPage", () => {
   it("rebuilds every analyzed page exactly from its facts and the file texts", async () => {
     const titled = await fixture();
     const untitled = await fixture({ requireTitle: false });
@@ -130,13 +130,13 @@ describe("rebuildDocument", () => {
     expect(titled.failed).toEqual(["docs/untitled.mdx"]);
     expect(untitled.failed).toEqual([]);
     expect(example.failed).toEqual(["docs/drafts/broken.mdx"]);
-    const page = titled.analyzed.find(({ document }) => document.path.endsWith("page.mdx"));
-    expect(page?.facts.blocks.some((block) => block.ownReadable === undefined)).toBe(true);
-    expect(page?.document.questions?.length).toBe(1);
-    expect(page?.texts.size).toBe(3);
+    const analysis = titled.analyzed.find(({ page }) => page.path.endsWith("page.mdx"));
+    expect(analysis?.facts.blocks.some((block) => block.ownReadable === undefined)).toBe(true);
+    expect(analysis?.page.questions?.length).toBe(1);
+    expect(analysis?.texts.size).toBe(3);
     [...titled.analyzed, ...untitled.analyzed, ...example.analyzed].forEach(
-      ({ document, facts, texts, place }) =>
-        expect(rebuildDocument(facts, texts, place), document.path).toStrictEqual(document),
+      ({ page, facts, texts, place }) =>
+        expect(rebuildPage(facts, texts, place), page.path).toStrictEqual(page),
     );
   });
 
@@ -162,13 +162,15 @@ describe("rebuildDocument", () => {
   });
 
   it("refuses to rebuild without the text of a file a block was cut from", async () => {
-    const page = (await fixture()).analyzed.find(({ document }) =>
-      document.path.endsWith("page.mdx"),
+    const analysis = (await fixture()).analyzed.find(({ page }) => page.path.endsWith("page.mdx"));
+    if (analysis === undefined) throw new Error("Expected the fixture page");
+    const texts = new Map(
+      [...analysis.texts].filter(([path]) => path.endsWith("inner.mdx") === false),
     );
-    if (page === undefined) throw new Error("Expected the fixture page");
-    const texts = new Map([...page.texts].filter(([path]) => path.endsWith("inner.mdx") === false));
 
-    expect(() => rebuildDocument(page.facts, texts, page.place)).toThrow(/no text of .*inner\.mdx/);
+    expect(() => rebuildPage(analysis.facts, texts, analysis.place)).toThrow(
+      /no text of .*inner\.mdx/,
+    );
   });
 
   it("names a page by one spelling of its path, however it was selected", async () => {
@@ -176,7 +178,7 @@ describe("rebuildDocument", () => {
     const [page] = analyzed;
     if (page === undefined) throw new Error("Expected the fixture page");
 
-    expect(relative(directory, page.document.path)).toBe(join("docs", "page.mdx"));
-    expect(rebuildDocument(page.facts, page.texts, page.place)).toStrictEqual(page.document);
+    expect(relative(directory, page.page.path)).toBe(join("docs", "page.mdx"));
+    expect(rebuildPage(page.facts, page.texts, page.place)).toStrictEqual(page.page);
   });
 });

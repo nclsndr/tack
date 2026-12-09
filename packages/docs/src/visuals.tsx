@@ -272,7 +272,7 @@ export type {
 } from "./figures/system-model.ts";
 
 /**
- * The components every document can use without importing them: the catalog figures and the kit
+ * The components every page can use without importing them: the catalog figures and the kit
  * elements of authored figures. A source's own components override them by name.
  */
 export const standardFigures = {

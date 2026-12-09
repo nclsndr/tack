@@ -1,6 +1,6 @@
 import { type ReaderSearch, type StateHandle } from "@tackup/definitions";
 import { Effect } from "effect";
-import { searchDocuments, type ReaderSearchQuery } from "@tackup/docs/search-core";
+import { searchPages, type ReaderSearchQuery } from "@tackup/docs/search-core";
 import { loadCachedProject } from "./reader-cache.ts";
 import { resolveProjectDocsContext, type DocsSelector } from "../docs-selection.ts";
 
@@ -17,7 +17,7 @@ export const searchReader = Effect.fn("reader.searchReader")(function* (
     complete: corpus.complete && setup === undefined,
     issues: corpus.issues,
     ...(setup === undefined ? {} : { setup }),
-    ...searchDocuments(corpus.documents, request),
+    ...searchPages(corpus.pages, request),
   };
   return search;
 });

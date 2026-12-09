@@ -1,5 +1,5 @@
 /**
- * The figure check: finds every catalog figure in a document or a folder of documents, reads its
+ * The figure check: finds every catalog figure in a page or a folder of pages, reads its
  * props without running the page, and lists the same issues the page shows under the figure.
  * It needs no browser and runs no author code.
  */
@@ -21,11 +21,11 @@ import { figureCatalog, figureUnchecked, isFigureComponent } from "./catalog.ts"
 import { treeFences } from "./tree-fences.ts";
 import { type AuthoredElement, kitElements, type KitElementName } from "./authored-model.ts";
 import { issueLine } from "./issues.ts";
-import { checkDocumentIcons, documentIconUses, type IconIssue } from "../icons/usage.ts";
-import { checkDocumentComponents, type ComponentFinding } from "../authoring/check.ts";
+import { checkPageIcons, pageIconUses, type IconIssue } from "../icons/usage.ts";
+import { checkPageComponents, type ComponentFinding } from "../authoring/check.ts";
 import type { ParsedTrees } from "../parsed-source.ts";
 import {
-  documentScope,
+  pageScope,
   type ModuleGraph,
   type ModuleScope,
   NotStatic,
@@ -58,19 +58,19 @@ export type FigureCheckResult =
       readonly reason: string;
     };
 
-export type FigureCheckDocument = {
+export type FigureCheckPage = {
   readonly path: string;
   readonly figures: readonly FigureCheckResult[];
-  /** The document's `<Icon>` uses: how many, and those whose name the reader cannot draw. */
+  /** The page's `<Icon>` uses: how many, and those whose name the reader cannot draw. */
   readonly icons: number;
   readonly iconIssues: readonly IconIssue[];
-  /** The document's author components (`Callout`, `Tabs`, `Term`, `Question`...), and those misused. */
+  /** The page's author components (`Callout`, `Tabs`, `Term`, `Question`...), and those misused. */
   readonly components: number;
   readonly componentIssues: readonly Omit<ComponentFinding, "path">[];
 };
 
 export type FigureCheckReport = {
-  readonly documents: readonly FigureCheckDocument[];
+  readonly pages: readonly FigureCheckPage[];
   /** Figures checked, with or without issues. */
   readonly figures: number;
   /** Figures with at least one issue. */
@@ -92,7 +92,7 @@ const markdownParser = unified().use(remarkParse).use(remarkFrontmatter);
 
 type FigureElement = MdxJsxFlowElement | MdxJsxTextElement;
 
-/** Every JSX element in the tree whose name is a catalog figure, in document order. */
+/** Every JSX element in the tree whose name is a catalog figure, in page order. */
 function figureElements(node: Root | RootContent): readonly FigureElement[] {
   const own =
     (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
@@ -184,7 +184,7 @@ function drawingOf(
   };
 }
 
-/** One catalog figure of a document, with its props read statically or the reason they cannot be. */
+/** One catalog figure of a page, with its props read statically or the reason they cannot be. */
 export type StaticFigure = {
   readonly component: string;
   readonly line: number;
@@ -193,7 +193,7 @@ export type StaticFigure = {
   readonly props: Readonly<Record<string, unknown>> | NotStatic;
 };
 
-/** Every catalog figure of one document, in order, with its ```tree fences read as `FileTree`. */
+/** Every catalog figure of one page, in order, with its ```tree fences read as `FileTree`. */
 export async function staticFigures(path: string): Promise<readonly StaticFigure[]> {
   const mdx = extname(path) === ".mdx";
   const tree = treeFences((mdx ? parser : markdownParser).parse(await readFile(path, "utf8")));
@@ -202,7 +202,7 @@ export async function staticFigures(path: string): Promise<readonly StaticFigure
       ? ((node.data?.estree?.body ?? []) as readonly (Statement | ModuleDeclaration)[])
       : [],
   );
-  const { scope, graph } = await documentScope(resolve(path), body);
+  const { scope, graph } = await pageScope(resolve(path), body);
   return figureElements(tree).map((element) => {
     const literalId = element.attributes.find(
       (attribute): attribute is MdxJsxAttribute =>
@@ -228,8 +228,8 @@ export async function staticFigures(path: string): Promise<readonly StaticFigure
   });
 }
 
-/** Checks the figures of one document. */
-export async function checkDocument(path: string): Promise<FigureCheckDocument> {
+/** Checks the figures of one page. */
+export async function checkPage(path: string): Promise<FigureCheckPage> {
   const absolute = resolve(path);
   const figures = await Promise.all(
     (await staticFigures(absolute)).map(async (figure): Promise<FigureCheckResult> => {
@@ -256,23 +256,21 @@ export async function checkDocument(path: string): Promise<FigureCheckDocument> 
   const source = await readFile(absolute, "utf8");
   // One parse for the component and icon checks of the page.
   const trees: ParsedTrees = new Map();
-  const componentCheck = checkDocumentComponents(source, absolute, trees);
+  const componentCheck = checkPageComponents(source, absolute, trees);
   return {
     path: absolute,
     figures,
-    icons: documentIconUses(source, absolute, trees).length,
-    iconIssues: checkDocumentIcons(source, absolute, trees).map(
-      ({ path: _path, ...issue }) => issue,
-    ),
+    icons: pageIconUses(source, absolute, trees).length,
+    iconIssues: checkPageIcons(source, absolute, trees).map(({ path: _path, ...issue }) => issue),
     components: componentCheck.components,
     componentIssues: componentCheck.findings.map(({ path: _path, ...finding }) => finding),
   };
 }
 
-const documentExtensions = new Set([".md", ".mdx"]);
+const pageExtensions = new Set([".md", ".mdx"]);
 
-/** The documents under `directory`, leaving out hidden and underscore folders and dependencies. */
-async function documentsUnder(directory: string): Promise<readonly string[]> {
+/** The pages under `directory`, leaving out hidden and underscore folders and dependencies. */
+async function pagesUnder(directory: string): Promise<readonly string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(
     entries.map(async (entry) => {
@@ -280,8 +278,8 @@ async function documentsUnder(directory: string): Promise<readonly string[]> {
       if (entry.isDirectory() === true)
         return /^[._]/.test(entry.name) === true || entry.name === "node_modules"
           ? []
-          : documentsUnder(path);
-      return entry.isFile() === true && documentExtensions.has(extname(entry.name)) === true
+          : pagesUnder(path);
+      return entry.isFile() === true && pageExtensions.has(extname(entry.name)) === true
         ? [path]
         : [];
     }),
@@ -289,7 +287,7 @@ async function documentsUnder(directory: string): Promise<readonly string[]> {
   return nested.flat().toSorted();
 }
 
-/** Checks every figure in the given documents and folders of documents. */
+/** Checks every figure in the given pages and folders of pages. */
 export async function checkFigures(paths: readonly string[]): Promise<FigureCheckReport> {
   const files = (
     await Promise.all(
@@ -300,29 +298,24 @@ export async function checkFigures(paths: readonly string[]): Promise<FigureChec
           throw Object.assign(new Error(`${path}: no document or folder at this path`), {
             code: "ENOENT",
           });
-        return found.isDirectory() === true ? documentsUnder(absolute) : [absolute];
+        return found.isDirectory() === true ? pagesUnder(absolute) : [absolute];
       }),
     )
   ).flat();
-  const documents = await Promise.all([...new Set(files)].map((file) => checkDocument(file)));
-  const figures = documents.flatMap((document) => document.figures);
+  const pages = await Promise.all([...new Set(files)].map((file) => checkPage(file)));
+  const figures = pages.flatMap((page) => page.figures);
   return {
-    documents: documents.filter(
-      (document) =>
-        document.figures.length > 0 ||
-        document.iconIssues.length > 0 ||
-        document.componentIssues.length > 0,
+    pages: pages.filter(
+      (page) =>
+        page.figures.length > 0 || page.iconIssues.length > 0 || page.componentIssues.length > 0,
     ),
     figures: figures.length,
     failing: figures.filter((figure) => figure.status === "issues").length,
     unchecked: figures.filter((figure) => figure.status === "not-checked").length,
-    icons: documents.reduce((total, document) => total + document.icons, 0),
-    unknownIcons: documents.reduce((total, document) => total + document.iconIssues.length, 0),
-    components: documents.reduce((total, document) => total + document.components, 0),
-    failingComponents: documents.reduce(
-      (total, document) => total + document.componentIssues.length,
-      0,
-    ),
+    icons: pages.reduce((total, page) => total + page.icons, 0),
+    unknownIcons: pages.reduce((total, page) => total + page.iconIssues.length, 0),
+    components: pages.reduce((total, page) => total + page.components, 0),
+    failingComponents: pages.reduce((total, page) => total + page.componentIssues.length, 0),
   };
 }
 
@@ -337,11 +330,11 @@ export function figureReportLines(
   report: FigureCheckReport,
   relativeTo = process.cwd(),
 ): readonly string[] {
-  return report.documents.flatMap((document) => [
-    document.path.startsWith(`${relativeTo}/`) === true
-      ? document.path.slice(relativeTo.length + 1)
-      : document.path,
-    ...document.figures.flatMap((figure) => {
+  return report.pages.flatMap((page) => [
+    page.path.startsWith(`${relativeTo}/`) === true
+      ? page.path.slice(relativeTo.length + 1)
+      : page.path,
+    ...page.figures.flatMap((figure) => {
       switch (figure.status) {
         case "ok":
           return [`  ${figure.id}: ok${uncheckedText(figure.unchecked)}`];
@@ -360,8 +353,8 @@ export function figureReportLines(
         }
       }
     }),
-    ...document.iconIssues.map((issue) => `  icon line ${issue.line}: ${issue.message}`),
-    ...document.componentIssues.map(
+    ...page.iconIssues.map((issue) => `  icon line ${issue.line}: ${issue.message}`),
+    ...page.componentIssues.map(
       (issue) => `  ${issue.component} line ${issue.line}: ${issue.message}`,
     ),
   ]);

@@ -48,15 +48,15 @@ describe("docsAvailability", () => {
     expect(availability.attached).toBe(2);
   });
 
-  it("keeps a document's issue apart from its resource, which still loads", () => {
-    const document = issueOf(handbook, "document-load", "intro.md");
+  it("keeps a page's issue apart from its resource, which still loads", () => {
+    const page = issueOf(handbook, "document-load", "intro.md");
     const availability = docsAvailability({
       resources: [resolvedOf(handbook)],
-      issues: [document],
+      issues: [page],
     });
     expect(availability.resolved).toEqual([{ resource: resolvedOf(handbook), causes: [] }]);
     expect(availability.unavailable).toEqual([]);
-    expect(availability.documentIssues).toEqual([document]);
+    expect(availability.pageIssues).toEqual([page]);
   });
 });
 

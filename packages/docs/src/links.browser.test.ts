@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReaderLink } from "./link.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
-import type { ReaderDocument } from "./types.ts";
+import type { ReaderPage } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
 const router = vi.hoisted(() => ({
@@ -46,7 +46,7 @@ function MarkdownLinks(): ReactNode {
   );
 }
 
-const page: ReaderDocument = {
+const page: ReaderPage = {
   id: "/repo/page.md",
   path: "/repo/page.md",
   relativePath: "page.md",
@@ -58,7 +58,7 @@ const page: ReaderDocument = {
   searchText: "reader notes",
   source: "",
 };
-const cost: ReaderDocument = {
+const cost: ReaderPage = {
   ...page,
   id: "/repo/cost.md",
   path: "/repo/cost.md",
@@ -72,7 +72,7 @@ const boot: ReaderBoot = {
   project: { name: "repo" },
   resources: [],
   checkout: null,
-  documents: [page, cost],
+  pages: [page, cost],
   revision: "revision-one",
   token: "session",
   metadata: { types: [], statuses: [], tags: [] },
@@ -100,13 +100,13 @@ function anchor(selector: string): HTMLAnchorElement {
 }
 
 /**
- * Clicks a link and reports whether the browser would have left the document: an unprevented
- * click on an anchor is a full document navigation.
+ * Clicks a link and reports whether the browser would have left the page: an unprevented
+ * click on an anchor is a full page navigation.
  */
 async function click(target: HTMLAnchorElement, init: MouseEventInit = {}): Promise<boolean> {
   let browserNavigates = false;
   await act(async () => {
-    // The window sees the click last: record whether anything kept it in the document, then stop
+    // The window sees the click last: record whether anything kept it in the page, then stop
     // jsdom from attempting the navigation it does not implement.
     window.addEventListener(
       "click",
@@ -122,11 +122,11 @@ async function click(target: HTMLAnchorElement, init: MouseEventInit = {}): Prom
 }
 
 describe("router-aware reader links", () => {
-  it("opens a sidebar document through the client router and keeps the reader query", async () => {
+  it("opens a sidebar page through the client router and keeps the reader query", async () => {
     const row = anchor('aside a[href^="/cost"]');
     expect(row.getAttribute("href")).toBe("/cost?q=reader");
 
-    // Budget: no full document navigation for an internal page.
+    // Budget: no full browser navigation for an internal page.
     expect(await click(row)).toBe(false);
     expect(router.navigate.mock.calls.map(([to]) => to)).toEqual(["/cost?q=reader"]);
   });

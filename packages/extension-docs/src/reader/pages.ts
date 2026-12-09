@@ -1,6 +1,6 @@
 import type { StateHandle } from "@tackup/definitions";
 import { Effect, FileSystem } from "effect";
-import { documentRoute, type ReaderProjectInput } from "@tackup/docs/search-core";
+import { pageRoute, type ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
 import { loadCachedProject } from "./reader-cache.ts";
 import { posixPath } from "./posix-path.ts";
@@ -13,7 +13,7 @@ type Page = { readonly path: string; readonly route: string };
  * that fails to load keeps the route it gets once it loads.
  */
 export const pagesOf = Effect.fnUntraced(function* (state: StateHandle, input: ReaderProjectInput) {
-  const { documents, issues } = yield* loadCachedProject(state, input);
+  const { pages, issues } = yield* loadCachedProject(state, input);
   const skipped = issues.flatMap(({ path, resource }): Page[] =>
     path === undefined
       ? []
@@ -25,10 +25,10 @@ export const pagesOf = Effect.fnUntraced(function* (state: StateHandle, input: R
           )
           .map((declared) => ({
             path,
-            route: documentRoute(resource, posixPath.relative(declared.directoryPath, path)),
+            route: pageRoute(resource, posixPath.relative(declared.directoryPath, path)),
           })),
   );
-  return [...documents.map(({ path, route }) => ({ path, route })), ...skipped];
+  return [...pages.map(({ path, route }) => ({ path, route })), ...skipped];
 });
 
 /**
@@ -68,7 +68,7 @@ export const pageNamed = <A extends { readonly path: string }>(
   });
 
 /** The route in the reader of the page `named` names, among the project's docs. */
-export const pageRoute = Effect.fnUntraced(function* (
+export const namedPageRoute = Effect.fnUntraced(function* (
   state: StateHandle,
   input: ReaderProjectInput,
   named: string,

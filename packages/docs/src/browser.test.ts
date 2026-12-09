@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
-import { collectSelection, sectionIds, filterDocuments, interactionContext } from "./browser.ts";
-import type { ReaderDocument } from "./types.ts";
+import { collectSelection, sectionIds, filterPages, interactionContext } from "./browser.ts";
+import type { ReaderPage } from "./types.ts";
 
 describe("rendered source selection", () => {
   it("collects only contributing leaf blocks across multiple files", () => {
@@ -134,7 +134,7 @@ describe("rendered source selection", () => {
 });
 
 describe("reader views", () => {
-  const documents: ReaderDocument[] = [
+  const pages: ReaderPage[] = [
     {
       id: "walkthrough",
       path: "/repo/docs/guides/walkthrough.mdx",
@@ -172,10 +172,8 @@ describe("reader views", () => {
     "./docs/guides/walkthrough.mdx",
     "/repo/docs/guides/walkthrough.mdx",
     "  /REPO/DOCS/GUIDES/WALKTHROUGH.MDX  ",
-  ])("finds a document by its filename or path: %s", (query) => {
-    expect(filterDocuments(documents, { query, type: "", status: "", tag: "" })).toEqual([
-      documents[0],
-    ]);
+  ])("finds a page by its filename or path: %s", (query) => {
+    expect(filterPages(pages, { query, type: "", status: "", tag: "" })).toEqual([pages[0]]);
   });
   it("combines path terms with content and metadata filters", () => {
     const filters = {
@@ -184,36 +182,36 @@ describe("reader views", () => {
       status: "draft",
       tag: "skills",
     };
-    expect(filterDocuments(documents, filters)).toEqual([documents[0]]);
-    expect(filterDocuments(documents, { ...filters, type: "note" })).toEqual([]);
-    expect(filterDocuments(documents, { ...filters, status: "done" })).toEqual([]);
-    expect(filterDocuments(documents, { ...filters, tag: "cost" })).toEqual([]);
+    expect(filterPages(pages, filters)).toEqual([pages[0]]);
+    expect(filterPages(pages, { ...filters, type: "note" })).toEqual([]);
+    expect(filterPages(pages, { ...filters, status: "done" })).toEqual([]);
+    expect(filterPages(pages, { ...filters, tag: "cost" })).toEqual([]);
     expect(
-      filterDocuments(documents, { ...filters, query: "docs/guides/walkthrough.mdx missing" }),
+      filterPages(pages, { ...filters, query: "docs/guides/walkthrough.mdx missing" }),
     ).toEqual([]);
   });
   it("distinguishes identical filenames by their folder and absolute path", () => {
     const archived = {
-      ...documents[0]!,
+      ...pages[0]!,
       id: "archived",
       path: "/repo/docs/archive/walkthrough.mdx",
       relativePath: "docs/archive/walkthrough.mdx",
       route: "/archived",
     };
-    const corpus = [...documents, archived];
+    const corpus = [...pages, archived];
     expect(
-      filterDocuments(corpus, {
+      filterPages(corpus, {
         query: "docs/guides/walkthrough.mdx",
         type: "",
         status: "",
         tag: "",
       }),
-    ).toEqual([documents[0]]);
+    ).toEqual([pages[0]]);
     expect(
-      filterDocuments(corpus, { query: "walkthrough.mdx", type: "", status: "", tag: "" }),
-    ).toEqual([documents[0], archived]);
+      filterPages(corpus, { query: "walkthrough.mdx", type: "", status: "", tag: "" }),
+    ).toEqual([pages[0], archived]);
     expect(
-      filterDocuments(corpus, {
+      filterPages(corpus, {
         query: "/other/docs/guides/walkthrough.mdx",
         type: "",
         status: "",
@@ -223,32 +221,28 @@ describe("reader views", () => {
   });
   it("searches authored content and intersects metadata filters", () => {
     expect(
-      filterDocuments(documents, {
+      filterPages(pages, {
         query: "hidden status",
         type: "walkthrough",
         status: "draft",
         tag: "skills",
       }),
-    ).toEqual([documents[0]]);
+    ).toEqual([pages[0]]);
+    expect(filterPages(pages, { query: "hidden", type: "note", status: "", tag: "" })).toEqual([]);
+    expect(filterPages(pages, { query: "", type: "", status: "done", tag: "cost" })).toEqual([
+      pages[1],
+    ]);
     expect(
-      filterDocuments(documents, { query: "hidden", type: "note", status: "", tag: "" }),
-    ).toEqual([]);
+      filterPages(pages, { query: "   SHARED   SETUP  ", type: "", status: "", tag: "" }),
+    ).toEqual([pages[1]]);
     expect(
-      filterDocuments(documents, { query: "", type: "", status: "done", tag: "cost" }),
-    ).toEqual([documents[1]]);
-    expect(
-      filterDocuments(documents, { query: "   SHARED   SETUP  ", type: "", status: "", tag: "" }),
-    ).toEqual([documents[1]]);
-    expect(
-      filterDocuments([{ ...documents[0]!, metadata: { title: "No vocabulary", tags: [] } }], {
+      filterPages([{ ...pages[0]!, metadata: { title: "No vocabulary", tags: [] } }], {
         query: "No vocabulary",
         type: "",
         status: "",
         tag: "",
       }),
     ).toEqual([]);
-    expect(
-      filterDocuments(documents, { query: "", type: "", status: "draft", tag: "cost" }),
-    ).toEqual([]);
+    expect(filterPages(pages, { query: "", type: "", status: "draft", tag: "cost" })).toEqual([]);
   });
 });

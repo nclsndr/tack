@@ -7,7 +7,7 @@ import type { Rect } from "./curves.ts";
 import { type FigureIssue, layoutIssue } from "./issues.ts";
 import { type ArchitectureModel, type MapTier, tierUses } from "./architecture-map-model.ts";
 
-/** The document column. */
+/** The page column. */
 export const columnWidth = 728;
 /** The drawing width inside the Expand overlay. */
 export const expandedWidth = 1180;

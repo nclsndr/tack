@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Quote } from "./review-drafts.ts";
-import { documentText, findQuote, quoteOf } from "./review-quote.ts";
+import { pageText, findQuote, quoteOf } from "./review-quote.ts";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -23,7 +23,7 @@ const range = (from: readonly [Node, number], to: readonly [Node, number]) => {
   made.setEnd(...to);
   return made;
 };
-const find = (quote: Quote, blockId = "") => findQuote(root, documentText(root), quote, blockId);
+const find = (quote: Quote, blockId = "") => findQuote(root, pageText(root), quote, blockId);
 const found = (quote: Quote) => find(quote)?.toString();
 const block = (id: string, html: string) => `<div data-source-id="${id}">${html}</div>`;
 
@@ -60,7 +60,7 @@ describe("quoteOf", () => {
     expect(picked?.element).toBe(root.querySelector("#b"));
   });
 
-  it("quotes nothing without document words", () => {
+  it("quotes nothing without page words", () => {
     show("<p>One. </p><textarea>Mine</textarea>");
     expect(quoteOf(range([text("p"), 4], [text("p"), 5]), root)).toBeUndefined();
     expect(quoteOf(range([text("textarea"), 0], [text("textarea"), 4]), root)).toBeUndefined();
@@ -105,7 +105,7 @@ describe("findQuote", () => {
   it("reads a page of many text nodes in one pass", () => {
     show("<p>a<b>b</b></p>".repeat(5_000));
     const started = performance.now();
-    expect(documentText(root).text).toHaveLength(10_000);
+    expect(pageText(root).text).toHaveLength(10_000);
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 });

@@ -1,22 +1,22 @@
-import type { ReaderDocument } from "./types.ts";
+import type { ReaderPage } from "./types.ts";
 
 type FolderNode = {
   kind: "folder";
   /** The folder's path inside its docs resource; it identifies the folder's open state. */
   path: string;
   label: string;
-  /** Documents anywhere below this folder. */
+  /** Pages anywhere below this folder. */
   count: number;
   children: NavigationNode[];
 };
-export type NavigationNode = { kind: "document"; document: ReaderDocument } | FolderNode;
+export type NavigationNode = { kind: "page"; page: ReaderPage } | FolderNode;
 
 const stampPattern = /^\d{4}-\d{2}-\d{2}(?:-\d{2}:\d{2})?/;
 const dayInMilliseconds = 86_400_000;
 
-/** The folder that contains a document, as a path inside its docs resource. */
-export function folderOf(document: ReaderDocument): string {
-  return document.relativePath.split("/").slice(0, -1).join("/");
+/** The folder that contains a page, as a path inside its docs resource. */
+export function folderOf(page: ReaderPage): string {
+  return page.relativePath.split("/").slice(0, -1).join("/");
 }
 
 /** Finds the deepest folder that every path shares, or `""` for the resource's own folder. */
@@ -31,7 +31,7 @@ export function sharedFolder(folders: string[]): string {
   return shared.join("/");
 }
 
-/** Lists the folders between a tree root and a document, outermost first. */
+/** Lists the folders between a tree root and a page, outermost first. */
 export function folderAncestors(relativePath: string, root: string): string[] {
   const below = (root === "" ? relativePath : relativePath.slice(root.length + 1)).split("/");
   return below
@@ -40,9 +40,9 @@ export function folderAncestors(relativePath: string, root: string): string[] {
     .map((parts) => parts.join("/"));
 }
 
-/** A document is archived when it sits below one of the declared archive folders. */
-export function isArchived(document: ReaderDocument, archive: string[]): boolean {
-  return archive.some((folder) => document.relativePath.startsWith(`${folder}/`));
+/** A page is archived when it sits below one of the declared archive folders. */
+export function isArchived(page: ReaderPage, archive: string[]): boolean {
+  return archive.some((folder) => page.relativePath.startsWith(`${folder}/`));
 }
 
 /** Reads a folder name without its leading date stamp, keeping a name that is only a date. */
@@ -51,14 +51,14 @@ export function folderLabel(name: string): string {
   return words === "" ? name : words;
 }
 
-/** The ISO date at the start of a document's file name. */
-export function documentDate(relativePath: string): string | undefined {
+/** The ISO date at the start of a page's file name. */
+export function pageDate(relativePath: string): string | undefined {
   return /^(\d{4}-\d{2}-\d{2})/.exec(relativePath.split("/").at(-1) ?? "")?.[1];
 }
 
-/** States a dated document's age in whole local days, then months, then years. */
-export function documentAge(relativePath: string, today: Date): string | undefined {
-  const date = documentDate(relativePath);
+/** States a dated page's age in whole local days, then months, then years. */
+export function pageAge(relativePath: string, today: Date): string | undefined {
+  const date = pageDate(relativePath);
   if (date === undefined) return undefined;
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
   const days = Math.round(
@@ -86,11 +86,11 @@ function byRecency<Item>(name: (item: Item) => string, label: (item: Item) => st
   };
 }
 
-function nodesBelow(documents: ReaderDocument[], folder: string): NavigationNode[] {
+function nodesBelow(pages: ReaderPage[], folder: string): NavigationNode[] {
   const depth = folder === "" ? 0 : folder.split("/").length;
   const children = [
     ...new Set(
-      documents
+      pages
         .map(folderOf)
         .filter((path) => path !== folder)
         .map((path) =>
@@ -103,19 +103,19 @@ function nodesBelow(documents: ReaderDocument[], folder: string): NavigationNode
   ];
   const lastSegment = (path: string) => path.split("/").at(-1) ?? path;
   return [
-    ...documents
-      .filter((document) => folderOf(document) === folder)
+    ...pages
+      .filter((page) => folderOf(page) === folder)
       .toSorted(
         byRecency(
-          (document) => document.relativePath.split("/").at(-1) ?? "",
-          (document) => document.title,
+          (page) => page.relativePath.split("/").at(-1) ?? "",
+          (page) => page.title,
         ),
       )
-      .map((document): NavigationNode => ({ kind: "document", document })),
+      .map((page): NavigationNode => ({ kind: "page", page })),
     ...children
       .toSorted(byRecency(lastSegment, (path) => folderLabel(lastSegment(path))))
       .map((path): NavigationNode => {
-        const inside = documents.filter((document) => document.relativePath.startsWith(`${path}/`));
+        const inside = pages.filter((page) => page.relativePath.startsWith(`${path}/`));
         return {
           kind: "folder",
           path,
@@ -128,9 +128,9 @@ function nodesBelow(documents: ReaderDocument[], folder: string): NavigationNode
 }
 
 /**
- * Nests documents into folders below `root`. Each level lists its documents before its folders,
+ * Nests pages into folders below `root`. Each level lists its pages before its folders,
  * both newest first by their date stamp.
  */
-export function navigationTree(documents: ReaderDocument[], root: string): NavigationNode[] {
-  return nodesBelow(documents, root);
+export function navigationTree(pages: ReaderPage[], root: string): NavigationNode[] {
+  return nodesBelow(pages, root);
 }

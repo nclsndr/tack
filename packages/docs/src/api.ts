@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { Schema } from "effect";
 import { formatCopy } from "./source.ts";
 import { contentVersion } from "./content-version.ts";
-import type { ReaderDocument, ReaderDocumentResource, ReaderProjectCorpus } from "./types.ts";
+import type { ReaderPage, ReaderPageResource, ReaderProjectCorpus } from "./types.ts";
 
 const resource = Schema.Struct({
   sourceRegistrationId: Schema.String,
@@ -25,7 +25,7 @@ const decodeCopyRequest = Schema.decodeUnknownSync(copyRequest, {
   onExcessProperty: "error",
 });
 
-function sameResource(left: ReaderDocumentResource | undefined, right: ReaderDocumentResource) {
+function sameResource(left: ReaderPageResource | undefined, right: ReaderPageResource) {
   return (
     left?.sourceRegistrationId === right.sourceRegistrationId &&
     left.name === right.name &&
@@ -34,36 +34,34 @@ function sameResource(left: ReaderDocumentResource | undefined, right: ReaderDoc
 }
 
 /** Refuses stale rendered blocks before formatting a prompt from newly saved source. */
-export async function copyFromCorpus(documents: ReaderDocument[], input: unknown): Promise<string> {
+export async function copyFromCorpus(pages: ReaderPage[], input: unknown): Promise<string> {
   const request = decodeCopyRequest(input);
   const selectedResource = request.resource;
   const selected = request.blocks.map((reference) => {
-    const documentsWithBlock = documents.filter((document) =>
-      document.blocks.some(
+    const pagesWithBlock = pages.filter((page) =>
+      page.blocks.some(
         (candidate) => candidate.id === reference.id && candidate.version === reference.version,
       ),
     );
-    const matchingDocuments =
+    const matchingPages =
       selectedResource === undefined
-        ? documentsWithBlock
-        : documentsWithBlock.filter((document) =>
-            sameResource(document.resource, selectedResource),
-          );
-    const document = matchingDocuments[0];
-    if (document === undefined)
+        ? pagesWithBlock
+        : pagesWithBlock.filter((page) => sameResource(page.resource, selectedResource));
+    const page = matchingPages[0];
+    if (page === undefined)
       throw new Error(
         "Source changed. Wait for the live reader to reload, then select and copy again.",
       );
-    const block = document.blocks.find(
+    const block = page.blocks.find(
       (candidate) => candidate.id === reference.id && candidate.version === reference.version,
     );
-    // Coverage skip: documentsWithBlock only contains documents with the exact selected block.
+    // Coverage skip: pagesWithBlock only contains pages with the exact selected block.
     /* v8 ignore next -- @preserve */
     if (block === undefined)
       throw new Error(
         "Source changed. Wait for the live reader to reload, then select and copy again.",
       );
-    return { block, document };
+    return { block, page };
   });
   const blocks = selected.map((entry) => entry.block);
   const references = blocks.flatMap((block) => [
@@ -91,7 +89,7 @@ export async function copyFromCorpus(documents: ReaderDocument[], input: unknown
       ? {}
       : { includeImplementations: request.includeImplementations }),
     resources: selected.flatMap((entry) =>
-      entry.document.resource === undefined ? [] : [entry.document.resource],
+      entry.page.resource === undefined ? [] : [entry.page.resource],
     ),
   });
 }
@@ -102,16 +100,16 @@ export async function copyFromCorpus(documents: ReaderDocument[], input: unknown
  * session serves it under.
  */
 export function corpusRevision(
-  { documents, issues }: Pick<ReaderProjectCorpus, "documents" | "issues">,
+  { pages, issues }: Pick<ReaderProjectCorpus, "pages" | "issues">,
   generation: string,
 ): string {
   const content = contentVersion(
     JSON.stringify({
-      documents: documents.map((document) => ({
-        path: document.path,
-        resource: document.resource,
-        source: document.source,
-        versions: document.blocks.map((block) => block.version),
+      pages: pages.map((page) => ({
+        path: page.path,
+        resource: page.resource,
+        source: page.source,
+        versions: page.blocks.map((block) => block.version),
       })),
       issues,
     }),
@@ -120,11 +118,10 @@ export function corpusRevision(
 }
 
 /** Opens a physical line in VS Code through its registered URL handler. */
-export function editorUrl(documents: ReaderDocument[], path: string, line = 1): string {
+export function editorUrl(pages: ReaderPage[], path: string, line = 1): string {
   if (
-    documents.some(
-      (document) =>
-        document.path === path || document.blocks.some((block) => block.source.path === path),
+    pages.some(
+      (page) => page.path === path || page.blocks.some((block) => block.source.path === path),
     ) === false
   )
     throw new Error("Editor target must be a declared document.");

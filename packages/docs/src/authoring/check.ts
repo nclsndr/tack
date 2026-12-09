@@ -13,7 +13,7 @@ import { authorComponentNames, calloutLabels, type AuthorComponentName } from ".
 import { nearest, pageQuestions, partsIn, partsOf } from "./questions.ts";
 
 /**
- * A misused author component of one document, by file and line; `import` for an import of an
+ * A misused author component of one page, by file and line; `import` for an import of an
  * Rspress module the reader does not provide.
  */
 export type ComponentFinding = {
@@ -42,7 +42,7 @@ const rspressModule = (specifier: string): "theme" | "runtime" | undefined =>
   );
 
 /**
- * The imports of Rspress's theme and runtime in one MDX document. The reader is not an Rspress
+ * The imports of Rspress's theme and runtime in one MDX page. The reader is not an Rspress
  * site: it provides `Callout` from `@rspress/core/theme`, and nothing from `@rspress/core/runtime`.
  * Each other name is refused, with the Tack component to use instead when there is one.
  */
@@ -93,7 +93,7 @@ function rspressImports(path: string, tree: Root): readonly ComponentFinding[] {
   });
 }
 
-/** What the component check found in one document: how many author components, and the misuses. */
+/** What the component check found in one page: how many author components, and the misuses. */
 export type ComponentCheck = {
   readonly components: number;
   readonly findings: readonly ComponentFinding[];
@@ -127,16 +127,16 @@ const tabsOf = (tabs: Element): readonly Element[] =>
   );
 
 /**
- * The component check of one document: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
+ * The component check of one page: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
  * `Option` of its MDX, and each one used so the reader cannot show it as meant, and each import
  * from Rspress's theme or runtime the reader does not provide. It reads nothing from disk, and
- * parses the document once, or not at all when the load's trees hold it. A `.md` document renders
+ * parses the page once, or not at all when the load's trees hold it. A `.md` page renders
  * no components.
  *
- * @param path - The document's path; its extension says whether it is MDX.
- * @param trees - The trees of the load the document belongs to.
+ * @param path - The page's path; its extension says whether it is MDX.
+ * @param trees - The trees of the load the page belongs to.
  */
-export function checkDocumentComponents(
+export function checkPageComponents(
   source: string,
   path: string,
   trees: ParsedTrees = new Map(),

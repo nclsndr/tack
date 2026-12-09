@@ -10,13 +10,13 @@ const mdxParser = unified().use(remarkParse).use(remarkMdx).use(remarkFrontmatte
 
 /**
  * The trees one corpus load has parsed, by path, with the text each was parsed from. The load owns
- * it, so its analyses of a document, and of a fragment several documents include, share one parse,
+ * it, so its analyses of a page, and of a fragment several pages include, share one parse,
  * and nothing outlives the load.
  */
 export type ParsedTrees = Map<string, { readonly text: string; readonly tree: Root }>;
 
 /**
- * The syntax tree of one authored document: Markdown for a `.md` path, MDX for any other. With
+ * The syntax tree of one authored page: Markdown for a `.md` path, MDX for any other. With
  * `trees`, a path and text parsed before return the same tree. The tree is shared: a caller reads
  * it and never changes it. A parse error is thrown and not remembered.
  */

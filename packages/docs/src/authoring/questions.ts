@@ -97,7 +97,7 @@ export const partsOf = (question: Element): readonly Element[] =>
 const commentsIn = (node: RootContent): readonly RootContent[] =>
   isComment(node) === true ? [node] : "children" in node ? node.children.flatMap(commentsIn) : [];
 
-/** Where a node starts and ends in its source; a parsed document gives every node a position. */
+/** Where a node starts and ends in its source; a parsed page gives every node a position. */
 const spanOf = (node: RootContent) => ({
   start: node.position?.start.offset ?? 0,
   end: node.position?.end.offset ?? 0,
@@ -187,10 +187,10 @@ const questionsIn = (
   });
 
 /**
- * The questions a document asks, in page order. With a load's trees, a document the load already
- * parsed is not parsed again. A `.md` document renders no components, so it asks none.
+ * The questions a page asks, in page order. With a load's trees, a page the load already
+ * parsed is not parsed again. A `.md` page renders no components, so it asks none.
  *
- * @param path - The document's path; its extension says whether it is MDX.
+ * @param path - The page's path; its extension says whether it is MDX.
  */
 export function pageQuestions(
   source: string,

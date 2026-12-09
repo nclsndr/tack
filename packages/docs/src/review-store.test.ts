@@ -15,9 +15,9 @@ import { ReviewBatchSchema } from "@tackup/definitions";
 import { Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { saveReviewBatch } from "./review-store.ts";
-import { analyzeDocument } from "./source.ts";
+import { analyzePage } from "./source.ts";
 import { pageContentVersion } from "./content-version.ts";
-import type { ReaderDocument } from "./types.ts";
+import type { ReaderPage } from "./types.ts";
 
 const path = "/Users/ada/plans/docs/plan.mdx";
 const project = { name: "demo", root: "/Users/ada/app" };
@@ -38,16 +38,16 @@ const original = [
   '<Question id="name" title="What should it be called?" />',
 ].join("\n");
 
-const page = (text: string): ReaderDocument => analyzeDocument(path, text, { requireTitle: false });
+const page = (text: string): ReaderPage => analyzePage(path, text, { requireTitle: false });
 
-const corpusOf = (...documents: readonly ReaderDocument[]) => ({
-  documents: [...documents],
+const corpusOf = (...pages: readonly ReaderPage[]) => ({
+  pages: [...pages],
   issues: [],
 });
 
-/** The block of `document` whose readable text contains `words`. */
-const blockOf = (document: ReaderDocument, words: string) => {
-  const found = document.blocks.find((block) => block.readable.includes(words));
+/** The block of `reviewed` whose readable text contains `words`. */
+const blockOf = (reviewed: ReaderPage, words: string) => {
+  const found = reviewed.blocks.find((block) => block.readable.includes(words));
   if (found === undefined) throw new Error(`No block holds "${words}".`);
   return found.id;
 };
@@ -124,14 +124,14 @@ describe("saveReviewBatch", () => {
   });
 
   it("writes one private batch file, with answers named by the page's own questions", async () => {
-    const document = {
+    const reviewed = {
       ...page(original),
       resource: { sourceRegistrationId: "plans-1", name: "plans", sourcePath: "/Users/ada/plans" },
     };
     const batch = await saveReviewBatch(
       directory,
       project,
-      corpusOf(document),
+      corpusOf(reviewed),
       request({
         answers: [
           { question: "storage", selected: ["state", "elsewhere"], comment: "  Keep it local. " },
@@ -204,20 +204,20 @@ describe("saveReviewBatch", () => {
   });
 
   it("gives a comment the lines of its block, and the quoted words", async () => {
-    const document = page(original);
+    const reviewed = page(original);
     const quote = { exact: "may start waiting", prefix: "The agent ", suffix: " before" };
     const batch = await saveReviewBatch(
       directory,
       project,
-      corpusOf(document),
+      corpusOf(reviewed),
       request({
         comments: [
           {
             id: "c1",
             target: "text",
             body: " Say how long a batch is kept. ",
-            page: pageContentVersion(document),
-            block: blockOf(document, "The agent may start"),
+            page: pageContentVersion(reviewed),
+            block: blockOf(reviewed, "The agent may start"),
             quote,
           },
         ],
@@ -240,7 +240,7 @@ describe("saveReviewBatch", () => {
     ["at its place", original.replace("may start", "can start")],
     ["above it", original.replace("# Plan", "# Plan\n\nNew.")],
   ])("refuses a comment made before the page changed %s", async (_, edited) => {
-    const document = page(original);
+    const reviewed = page(original);
     await expect(
       saveReviewBatch(
         directory,
@@ -252,8 +252,8 @@ describe("saveReviewBatch", () => {
               id: "c1",
               target: "block",
               body: "Split this.",
-              page: pageContentVersion(document),
-              block: blockOf(document, "The agent may start"),
+              page: pageContentVersion(reviewed),
+              block: blockOf(reviewed, "The agent may start"),
             },
           ],
         }),
@@ -264,19 +264,19 @@ describe("saveReviewBatch", () => {
   });
 
   it("refuses a comment on a block the page does not have", async () => {
-    const document = page(original);
+    const reviewed = page(original);
     await expect(
       saveReviewBatch(
         directory,
         project,
-        corpusOf(document),
+        corpusOf(reviewed),
         request({
           comments: [
             {
               id: "c1",
               target: "block",
               body: "?",
-              page: pageContentVersion(document),
+              page: pageContentVersion(reviewed),
               block: "gone",
             },
           ],
@@ -292,19 +292,19 @@ describe("saveReviewBatch", () => {
       "",
       '<System id="flow" title="A batch reaches the agent through a file" nodes={[]} />',
     ].join("\n");
-    const document = page(text);
+    const reviewed = page(text);
     const batch = await saveReviewBatch(
       directory,
       project,
-      corpusOf(document),
+      corpusOf(reviewed),
       request({
         comments: [
           {
             id: "f1",
             target: "figure",
             body: "Record who received a batch.",
-            page: pageContentVersion(document),
-            block: blockOf(document, "A batch reaches the agent"),
+            page: pageContentVersion(reviewed),
+            block: blockOf(reviewed, "A batch reaches the agent"),
             figure: {
               id: "flow",
               title: "A batch reaches the agent through a file",
@@ -398,7 +398,7 @@ describe("saveReviewBatch", () => {
       path,
     };
     await expect(
-      saveReviewBatch(directory, project, { documents: [], issues: [issue] }, request(), now),
+      saveReviewBatch(directory, project, { pages: [], issues: [issue] }, request(), now),
     ).rejects.toThrow("This page cannot be read right now: plan.mdx: cannot parse authored MDX");
   });
 
@@ -408,8 +408,8 @@ describe("saveReviewBatch", () => {
         `# Plan\n\n<Question id="keep" title="${title}">\n<Option value="yes">Yes</Option>\n<Option value="no">No</Option>\n</Question>`,
       );
     const version = asking("Keep the data?").questions?.[0]?.version ?? "";
-    const send = (document: ReaderDocument, answers: readonly unknown[]) =>
-      saveReviewBatch(directory, project, corpusOf(document), request({ answers }), now);
+    const send = (reviewed: ReaderPage, answers: readonly unknown[]) =>
+      saveReviewBatch(directory, project, corpusOf(reviewed), request({ answers }), now);
     const same = await send(asking("Keep the data?"), [
       { question: "keep", title: "Keep the data?", version, selected: ["yes", "no"], comment: "" },
     ]);
@@ -437,13 +437,13 @@ describe("saveReviewBatch", () => {
   });
 
   it("keeps every pick of a question that takes several", async () => {
-    const document = page(
+    const reviewed = page(
       '# Plan\n\n<Question id="agents" title="Which?" multiple>\n<Option value="a">A</Option>\n<Option value="b">B</Option>\n</Question>',
     );
     const batch = await saveReviewBatch(
       directory,
       project,
-      corpusOf(document),
+      corpusOf(reviewed),
       request({ answers: [{ question: "agents", selected: ["b", "a", "gone"], comment: "" }] }),
       now,
     );
@@ -452,13 +452,13 @@ describe("saveReviewBatch", () => {
   });
 
   it("sends a pick the question no longer offers, with its label, also when it is all there is", async () => {
-    const document = page(
+    const reviewed = page(
       '# Plan\n\n<Question id="agents" title="Which?" multiple>\n<Option value="a">A</Option>\n<Option value="pi">Pi</Option>\n</Question>',
     );
     const batch = await saveReviewBatch(
       directory,
       project,
-      corpusOf(document),
+      corpusOf(reviewed),
       request({
         answers: [
           {

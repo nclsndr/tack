@@ -26,7 +26,7 @@ const boot: ReaderBoot = {
   token: "test",
   archive: [],
   metadata: { types: [], statuses: [], tags: [] },
-  documents: ["broken", "healthy"].map((name) => ({
+  pages: ["broken", "healthy"].map((name) => ({
     id: `/source/${name}/page.md`,
     path: `/source/${name}/page.md`,
     relativePath: "page.md",
@@ -92,7 +92,7 @@ it("isolates MDX rendering and retries the resource after a new saved revision",
   await render({}, "two");
   expect(ui.container.textContent).toContain("Rendered document");
 });
-it("keeps pending and rejected source modules out of the document render", async () => {
+it("keeps pending and rejected source modules out of the page render", async () => {
   route.failContent = true;
   await render({ pendingResources: ["broken:docs"] });
   expect(ui.container.textContent).toContain("Loading source presentation");

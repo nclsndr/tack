@@ -14,8 +14,8 @@ import {
 } from "./project-summary.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
 import { failurePlace, parseFailure } from "./failure.ts";
-import type { DocumentIconIssue } from "./icons/collect.ts";
-import type { ReaderCheckout, ReaderDocument, ReaderResourceIssue } from "./types.ts";
+import type { PageIconIssue } from "./icons/collect.ts";
+import type { ReaderCheckout, ReaderPage, ReaderResourceIssue } from "./types.ts";
 
 /** The reader's live connection as the footer and the project popover state it. */
 export type LiveIndicator = { state: "live" | "refreshing" | "error" | "paused"; label: string };
@@ -25,7 +25,7 @@ const docs = (count: number) => `${count} ${count === 1 ? "doc" : "docs"}`;
 /**
  * The sidebar header: the project's monogram and name over its checked-out branch, or its root
  * folder outside git. It opens a popover with where the reader reads from: the branch, the root,
- * every attached docs resource with its document count and folder, the live state and the release.
+ * every attached docs resource with its page count and folder, the live state and the release.
  *
  * @param checkout - The fresh checkout from the latest status check, not the one at compile time.
  * @param attention - The issue count the header marks with a small red indicator, `""` for none.
@@ -40,7 +40,7 @@ export function ProjectHeader({
     projectRoot: string;
     project: { name: string };
     resources: readonly AttachedResource[];
-    documents: readonly ReaderDocument[];
+    pages: readonly ReaderPage[];
     version?: string | undefined;
   };
   checkout: ReaderCheckout | null;
@@ -53,7 +53,7 @@ export function ProjectHeader({
       : checkout.kind === "branch"
         ? { text: checkout.name, title: `Branch ${checkout.name}` }
         : { text: checkout.commit, title: `Detached at ${checkout.commit}` };
-  const rows = attachedDocs(boot.resources, boot.documents);
+  const rows = attachedDocs(boot.resources, boot.pages);
   return (
     <ReaderPopover
       align="start"
@@ -119,7 +119,7 @@ export function ProjectHeader({
         <p className="flex items-baseline justify-between text-xs font-semibold tracking-widest text-print uppercase">
           Attached docs
           <span className="tack-project-docs-total font-medium tracking-normal text-muted normal-case tabular-nums">
-            {docs(boot.documents.length)}
+            {docs(boot.pages.length)}
           </span>
         </p>
         {rows.length === 0 ? (
@@ -170,12 +170,12 @@ function failureEntry(failure: string): IssueEntry {
 
 /**
  * The one home of reader issues, in the bottom-right corner: a red count that opens a list of the
- * skipped documents and unavailable resources, each by file or resource and the first clause of its
+ * skipped pages and unavailable resources, each by file or resource and the first clause of its
  * cause, with the full message on hover. A failed rebuild of the served corpus joins the list.
  *
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
- * @param icons - `<Icon>` uses of served documents the reader cannot draw, each by file and line.
- * @param components - Misused author components of served documents, each by file and line.
+ * @param icons - `<Icon>` uses of served pages the reader cannot draw, each by file and line.
+ * @param components - Misused author components of served pages, each by file and line.
  */
 export function IssueNotice({
   issues,
@@ -185,7 +185,7 @@ export function IssueNotice({
 }: {
   issues: readonly ReaderResourceIssue[];
   failure: string;
-  icons?: readonly DocumentIconIssue[];
+  icons?: readonly PageIconIssue[];
   components?: readonly ComponentFinding[];
 }): ReactNode {
   const entries: IssueEntry[] = [

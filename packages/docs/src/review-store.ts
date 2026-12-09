@@ -11,12 +11,12 @@ import { Result, Schema } from "effect";
 import type { PageQuestion } from "./authoring/questions.ts";
 import { type DraftComment, type ReviewDrafts, ReviewDraftsSchema } from "./review-drafts.ts";
 import { pageContentVersion } from "./content-version.ts";
-import type { ReaderDocument, ReaderProjectCorpus } from "./types.ts";
+import type { ReaderPage, ReaderProjectCorpus } from "./types.ts";
 import { writeWhole } from "./write-whole.ts";
 
 /** What the browser sends: the drafts of one page, as the reader saw it. */
 const ReviewRequestSchema = Schema.Struct({
-  /** The page's absolute path, as its document names it. */
+  /** The page's absolute path, as the corpus names it. */
   page: Schema.String,
   url: Schema.String,
   ...ReviewDraftsSchema.fields,
@@ -33,11 +33,11 @@ const batchId = (now: Date) =>
 
 /** One comment of the batch, with the lines of its block; refused when the page changed since. */
 function commentOf(
-  document: ReaderDocument,
+  reviewed: ReaderPage,
   { id, target, body, page, block: blockId, quote, figure }: DraftComment,
 ): ReviewBatch["comments"][number] {
-  const block = document.blocks.find((candidate) => candidate.id === blockId);
-  if (block === undefined || page !== pageContentVersion(document))
+  const block = reviewed.blocks.find((candidate) => candidate.id === blockId);
+  if (block === undefined || page !== pageContentVersion(reviewed))
     throw new Error(
       "The page changed after some comments were made. Delete them from the review, then send again.",
     );
@@ -134,14 +134,14 @@ export const answeredCount = ({ questions }: ReviewBatch): number =>
  * a waiting agent never reads half of it. An answer to a question the page no longer asks is kept
  * apart, and so is a pick of an option its question no longer offers.
  *
- * @param corpus - The project's documents as they are now, of which the review's page must be one,
+ * @param corpus - The project's pages as they are now, of which the review's page must be one,
  *   and the issues of those that could not be read.
  * @param input - The browser's request body, checked here.
  */
 export async function saveReviewBatch(
   directory: string,
   project: ReviewBatch["project"],
-  { documents, issues }: Pick<ReaderProjectCorpus, "documents" | "issues">,
+  { pages, issues }: Pick<ReaderProjectCorpus, "pages" | "issues">,
   input: unknown,
   now = new Date(),
 ): Promise<ReviewBatch> {
@@ -149,8 +149,8 @@ export async function saveReviewBatch(
   if (Result.isFailure(decoded) === true)
     throw new Error(`The review is not valid: ${decoded.failure.message}`);
   const request = decoded.success;
-  const document = documents.find((candidate) => candidate.path === request.page);
-  if (document === undefined) {
+  const page = pages.find((candidate) => candidate.path === request.page);
+  if (page === undefined) {
     const issue = issues.find(({ path }) => path === request.page);
     throw new Error(
       issue === undefined
@@ -158,7 +158,7 @@ export async function saveReviewBatch(
         : `This page cannot be read right now: ${issue.message}`,
     );
   }
-  const declared = document.questions ?? [];
+  const declared = page.questions ?? [];
   const questions = declared.map((question) =>
     answered(
       question,
@@ -184,19 +184,19 @@ export async function saveReviewBatch(
     url: request.url,
     project,
     page: {
-      path: document.path,
-      title: document.title,
-      route: document.route,
-      ...(document.resource === undefined
+      path: page.path,
+      title: page.title,
+      route: page.route,
+      ...(page.resource === undefined
         ? {}
         : {
             resource: {
-              sourceRegistrationId: document.resource.sourceRegistrationId,
-              name: document.resource.name,
+              sourceRegistrationId: page.resource.sourceRegistrationId,
+              name: page.resource.name,
             },
           }),
     },
-    comments: request.comments.map((drafted) => commentOf(document, drafted)),
+    comments: request.comments.map((drafted) => commentOf(page, drafted)),
     questions,
     ...(lostAnswers.length === 0 ? {} : { lostAnswers }),
     ...(note === "" ? {} : { note }),

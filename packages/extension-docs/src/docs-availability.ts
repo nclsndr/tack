@@ -26,7 +26,7 @@ const distinct = (resources: ReadonlyArray<SourceResource>) =>
  * - `unresolved` is every resource-level issue about an attachment that does not resolve at all.
  * - `unavailable` is every attachment that does not load, each once, however many issues name it.
  * - `attached` counts the attachments, resolved or not, each once.
- * - `documentIssues` are the documents that failed inside resources that did load.
+ * - `pageIssues` are the pages that failed inside resources that did load.
  */
 export const docsAvailability = ({ resources, issues }: Pick<DocsList, "resources" | "issues">) => {
   const resourceIssues = issues.filter((issue) => issue.path === undefined);
@@ -46,16 +46,16 @@ export const docsAvailability = ({ resources, issues }: Pick<DocsList, "resource
       ...unresolvedResources,
     ],
     attached: resolved.length + unresolvedResources.length,
-    documentIssues: issues.filter((issue) => issue.path !== undefined),
+    pageIssues: issues.filter((issue) => issue.path !== undefined),
   };
 };
 
 /**
  * The `docs-partial` warning: names each attachment that does not load, once, then counts the
- * documents that failed inside resources that did load.
+ * pages that failed inside resources that did load.
  */
 export const unavailableDocsMessage = (docs: Pick<DocsList, "resources" | "issues">) => {
-  const { unavailable, documentIssues } = docsAvailability(docs);
+  const { unavailable, pageIssues } = docsAvailability(docs);
   const names = unavailable.map((resource) => resource.name).join(", ");
   return [
     ...(unavailable.length === 0
@@ -65,12 +65,12 @@ export const unavailableDocsMessage = (docs: Pick<DocsList, "resources" | "issue
             ? `1 attached docs resource does not load: ${names}.`
             : `${unavailable.length} attached docs resources do not load: ${names}.`,
         ]),
-    ...(documentIssues.length === 0
+    ...(pageIssues.length === 0
       ? []
       : [
-          documentIssues.length === 1
+          pageIssues.length === 1
             ? "1 document does not load."
-            : `${documentIssues.length} documents do not load.`,
+            : `${pageIssues.length} documents do not load.`,
         ]),
   ].join(" ");
 };

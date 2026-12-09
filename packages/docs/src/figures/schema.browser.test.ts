@@ -274,7 +274,7 @@ describe("Schema", () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Statically read props are untyped by design; the component reads them leniently.
     const figure = await render(found.props as SchemaProps);
     const report = await checkFigures([broken]);
-    const result = report.documents[0]?.figures[index];
+    const result = report.pages[0]?.figures[index];
     expect(result?.status).toBe("issues");
     expect(JSON.parse(figure.dataset["figureIssues"] ?? "[]")).toEqual(
       result?.status === "issues" ? result.issues : [],

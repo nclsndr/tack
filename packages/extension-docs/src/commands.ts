@@ -9,7 +9,7 @@ import {
 } from "./docs.ts";
 import { unavailableDocsMessage } from "./docs-availability.ts";
 import { lookUpDocsIcons } from "./reader/icon-lookup.ts";
-import { pageRoute } from "./reader/pages.ts";
+import { namedPageRoute } from "./reader/pages.ts";
 import { holdReaderCache } from "./reader/reader-cache.ts";
 import { reviewDirectory, waitForReview } from "./reader/reviews.ts";
 import { searchReader } from "./reader/search.ts";
@@ -169,7 +169,7 @@ export const docsCommands = (kit: ViewKit) => {
     view: docsDetachView,
   });
 
-  /** `tack docs search`: one-shot search of a project's attached documents. */
+  /** `tack docs search`: one-shot search of a project's attached pages. */
   const searchCommand = implement(docsSearch, {
     run: (input, { stateOptions, outcome }) =>
       withDocsFailures(
@@ -201,7 +201,7 @@ export const docsCommands = (kit: ViewKit) => {
           const route =
             input.page === undefined
               ? undefined
-              : yield* pageRoute(stateOptions, project, input.page, input.cwd ?? ".");
+              : yield* namedPageRoute(stateOptions, project, input.page, input.cwd ?? ".");
           // Held before the reader starts, so it is released only once the reader has stopped.
           const stateDirectory = yield* host.stateDirectory(stateOptions);
           const cacheDirectory = yield* holdReaderCache(stateDirectory, project.project);
