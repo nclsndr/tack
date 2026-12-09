@@ -237,7 +237,14 @@ export const superviseWorker = async (options: {
         workerFailure:
           terminal?.failure === undefined
             ? undefined
-            : runFailure(terminal.failure.stage, terminal.failure.code, terminal.failure.message),
+            : runFailure(
+                terminal.failure.stage,
+                terminal.failure.code,
+                redactDiagnostic(terminal.failure.message, secrets.knownValues),
+                terminal.failure.error === undefined
+                  ? undefined
+                  : { error: redactOwnedJson(terminal.failure.error, secrets.knownValues) },
+              ),
         termination,
         orphanedActivity,
         lastStage,

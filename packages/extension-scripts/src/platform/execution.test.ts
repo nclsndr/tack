@@ -699,6 +699,27 @@ describe("worker failure and termination evidence", () => {
       });
       expect(JSON.stringify(result.result)).not.toContain("undeclared-canary");
     }));
+  it("redacts every Tack value from a load failure's message and report", () =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "leak.ts");
+      await writeFile(entrypoint, 'throw new Error("refused undeclared-canary");');
+      const result = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+        environment: { PATH: process.env["PATH"], TACK_UNDECLARED: "undeclared-canary" },
+      });
+      expect(result.result.outcome).toMatchObject({
+        code: "module_load_failed",
+        message: expect.stringMatching(/^leak\.ts:1:\d+: refused \[REDACTED\]$/),
+        details: { error: { message: "refused [REDACTED]" } },
+      });
+      expect(JSON.stringify(result.result)).not.toContain("undeclared-canary");
+    }));
   it("terminates a Shell command tree when its Effect is interrupted", () =>
     fixture(async (directory) => {
       let ownedPid: number | undefined;

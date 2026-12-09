@@ -1,16 +1,15 @@
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isAbsolute, join } from "node:path";
 import {
   errorReportLimits,
   type ErrorLocation,
   type NestedError,
   type ScriptErrorReport,
 } from "@tackup/definitions";
-import { pathInside } from "./source-path.ts";
+import { pathInside, pathOfPlace } from "./source-path.ts";
 
 /** What a report is built against: the script's source folder and the secret scrubber. */
-type ReportContext = {
+export type ReportContext = {
   /** The absolute source folder: only frames under it, outside `node_modules`, are the script's. */
   readonly sourcePath: string;
   /** Replaces the declared secret values in a text. */
@@ -32,42 +31,48 @@ const ownFrames = (
     const match = framePattern.exec(line);
     if (match === null) return [];
     const [, name, place = "", row = "", column = ""] = match;
-    const path = place.startsWith("file://") ? fileURLToPath(place) : place;
+    const path = pathOfPlace(place);
     const file = isAbsolute(path) === true ? pathInside(sourcePath, path) : undefined;
-    if (file === undefined || file.split(sep).includes("node_modules") === true) return [];
+    if (file === undefined || file.split("/").includes("node_modules") === true) return [];
     // An anonymous function, such as `<anonymous>` or `Object.<anonymous>`, has no name to show.
     const named = name === undefined || name.endsWith("<anonymous>") === true ? undefined : name;
     return [
       {
         ...(named === undefined ? {} : { function: scrub(named) }),
-        file: scrub(file.split(sep).join("/")),
+        file: scrub(file),
         line: Number(row),
         column: Number(column),
       },
     ];
   });
 
-/**
- * The line of a source file at a location, scrubbed, then cut to its limit, so a cut never leaves
- * part of a secret; undefined when the file cannot be read.
- */
-const sourceLine = (location: ErrorLocation, { sourcePath, scrub }: ReportContext) => {
+/** A source line as a report keeps it: scrubbed, then cut, so a cut never leaves part of a secret. */
+export const sourceText = (line: string, scrub: ReportContext["scrub"]): string =>
+  scrub(line.trimEnd()).slice(0, errorReportLimits.sourceLength);
+
+/** The line of a source file at a location, as a report keeps it; undefined when it cannot be read. */
+export const sourceLine = (location: ErrorLocation, { sourcePath, scrub }: ReportContext) => {
   try {
     const line = readFileSync(join(sourcePath, location.file), "utf8").split("\n")[
       location.line - 1
     ];
-    return line === undefined
-      ? undefined
-      : scrub(line.trimEnd()).slice(0, errorReportLimits.sourceLength);
+    return line === undefined ? undefined : sourceText(line, scrub);
   } catch {
     return undefined;
   }
 };
 
+/** A text property of a thrown value, which can be anything, when it has that property as text. */
+export const textProperty = (value: unknown, key: string): string | undefined => {
+  const property: unknown =
+    typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+  return typeof property === "string" ? property : undefined;
+};
+
 /** A code an error names, kept only when it is a short constant such as `ECONNREFUSED`. */
 const codeOf = (error: Error) => {
-  const code: unknown = Reflect.get(error, "code");
-  return typeof code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : undefined;
+  const code = textProperty(error, "code");
+  return code !== undefined && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : undefined;
 };
 
 /**

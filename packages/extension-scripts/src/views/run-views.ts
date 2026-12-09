@@ -7,6 +7,7 @@ import {
   type RunFailure,
   RunFailureSchema,
   type ErrorLocation,
+  locationText,
   type NestedError,
   ScriptErrorReportSchema,
   type scriptRun,
@@ -159,15 +160,11 @@ export const scriptRunViews = (kit: ViewKit) => {
   const errorTitle = (error: NestedError) =>
     valueTypes.has(error.name) === true ? error.message : `${error.name}: ${error.message}`;
 
-  /** `scripts/lib/manifest.ts:10:20`. */
-  const placeText = (location: ErrorLocation) =>
-    `${location.file}:${location.line}${location.column === undefined ? "" : `:${location.column}`}`;
-
   /** `at ownerTeams (scripts/lib/manifest.ts:10:20)`, as a runtime prints a frame. */
   const frameText = (location: ErrorLocation) =>
     location.function === undefined
-      ? `at ${placeText(location)}`
-      : `at ${location.function} (${placeText(location)})`;
+      ? `at ${locationText(location)}`
+      : `at ${location.function} (${locationText(location)})`;
 
   /** How many of the script's frames the run view lists; `--json` keeps the rest. */
   const shownFrameCount = 5;
@@ -207,7 +204,7 @@ export const scriptRunViews = (kit: ViewKit) => {
     const hidden = frames.length - shownFrameCount + (error.omittedFrames ?? 0);
     const nestedLine = (label: string, nested: NestedError) =>
       paragraph(
-        `${label} ${errorTitle(nested)}${nested.location === undefined ? "" : ` (${placeText(nested.location)})`}`,
+        `${label} ${errorTitle(nested)}${nested.location === undefined ? "" : ` (${locationText(nested.location)})`}`,
         { width: style.width, indent: 4, hang: 6 },
       );
     return [

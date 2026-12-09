@@ -699,9 +699,11 @@ thrown error, including a command `exec` could not start, is a defect instead.
 _Avoid_: defect, interruption, cleanup failure
 
 **Error report**:
-What a run outcome says about a defect a Tack script threw, from the script's own source only: the
-message, where it was thrown, that source line, the script's call frames, and the causes it wraps.
-Paths are relative to the source, and secret values are replaced.
+What a run outcome says about a defect a Tack script threw, or about a module that could not load:
+the message, where it happened, that source line, the script's call frames, and the causes it wraps.
+Frames come from the script's own source only; a location in a file outside it, such as a broken
+installed package, keeps that file's path. Paths are relative to the source, and secret values are
+replaced.
 _Avoid_: stack trace, crash dump
 
 **Operator run**:

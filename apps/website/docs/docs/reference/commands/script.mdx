@@ -126,7 +126,10 @@ or one that escapes `run` such as a rejected promise nobody awaited, shows its m
 removed, and the outcome's `details.error` reports where it was thrown: the file and line relative
 to the source, that source line, the script's own call frames and the causes it wraps. The text
 view shows it as an Error block: the message, the code line with a caret under the column, up to
-five frames and one line per cause. Other defects are sanitized. A thrown error, an escaped one, a
+five frames and one line per cause. A module that cannot load says where, with the same report: a
+syntax error or a throw at its top level opens with its place (`scripts/syntax.ts:5:27: Unexpected
+;`) and a missing file it imports is named as written, both `module_load_failed`; a package the
+source has not installed is named, as `dependency_unavailable`. Other defects are sanitized. A thrown error, an escaped one, a
 result that is not JSON and a call to `process.exit` are all `executed_defect`: the script's own
 failure, classed `domain`, so the run exits `1`. A worker that ends any other way without an
 outcome is `unexpected_worker_exit`, an `internal` failure. A result, or `fail` details, over 1 MiB

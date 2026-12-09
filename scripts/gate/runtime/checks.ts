@@ -181,6 +181,28 @@ const scriptChecks = async ({ settings, world, tack: { run, succeed }, check }: 
       return `${script}:${code}`;
     }),
   );
+  await check("script-load", () =>
+    [
+      ["syntax", "module_load_failed", "scripts/syntax.ts:2:24: "],
+      [
+        "missing-file",
+        "module_load_failed",
+        "scripts/missing-file.ts:2:24: Cannot find './lib/missing-helper'",
+      ],
+      [
+        "missing-package",
+        "dependency_unavailable",
+        "scripts/missing-package.ts:2:17: The package 'gate-missing-package'",
+      ],
+    ].map(([script = "", code, message = ""]) => {
+      const envelope = run(["script", "run", script, "--user", "--timeout", "30"]);
+      const [diagnostic] = Array.isArray(envelope["diagnostics"]) ? envelope["diagnostics"] : [];
+      const reported = record(diagnostic);
+      if (reported["code"] !== code || String(reported["message"]).startsWith(message) === false)
+        throw new Error(`${script} did not fail to load as ${code}: ${JSON.stringify(envelope)}`);
+      return `${script}:${code}`;
+    }),
+  );
   await check("script-api", () => {
     succeed(["source", "add", plain, "--apply"]);
     const envelope = succeed([

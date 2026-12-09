@@ -38,6 +38,15 @@ export const writeFixture = (world: GateWorld): void => {
       "  - name: exits",
       "    path: scripts/exits.ts",
       "    description: Prove process.exit ends the run.",
+      "  - name: syntax",
+      "    path: scripts/syntax.ts",
+      "    description: Prove a syntax error names its place.",
+      "  - name: missing-file",
+      "    path: scripts/missing-file.ts",
+      "    description: Prove a missing import names the import.",
+      "  - name: missing-package",
+      "    path: scripts/missing-package.ts",
+      "    description: Prove a missing package names the package.",
       "docs:",
       "  - name: handbook",
       "    path: handbook",
@@ -81,6 +90,19 @@ export default defineScript({
     `import { defineScript } from "@tackup/cli";
 export default defineScript({ run: () => process.exit(4) });
 `,
+  );
+  // Each runtime words these load failures its own way; the run names the same place for both.
+  writeFileSync(
+    join(source, "scripts/syntax.ts"),
+    'import { defineScript } from "@tackup/cli";\nconst broken = { name: ; };\nexport default defineScript({ run: () => broken });\n',
+  );
+  writeFileSync(
+    join(source, "scripts/missing-file.ts"),
+    'import { defineScript } from "@tackup/cli";\nimport { helper } from "./lib/missing-helper";\nexport default defineScript({ run: () => helper() });\n',
+  );
+  writeFileSync(
+    join(source, "scripts/missing-package.ts"),
+    'import { defineScript } from "@tackup/cli";\nimport pad from "gate-missing-package/pad";\nexport default defineScript({ run: () => pad() });\n',
   );
   // A script-API source installs nothing; a decoy under the API's name must never load.
   mkdirSync(join(plain, "scripts"), { recursive: true });

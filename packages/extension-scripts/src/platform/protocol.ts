@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { ScriptDeclarationsSchema } from "@tackup/definitions";
+import { ScriptDeclarationsSchema, ScriptErrorReportSchema } from "@tackup/definitions";
 
 /** Maximum bytes in one private worker frame. */
 export const maximumFrameBytes = 16 * 1024 * 1024;
@@ -71,6 +71,8 @@ export const TerminalPayloadSchema = Schema.Struct({
       stage: Schema.Literals(["load", "preflight", "worker"]),
       code: Schema.Literals(workerFailureCodes),
       message: Schema.String,
+      /** Where a module that could not load failed, in the script's source. */
+      error: Schema.optionalKey(ScriptErrorReportSchema),
     }),
   ),
   diagnostics: Schema.optionalKey(Schema.Json),
