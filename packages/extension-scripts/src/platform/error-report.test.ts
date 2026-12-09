@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { errorReportLimits } from "@tackup/definitions";
 import { describeError } from "./error-report.ts";
+import { compiledModule } from "./script-api-loader.ts";
 
 let root = "";
 beforeAll(async () => {
@@ -65,6 +67,24 @@ describe("describing what a script threw", () => {
         { file: "scripts/lib/manifest.ts", line: 3, column: 7 },
         { file: "scripts/lib/manifest.ts", line: 5, column: 1 },
       ],
+    });
+  });
+
+  it("places a frame of a module compiled on Node at its TypeScript column", () => {
+    const path = join(root, "scripts/typed.ts");
+    const line =
+      "export const teams = (manifest: Manifest): string[] => manifest.owners!.map(team);";
+    writeFileSync(path, `${line}\n`);
+    const generated = compiledModule(pathToFileURL(path).href).source.split("\n")[0] ?? "";
+    const error = thrown("x", [
+      `teams (${pathToFileURL(path).href}:1:${generated.indexOf(".map") + 1})`,
+    ]);
+
+    expect(describeError(error, { sourcePath: root, scrub }).location).toEqual({
+      function: "teams",
+      file: "scripts/typed.ts",
+      line: 1,
+      column: line.indexOf(".map") + 1,
     });
   });
 

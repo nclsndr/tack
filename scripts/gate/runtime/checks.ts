@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkout } from "../../shared/checkout.ts";
 import { record } from "../../shared/json.ts";
+import { typedFaultLine } from "./fixture.ts";
 import { readerServesPage } from "./reader.ts";
 import type { CheckRecorder } from "./report.ts";
 import type { RuntimeGateSettings } from "./settings.ts";
@@ -181,6 +182,22 @@ const scriptChecks = async ({ settings, world, tack: { run, succeed }, check }: 
       return `${script}:${code}`;
     }),
   );
+  await check("script-columns", () => {
+    // Node runs compiled JavaScript, where the types before the fault are gone; the reported column
+    // must still fall inside the expression that throws, as the author wrote it.
+    const envelope = run(["script", "run", "typed-fault", "--user", "--timeout", "30"]);
+    const result = record(envelope["result"]);
+    const error = record(record(record(result["outcome"])["details"])["error"]);
+    const location = record(error["location"]);
+    const first = typedFaultLine.indexOf("manifest.owners") + 1;
+    const last = typedFaultLine.indexOf("((owner") + 1;
+    const column = Number(location["column"]);
+    if (location["line"] !== 4 || column < first || column > last)
+      throw new Error(
+        `typed-fault is placed at ${String(location["line"])}:${column}, not in columns ${first}-${last} of line 4: ${JSON.stringify(envelope)}`,
+      );
+    return `typed-fault:4:${column}`;
+  });
   await check("script-load", () =>
     [
       ["syntax", "module_load_failed", "scripts/syntax.ts:2:24: "],

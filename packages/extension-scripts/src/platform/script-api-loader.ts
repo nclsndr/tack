@@ -44,14 +44,38 @@ export const loadPlan = (url: string, context: LoadContext): "compile" | "json" 
       ? "compile"
       : "default";
 
-/** Compiles one TypeScript file into a module load result. */
+/**
+ * The JavaScript this worker compiled each script file to, by path, so a stack frame's column can
+ * be turned back into the column of the TypeScript it came from.
+ */
+const compiled = new Map<string, string>();
+
+/** Compiles one TypeScript file into a module load result, and keeps the compiled code. */
 export const compiledModule = (
   url: string,
 ): { readonly format: "module"; readonly source: string; readonly shortCircuit: true } => {
   const path = fileURLToPath(url);
-  return {
-    format: "module" as const,
-    source: compileTypeScript(readFileSync(path, "utf8"), path),
-    shortCircuit: true as const,
-  };
+  const source = compileTypeScript(readFileSync(path, "utf8"), path);
+  compiled.set(path, source);
+  return { format: "module" as const, source, shortCircuit: true as const };
+};
+
+/**
+ * The column in a compiled file's TypeScript of the code at a column of its compiled line. The
+ * compiler keeps every line where it was and only removes type syntax inside a line, so the
+ * compiled line is the source line with parts left out: walking both in step finds each compiled
+ * character in the source. A file this worker did not compile, or a line the walk cannot follow,
+ * keeps its column, which is still on the right line.
+ */
+export const sourceColumn = (path: string, line: number, column: number): number => {
+  const generated = compiled.get(path)?.split("\n")[line - 1];
+  const source =
+    generated === undefined ? undefined : readFileSync(path, "utf8").split("\n")[line - 1];
+  if (generated === undefined || source === undefined) return column;
+  let at = -1;
+  for (const character of generated.slice(0, column)) {
+    at = source.indexOf(character, at + 1);
+    if (at === -1) return column;
+  }
+  return at + 1;
 };

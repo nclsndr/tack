@@ -561,6 +561,17 @@ it.each([
     "      3 | short();\n\nLogs",
   ],
   [
+    "a long line scrolled so the caret stays under a column past the width",
+    {
+      name: "TypeError",
+      message: "Undefined.",
+      location: manifestFrame(4, 130),
+      source: `${"x".repeat(129)}.map(owner);`,
+      frames: [manifestFrame(4, 130)],
+    },
+    `      4 | …${"x".repeat(44)}.map(owner);\n        | ${" ".repeat(45)}^`,
+  ],
+  [
     "a location without frames or a column, and its line without a caret",
     {
       name: "SyntaxError",
