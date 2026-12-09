@@ -30,15 +30,17 @@ describe("a script program's outcome", () => {
     });
   });
 
-  it("reports an expected failure with its value", async () => {
+  it("reports an expected failure by the script's own message, with its value", async () => {
     const { outcome } = await run(Effect.fail({ message: "No data.", details: { checked: 3 } }));
+    const long = await run(Effect.fail({ message: "x".repeat(5000), details: null }));
 
+    expect(long.outcome.primary).toMatchObject({ message: "x".repeat(4096) });
     expect(outcome).toMatchObject({
       status: "failure",
       stage: "execution",
       code: "expected_failure",
       primary: {
-        message: "Program reported an expected failure.",
+        message: "No data.",
         encoded: { message: "No data.", details: { checked: 3 } },
         encodedFailures: [{ message: "No data.", details: { checked: 3 } }],
         diagnostics: [{ kind: "Fail", message: "<runtime value>" }],

@@ -218,7 +218,10 @@ describe("script API through the CLI", () => {
     const thrown = await run("throws", {});
     const exec = await run("exec-fails", {});
 
-    expect(failed.outcome).toMatchObject({ code: "expected_failure" });
+    expect(failed.outcome).toMatchObject({
+      code: "expected_failure",
+      message: "Nothing to report.",
+    });
     expect(JSON.stringify(failed.core)).toContain('"message":"Nothing to report."');
     expect(thrown.outcome).toMatchObject({
       code: "executed_defect",

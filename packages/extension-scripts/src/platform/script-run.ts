@@ -97,7 +97,13 @@ const classify = (exit: Exit.Exit<Schema.Json, ExpectedFailure>): Primary => {
       cause,
     );
   return {
-    ...failure("execution", "expected_failure", "Program reported an expected failure.", cause),
+    // The script's own message says what failed, as `fail(message)` reported it.
+    ...failure(
+      "execution",
+      "expected_failure",
+      first.message.slice(0, errorReportLimits.messageLength),
+      cause,
+    ),
     encoded: first,
     encodedFailures: failures,
   };
