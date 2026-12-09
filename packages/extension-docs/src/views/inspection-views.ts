@@ -257,7 +257,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
           style.bold("Verified writing target"),
           ...factRows(
             [
-              ["mount", [cell(style.path(target.destinationPath))]],
+              ["mount", [cell(style.path(target.mountPath))]],
               ["resource", [cell(referenceText(target.resource, style))]],
               ["source", [cell(style.source(target.resource.sourceRegistrationId))]],
               ["docs directory", [cell(style.path(target.sourceDirectoryPath))]],

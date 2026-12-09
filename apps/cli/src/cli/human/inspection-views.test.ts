@@ -859,7 +859,8 @@ describe("docs target", () => {
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack docs target · project workspace · ✓ success");
     expect(output).toContain("Verified writing target");
-    expect(flat(output)).toContain(`mount ${captured.root}/project/.tack/docs/`);
+    // The mount from the project root, which every teammate shares, beside the source folder.
+    expect(flat(output)).toContain("mount .tack/docs/handbook/handbook ");
     expect(flat(output)).toContain("resource ");
     expect(flat(output)).toMatch(/docs directory \S*handbook\/notes/);
     expect(flat(output)).toMatch(/project root \S*\/project/);

@@ -27,6 +27,7 @@ import {
 } from "./docs-selection.ts";
 import {
   docsMountPathOf,
+  mountPathOf,
   findDocsEntry,
   inspectCatalog,
   resolveDocsResource,
@@ -338,11 +339,16 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
     });
   const input = projectDocsInput(reader, catalog, project.name, root);
   const current = input.resources.find((entry) => sameDocsResource(entry, resource));
-  // A source Tack cannot read has no label either; its mount is unavailable, not unlabeled.
+  const unavailable = new DocsError({
+    code: "docs-mount-unavailable",
+    message: `The writing mount is absent, unhealthy, or not managed. Run ${mountDocs(project.name).join(" ")} and resolve conflicts first.`,
+    next: [mountDocs(project.name)],
+  });
   const mount = docsMountPathOf(settings, catalog.labels, resource);
-  if (current !== undefined && mount._tag !== "mount") return yield* unmountableDocs(mount);
-  const destinationPath =
-    mount._tag === "mount" ? (yield* Path.Path).join(root, ...mount.segments) : undefined;
+  // A source Tack cannot read has no label either; its mount is unavailable, not unlabeled.
+  if (mount._tag !== "mount")
+    return yield* current === undefined ? unavailable : unmountableDocs(mount);
+  const destinationPath = (yield* Path.Path).join(root, ...mount.segments);
   const evidence = reader.mounts.find(
     (entry) =>
       entry.destinationPath === destinationPath && sameDocsResource(entry.resource, resource),
@@ -361,17 +367,14 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
     current.directoryPath !== evidence.sourceDirectoryPath ||
     (yield* reader.mountLinked(evidence)) === false
   )
-    return yield* new DocsError({
-      code: "docs-mount-unavailable",
-      message: `The writing mount is absent, unhealthy, or not managed. Run ${mountDocs(project.name).join(" ")} and resolve conflicts first.`,
-      next: [mountDocs(project.name)],
-    });
+    return yield* unavailable;
   const target: DocsTarget = {
     projectName: project.name,
     root,
     resource,
     sourceDirectoryPath: evidence.sourceDirectoryPath,
-    destinationPath: evidence.destinationPath,
+    destinationPath,
+    mountPath: mountPathOf(mount),
   };
   return target;
 });

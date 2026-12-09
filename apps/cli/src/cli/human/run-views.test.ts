@@ -185,12 +185,29 @@ const pageOf = (
 
 const searchEnvelope = (
   pages: ReaderPage[],
-  options: { query?: string; limit?: number; complete?: boolean } = {},
+  options: {
+    query?: string;
+    limit?: number;
+    complete?: boolean;
+    /** The mount folder each hit's page is reached through, as `docs search` adds it. */
+    mount?: string;
+  } = {},
 ) => {
-  const search = searchPages(pages, {
+  const found = searchPages(pages, {
     query: options.query ?? "ownership",
     ...(options.limit === undefined ? {} : { limit: options.limit }),
   });
+  const { mount } = options;
+  const search =
+    mount === undefined
+      ? found
+      : {
+          ...found,
+          hits: found.hits.map((hit) => ({
+            ...hit,
+            document: { ...hit.document, mountPath: `${mount}/${hit.document.relativePath}` },
+          })),
+        };
   const complete = options.complete ?? true;
   const result = {
     project: { name: "demo", root: "/Users/ada/Code/demo" },
@@ -235,6 +252,40 @@ it("lists search hits with resource, location, excerpt and the total", () => {
   expect(output).toContain("via ~/Code/demo/docs/_data.ts:1 (data)");
   expect(output).not.toContain("Roadmap");
   expect(hintsIn(output)).toEqual([]);
+});
+
+it("cites a hit by its path through the mount, and names its source file once", () => {
+  const output = render(
+    searchEnvelope(
+      [pageOf("Decisions", "decisions.mdx", "Skill ownership stays with the source.")],
+      { mount: ".tack/docs/demo/docs" },
+    ),
+  );
+  const mountPath = ".tack/docs/demo/docs/decisions.mdx";
+  expect(output).toContain(`     ${mountPath} ·\n`);
+  expect(output).toContain("source ~/Code/demo/docs/decisions.mdx");
+  expect(output).toContain(`${mountPath}:9-11`);
+  expect(output).not.toContain("~/Code/demo/docs/decisions.mdx:9-11");
+  expect(output).toContain("via ~/Code/demo/docs/_data.ts:1 (data)");
+});
+
+it("keeps the source path of a matching block another file supplies", () => {
+  const fragment = pageOf("Decisions", "decisions.mdx", "Skill ownership stays.");
+  const output = render(
+    searchEnvelope(
+      [
+        {
+          ...fragment,
+          blocks: fragment.blocks.map((block) => ({
+            ...block,
+            source: { ...block.source, path: "/Users/ada/Code/demo/docs/_shared.md" },
+          })),
+        },
+      ],
+      { mount: ".tack/docs/demo/docs" },
+    ),
+  );
+  expect(output).toContain("~/Code/demo/docs/_shared.md:9-11");
 });
 
 it("says so when nothing matches", () => {

@@ -79,6 +79,8 @@ export const DocsTargetPayloadSchema = Schema.Struct({
   resource: DocsResourceReferenceSchema,
   sourceDirectoryPath: Schema.String,
   destinationPath: Schema.String,
+  /** The mount's path from the project root, `.tack/docs/LABEL/NAME` by default. */
+  mountPath: Schema.String,
 });
 
 /** What resolving a writing target reports. */

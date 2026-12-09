@@ -7,7 +7,7 @@ import { docsMountRequests } from "./docs-links.ts";
 import { figureDetector } from "./reader/page-rules.ts";
 import { docsExplorer } from "./explorer.ts";
 import { docsCheck } from "./docs-doctor.ts";
-import { docsMountDirectory, docsMountPaths } from "./docs-resource.ts";
+import { docsMountDirectory, docsMountPaths, mountPathOf } from "./docs-resource.ts";
 
 /**
  * What docs puts in the core's slots: the mounts of each project's attached docs, their folders in
@@ -30,7 +30,7 @@ export const docsSlots: ExtensionSlots<
                 {
                   sourceRegistrationId: resource.sourceRegistrationId,
                   name: resource.name,
-                  path: mount.segments.join("/"),
+                  path: mountPathOf(mount),
                 },
               ]
             : [],
