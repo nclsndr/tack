@@ -48,6 +48,8 @@ export type SourcesSkill = {
   readonly namespace: Namespace;
   /** The registrations of the sources it lists. */
   readonly sourceRegistrationIds: ReadonlyArray<string>;
+  /** The registration of the source whose guidance skill it is; absent for a sources skill. */
+  readonly guidanceOf?: string;
   readonly entry: SkillCatalogEntry;
   readonly inputs: string;
   readonly text: string;
@@ -185,6 +187,7 @@ const guidanceSkills = (
       generatedSkill(folders, {
         namespace,
         sourceRegistrationIds: [inspection.registration.id],
+        guidanceOf: inspection.registration.id,
         inputs,
         text,
         name,

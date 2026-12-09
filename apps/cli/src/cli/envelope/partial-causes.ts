@@ -64,7 +64,8 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
   "root-unhealthy": "A registered project root cannot be used.",
   "selection-collision": "Two or more selected resources need the same destination name.",
   "source-unhealthy": "A registered source is unhealthy, so its resources are unavailable.",
-  "sources-skill-stale": `The tack-sources skill Tack generated is missing or no longer matches its sources. Run \`${commandLine("sync")}\` to rewrite it.`,
+  // The message opens with the skill's name: "The NAME skill" and then this.
+  "sources-skill-stale": `Tack generated is missing or no longer matches its sources. Run \`${commandLine("sync")}\` to rewrite it.`,
   "unresolved-choice": "An include choice names a resource that the catalog cannot provide.",
 };
 
@@ -127,6 +128,8 @@ const messageOf = (cause: PartialCause): string => {
       : "";
     return `${why} ${next} It brings nothing meanwhile, and sync removes the links only it brought${kept}.`;
   }
+  if (cause.code === "sources-skill-stale")
+    return `The ${cause.subject.name} skill ${partialCauseRegistry[cause.code]}`;
   return partialCauseRegistry[cause.code];
 };
 

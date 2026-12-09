@@ -276,9 +276,12 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
       const stale = yield* f.status();
       expect(stale.sourcesSkills).toMatchObject([{ state: "stale" }, { state: "stale" }]);
       expect(statusPartialCauses(stale)).toEqual(
-        [f.skillFile, f.guidanceSkillFile].map((path) => ({
+        [
+          [projectSourcesSkillName, f.skillFile],
+          ["team-handbook-guidance", f.guidanceSkillFile],
+        ].map(([name, path]) => ({
           code: "sources-skill-stale",
-          subject: { namespace: { _tag: "project", projectName: "shop" }, path },
+          subject: { namespace: { _tag: "project", projectName: "shop" }, name, path },
         })),
       );
       expect((yield* f.sync(false)).plan.sourcesSkills).toMatchObject([
