@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { setupWarningCodes } from "../hints/setup-warnings.ts";
 
 /** The stable ID of each health check, one per area `doctor` observes. */
 const DoctorCheckIdSchema = Schema.Literals([
@@ -15,6 +16,8 @@ const DoctorCheckIdSchema = Schema.Literals([
   "scripts",
   "extensions",
   "unregistered-dependency-source",
+  // One check per setup warning, which shares its code.
+  ...setupWarningCodes,
 ]);
 
 /**

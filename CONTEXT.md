@@ -499,6 +499,21 @@ a severity (`info`, `warning` or `error`) and optional details. The code, not th
 contract automation relies on.
 _Avoid_: error (a diagnostic can be a warning), log line
 
+**Setup warning**:
+A diagnostic of severity `warning` about how sources, projects and links are set up, where a
+teammate would otherwise lose resources or get someone else's without a word: a shadowed resource,
+a name clash, `projects` metadata no registered project matches, a project root whose `tack.yaml`
+no source reads, or a link Git does not ignore. It never changes the classification or the exit
+code, names the command or the lines that settle it, and is a doctor check of the same ID.
+_Avoid_: partial outcome, error, refusal
+
+**Shadowed resource**:
+One of two different resources of one kind and name that the same harness reaches, one through its
+user folder and one through a project's folder. Which one the harness uses is its own documented
+rule, or undocumented. The same resource in both is not shadowed: the project leaves it to the
+user's link.
+_Avoid_: duplicate, collision, override
+
 **Partial outcome**:
 A command that ran but left something needing attention: healthy parts still complete, the outcome's
 status and classification are `partial`, each cause is a diagnostic, and the exit code is 1. It is

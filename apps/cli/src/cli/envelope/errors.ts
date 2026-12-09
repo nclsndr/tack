@@ -1,4 +1,5 @@
 import type { HostError } from "@tackup/definitions";
+import { andList } from "../../domain/word-lists.ts";
 import type { ExtensionFailure } from "@tackup/definitions";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
@@ -198,7 +199,7 @@ const enableAdapters = (adapters: ReadonlyArray<string>) =>
 /** Names the adapters a sync was asked to narrow to but that are not enabled, and the fix. */
 const adapterNotEnabledMessage = (adapters: ReadonlyArray<string>) => {
   const one = adapters.length === 1;
-  return `${one ? "Adapter" : "Adapters"} ${new Intl.ListFormat("en").format(adapters)} ${one ? "is" : "are"} not enabled, so sync does not link for ${one ? "it" : "them"}. Run \`${argvLine(enableAdapters(adapters))}\` to preview enabling ${one ? "it" : "them"} and linking ${one ? "it" : "them"} on every target.`;
+  return `${one ? "Adapter" : "Adapters"} ${andList(adapters)} ${one ? "is" : "are"} not enabled, so sync does not link for ${one ? "it" : "them"}. Run \`${argvLine(enableAdapters(adapters))}\` to preview enabling ${one ? "it" : "them"} and linking ${one ? "it" : "them"} on every target.`;
 };
 
 const listSources = invocation("source-list");

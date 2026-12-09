@@ -1,4 +1,5 @@
 import { RepeatedYamlKeyError, Yaml, type YamlFailure } from "../../domain/runtime-neutral.ts";
+import { andList } from "../../domain/word-lists.ts";
 import { Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
@@ -13,7 +14,7 @@ import {
 import { dependencyTargetKinds } from "../../domain/resources/kinds.ts";
 
 /** The kinds a dependency can name, as a sentence lists them: `skill, command, and agent`. */
-const dependencyTargetKindList = new Intl.ListFormat("en").format(dependencyTargetKinds);
+const dependencyTargetKindList = andList(dependencyTargetKinds);
 
 type YamlMappingErrorCodes =
   | {

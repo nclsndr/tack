@@ -20,6 +20,7 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 
 const unusedGit = Git.of({
   resolveCommonDirectory: () => Effect.die("Search must not discover registrations"),
+  ignoredOrTracked: () => Effect.die("Search must not read ignore rules"),
   listWorktrees: () => Effect.die("Search must not discover other worktrees"),
 });
 const runSearch = Effect.fnUntraced(function* (args: string[], corpus: ReaderCorpusService) {

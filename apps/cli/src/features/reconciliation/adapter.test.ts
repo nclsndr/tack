@@ -22,7 +22,8 @@ import {
   resolveEffectiveAdapters,
 } from "./adapter.ts";
 import { enableAdapters } from "./adapter.test-support.ts";
-import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
+import { deliversKind, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
+import { linkableKinds } from "../../domain/resources/kinds.ts";
 import { readState } from "../../services/state-store.ts";
 import { emptyState, StateSchema } from "../../domain/state/state-schema.ts";
 
@@ -71,7 +72,22 @@ it("returns a total descriptor for every closed adapter ID", () => {
     userSkillDirectory: [".claude", "skills"],
     projectAgentDirectory: [".claude", "agents"],
     userAgentDirectory: [".claude", "agents"],
+    sameName: { skill: "user", agent: "project" },
   });
+});
+
+it("states a same-name rule only for a kind the adapter links for the user and in a project", () => {
+  const stray = AdapterIdSchema.literals.flatMap((id) => {
+    const descriptor = adapterDescriptor(id);
+    return linkableKinds.flatMap((kind) =>
+      descriptor.sameName?.[kind] !== undefined &&
+      (deliversKind(descriptor, { _tag: "user" }, kind) === false ||
+        deliversKind(descriptor, { _tag: "project-root" }, kind) === false)
+        ? [`${id} ${kind}`]
+        : [],
+    );
+  });
+  expect(stray).toEqual([]);
 });
 
 it("rejects invalid persisted adapter ordering and retains initial state compatibility", () => {

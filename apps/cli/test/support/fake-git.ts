@@ -5,7 +5,8 @@ import { GitCommandError, type GitService, type GitWorktree } from "../../src/se
 type FakeWorktree = Pick<GitWorktree, "path"> & Partial<Omit<GitWorktree, "path">>;
 
 /**
- * A Git that answers every cwd with one common directory and one worktree list.
+ * A Git that answers every cwd with one common directory and one worktree list, in a repository
+ * whose ignore rules match every path asked about.
  *
  * `onCall` sees each question before it is answered, for tests that assert which directory asked.
  */
@@ -15,6 +16,7 @@ export const fakeGit = (
   onCall?: (operation: "list" | "resolve", cwd: string) => void,
 ) =>
   ({
+    ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
     listWorktrees: (cwd) => {
       onCall?.("list", cwd);
       return Effect.succeed(
@@ -49,6 +51,8 @@ export const notARepositoryError = (
 
 /** A Git for a directory outside every repository: each question fails as Git does there. */
 export const outsideRepositoryGit = {
+  ignoredOrTracked: (cwd, paths) =>
+    Effect.fail(notARepositoryError(cwd, ["check-ignore", "--no-index", "--", ...paths])),
   listWorktrees: (cwd) =>
     Effect.fail(notARepositoryError(cwd, ["worktree", "list", "--porcelain", "-z"])),
   resolveCommonDirectory: (cwd) =>

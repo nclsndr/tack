@@ -94,7 +94,11 @@ and `agents`, and their descriptions' total length as `characters`. The payload 
 ## Diagnostics
 
 Each partial or warning diagnostic has a kebab-case `code`, such as `no-adapters-enabled`,
-`root-missing` or `destination-foreign-entry`, and names what it concerns in `details.subject`.
+`root-missing` or `destination-foreign-entry`, and names what it concerns in `details.subject`. The
+[setup warnings](./commands/sync#setup-warnings) (`resource-shadowed`, `resource-name-clash`,
+`projects-unmatched`, `root-source-unregistered` and `link-not-ignored`) are warnings that keep a
+`success` classification and exit code `0`, with the command that settles each one in
+`details.next` as argv.
 Script run outcome codes are snake_case: see [tack script run](./commands/script#target).
 
 **Links and mounts.** A docs mount is a link like a harness link, of the `mount` delivery kind, and

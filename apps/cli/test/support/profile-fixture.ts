@@ -55,6 +55,7 @@ export const profileFixture = Effect.gen(function* () {
       Effect.provideService(
         Git,
         Git.of({
+          ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: () => Effect.succeed([{ path: project, bare: false, detached: false }]),
           resolveCommonDirectory: () => Effect.succeed(path.join(root, "git")),
         }),

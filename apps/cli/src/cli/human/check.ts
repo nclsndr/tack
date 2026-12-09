@@ -28,8 +28,9 @@ export const renderCheck: HumanView<"source-check" | "profile-check" | "bundle-c
       ...issueLines(finding, 2, style),
       ...(finding.remedy === undefined ? [] : [`  Fix: ${finding.remedy}`]),
     ]),
-    // A clean report has nothing left to repeat for.
-    report.findings.length === 0
+    // A clean report has nothing left to repeat for, nor one whose findings are only sources
+    // the run did not read: the command in Next checks them, and no file needs a fix.
+    report.findings.every(({ code }) => code === "nested-source-not-read")
       ? []
       : [`Fix the files, run tack ${envelope.command} again, and repeat until clean.`],
     // Such as the pages an off extension would check, or a word checked as a folder.

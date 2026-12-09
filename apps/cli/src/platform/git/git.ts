@@ -120,6 +120,35 @@ export const makeGitService = (
       });
       return yield* parseGitWorktreeList(output.stdout);
     }),
+  // `check-ignore --no-index` asks the ignore rules alone, also for a path not on disk yet; it
+  // exits 1 when it matches none. `core.quotePath=false` has it print a non-ASCII path as given;
+  // `-z` would need `--stdin`. `ls-files` names what Git tracks: the path itself, or for a
+  // folder path ending in `/`, anything below it.
+  ignoredOrTracked: (cwd, paths) =>
+    Effect.all({
+      ignored: runGitCommand(spawner, {
+        args: ["-c", "core.quotePath=false", "check-ignore", "--no-index", "--", ...paths],
+        cwd,
+      }).pipe(
+        Effect.map(({ stdout }) => stdout.split(/\r?\n/)),
+        Effect.catchIf(
+          (error) => error.exitCode === 1,
+          () => Effect.succeed<ReadonlyArray<string>>([]),
+        ),
+      ),
+      tracked: runGitCommand(spawner, {
+        args: ["--literal-pathspecs", "ls-files", "-z", "--", ...paths],
+        cwd,
+      }).pipe(Effect.map(({ stdout }) => stdout.split("\0"))),
+    }).pipe(
+      Effect.map(({ ignored, tracked }) =>
+        paths.filter(
+          (path) =>
+            ignored.includes(path) ||
+            tracked.some((file) => file === path || (path.endsWith("/") && file.startsWith(path))),
+        ),
+      ),
+    ),
 });
 
 /** Provides the process-backed Git service using the platform child-process implementation. */

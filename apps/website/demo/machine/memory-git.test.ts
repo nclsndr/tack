@@ -29,6 +29,39 @@ describe("memory git", () => {
     }),
   );
 
+  it.effect(
+    "ignores a path its .gitignore names or puts under an ignored folder, as git does",
+    () =>
+      Effect.gen(function* () {
+        const volume = makeMemoryVolume();
+        volume.mkdir("/home/you/code/app/.git", { recursive: true });
+        volume.writeFile(
+          "/home/you/code/app/.gitignore",
+          new TextEncoder().encode(
+            "# links\n/.claude/skills/review\n/.cursor/\n/.agents/skills/x/\n",
+          ),
+        );
+        const git = makeMemoryGit(volume);
+        expect(
+          yield* git.ignoredOrTracked("/home/you/code/app", [
+            ".claude/skills/review",
+            ".claude/skills/other",
+            ".cursor/skills/review",
+            ".agents/skills/x",
+          ]),
+        ).toEqual([".claude/skills/review", ".cursor/skills/review"]);
+        // A repository without a .gitignore ignores nothing.
+        expect(
+          yield* world().ignoredOrTracked("/home/you/code/app", [".claude/skills/review"]),
+        ).toEqual([]);
+        // Outside a repository it fails as every other question does.
+        volume.mkdir("/home/you/notes", { recursive: true });
+        expect(yield* Effect.flip(git.ignoredOrTracked("/home/you/notes", ["a"]))).toMatchObject({
+          exitCode: 128,
+        });
+      }),
+  );
+
   it.effect.each(["/home/you/notes", "/home/you/missing"])(
     "fails the way git does outside a repository: %s",
     (cwd) =>

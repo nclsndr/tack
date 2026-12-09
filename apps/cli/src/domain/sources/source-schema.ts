@@ -1,4 +1,5 @@
 import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
+import { orList } from "../word-lists.ts";
 import { BundleDigestSchema, BundleFileSchema } from "./bundle-facts.ts";
 import { Predicate, Schema, SchemaIssue } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
@@ -84,9 +85,7 @@ export const kindFolderKeys = ["skills", "commands", "agents", "scripts"] as con
 export const declarationResourceKeys = [...kindFolderKeys, "docs"] as const;
 
 /** The resource keys as a sentence offers them: `skills, commands, agents, scripts, or docs`. */
-export const declarationResourceKeyChoice = new Intl.ListFormat("en", {
-  type: "disjunction",
-}).format(declarationResourceKeys);
+export const declarationResourceKeyChoice = orList(declarationResourceKeys);
 
 /** The declared path that names the source folder itself, the one that holds the `tack.yaml`. */
 export const sourceFolderPath = ".";

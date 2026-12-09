@@ -34,6 +34,8 @@ const machine = Effect.fnUntraced(function* () {
   yield* fileSystem.writeFileString(at("app-wt/.claude/skills/notes.md"), "notes\n");
   const worktrees = [{ path: at("app") }];
   const git: GitService = {
+    ignoredOrTracked: (cwd, paths) =>
+      fakeGit(at("app/.git"), worktrees).ignoredOrTracked(cwd, paths),
     listWorktrees: (cwd) => fakeGit(at("app/.git"), worktrees).listWorktrees(cwd),
     resolveCommonDirectory: (cwd) => fakeGit(at("app/.git"), worktrees).resolveCommonDirectory(cwd),
   };

@@ -12,6 +12,7 @@ import {
   type LinkableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import type { ShadowedResource } from "../../domain/hints/setup-warnings.ts";
 
 /** A resource that a user sync links for one adapter. */
 export type UserLink = {
@@ -40,6 +41,12 @@ export const userLinksOf = (
   );
 };
 
+/** Whether two resources are different ones of one kind and name, which one folder cannot hold. */
+const isNamesake = (left: LinkableAddress, right: LinkableAddress) =>
+  left.kind === right.kind &&
+  left.name === right.name &&
+  resourceAddressIdentity(left) !== resourceAddressIdentity(right);
+
 /**
  * The resources among a project's `selected` ones that `adapter` leaves to the user's link: the
  * ones the same adapter links for the user. A harness would list such a resource twice, once from
@@ -57,14 +64,49 @@ export const linkedForUser = (
     ),
   );
   const sharesName = (address: LinkableAddress) =>
-    selected.some(
-      (other) =>
-        other.kind === address.kind &&
-        other.name === address.name &&
-        resourceAddressIdentity(other) !== resourceAddressIdentity(address),
-    );
+    selected.some((other) => isNamesake(other, address));
   return selected.filter(
     (address) => linked.has(resourceAddressIdentity(address)) && sharesName(address) === false,
+  );
+};
+
+/**
+ * The resources each project selects that share their kind and name with a different resource the
+ * user namespace links, grouped by pair with every enabled adapter that links both: the adapter's
+ * harness reaches one from the user's folder and the other from the project's. The same resource
+ * in both is no pair, since the planner leaves it to the user's link, and neither is a resource
+ * that collides with a namesake on its own side: Tack links neither of those.
+ */
+export const shadowedResources = (
+  userLinks: ReadonlyArray<UserLink>,
+  projects: ReadonlyArray<
+    Pick<ShadowedResource, "projectName" | "fixed"> & {
+      readonly selected: ReadonlyArray<LinkableAddress>;
+    }
+  >,
+): ReadonlyArray<ShadowedResource> => {
+  const linked = userLinks.filter(
+    (link) =>
+      userLinks.some(
+        (other) => other.adapter === link.adapter && isNamesake(other.address, link.address),
+      ) === false,
+  );
+  return projects.flatMap(({ fixed, projectName, selected }) =>
+    selected.flatMap((project) => {
+      if (selected.some((other) => isNamesake(other, project))) return [];
+      const pairs = linked
+        .filter(
+          ({ adapter, address }) =>
+            isNamesake(address, project) &&
+            deliversKind(adapterDescriptor(adapter), { _tag: "project-root" }, project.kind),
+        )
+        .reduce((byUser, { adapter, address }) => {
+          const identity = resourceAddressIdentity(address);
+          const adapters = [...(byUser.get(identity)?.adapters ?? []), adapter];
+          return byUser.set(identity, { adapters, fixed, projectName, project, user: address });
+        }, new Map<string, ShadowedResource>());
+      return [...pairs.values()];
+    }),
   );
 };
 

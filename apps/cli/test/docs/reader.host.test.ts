@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 
 const unusedGit = Git.of({
   resolveCommonDirectory: () => Effect.die("Reader must not discover project registrations."),
+  ignoredOrTracked: () => Effect.die("Reader must not read ignore rules."),
   listWorktrees: () => Effect.die("Reader must not discover other worktrees."),
 });
 

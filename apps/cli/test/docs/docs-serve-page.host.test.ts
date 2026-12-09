@@ -14,6 +14,7 @@ import { Git } from "../../src/services/git.ts";
 
 const unusedGit = Git.of({
   resolveCommonDirectory: () => Effect.die("Serving must not discover project registrations."),
+  ignoredOrTracked: () => Effect.die("Serving must not read ignore rules."),
   listWorktrees: () => Effect.die("Serving must not discover other worktrees."),
 });
 

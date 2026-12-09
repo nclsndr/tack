@@ -12,6 +12,7 @@ export const outcomeOf = <E, R>(effect: Effect.Effect<PublicOutcome | Foreground
   );
 
 const unusedGit = Git.of({
+  ignoredOrTracked: () => Effect.die(new Error("This route test reads no repository.")),
   listWorktrees: () => Effect.die(new Error("This route test reads no repository.")),
   resolveCommonDirectory: () => Effect.die(new Error("This route test reads no repository.")),
 });

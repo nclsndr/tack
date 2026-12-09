@@ -7,9 +7,91 @@ import { destinationPlace } from "../../domain/status/destination-place.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
+import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import {
+  nameClashWarning,
+  type NameClash,
+  setupWarningCodes,
+  type SetupWarning,
+} from "../../domain/hints/setup-warnings.ts";
+import { catalogSelectableEntries, type Catalog } from "../../domain/sources/catalog-schema.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
+
+/** What each setup check says when it finds nothing. */
+const setupCheckOk = {
+  "resource-shadowed":
+    "No harness reaches two different resources of one name from the user's folder and a project's.",
+  "resource-name-clash": "No two registered sources hold a resource of one kind and name.",
+  "projects-unmatched":
+    "Every resource that lists projects in its metadata names a registered project.",
+  "root-source-unregistered":
+    "No registered project holds a tack.yaml at its root that no source reads.",
+  "link-not-ignored":
+    "Git ignores or tracks every path Tack keeps in a project, or could not be asked about it.",
+} as const satisfies Record<SetupWarning["code"], string>;
+
+/** The setup warning codes `tack status --all` also reports, every one of them. */
+const statusReports: ReadonlySet<SetupWarning["code"]> = new Set([
+  "resource-shadowed",
+  "projects-unmatched",
+  "link-not-ignored",
+]);
+
+/**
+ * One check per setup warning code: `ok` when none was found, otherwise a warning with the first
+ * one's message and command. Of more than one, a code status reports names `tack status --all`,
+ * which lists them all, and any other code adds the message of each further one.
+ */
+export const setupChecks = (
+  warnings: ReadonlyArray<SetupWarning>,
+  next: NextCommand,
+): ReadonlyArray<DoctorCheck> =>
+  setupWarningCodes.map((id) => {
+    const [first, ...more] = warnings.filter(({ code }) => code === id);
+    if (first === undefined) return { id, outcome: "ok", message: setupCheckOk[id] };
+    return {
+      id,
+      outcome: "warning",
+      message:
+        more.length === 0
+          ? first.message
+          : statusReports.has(id)
+            ? `${first.message} And ${plural(more.length, "more warning")} of this kind, which tack status --all lists.`
+            : [first, ...more].map(({ message }) => message).join(" "),
+      next: next(first.next),
+    };
+  });
+
+/**
+ * One `resource-name-clash` warning naming each kind and name that resources of several
+ * registered sources share. The built-in and generated sources take reserved names, and a bundle's sources
+ * are never picked, so all three are left out.
+ */
+export const nameClashWarnings = (catalog: Catalog): ReadonlyArray<SetupWarning> => {
+  const groups = catalogSelectableEntries(catalog)
+    .filter(
+      ({ origin, sourceRegistrationId }) =>
+        origin === undefined && sourceRegistrationId !== generatedSkillRegistrationId,
+    )
+    .reduce((byName, { address }) => {
+      const key = kindAndNameKey(address);
+      const addresses = [...(byName.get(key)?.addresses ?? []), address];
+      return byName.set(key, { kind: address.kind, name: address.name, addresses });
+    }, new Map<string, NameClash>());
+  const [first, ...rest] = [...groups]
+    .toSorted(([left], [right]) => compareCodeUnits(left, right))
+    .flatMap(([, clash]) =>
+      new Set(clash.addresses.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
+        ? [clash]
+        : [],
+    );
+  return first === undefined
+    ? []
+    : [nameClashWarning([first, ...rest], (address) => pickReferenceFor(catalog, address))];
+};
 
 const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>
   destination.target._tag === "user" ? ["--user"] : ["--project", destination.target.projectName];

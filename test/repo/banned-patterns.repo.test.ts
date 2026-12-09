@@ -193,6 +193,17 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     useInstead:
       "Call it the session's generated folder, `generated`, as `CONTEXT.md`'s Reader cache does.",
   },
+  {
+    writes: "an English word list by hand (`new Intl.ListFormat(`)",
+    pattern: /new Intl\.ListFormat\(/g,
+    // The CLI's helper; a package that first needs one moves it to `@tackup/definitions`.
+    files: ["apps/cli/src/**/*.{ts,tsx}"],
+    home: "apps/cli/src/domain/word-lists.ts",
+    allowed: {},
+    useInstead:
+      "Use `andList` or `orList` of `apps/cli/src/domain/word-lists.ts`, which every layer of " +
+      "the CLI may import.",
+  },
 ];
 
 const isProduction = (path: string) => /\.(?:test|test-support|d)\.tsx?$/.test(path) === false;

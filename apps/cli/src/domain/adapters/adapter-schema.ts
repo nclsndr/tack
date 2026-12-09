@@ -17,6 +17,23 @@ const AdapterDirectorySegmentSchema = Schema.String.check(Schema.isMinLength(1))
 const AdapterDirectorySchema = Schema.NonEmptyArray(AdapterDirectorySegmentSchema);
 
 /**
+ * What a harness does, by its own documentation, when its user folder and a project's folder hold
+ * two different resources of one kind and name: `user` uses the user's, `project` the project's,
+ * and `both` lists both.
+ */
+const SameNameRuleSchema = Schema.Literals(["user", "project", "both"]);
+
+/** A documented same-name rule per kind; a kind left out has no documented rule. */
+const SameNameRulesSchema = Schema.Struct({
+  skill: Schema.optionalKey(SameNameRuleSchema),
+  command: Schema.optionalKey(SameNameRuleSchema),
+  agent: Schema.optionalKey(SameNameRuleSchema),
+});
+
+/** A harness's documented same-name rule. */
+export type SameNameRule = typeof SameNameRuleSchema.Type;
+
+/**
  * One adapter's destinations: a row of the adapter table. What the adapter delivers derives from
  * them; one without command directories links no command, one without directories for agents no agent.
  */
@@ -34,6 +51,8 @@ const AdapterDestinationsSchema = Schema.Struct({
    * list it gives the model, so the skill's description takes no room in the agent's context.
    */
   hidesModelDisabledSkills: Schema.optionalKey(Schema.Literal(true)),
+  /** Which of two same-name resources the harness uses; absent when its docs state no rule. */
+  sameName: Schema.optionalKey(SameNameRulesSchema),
 });
 
 /** The strict, code-owned description of one adapter's destinations. */

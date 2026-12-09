@@ -103,6 +103,24 @@ const compatibilityFor = (
     Match.exhaustive,
   );
 
+/**
+ * The resources whose `projects` metadata names no registered project, with the names each lists:
+ * they are compatible with no project, so no project selects them by default. A bundle's
+ * resource is left out: only its fixed application selects it.
+ */
+export const unmatchedProjectEntries = (
+  catalog: Pick<Catalog, "entries">,
+  projectNames: ReadonlySet<string>,
+) =>
+  catalogSelectableEntries(catalog).flatMap((entry) => {
+    const [first, ...rest] = entry.projects;
+    return entry.origin !== "bundle" &&
+      first !== undefined &&
+      entry.projects.every((name) => projectNames.has(name) === false)
+      ? [{ address: entry.address, projects: [first, ...rest] as const }]
+      : [];
+  });
+
 const decisionFor = (
   namespace: Namespace,
   entry: SelectableCatalogEntry,

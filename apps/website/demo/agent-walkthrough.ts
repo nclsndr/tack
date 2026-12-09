@@ -258,7 +258,7 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
         text: [
           "Your machine is set up:",
           "- **7 links** in each project, and the handbook mounted in `app`.",
-          "- Your `my-notes` skill and `.gitignore` were left alone.",
+          "- Your `my-notes` skill and `.gitignore` were left alone. Git sees the links as new files: `tack status --project app --details` lists the lines to ignore them, or commit them for the team.",
           "- To undo, `tack project remove app` previews first and removes only Tack's links.",
         ].join("\n"),
       },

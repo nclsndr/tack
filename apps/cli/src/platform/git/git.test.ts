@@ -177,3 +177,43 @@ it.effect("accepts one path without a trailing newline and refuses empty or mult
     }
   }),
 );
+
+it.effect(
+  "keeps out of a commit the paths Git ignores, and those it tracks, a folder by its files",
+  () =>
+    Effect.gen(function* () {
+      const commands: Array<ReadonlyArray<CommandLine.Word>> = [];
+      const answers = (ignored: string, exitCode: number) =>
+        ChildProcessSpawner.make((command) => {
+          if (ChildProcess.isStandardCommand(command) === false) {
+            return Effect.die("Expected a standard Git command.");
+          }
+          commands.push(command.args);
+          return Effect.succeed(
+            command.args.includes("check-ignore")
+              ? fakeHandle(ignored, "", exitCode)
+              : fakeHandle(".tack/docs/guide.md\0.claude/skills/committed\0", "", 0),
+          );
+        });
+      const paths = [
+        ".claude/skills/ignored",
+        ".claude/skills/committed",
+        ".tack/",
+        ".claude/skills/new",
+      ];
+
+      const kept = yield* makeGitService(answers(".claude/skills/ignored\n", 0)).ignoredOrTracked(
+        "/repo",
+        paths,
+      );
+      // Git exits 1 when no rule matches, which is an answer, not a failure.
+      const tracked = yield* makeGitService(answers("", 1)).ignoredOrTracked("/repo", paths);
+
+      expect(kept).toEqual([".claude/skills/ignored", ".claude/skills/committed", ".tack/"]);
+      expect(tracked).toEqual([".claude/skills/committed", ".tack/"]);
+      expect(commands.slice(0, 2)).toEqual([
+        ["-c", "core.quotePath=false", "check-ignore", "--no-index", "--", ...paths],
+        ["--literal-pathspecs", "ls-files", "-z", "--", ...paths],
+      ]);
+    }),
+);

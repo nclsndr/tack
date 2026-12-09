@@ -15,6 +15,7 @@ import {
   syncPlanPayload,
   syncWarnings,
   toJson,
+  withSetupWarnings,
 } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import type { OutcomeBuilders } from "@tackup/definitions";
@@ -162,7 +163,12 @@ export const projectCommands = [
           apply: invocation.apply,
         });
         yield* afterSync(stateOptions, addition._tag === "registered");
-        return projectAddOutcome(outcome, addition, invocation);
+        const delivery = addition._tag === "preview" ? addition.delivery : addition.delivery.plan;
+        // The project's sync reports what `sync --project` would; the root source is add's own.
+        return withSetupWarnings(projectAddOutcome(outcome, addition, invocation), [
+          ...addition.warnings,
+          ...(delivery.resources?.warnings ?? []),
+        ]);
       }),
   }),
   implement(projectRename, {

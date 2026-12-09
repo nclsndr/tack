@@ -39,6 +39,7 @@ import type { State } from "../../domain/state/state-schema.ts";
 import { sourceLoadsNothing, type SourceListEntry } from "../../features/imports/import-display.ts";
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
 import type { DoctorReport } from "../../domain/doctor/doctor-schema.ts";
+import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import type { ChoiceAddressCandidates, SetChoiceResult } from "../../features/choices/choice.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands/declarations.ts";
@@ -335,21 +336,47 @@ const withLayerOverrides = (
 });
 
 /**
+ * Adds one `warning` diagnostic per setup warning, with its subject and the command that settles it
+ * as `details`, and keeps the classification: a setup warning never makes a command partial.
+ */
+export const withSetupWarnings = (
+  outcome: PublicOutcome,
+  warnings: ReadonlyArray<SetupWarning>,
+): PublicOutcome =>
+  warnings.length === 0
+    ? outcome
+    : {
+        ...outcome,
+        diagnostics: [
+          ...outcome.diagnostics,
+          ...warnings.map(({ code, message, next, subject }) => ({
+            code,
+            details: toJson({ subject, next }),
+            message,
+            severity: "warning" as const,
+          })),
+        ],
+      };
+
+/**
  * Presents a sync preview or application, partial with one warning per `syncWarnings` cause, with
- * one note per layer member an exclude keeps out.
+ * the setup warnings of its selection and one note per layer member an exclude keeps out.
  */
 export const syncOutcome = (
   execution: { readonly plan: SyncPlan; readonly applied?: SyncApplication },
   options: SyncOptions | undefined,
 ): PublicOutcome =>
   withLayerOverrides(
-    {
-      ...partialWhen(syncWarnings(execution)),
-      plan: toJson(syncPlanPayload(execution.plan, options)),
-      ...(execution.applied === undefined
-        ? {}
-        : { applied: toJson(syncApplicationPayload(execution.plan, execution.applied)) }),
-    },
+    withSetupWarnings(
+      {
+        ...partialWhen(syncWarnings(execution)),
+        plan: toJson(syncPlanPayload(execution.plan, options)),
+        ...(execution.applied === undefined
+          ? {}
+          : { applied: toJson(syncApplicationPayload(execution.plan, execution.applied)) }),
+      },
+      execution.plan.resources?.warnings ?? [],
+    ),
     execution.plan.resources?.overrides ?? [],
   );
 
