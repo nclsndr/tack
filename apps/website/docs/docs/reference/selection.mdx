@@ -135,11 +135,26 @@ a time, the largest first: its bodies by reference, then one line with its path,
 [Source format](./tack-yaml#description-and-guidance) describes both keys, and
 [Tell agents how to use a source](../guides/source-guidance) shows a whole skill.
 
-The plan's `sourcesSkills` lists each skill with its `namespace`, its `path`, the hash of its
-`inputs` and its `state`: `current` when the copy on disk is the text sync would write, `stale`
-when a source, a description, maintainers or guidance changed since, and `missing`. `--apply`
-rewrites each copy that is not current, then links. Do not edit it: the next sync rewrites it. A
-source skill named `tack-sources` or `tack-user-sources` is quarantined with `skill-name-reserved`.
+### Guidance skills
+
+Beside the sources skill, each source listed there that declares `guidance` gets a skill of its
+own, `<label>-guidance`, such as `team-handbook-guidance`, written and linked the same way. Its
+description names the source, its `description` and each `when` line of its guidance, so an agent
+loads it at the moment the guidance applies. It keeps to the 1,024 characters of the Agent Skills
+format: past them, the source's description is cut first, and every `when` line stays. Its body is
+that source's section of the sources skill, with the bodies in full when they fit in 2,048 bytes,
+and one line that points to the sources skill for every other source. A source gets none when it
+declares no guidance, when another registered source shares its label, or when `<label>-guidance`
+passes 64 characters; the sources skill still lists it. The built-in sources declare guidance, so
+the user gets `tack-guidance`, and `tack-docs-guidance` or `tack-scripts-guidance` while that
+extension is on.
+
+The plan's `sourcesSkills` lists each generated skill with its `namespace`, its `name`, its `path`,
+the hash of its `inputs` and its `state`: `current` when the copy on disk is the text sync would
+write, `stale` when a source, a description, maintainers or guidance changed since, and `missing`.
+`--apply` rewrites each copy that is not current, then links. Do not edit them: the next sync
+rewrites them. A source skill named `tack-sources`, `tack-user-sources` or the `<label>-guidance`
+name of a registered source with guidance is quarantined with `skill-name-reserved`.
 
 To keep a hand-made `tack-sources` folder in a project's agent harness folder, turn the generated
 skill off for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the

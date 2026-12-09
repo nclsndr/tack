@@ -72,6 +72,7 @@ Run these against your change and read the code, not the skill, to decide what i
 | Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. |
 | Skill or agent metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
 | Source or project health, `doctor` checks | `features/doctor`, `source-schema.ts` warnings, and `manage-tack-sources/references/catalog-issues.md`. |
+| The generated skills: `tack-sources`, `tack-user-sources` and each `<label>-guidance` (names, descriptions, bodies, reserved names) | `domain/generated/sources-skill.ts` and `features/reconciliation/sources-skill.ts`; then the routing line of `use-tack/SKILL.md`, the sources skill paragraph of `use-tack/references/selection.md`, `guides/source-guidance.mdx`, `reference/selection.mdx#the-sources-skill`, `reference/tack-yaml.mdx#description-and-guidance` and the sample outputs that list a namespace's generated skills. |
 | Profiles, fixed application, the `profile` commands | `domain/profiles`, `features/profiles/profile-*.ts`, `cli/commands/profiles.ts`, and `author-tack-profiles` with its `apply` and `copy-workflows` references. |
 | Profile layers: order, diagnostics, `enable` and `disable` | `domain/choices/profile-layer.ts` and `profile-layer-schema.ts`, `features/profiles/profile-layer.ts`, `selection.md`, `reference/selection.mdx` and `reference/commands/profile.mdx`. |
 | Profile bundles: format, export, check, apply, retention | `domain/bundles`, `features/profiles/bundle-*.ts`, and `author-tack-profiles/references/bundles.md`. |
@@ -99,7 +100,7 @@ Run these against your change and read the code, not the skill, to decide what i
 
 ## Writing rules for the skills
 
-- Never hard-wrap skill prose, built-in or in `.ai/skills`: a paragraph or list item is one line. The same holds for the text `apps/cli/src/domain/generated/sources-skill.ts` writes into the generated `tack-sources` and `tack-user-sources` skills, which quote the guidance bodies of sources as their authors wrote them.
+- Never hard-wrap skill prose, built-in or in `.ai/skills`: a paragraph or list item is one line. The same holds for the text `apps/cli/src/domain/generated/sources-skill.ts` writes into the generated `tack-sources`, `tack-user-sources` and `<label>-guidance` skills, which quote the guidance bodies of sources as their authors wrote them.
 - Keep every built-in `SKILL.md` at 7,000 bytes or less, frontmatter included, and every reference at 20 KiB or less: Codex and Cline cut a skill body at 8,000. The body holds the triggers, the safety rules and the core procedure. A branch, operator-only help such as the `tack explore` keys, a wide table or a complex worked example goes to a reference behind a pointer that says when to read it.
 - Tack commands in a skill carry no `--json`: agents read the text view, and `--json` is for exact state fields or a structured answer from a stable payload. Preview before `--apply`, and say which commands change state immediately.
 - Describe what Tack does now. Skills ship with the package the operator installed: no retired layout, removed flag or future release.

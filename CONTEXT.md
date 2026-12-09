@@ -97,7 +97,15 @@ a project and `tack-user-sources` for the user. It lists each source with a link
 namespace, with its description, real path, maintainers, docs mounts and guidance, and Tack links
 it like a selected skill. A project's one leaves out what the project leaves to the user's link. It is not a resource: no source declares it, no choice selects it, and its names are
 reserved. `status` reports a copy whose text a sync would change as stale.
-_Avoid_: rules skill, guidance skill, source map, generated map
+_Avoid_: rules skill, source map, generated map
+
+**Guidance skill**:
+The skill Tack generates at each sync beside the sources skill for each source it lists that
+declares guidance and has a label of its own: `<label>-guidance`, such as `tack-guidance`. Its
+description names the source and each `when` of its guidance, so an agent loads it when the
+guidance applies; its body is that source's section of the sources skill and a pointer to the
+sources skill. Like the sources skill, it is not a resource, and its name is reserved.
+_Avoid_: source skill, per-source map
 
 **Source dependency**:
 A source's declaration that its resources may depend on resources from another named source.

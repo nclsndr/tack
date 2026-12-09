@@ -185,8 +185,9 @@ successful `tack sync --apply` every destination reports `matching`. Status cove
 and links sync acts on: a missing or unhealthy project root is reported on its project
 (`root-missing`, `root-unhealthy`) and lists no destinations, and the built-in skill links of a user
 target with a fixed profile, which sync leaves as they are, are not listed. Status also lists each
-[sources skill](../selection#the-sources-skill) under `sourcesSkills`, and one that is `stale` or
-`missing` makes it partial with `sources-skill-stale`: run `tack sync` to rewrite it.
+[sources skill](../selection#the-sources-skill) and [guidance skill](../selection#guidance-skills)
+under `sourcesSkills`, and one that is `stale` or `missing` makes it partial with
+`sources-skill-stale`, whose message names the skill: run `tack sync` to rewrite it.
 
 The `Listed` line gives each enabled adapter the number of distinct skills, and agents when it links
 any, that its harness lists to the model in the scope, and the characters their descriptions add up

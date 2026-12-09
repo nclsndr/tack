@@ -14,7 +14,7 @@ A source is a directory that holds resources. It is the only grouping Tack has: 
 
 ## Before changing a source
 
-Read its `maintainers` and `guidance` and follow them: the generated `tack-sources` skill (`tack-user-sources` for the user) lists both for each linked source. `maintainers` is descriptive contact information, not an edit permission or a resource grouping. Work within the operator's requested scope. Tack's own built-in source stays as shipped.
+Read its `maintainers` and `guidance` and follow them: the generated `tack-sources` skill (`tack-user-sources` for the user) lists both for each linked source, and a source with guidance also gets its own `LABEL-guidance` skill. `maintainers` is descriptive contact information, not an edit permission or a resource grouping. Work within the operator's requested scope. Tack's own built-in source stays as shipped.
 
 ```sh
 tack source            # each source: label, guidance, maintainers, path, health, declarations
