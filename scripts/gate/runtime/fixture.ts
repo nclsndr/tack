@@ -3,6 +3,16 @@ import { join } from "node:path";
 import { run } from "../../shared/process.ts";
 import type { GateWorld } from "./world.ts";
 
+/** The line of `typed-fault.ts` that fails: types come before the expression that throws. */
+export const typedFaultLine =
+  "const teams = (manifest: Manifest): ReadonlyArray<string> => manifest.owners!.map((owner: Owner) => owner.team);";
+const typedFaultSource = `import { defineScript } from "@tackup/cli";
+type Owner = { readonly team: string };
+type Manifest = { readonly owners?: ReadonlyArray<Owner> };
+${typedFaultLine}
+export default defineScript({ run: async () => teams({}) });
+`;
+
 /** Writes the sources, the project and the hostile directory the checks use. */
 export const writeFixture = (world: GateWorld): void => {
   const { scratch, home, hostile, source, project, plain, environment } = world;
@@ -38,6 +48,9 @@ export const writeFixture = (world: GateWorld): void => {
       "  - name: exits",
       "    path: scripts/exits.ts",
       "    description: Prove process.exit ends the run.",
+      "  - name: typed-fault",
+      "    path: scripts/typed-fault.ts",
+      "    description: Prove a fault after types is placed at its TypeScript column.",
       "  - name: syntax",
       "    path: scripts/syntax.ts",
       "    description: Prove a syntax error names its place.",
@@ -91,6 +104,7 @@ export default defineScript({
 export default defineScript({ run: () => process.exit(4) });
 `,
   );
+  writeFileSync(join(source, "scripts/typed-fault.ts"), typedFaultSource);
   // Each runtime words these load failures its own way; the run names the same place for both.
   writeFileSync(
     join(source, "scripts/syntax.ts"),

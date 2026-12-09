@@ -179,15 +179,20 @@ export const scriptRunViews = (kit: ViewKit) => {
     indent: number,
     style: ViewStyle,
   ): ReadonlyArray<string> => {
-    const code = source.trimStart();
+    const trimmed = source.trimStart();
     const gutter = `${" ".repeat(indent)}${location.line} | `;
     const blank = `${" ".repeat(gutter.length - 2)}| `;
-    const caret =
-      location.column === undefined ? -1 : location.column - 1 - (source.length - code.length);
+    const column =
+      location.column === undefined ? -1 : location.column - 1 - (source.length - trimmed.length);
     const room = Math.max(10, style.width - gutter.length);
+    // A column of the line past the room scrolls it, so the caret stays under its code.
+    const skipped =
+      column < room - 1 || column >= trimmed.length ? 0 : column - Math.floor(room / 2);
+    const code = skipped === 0 ? trimmed : `…${trimmed.slice(skipped + 1)}`;
+    const caret = column - skipped;
     return [
       `${style.dim(gutter)}${truncate(code, room)}`,
-      ...(caret >= 0 && caret < Math.min(code.length, room)
+      ...(column >= 0 && caret < Math.min(code.length, room)
         ? [`${style.dim(blank)}${" ".repeat(caret)}${style.red("^")}`]
         : []),
     ];

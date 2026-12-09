@@ -8,6 +8,7 @@ import {
   compileTypeScript,
   extensionlessTarget,
   loadPlan,
+  sourceColumn,
 } from "./script-api-loader.ts";
 
 const roots: string[] = [];
@@ -75,6 +76,40 @@ describe("loading", () => {
       "default",
     );
     expect(loadPlan("node:fs", {})).toBe("default");
+  });
+
+  it("turns a column of a compiled line into the column of the same code in its source", async () => {
+    const line =
+      "export const teams = (manifest: Manifest): ReadonlyArray<string> => manifest.owners!.map((owner: Owner) => owner.team);";
+    const root = await scratch({ "run.ts": `type Owner = { team: string };\n${line}\n` });
+    const path = join(root, "run.ts");
+    const { source } = compiledModule(pathToFileURL(path).href);
+    const generated = source.split("\n")[1] ?? "";
+
+    // The types before `.map` are gone from the compiled line, so its column is smaller.
+    expect(generated.indexOf(".map")).toBeLessThan(line.indexOf(".map"));
+    expect(sourceColumn(path, 2, generated.indexOf(".map") + 1)).toBe(line.indexOf(".map") + 1);
+    expect(sourceColumn(path, 2, generated.indexOf("owner.team") + 1)).toBe(
+      line.indexOf("owner.team") + 1,
+    );
+  });
+
+  it.each([
+    ["a module it never compiled", "never.ts", 1, 7],
+    ["a line past the compiled module's end", "run.ts", 99, 7],
+  ])("keeps the column of %s", async (_case, file, line, column) => {
+    const root = await scratch({ "run.ts": "export const value: number = 1;\n" });
+    compiledModule(pathToFileURL(join(root, "run.ts")).href);
+
+    expect(sourceColumn(join(root, file), line, column)).toBe(column);
+  });
+
+  it("keeps the column of a compiled line its source does not contain in order", async () => {
+    const root = await scratch({ "run.ts": "enum Tone { Warm }\n" });
+    const path = join(root, "run.ts");
+    const generated = compiledModule(pathToFileURL(path).href).source.split("\n")[0] ?? "";
+
+    expect(sourceColumn(path, 1, generated.length)).toBe(generated.length);
   });
 
   it("reads and compiles a script's own module", async () => {

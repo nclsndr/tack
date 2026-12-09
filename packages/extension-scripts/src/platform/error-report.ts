@@ -6,6 +6,7 @@ import {
   type NestedError,
   type ScriptErrorReport,
 } from "@tackup/definitions";
+import { sourceColumn } from "./script-api-loader.ts";
 import { pathInside, pathOfPlace } from "./source-path.ts";
 
 /** What a report is built against: the script's source folder and the secret scrubber. */
@@ -41,7 +42,8 @@ const ownFrames = (
         ...(named === undefined ? {} : { function: scrub(named) }),
         file: scrub(file),
         line: Number(row),
-        column: Number(column),
+        // On Node a frame counts columns in the compiled JavaScript; the author reads TypeScript.
+        column: sourceColumn(path, Number(row), Number(column)),
       },
     ];
   });
