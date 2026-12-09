@@ -18,10 +18,7 @@ import {
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import {
-  projectSourcesSkillName,
-  reservedSkillNames,
-} from "../../domain/generated/sources-skill.ts";
+import { reservedSkillNames } from "../../domain/generated/sources-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 
@@ -180,30 +177,36 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
 
 /**
  * Quarantines a source skill named like a skill Tack generates: its link would take the place of
- * the generated one in every harness's skills folder.
+ * the generated one in every harness's skills folder. `reserved` maps each such name to what Tack
+ * generates it for.
  */
 const reserveGeneratedNames = (
   candidate: ResourceCandidate,
   parsed: CatalogEntry | CatalogQuarantine,
-): CatalogEntry | CatalogQuarantine =>
-  "code" in parsed ||
-  parsed.address.kind !== "skill" ||
-  reservedSkillNames.includes(parsed.address.name) === false
+  reserved: ReadonlyMap<string, string>,
+): CatalogEntry | CatalogQuarantine => {
+  const generatedFor =
+    "code" in parsed || parsed.address.kind !== "skill"
+      ? undefined
+      : reserved.get(parsed.address.name);
+  return "code" in parsed || generatedFor === undefined
     ? parsed
     : catalogQuarantine(
         candidate.source,
         parsed.directoryPath,
         "skill-name-reserved",
-        `Tack reserves the skill name ${parsed.address.name} for the skill it generates for ${parsed.address.name === projectSourcesSkillName ? "each project" : "the user"}. Rename this skill.`,
+        `Tack reserves the skill name ${parsed.address.name} for the skill it generates for ${generatedFor}. Rename this skill.`,
         parsed.address,
         undefined,
         "skill",
       );
+};
 
 /** Resolves the unified resource catalog for one validated source-inspection snapshot. */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ): Effect.fn.Return<Catalog, never, FileSystem.FileSystem | Path.Path> {
+  const reserved = reservedSkillNames(inspections);
   const entries: Array<CatalogEntry> = [];
   const quarantined: Array<CatalogQuarantine> = [];
   /** The declaration that put each entry in, so counts and problems reach the right row. */
@@ -229,7 +232,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     quarantined.push(...docs.quarantined);
     quarantined.push(...discovery.quarantined);
     for (const candidate of discovery.candidates) {
-      const parsed = reserveGeneratedNames(candidate, yield* parseCandidate(candidate));
+      const parsed = reserveGeneratedNames(candidate, yield* parseCandidate(candidate), reserved);
       if ("code" in parsed) {
         quarantined.push(parsed);
         candidate.record.problems.push({

@@ -10,7 +10,11 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
+  generatedSkillAddress,
   generatedSkillRegistrationId,
+  guidanceSkillDescription,
+  guidanceSkillNameOf,
+  renderGuidanceSkill,
   renderSourcesSkill,
   sourcesSkillAddress,
   sourcesSkillDescription,
@@ -36,8 +40,9 @@ import type { NamespacePlanInput } from "./reconciliation.ts";
 const generatedFolder = "generated";
 
 /**
- * One namespace's sources skill: the folder Tack writes it to, its text and the hash of its
- * inputs, and the catalog entry the planner links into each of the namespace's targets.
+ * One skill Tack generates for a namespace, its sources skill or the guidance skill of one of its
+ * sources: the folder Tack writes it to, its text and the hash of its inputs, and the catalog entry
+ * the planner links into each of the namespace's targets.
  */
 export type SourcesSkill = {
   readonly namespace: Namespace;
@@ -52,15 +57,16 @@ export type SourcesSkill = {
 const projectsFolder = (path: Path.Path, stateDirectory: string) =>
   path.join(stateDirectory, generatedFolder, "projects");
 
-/** The folder of one namespace's sources skill, below the real state directory. */
-const skillFolder = (path: Path.Path, stateDirectory: string, namespace: Namespace) =>
+/** The folder of one skill Tack generates for a namespace, below the real state directory. */
+const skillFolder = (
+  path: Path.Path,
+  stateDirectory: string,
+  namespace: Namespace,
+  name: string,
+) =>
   namespace._tag === "project"
-    ? path.join(
-        projectsFolder(path, stateDirectory),
-        namespace.projectName,
-        sourcesSkillName(namespace),
-      )
-    : path.join(stateDirectory, generatedFolder, "user", sourcesSkillName(namespace));
+    ? path.join(projectsFolder(path, stateDirectory), namespace.projectName, name)
+    : path.join(stateDirectory, generatedFolder, "user", name);
 
 /** What decides which sources one namespace links. */
 type LinkedSourcesInput = {
@@ -131,32 +137,89 @@ const skillSource = (
   ...(mounts.length === 0 ? {} : { docs: mounts }),
 });
 
+/** Where the planned skills live: the real state directory, and the path module that joins it. */
+type GeneratedFolders = { readonly path: Path.Path; readonly stateDirectory: string };
+
+/** The skill Tack generates as `name` for a namespace, with the entry the planner links. */
+const generatedSkill = (
+  { path, stateDirectory }: GeneratedFolders,
+  skill: Omit<SourcesSkill, "entry"> & { readonly name: string; readonly description: string },
+): SourcesSkill => {
+  const { name, description, ...rest } = skill;
+  const directoryPath = skillFolder(path, stateDirectory, skill.namespace, name);
+  return {
+    ...rest,
+    entry: {
+      activation: "default",
+      address: generatedSkillAddress(name),
+      dependencies: [],
+      description,
+      directoryPath,
+      frontmatter: { name, description },
+      projects: [],
+      skillFilePath: path.join(directoryPath, "SKILL.md"),
+      sourcePath: path.join(stateDirectory, generatedFolder),
+      sourceRegistrationId: generatedSkillRegistrationId,
+    },
+  };
+};
+
 /**
- * The sources skill of each namespace that links at least one resource of a healthy source, in
- * the order of `selections`. Sync writes each one and links it; status compares each with the copy
- * on disk. Both derive them here, from the same selections and catalog they plan links from.
+ * The guidance skill of each listed source that gets one: a source with guidance whose label names
+ * it alone. It lists that source alone.
+ */
+const guidanceSkills = (
+  folders: GeneratedFolders,
+  namespace: Namespace,
+  listed: ReadonlyArray<{
+    readonly inspection: Extract<SourceInspection, { status: "healthy" }>;
+    readonly source: SourcesSkillSource;
+  }>,
+) =>
+  listed.flatMap(({ inspection, source }): ReadonlyArray<SourcesSkill> => {
+    const name = guidanceSkillNameOf(inspection);
+    if (name === undefined || source.guidance === undefined) return [];
+    const guided = { ...source, guidance: source.guidance };
+    const { text, inputs } = renderGuidanceSkill({ namespace, name, source: guided });
+    return [
+      generatedSkill(folders, {
+        namespace,
+        sourceRegistrationIds: [inspection.registration.id],
+        inputs,
+        text,
+        name,
+        description: guidanceSkillDescription(guided),
+      }),
+    ];
+  });
+
+/**
+ * The skills Tack generates for each namespace that links at least one resource of a healthy
+ * source, in the order of `selections`: its sources skill, unless the namespace excludes it, then
+ * the guidance skill of each listed source that gets one. Sync writes each one and links it; status
+ * compares each with the copy on disk. Both derive them here, from the same selections and catalog
+ * they plan links from.
  *
  * @param stateDirectory - The real path of the state directory, so a link's recorded target is the
  *   path the operating system resolves it to.
  */
 const plannedSourcesSkills = (
-  input: LinkedSourcesInput & {
-    readonly path: Path.Path;
-    readonly sources: ReadonlyArray<SourceInspection>;
-    readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
-    readonly stateDirectory: string;
-  },
+  input: LinkedSourcesInput &
+    GeneratedFolders & {
+      readonly sources: ReadonlyArray<SourceInspection>;
+      readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
+    },
 ): ReadonlyArray<SourcesSkill> =>
   input.selections.flatMap(({ namespace, resolution }): ReadonlyArray<SourcesSkill> => {
-    if (sourcesSkillExcluded(input.state, namespace)) return [];
     const ids = linkedSourceIds(input, { namespace, resolution });
     const mounts = mountsOf(input, namespace);
     const listed = input.sources.filter(
       (inspection): inspection is Extract<SourceInspection, { status: "healthy" }> =>
         inspection.status === "healthy" && ids.has(inspection.registration.id),
     );
-    const sources = listed.map((inspection) =>
-      skillSource(
+    const shown = listed.map((inspection) => ({
+      inspection,
+      source: skillSource(
         inspection,
         mounts.flatMap((mount) =>
           mount.sourceRegistrationId === inspection.registration.id
@@ -164,36 +227,29 @@ const plannedSourcesSkills = (
             : [],
         ),
       ),
-    );
-    if (sources.length === 0) return [];
+    }));
+    if (shown.length === 0) return [];
     // No enabled extension mounts a folder, so the skill says nothing of mounts.
     const unmounted =
       namespace._tag === "project" && input.sourceMounts.length === 0
         ? { withoutMounts: true as const }
         : {};
+    const sources = shown.map(({ source }) => source);
     const { text, inputs } = renderSourcesSkill({ namespace, sources, ...unmounted });
-    const description = sourcesSkillDescription(namespace, unmounted.withoutMounts);
-    const directoryPath = skillFolder(input.path, input.stateDirectory, namespace);
-    const name = sourcesSkillName(namespace);
     return [
-      {
-        namespace,
-        sourceRegistrationIds: listed.map((inspection) => inspection.registration.id),
-        inputs,
-        text,
-        entry: {
-          activation: "default",
-          address: sourcesSkillAddress(namespace),
-          dependencies: [],
-          description,
-          directoryPath,
-          frontmatter: { name, description },
-          projects: [],
-          skillFilePath: input.path.join(directoryPath, "SKILL.md"),
-          sourcePath: input.path.join(input.stateDirectory, generatedFolder),
-          sourceRegistrationId: generatedSkillRegistrationId,
-        },
-      },
+      ...(sourcesSkillExcluded(input.state, namespace)
+        ? []
+        : [
+            generatedSkill(input, {
+              namespace,
+              sourceRegistrationIds: listed.map((inspection) => inspection.registration.id),
+              inputs,
+              text,
+              name: sourcesSkillName(namespace),
+              description: sourcesSkillDescription(namespace, unmounted.withoutMounts),
+            }),
+          ]),
+      ...guidanceSkills(input, namespace, shown),
     ];
   });
 
@@ -268,6 +324,7 @@ export const observeSourcesSkill = Effect.fnUntraced(function* (skill: SourcesSk
   );
   return {
     namespace: skill.namespace,
+    name: skill.entry.address.name,
     path: skill.entry.skillFilePath,
     inputs: skill.inputs,
     state: written === undefined ? "missing" : written.text === skill.text ? "current" : "stale",
@@ -317,16 +374,18 @@ const writeAll = Effect.fnUntraced(function* (
       yield* fileSystem.remove(path.join(projects, folder), { recursive: true, force: true });
 });
 
-/** Gives each selection the sources skill of its namespace, which the planner links beside it. */
+/** Gives each selection the skills Tack generates for its namespace, which the planner links beside it. */
 export const withGeneratedSkills = (
   selections: ReadonlyArray<NamespaceDependencyResolution>,
   skills: ReadonlyArray<SourcesSkill>,
 ): ReadonlyArray<NamespacePlanInput> =>
   selections.map((selection) => {
-    const skill = skills.find(
-      (candidate) =>
-        choiceNamespaceIdentity(candidate.namespace) ===
-        choiceNamespaceIdentity(selection.namespace),
-    );
-    return skill === undefined ? selection : { ...selection, generated: [skill.entry] };
+    const generated = skills
+      .filter(
+        (candidate) =>
+          choiceNamespaceIdentity(candidate.namespace) ===
+          choiceNamespaceIdentity(selection.namespace),
+      )
+      .map((skill) => skill.entry);
+    return generated.length === 0 ? selection : { ...selection, generated };
   });

@@ -1,6 +1,6 @@
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DeclarationFacts } from "../../domain/sources/declaration-facts.ts";
-import { sourceTargetOf } from "../../domain/sources/source-inspection.ts";
+import { sourceTargetOf, usableLabelOf } from "../../domain/sources/source-inspection.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import {
   sourceLoadsNothing,
@@ -72,8 +72,8 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
   const status =
     source.status === "unhealthy" ? "unhealthy" : sourceLoadsNothing(source) ? "broken" : undefined;
   // A source without a usable label leads with its folder alone; its ID follows below.
-  const name =
-    source.label === undefined || source.labelOrigin === "clashing" ? "" : ` ${source.label}`;
+  const label = usableLabelOf(source);
+  const name = label === undefined ? "" : ` ${label}`;
   return {
     mark:
       status === undefined

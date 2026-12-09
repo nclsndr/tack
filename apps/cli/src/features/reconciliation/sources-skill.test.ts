@@ -82,6 +82,11 @@ const fixture = Effect.gen(function* () {
     projectSourcesSkillName,
     "SKILL.md",
   );
+  const guidanceSkillFile = path.join(
+    path.dirname(path.dirname(skillFile)),
+    "team-handbook-guidance",
+    "SKILL.md",
+  );
   const syncUser = () =>
     runSyncCommand(options, {
       apply: true,
@@ -104,6 +109,7 @@ const fixture = Effect.gen(function* () {
     syncUser,
     status,
     skillFile,
+    guidanceSkillFile,
     userSkillFile,
   };
 });
@@ -124,7 +130,15 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
       expect(preview.plan.sourcesSkills).toEqual([
         {
           namespace: { _tag: "project", projectName: "shop" },
+          name: projectSourcesSkillName,
           path: f.skillFile,
+          inputs: expect.stringMatching(/^[0-9a-f]{16}$/),
+          state: "missing",
+        },
+        {
+          namespace: { _tag: "project", projectName: "shop" },
+          name: "team-handbook-guidance",
+          path: f.guidanceSkillFile,
           inputs: expect.stringMatching(/^[0-9a-f]{16}$/),
           state: "missing",
         },
@@ -153,11 +167,73 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
       expect(yield* f.fs.realPath(link)).toBe(f.path.dirname(f.skillFile));
 
       const report = yield* f.status();
-      expect(report.sourcesSkills).toMatchObject([{ path: f.skillFile, state: "current" }]);
+      expect(report.sourcesSkills).toMatchObject([
+        { path: f.skillFile, state: "current" },
+        { path: f.guidanceSkillFile, state: "current" },
+      ]);
       expect(
         report.destinations.filter((destination) => destination.destinationPath === link),
       ).toMatchObject([{ _tag: "matching" }]);
       expect(statusPartialCauses(report)).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  test.effect(
+    "writes and links a guidance skill for each listed source with guidance, and none for one without",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        yield* attachDocs(f.options, { projectName: "shop" }, { reference: "wiki" });
+        yield* f.sync(true);
+
+        const text = yield* f.fs.readFileString(f.guidanceSkillFile);
+        expect(text).toContain("name: team-handbook-guidance");
+        expect(text).toContain(
+          'description: "Guidance of the Tack source team-handbook, behind the skills, agents and docs linked from it: The team handbook - deploy skills and runbooks. Load it before you edit any skill or runbook of this source."',
+        );
+        expect(text).toContain("# Guidance of the Tack source team-handbook");
+        expect(text).toContain("> Branch first.");
+        expect(text).toContain("The `tack-sources` skill lists every other source linked here");
+        // The body is the handbook's section alone: no other source.
+        expect(text).not.toContain("kit");
+        expect(text).not.toContain("wiki");
+        const skills = f.path.join(f.project, ".claude", "skills");
+        expect(yield* f.fs.realPath(f.path.join(skills, "team-handbook-guidance"))).toBe(
+          f.path.dirname(f.guidanceSkillFile),
+        );
+        expect((yield* f.fs.readDirectory(skills)).toSorted()).toEqual([
+          "deploy",
+          "lint",
+          projectSourcesSkillName,
+          "team-handbook-guidance",
+        ]);
+      }).pipe(Effect.scoped),
+  );
+
+  test.effect("keeps the guidance skills of other sources through a sync of one source", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const lint = f.path.join(f.kit, "skills/lint/SKILL.md");
+      yield* f.fs.writeFileString(lint, bareSkillText("lint", { tack: ["activation: opt-in"] }));
+      yield* f.sync(true);
+      // The kit's skill turns default, so the project lists the kit before it holds any kit link.
+      yield* f.fs.writeFileString(lint, bareSkillText("lint"));
+      const link = f.path.join(f.project, ".claude", "skills", "team-handbook-guidance");
+      const kitOnly = yield* runSyncCommand(f.options, {
+        apply: true,
+        cwd: f.project,
+        noDocs: false,
+        selector: { _tag: "project", projectName: "shop" },
+        source: "kit",
+      });
+      expect(
+        kitOnly.plan.resources?.plan.units.flatMap((unit) =>
+          unit.actions.flatMap((action) =>
+            action._tag === "link-remove" ? [action.destinationPath] : [],
+          ),
+        ),
+      ).toEqual([]);
+      expect(yield* f.fs.realPath(link)).toBe(f.path.dirname(f.guidanceSkillFile));
     }).pipe(Effect.scoped),
   );
 
@@ -183,7 +259,10 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
       const text = yield* f.fs.readFileString(f.skillFile);
       expect(text).toContain(`### ${registered.registration.id}`);
       expect(text).not.toContain("### wiki");
-      expect((yield* f.status()).sourcesSkills).toMatchObject([{ state: "current" }]);
+      expect((yield* f.status()).sourcesSkills?.map((report) => report.state)).toEqual([
+        "current",
+        "current",
+      ]);
     }).pipe(Effect.scoped),
   );
 
@@ -195,19 +274,26 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
       yield* f.fs.writeFileString(f.path.join(f.handbook, "tack.yaml"), handbookYaml("Rebase."));
 
       const stale = yield* f.status();
-      expect(stale.sourcesSkills).toMatchObject([{ state: "stale" }]);
-      expect(statusPartialCauses(stale)).toEqual([
-        {
+      expect(stale.sourcesSkills).toMatchObject([{ state: "stale" }, { state: "stale" }]);
+      expect(statusPartialCauses(stale)).toEqual(
+        [f.skillFile, f.guidanceSkillFile].map((path) => ({
           code: "sources-skill-stale",
-          subject: { namespace: { _tag: "project", projectName: "shop" }, path: f.skillFile },
-        },
+          subject: { namespace: { _tag: "project", projectName: "shop" }, path },
+        })),
+      );
+      expect((yield* f.sync(false)).plan.sourcesSkills).toMatchObject([
+        { state: "stale" },
+        { state: "stale" },
       ]);
-      expect((yield* f.sync(false)).plan.sourcesSkills).toMatchObject([{ state: "stale" }]);
       expect(yield* f.fs.readFileString(f.skillFile)).toBe(before);
 
       yield* f.sync(true);
       expect(yield* f.fs.readFileString(f.skillFile)).toContain("> Rebase.");
-      expect((yield* f.status()).sourcesSkills).toMatchObject([{ state: "current" }]);
+      expect(yield* f.fs.readFileString(f.guidanceSkillFile)).toContain("> Rebase.");
+      expect((yield* f.status()).sourcesSkills).toMatchObject([
+        { state: "current" },
+        { state: "current" },
+      ]);
     }).pipe(Effect.scoped),
   );
 
@@ -220,11 +306,16 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
       );
       const applied = yield* f.syncUser();
       expect(applied.plan.sourcesSkills).toMatchObject([
-        { namespace: { _tag: "user" }, state: "missing" },
+        { namespace: { _tag: "user" }, name: userSourcesSkillName, state: "missing" },
+        { namespace: { _tag: "user" }, name: "team-handbook-guidance", state: "missing" },
       ]);
       const text = yield* f.fs.readFileString(f.userSkillFile);
       expect(text).toContain("# Tack sources linked for the user");
       expect(text).toContain("### team-handbook");
+      const guidance = f.path.join(f.home, ".claude", "skills", "team-handbook-guidance");
+      expect(yield* f.fs.readFileString(f.path.join(guidance, "SKILL.md"))).toContain(
+        "The `tack-user-sources` skill lists every other source linked here",
+      );
     }).pipe(Effect.scoped),
   );
 
@@ -243,6 +334,7 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
         const text = yield* f.fs.readFileString(f.skillFile);
         expect(text).toContain("### kit");
         expect(text).not.toContain("team-handbook");
+        expect(yield* f.fs.exists(f.guidanceSkillFile)).toBe(false);
         expect(yield* f.fs.readFileString(f.userSkillFile)).toContain("### team-handbook");
 
         yield* attachDocs(
@@ -256,7 +348,13 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
         expect(mounted).toContain(
           "- Docs mounts: `runbooks` at `.tack/docs/team-handbook/runbooks`",
         );
-        expect((yield* f.status()).sourcesSkills).toMatchObject([{ state: "current" }]);
+        expect(yield* f.fs.readFileString(f.guidanceSkillFile)).toContain(
+          "- Docs mounts: `runbooks` at `.tack/docs/team-handbook/runbooks`",
+        );
+        expect((yield* f.status()).sourcesSkills).toMatchObject([
+          { state: "current" },
+          { state: "current" },
+        ]);
       }).pipe(Effect.scoped),
   );
 

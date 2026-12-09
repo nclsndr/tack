@@ -10,7 +10,6 @@ import type {
   SyncApplicationSchema,
   SyncPlanSchema,
 } from "../../domain/reconciliation/sync-schema.ts";
-import { sourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
 
 /**
@@ -60,8 +59,8 @@ const sourcesSkillsSection = (
                 : "user";
             // An application says what it did; a preview says why it will write.
             return applied
-              ? `  wrote  ${sourcesSkillName(report.namespace)}${style.dim(` · ${place}`)}`
-              : `  write  ${sourcesSkillName(report.namespace)}${style.dim(` · ${place} · ${report.state}`)}`;
+              ? `  wrote  ${report.name}${style.dim(` · ${place}`)}`
+              : `  write  ${report.name}${style.dim(` · ${place} · ${report.state}`)}`;
           }),
         ],
       ];

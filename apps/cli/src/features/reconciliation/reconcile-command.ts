@@ -190,22 +190,30 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selections: plannedResolutions,
     stateDirectory: yield* resolveStateDirectory(stateOptions),
   });
-  // A sync of one source rewrites and links the sources skill of a namespace that lists that
-  // source or still holds a link of it, and leaves every other namespace's as it is.
+  // A sync of one source rewrites and links the generated skills of a namespace that lists that
+  // source or still holds a link of it, and leaves every other namespace's as it is. It keeps all
+  // of a namespace's generated skills together: the planner removes a generated link it is not given.
+  const touched = new Set(
+    sourceRegistrationId === undefined
+      ? []
+      : [
+          ...everySourcesSkill.skills.flatMap((skill) =>
+            skill.sourceRegistrationIds.includes(sourceRegistrationId) ? [skill.namespace] : [],
+          ),
+          ...managedLinksOf(state.data.links).flatMap((link) =>
+            link.sourceRegistrationId === sourceRegistrationId
+              ? [managedLinkTargetNamespace(link.target)]
+              : [],
+          ),
+        ].map(choiceNamespaceIdentity),
+  );
   const sourcesSkills =
     sourceRegistrationId === undefined
       ? everySourcesSkill
       : {
           ...everySourcesSkill,
-          skills: everySourcesSkill.skills.filter(
-            (skill) =>
-              skill.sourceRegistrationIds.includes(sourceRegistrationId) ||
-              managedLinksOf(state.data.links).some(
-                (link) =>
-                  link.sourceRegistrationId === sourceRegistrationId &&
-                  choiceNamespaceIdentity(managedLinkTargetNamespace(link.target)) ===
-                    choiceNamespaceIdentity(skill.namespace),
-              ),
+          skills: everySourcesSkill.skills.filter((skill) =>
+            touched.has(choiceNamespaceIdentity(skill.namespace)),
           ),
         };
   const planned = yield* planReconciliation({
