@@ -52,7 +52,7 @@ A project does not link a skill or agent that the same adapter links for the use
 
 A disabled adapter's folder that another enabled adapter's agent harness reads keeps its links, and sync keeps it in step with the picks: its heading reads `codex → app · up to date · kept, read by cursor`. `--adapter cursor` maintains only the kept folders Cursor reads.
 
-Each sync also writes, in Tack's state, a sources skill: `tack-sources` per project and `tack-user-sources` for the user. It lists each source with a linked resource: description, real path, maintainers and the `guidance` of its `tack.yaml`. Sync links it into every enabled adapter; `status` reports a stale or missing copy with `sources-skill-stale`, which the next sync rewrites. Never edit it. A source skill with either name is quarantined with `skill-name-reserved`.
+Each sync also writes, in Tack's state, a sources skill: `tack-sources` per project and `tack-user-sources` for the user. It lists each source with a linked resource: description, real path, maintainers and the `guidance` of its `tack.yaml`. Each listed source that declares `guidance` and has a label of its own also gets a guidance skill, `LABEL-guidance`, such as `tack-guidance` for the built-in source: its description names the source and each `when` line, and its body is that source's section with a pointer to the sources skill. Sync links each into every enabled adapter; `status` reports a stale or missing copy with `sources-skill-stale`, which the next sync rewrites. Never edit them. A source skill with one of these names is quarantined with `skill-name-reserved`.
 
 ## Adapters and delivery paths
 
