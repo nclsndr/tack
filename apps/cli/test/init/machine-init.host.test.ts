@@ -27,8 +27,11 @@ const builtIns = [
   "use-tack",
 ];
 
-/** What `init` links for each adapter: the built-in skills and the user's sources skill. */
-const linkedPerAdapter = builtIns.length + 1;
+/**
+ * What `init` links for each adapter: the built-in skills, the user's sources skill and the
+ * guidance skill of the built-in source, `tack-guidance`.
+ */
+const linkedPerAdapter = builtIns.length + 2;
 
 const planOf = (envelope: PublicEnvelope) =>
   Schema.decodeUnknownSync(InitPlanSchema)(envelope.plan);
