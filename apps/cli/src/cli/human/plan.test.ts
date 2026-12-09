@@ -157,25 +157,25 @@ describe("sync plan view", () => {
     expect(render({ plan: onlySkill }).flatText).not.toContain("reach");
   });
 
-  it("names who keeps a disabled adapter's folder and leaves it out of what a command reaches", () => {
+  it("names who keeps a disabled adapter's folder and leaves it out of what an agent reaches", () => {
     const { plan } = planOf("reconcile-preview");
     const [unit] = plan.units;
     if (unit === undefined) throw new Error("The fixture is empty.");
-    const cursor = {
+    const claude = {
       ...unit,
-      adapter: "cursor",
-      delivery: { agent: "unsupported", command: "delivered", skill: "delivered" },
+      adapter: "claude",
+      delivery: { agent: "delivered", skill: "delivered" },
     };
     const kept = {
       ...unit,
-      adapter: "pi",
-      delivery: { agent: "unsupported", command: "unsupported", skill: "delivered" },
+      adapter: "codex",
+      delivery: { agent: "unsupported", skill: "delivered" },
       keptBy: ["cursor"],
     };
-    const { flatText } = render({ plan: { ...plan, units: [cursor, kept] } });
-    expect(flatText).toMatch(/pi → \S+ · .* · kept, read by cursor/);
-    // Every enabled adapter takes the command: pi, kept for its skills, is not one that misses it.
-    expect(flatText).not.toContain("Commands reach");
+    const { flatText } = render({ plan: { ...plan, units: [claude, kept] } });
+    expect(flatText).toMatch(/codex → \S+ · .* · kept, read by cursor/);
+    // Every enabled adapter takes the agent: codex, kept for its skills, is not one that misses it.
+    expect(flatText).not.toContain("Agents reach");
   });
 
   it("says which adapters a selected agent reaches, and names none when all take it", () => {

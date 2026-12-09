@@ -282,11 +282,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           ]);
           const codex = plan.units[1];
           expect(codex?.keptBy).toEqual(["cursor"]);
-          expect(codex?.delivery).toEqual({
-            agent: "unsupported",
-            command: "unsupported",
-            skill: "delivered",
-          });
+          expect(codex?.delivery).toEqual({ agent: "unsupported", skill: "delivered" });
           expect(
             codex?.actions.flatMap((action) =>
               action._tag === "link-create" || action._tag === "link-remove"

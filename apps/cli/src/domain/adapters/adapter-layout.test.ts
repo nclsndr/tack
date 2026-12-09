@@ -150,7 +150,7 @@ it.each([
   { link: linkOf("claude", "skill", user), readers: ["claude", "cursor", "opencode"] },
   { link: linkOf("cursor", "skill"), readers: ["cursor"] },
   { link: linkOf("claude", "agent"), readers: ["claude"] },
-  { link: linkOf("cursor", "command", user), readers: ["cursor"] },
+  { link: linkOf("claude", "agent", user), readers: ["claude"] },
 ] as const)(
   "names the readers of the $link.target._tag folder of $link.adapter's $link.address.kind",
   ({ link, readers }) => {
@@ -159,7 +159,7 @@ it.each([
 );
 
 const codexSkill = linkOf("codex", "skill");
-const cursorCommand = linkOf("cursor", "command");
+const claudeAgent = linkOf("claude", "agent");
 
 it.each([
   {
@@ -178,9 +178,9 @@ it.each([
   },
   {
     case: "only its own adapter reads a folder of that kind, so it goes",
-    link: cursorCommand,
-    disabled: "cursor",
-    enabled: ["cursor", "opencode"],
+    link: claudeAgent,
+    disabled: "claude",
+    enabled: ["claude", "cursor"],
     effect: { _tag: "removed" },
   },
   {
@@ -237,7 +237,7 @@ it("names the disabled adapters kept on one target, who keeps each and its kept 
         linkOf("claude", "skill"),
         linkOf("codex", "skill"),
         linkOf("codex", "skill"),
-        linkOf("cursor", "command"),
+        linkOf("claude", "agent"),
         linkOf("gemini", "skill"),
       ],
       ["cursor", "gemini", "opencode"],
