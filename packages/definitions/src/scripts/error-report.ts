@@ -1,6 +1,10 @@
 import { Schema } from "effect";
 
-/** How many of a script's own call frames an error report keeps. */
+/**
+ * The bounds of an error report: how many frames, causes and aggregated errors it keeps, and the
+ * length of its message, of a cause's message and of its source line. The message limit is the
+ * one every script outcome message has.
+ */
 export const errorReportLimits = {
   frames: 10,
   causes: 5,

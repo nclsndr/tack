@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, Logger, type Schema, Scope } from "effect";
-import { executionLimits, type ScriptErrorReport } from "@tackup/definitions";
+import { errorReportLimits, executionLimits, type ScriptErrorReport } from "@tackup/definitions";
 import { truncationLimits, type ScriptOutcome } from "./script-outcome.ts";
 
 /** What a script reports through `fail`: its message and JSON details. */
@@ -29,8 +29,8 @@ const bytes = (value: string) => Buffer.byteLength(value);
 
 /** Bounded text for one cause reason, without the value of anything but text and errors. */
 const describe = (value: unknown): string => {
-  if (typeof value === "string") return value.slice(0, 4096);
-  if (value instanceof Error) return value.message.slice(0, 4096);
+  if (typeof value === "string") return value.slice(0, errorReportLimits.messageLength);
+  if (value instanceof Error) return value.message.slice(0, errorReportLimits.messageLength);
   if (["number", "boolean", "undefined"].includes(typeof value) || value === null)
     return String(value);
   return "<runtime value>";

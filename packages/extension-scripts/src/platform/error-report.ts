@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   errorReportLimits,
@@ -7,6 +7,7 @@ import {
   type NestedError,
   type ScriptErrorReport,
 } from "@tackup/definitions";
+import { pathInside } from "./source-path.ts";
 
 /** What a report is built against: the script's source folder and the secret scrubber. */
 type ReportContext = {
@@ -16,42 +17,35 @@ type ReportContext = {
   readonly scrub: (text: string) => string;
 };
 
-/** One V8 or Bun stack frame: `at name (place:line:column)` or `at place:line:column`. */
-const framePattern = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
+/**
+ * One V8 or Bun stack frame: `at name (place:line:column)` or `at place:line:column`, either one
+ * after `async ` when the frame awaits.
+ */
+const framePattern = /^\s*at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
 
 /** The script's own frames in a stack, innermost first, with paths relative to its source. */
 const ownFrames = (
   error: Error,
   { sourcePath, scrub }: ReportContext,
 ): ReadonlyArray<ErrorLocation> =>
-  (error.stack ?? "")
-    .split("\n")
-    // The stack opens with the error's name and message, which can span lines.
-    .slice(`${error.name}: ${error.message}`.split("\n").length)
-    .flatMap((line) => {
-      const match = framePattern.exec(line);
-      if (match === null) return [];
-      const [, name, place = "", row = "", column = ""] = match;
-      const path = place.startsWith("file://") ? fileURLToPath(place) : place;
-      const file = relative(sourcePath, path);
-      const own =
-        isAbsolute(path) === true &&
-        file.startsWith("..") === false &&
-        isAbsolute(file) === false &&
-        file.split(sep).includes("node_modules") === false;
-      if (own === false) return [];
-      // An anonymous function has no name worth showing.
-      const stripped = name?.replace(/^async /, "");
-      const named = stripped === "<anonymous>" ? undefined : stripped;
-      return [
-        {
-          ...(named === undefined ? {} : { function: scrub(named) }),
-          file: scrub(file.split(sep).join("/")),
-          line: Number(row),
-          column: Number(column),
-        },
-      ];
-    });
+  (error.stack ?? "").split("\n").flatMap((line) => {
+    const match = framePattern.exec(line);
+    if (match === null) return [];
+    const [, name, place = "", row = "", column = ""] = match;
+    const path = place.startsWith("file://") ? fileURLToPath(place) : place;
+    const file = isAbsolute(path) === true ? pathInside(sourcePath, path) : undefined;
+    if (file === undefined || file.split(sep).includes("node_modules") === true) return [];
+    // An anonymous function, such as `<anonymous>` or `Object.<anonymous>`, has no name to show.
+    const named = name === undefined || name.endsWith("<anonymous>") === true ? undefined : name;
+    return [
+      {
+        ...(named === undefined ? {} : { function: scrub(named) }),
+        file: scrub(file.split(sep).join("/")),
+        line: Number(row),
+        column: Number(column),
+      },
+    ];
+  });
 
 /**
  * The line of a source file at a location, scrubbed, then cut to its limit, so a cut never leaves
@@ -78,9 +72,10 @@ const codeOf = (error: Error) => {
 
 /**
  * What a value that is not an `Error` says: a primitive itself, and only the type and top-level
- * keys of an object, since its values can carry credentials no secret declares.
+ * keys of an object, since its values can carry credentials no secret declares. A string is
+ * scrubbed before it is quoted, as quoting escapes the characters a secret may hold.
  */
-const valueText = (value: unknown) =>
+const valueText = (value: unknown, scrub: ReportContext["scrub"]) =>
   Array.isArray(value) === true
     ? `an array of ${value.length} items`
     : typeof value === "object" && value !== null
@@ -88,8 +83,15 @@ const valueText = (value: unknown) =>
         ? "an object with no keys"
         : `an object with keys ${Object.keys(value).slice(0, 10).join(", ")}`
       : typeof value === "string"
-        ? JSON.stringify(value)
+        ? JSON.stringify(scrub(value))
         : String(value);
+
+/** The message of a thrown value that is no `Error`, cut so the advice at its end always fits. */
+const notAnErrorMessage = (text: string) => {
+  const advice = ", not an Error. Throw an Error, or call fail(message, details) to return data.";
+  const opening = "The script threw ";
+  return `${opening}${text.slice(0, errorReportLimits.messageLength - opening.length - advice.length)}${advice}`;
+};
 
 /**
  * One error's name, message, code, and where it was thrown with that source line, beside the
@@ -104,7 +106,7 @@ const describeOne = (
     return {
       described: {
         name: typeof error,
-        message: context.scrub(valueText(error)).slice(0, messageLength),
+        message: context.scrub(valueText(error, context.scrub)).slice(0, messageLength),
       },
       frames: [],
     };
@@ -155,11 +157,7 @@ export const describeError = (error: unknown, context: ReportContext): ScriptErr
   return {
     ...described,
     // A thrown value that is no `Error` gets a message that says so and what to do instead.
-    ...(error instanceof Error
-      ? {}
-      : {
-          message: `The script threw ${described.message}, not an Error. Throw an Error, or call fail(message, details) to return data.`,
-        }),
+    ...(error instanceof Error ? {} : { message: notAnErrorMessage(described.message) }),
     ...(frames.length === 0 ? {} : { frames: frames.slice(0, errorReportLimits.frames) }),
     ...(frames.length > errorReportLimits.frames
       ? { omittedFrames: frames.length - errorReportLimits.frames }

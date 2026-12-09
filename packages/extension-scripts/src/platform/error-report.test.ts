@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { errorReportLimits } from "@tackup/definitions";
 import { describeError } from "./error-report.ts";
 
 let root = "";
@@ -42,6 +43,9 @@ describe("describing what a script threw", () => {
         `ownerTeams (${manifest}:2:20)`,
         `async summarize (${manifest}:4:51)`,
         `<anonymous> (${manifest}:1:1)`,
+        `async ${manifest}:3:7`,
+        `Object.<anonymous> (${manifest}:5:1)`,
+        `${place(`${root}-sibling/scripts/run.ts`)}:1:1`,
         `${place(join(root, "node_modules/lib/index.js"))}:1:1`,
         `processTicksAndRejections (node:internal/process/task_queues:105:5)`,
         `run (${place("/opt/tack/dist/worker-1.js")}:3:3)`,
@@ -58,8 +62,19 @@ describe("describing what a script threw", () => {
         { function: "ownerTeams", file: "scripts/lib/manifest.ts", line: 2, column: 20 },
         { function: "summarize", file: "scripts/lib/manifest.ts", line: 4, column: 51 },
         { file: "scripts/lib/manifest.ts", line: 1, column: 1 },
+        { file: "scripts/lib/manifest.ts", line: 3, column: 7 },
+        { file: "scripts/lib/manifest.ts", line: 5, column: 1 },
       ],
     });
+  });
+
+  it("keeps every frame of an error whose message changed after it was thrown", () => {
+    const error = thrown("short", [`run (${join(root, "scripts/lib/manifest.ts")}:2:3)`]);
+    error.message = "now\nthree\nlines";
+
+    expect(describeError(error, { sourcePath: root, scrub }).frames).toEqual([
+      { function: "run", file: "scripts/lib/manifest.ts", line: 2, column: 3 },
+    ]);
   });
 
   it("follows causes and an aggregate's errors, scrubbing every text and keeping short codes", () => {
@@ -132,6 +147,30 @@ describe("describing what a script threw", () => {
       location: { file, line, column: 1 },
       frames: [{ file, line, column: 1 }],
     });
+  });
+
+  it("scrubs a thrown string before quoting it, so a secret with quotes or newlines stays hidden", () => {
+    const secret = 'pa"ss\\word\nnext';
+    const hide = (text: string) => text.replaceAll(secret, "<redacted>");
+    const report = describeError(secret, { sourcePath: root, scrub: hide });
+    const wrapped = describeError(new Error("outer", { cause: secret }), {
+      sourcePath: root,
+      scrub: hide,
+    });
+
+    expect(report.message).toBe(
+      'The script threw "<redacted>", not an Error. Throw an Error, or call fail(message, details) to return data.',
+    );
+    expect(wrapped.causes).toEqual([{ name: "string", message: '"<redacted>"' }]);
+  });
+
+  it("cuts a long thrown string so the message stays within its limit and keeps its advice", () => {
+    const { message } = describeError("x".repeat(5000), { sourcePath: root, scrub });
+
+    expect(message).toHaveLength(errorReportLimits.messageLength);
+    expect(message.endsWith("Throw an Error, or call fail(message, details) to return data.")).toBe(
+      true,
+    );
   });
 
   it.each([
