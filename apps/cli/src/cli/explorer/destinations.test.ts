@@ -269,9 +269,12 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
         yield* fs.makeDirectory(path.join(root, directory));
         yield* fs.writeFileString(
           path.join(root, directory, "tack.yaml"),
-          "version: 1\nname: team\ncommands: [{path: audit.md}]\n",
+          "version: 1\nname: team\nagents: [{path: audit.md}]\n",
         );
-        yield* fs.writeFileString(path.join(root, directory, "audit.md"), "Audit");
+        yield* fs.writeFileString(
+          path.join(root, directory, "audit.md"),
+          "---\nname: audit\ndescription: Audit\n---\nAudit",
+        );
         yield* registerSource(options, { sourcePath: path.join(root, directory) });
       }
       const style = makeStyle({ color: false, width: 140, homeDirectory: root });

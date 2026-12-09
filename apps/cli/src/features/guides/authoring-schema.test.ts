@@ -38,7 +38,7 @@ const runtimeTakes = (parsed: unknown) => {
   if (decoded === undefined) return false;
   const declaration = decoded.declaration;
   return (
-    ["skills", "commands"].every((key) =>
+    ["skills", "agents"].every((key) =>
       entriesDecode(Reflect.get(declaration, key), decodesAs("skill")),
     ) &&
     entriesDecode(declaration.scripts, decodesAs("script")) &&
@@ -92,10 +92,10 @@ const matrix: ReadonlyArray<readonly [string, unknown]> = [
     "an entry key it does not name",
     { version: 1, name: "tools", skills: [{ path: "s", exclud: [] }] },
   ],
-  ["an entry without a path", { version: 1, name: "tools", commands: [{}] }],
+  ["an entry without a path", { version: 1, name: "tools", agents: [{}] }],
   [
     "patterns that are not a list",
-    { version: 1, name: "tools", commands: [{ path: "n", include: "*" }] },
+    { version: 1, name: "tools", agents: [{ path: "n", include: "*" }] },
   ],
   ["a resource key that is not a list", { version: 1, name: "tools", skills: { path: "skills" } }],
   [
@@ -162,8 +162,8 @@ const matrix: ReadonlyArray<readonly [string, unknown]> = [
     { version: 1, name: "skills", skills: [{ path: "." }, { path: "vendor" }] },
   ],
   [
-    "a skills entry at . beside commands",
-    { version: 1, name: "skills", skills: [{ path: "." }], commands: [] },
+    "a skills entry at . beside agents",
+    { version: 1, name: "skills", skills: [{ path: "." }], agents: [] },
   ],
   [
     "a docs entry at . beside scripts",
@@ -175,8 +175,8 @@ const matrix: ReadonlyArray<readonly [string, unknown]> = [
     },
   ],
   [
-    "a commands entry at . beside docs",
-    { version: 1, name: "n", commands: [{ path: "." }], docs: [] },
+    "an agents entry at . beside docs",
+    { version: 1, name: "n", agents: [{ path: "." }], docs: [] },
   ],
   ["kind: skills", { version: 1, name: "skills", kind: "skills" }],
   ["a list", [{ version: 1, name: "tools" }]],

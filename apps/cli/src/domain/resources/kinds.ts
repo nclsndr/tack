@@ -2,7 +2,7 @@ import type { ExtensionId } from "@tackup/definitions";
 import { Schema } from "effect";
 
 /** The resource kinds observable in the unified catalog. */
-export const ResourceKindSchema = Schema.Literals(["skill", "command", "agent", "script", "docs"]);
+export const ResourceKindSchema = Schema.Literals(["skill", "agent", "script", "docs"]);
 /** A resource kind observable in the unified catalog. */
 export type ResourceKind = typeof ResourceKindSchema.Type;
 
@@ -12,7 +12,7 @@ type ResourceKindTraits = {
   readonly selectable: boolean;
   /** An adapter delivers it as a managed symbolic link. */
   readonly linkable: boolean;
-  /** A skill, command or agent can name it as a dependency. */
+  /** A skill or agent can name it as a dependency. */
   readonly dependencyTarget: boolean;
   /** `tack import` can copy it from an upstream repository. */
   readonly importable: boolean;
@@ -41,17 +41,6 @@ export const resourceKinds = {
     activation: true,
     declarationKey: "skills",
     entryType: "directory",
-    owner: "core",
-    mounts: false,
-  },
-  command: {
-    selectable: true,
-    linkable: true,
-    dependencyTarget: true,
-    importable: false,
-    activation: true,
-    declarationKey: "commands",
-    entryType: "file",
     owner: "core",
     mounts: false,
   },
@@ -103,11 +92,11 @@ type KindsWhere<Flag extends ResourceKindFlag> = {
   [Kind in ResourceKind]: (typeof resourceKinds)[Kind][Flag] extends true ? Kind : never;
 }[ResourceKind];
 
-/** A kind that takes part in namespace selection: skill, command or agent. */
+/** A kind that takes part in namespace selection: skill or agent. */
 export type SelectableKind = KindsWhere<"selectable">;
-/** A kind that adapters deliver as a managed link: skill, command or agent. */
+/** A kind that adapters deliver as a managed link: skill or agent. */
 export type LinkableKind = KindsWhere<"linkable">;
-/** A kind whose Tack metadata sets an activation: skill, command or agent. */
+/** A kind whose Tack metadata sets an activation: skill or agent. */
 export type ActivationKind = KindsWhere<"activation">;
 
 /** Lists the kinds whose row sets one flag, in catalog order. */

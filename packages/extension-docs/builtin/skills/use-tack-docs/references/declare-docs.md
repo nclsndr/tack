@@ -37,7 +37,7 @@ docs:
     path: .
 ```
 
-A docs walk passes over dot, underscore and `node_modules` names, so `_drafts/` and `.git/` stay out. It skips the folder of another source silently, without the `declaration-reaches-source` finding a skills, commands or agents walk reports.
+A docs walk passes over dot, underscore and `node_modules` names, so `_drafts/` and `.git/` stay out. It skips the folder of another source silently, without the `declaration-reaches-source` finding a skills or agents walk reports.
 
 ## Overlap
 

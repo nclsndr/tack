@@ -26,7 +26,6 @@ const SameNameRuleSchema = Schema.Literals(["user", "project", "both"]);
 /** A documented same-name rule per kind; a kind left out has no documented rule. */
 const SameNameRulesSchema = Schema.Struct({
   skill: Schema.optionalKey(SameNameRuleSchema),
-  command: Schema.optionalKey(SameNameRuleSchema),
   agent: Schema.optionalKey(SameNameRuleSchema),
 });
 
@@ -35,15 +34,11 @@ export type SameNameRule = typeof SameNameRuleSchema.Type;
 
 /**
  * One adapter's destinations: a row of the adapter table. What the adapter delivers derives from
- * them; one without command directories links no command, one without directories for agents no agent.
+ * them; one without directories for agents links no agent.
  */
 const AdapterDestinationsSchema = Schema.Struct({
   projectSkillDirectory: AdapterDirectorySchema,
   userSkillDirectory: AdapterDirectorySchema,
-  projectCommandDirectory: Schema.optionalKey(AdapterDirectorySchema),
-  userCommandDirectory: Schema.optionalKey(AdapterDirectorySchema),
-  /** How the harness handles a linked command differently from its author's intent, as a clause. */
-  commandLimit: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
   projectAgentDirectory: Schema.optionalKey(AdapterDirectorySchema),
   userAgentDirectory: Schema.optionalKey(AdapterDirectorySchema),
   /**

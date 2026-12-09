@@ -135,7 +135,7 @@ that declares what an off extension handles gives the info `extension-needed`.
 Registration keeps only a stable ID and the canonical path. Another path to the same folder reuses
 that ID, and `tack source relocate` keeps it. A bad root declaration makes a registered source
 unhealthy; a bad entry quarantines only itself. Errors recover after repair without registering
-again. A link never crosses kinds: a skill is linked as a skill, a command as a command.
+again. A link never crosses kinds: a skill is linked as a skill, an agent as an agent.
 
 ## tack source check
 
@@ -177,7 +177,7 @@ tack source check /sources/tools/docs/architecture.mdx
 ```
 
 `tack source check` reads a whole source: its declaration and resources, the dependency edges of
-its skills, commands and agents, its declared profiles and, with the docs extension on, its pages. A path to
+its skills and agents, its declared profiles and, with the docs extension on, its pages. A path to
 a file or a folder inside a source checks that whole source, the nearest folder above that holds a
 `tack.yaml`, so docs pages are checked through their source. A folder of skills without a
 `tack.yaml` is the warning `check-not-a-source`, with the declaration `tack source add` would

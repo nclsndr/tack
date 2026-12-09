@@ -13,7 +13,6 @@ export type ResourceCandidate = {
   readonly record: DeclarationRecord;
 } & (
   | { readonly kind: "skill"; readonly address?: ResourceAddress }
-  | { readonly kind: "command"; readonly address?: ResourceAddress }
   | { readonly kind: "agent"; readonly address?: ResourceAddress }
   | {
       readonly kind: "script";

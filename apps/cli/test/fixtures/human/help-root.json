@@ -8,7 +8,7 @@
   "result": {
     "arguments": [],
     "commandPath": [],
-    "description": "Manage source-owned resources, such as skills and commands. Register sources and select resources for agent harnesses, such as Claude Code or Codex; extensions add more, and tack extension lists them.",
+    "description": "Manage source-owned resources, such as skills and agents. Register sources and select resources for agent harnesses, such as Claude Code or Codex; extensions add more, and tack extension lists them.",
     "examples": [],
     "executable": false,
     "flags": [

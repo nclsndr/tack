@@ -77,18 +77,21 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         const sourcePath = path.join(root, "source");
         yield* fs.writeFileString(
           path.join(sourcePath, "tack.yaml"),
-          "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: lint.md}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+          "version: 1\nname: tools\nskills: [{path: skills}]\nagents: [{path: lint.md}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
         );
         yield* fs.writeFileString(
           path.join(sourcePath, "ci.yaml"),
           "version: 1\nname: ci\nmembers: [review]\n",
         );
-        yield* fs.writeFileString(path.join(sourcePath, "lint.md"), "Lint");
+        yield* fs.writeFileString(
+          path.join(sourcePath, "lint.md"),
+          "---\nname: lint\ndescription: Lint\n---\nLint",
+        );
         yield* fs.writeFileString(
           path.join(sourcePath, "skills/review/SKILL.md"),
           skillText("review", {
             description: "Review",
-            tack: ["dependencies:", "  - kind: command", "    name: lint"],
+            tack: ["dependencies:", "  - kind: agent", "    name: lint"],
             body: "",
           }),
         );
@@ -177,9 +180,12 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
           yield* fs.makeDirectory(directory);
           yield* fs.writeFileString(
             path.join(directory, "tack.yaml"),
-            "version: 1\nname: team\ncommands: [{path: audit.md}]\n",
+            "version: 1\nname: team\nagents: [{path: audit.md}]\n",
           );
-          yield* fs.writeFileString(path.join(directory, "audit.md"), "Audit");
+          yield* fs.writeFileString(
+            path.join(directory, "audit.md"),
+            "---\nname: audit\ndescription: Audit\n---\nAudit",
+          );
           yield* registerSource(options, { sourcePath: directory });
         }
         const sourcePath = path.join(root, "source");
@@ -203,7 +209,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         if (external === undefined) throw new Error("Expected audit fixture.");
         const pending = [{ kind: "member", address: external, included: true }] as const;
         const collision =
-          "command audit needs distinct portable names for its external sources. Repair duplicate or reserved names in tack.yaml; registration IDs are not portable qualifiers.";
+          "agent audit needs distinct portable names for its external sources. Repair duplicate or reserved names in tack.yaml; registration IDs are not portable qualifiers.";
         expect(yield* opened.editor.preview(pending)).toEqual([collision]);
         expect(yield* opened.editor.apply(pending)).toEqual({
           lines: [`Cannot save profile: ${collision}`],
@@ -213,7 +219,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         for (const directory of ["one", "two"])
           yield* fs.writeFileString(
             path.join(root, directory, "tack.yaml"),
-            `version: 1\nname: ${directory}\ncommands: [{path: audit.md}]\n`,
+            `version: 1\nname: ${directory}\nagents: [{path: audit.md}]\n`,
           );
         const repaired = yield* makeExplorerDestinations({
           stateOptions: options,

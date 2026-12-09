@@ -31,12 +31,11 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
       Effect.gen(function* () {
         const { fileSystem, at, root } = yield* home();
         yield* fileSystem.makeDirectory(at(".claude", "skills", "my-own"), { recursive: true });
-        yield* fileSystem.makeDirectory(at(".cursor", "commands"), { recursive: true });
+        yield* fileSystem.makeDirectory(at(".cursor", "skills", "ship"), { recursive: true });
         yield* fileSystem.makeDirectory(at(".claude", "agents"), { recursive: true });
         yield* fileSystem.makeDirectory(at("elsewhere"), { recursive: true });
         yield* fileSystem.writeFileString(at(".claude", "skills", "notes.md"), "mine\n");
         yield* fileSystem.writeFileString(at(".claude", "skills", ".DS_Store"), "");
-        yield* fileSystem.writeFileString(at(".cursor", "commands", "ship.md"), "ship\n");
         yield* fileSystem.writeFileString(at(".claude", "agents", "mine.md"), "mine\n");
         yield* fileSystem.symlink(at("elsewhere"), at(".claude", "skills", "linked"));
         yield* fileSystem.symlink("../../elsewhere", at(".claude", "skills", "relative"));
@@ -82,9 +81,9 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
           },
           {
             adapter: "cursor",
-            kind: "command",
-            path: at(".cursor", "commands", "ship.md"),
-            entry: "file",
+            kind: "skill",
+            path: at(".cursor", "skills", "ship"),
+            entry: "directory",
           },
         ]);
       }),
@@ -113,11 +112,9 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
         yield* fileSystem.makeDirectory(at("main", ".agents", "skills", "codex-only"), {
           recursive: true,
         });
-        yield* fileSystem.makeDirectory(at("feature", ".cursor", "commands"), { recursive: true });
-        yield* fileSystem.writeFileString(
-          at("feature", ".cursor", "commands", "ship.md"),
-          "ship\n",
-        );
+        yield* fileSystem.makeDirectory(at("feature", ".cursor", "skills", "ship"), {
+          recursive: true,
+        });
         yield* fileSystem.symlink(at("elsewhere"), at("main", ".claude", "skills", "review"));
         const state = emptyState();
 
@@ -142,9 +139,9 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
         expect(entries).toEqual([
           {
             adapter: "cursor",
-            kind: "command",
-            path: at("feature", ".cursor", "commands", "ship.md"),
-            entry: "file",
+            kind: "skill",
+            path: at("feature", ".cursor", "skills", "ship"),
+            entry: "directory",
           },
           {
             adapter: "claude",

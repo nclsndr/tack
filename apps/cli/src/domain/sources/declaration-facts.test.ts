@@ -1,4 +1,4 @@
-import { bareSkillText } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText } from "#test/support/source-tree.ts";
 import {
   inspectSourcesWithDeclarations,
   resolveCatalogAt,
@@ -58,8 +58,8 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
         "    exclude: ['**/_*/**']",
         "  - path: vendor/skills",
         "  - path: labs/solo",
-        "commands:",
-        "  - path: commands",
+        "agents:",
+        "  - path: agents",
         "    include: ['ship.md']",
         "scripts:",
         "  - name: report",
@@ -76,8 +76,8 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
         "skills/_old/c/SKILL.md": bareSkillText("c"),
         "vendor/skills/.keep": "",
         "labs/solo/SKILL.md": bareSkillText("solo"),
-        "commands/ship.md": "# Ship",
-        "commands/skip.md": "# Skip",
+        "agents/ship.md": agentText("ship"),
+        "agents/skip.md": agentText("skip"),
         "tools/report.ts": "export {}",
         "knowledge/readme.md": "x",
       },
@@ -87,7 +87,7 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
             { kind: "skill", path: "skills", exclude: ["**/_*/**"], resources: 2, problems: [] },
             { kind: "skill", path: "vendor/skills", resources: 0, problems: [] },
             { kind: "skill", path: "labs/solo", resources: 1, problems: [] },
-            { kind: "command", path: "commands", include: ["ship.md"], resources: 1, problems: [] },
+            { kind: "agent", path: "agents", include: ["ship.md"], resources: 1, problems: [] },
             { kind: "script", path: "tools/report.ts", name: "report", resources: 1, problems: [] },
             { kind: "docs", path: "knowledge", name: "handbook", resources: 1, problems: [] },
           ]);
@@ -149,7 +149,7 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
         "name: source",
         "skills:",
         "  - path: vendor/skills",
-        "commands:",
+        "agents:",
         "  - path: prompts/review.md",
         "  - path: team",
         "scripts:",
@@ -163,8 +163,8 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
       ].join("\n"),
       {
         "vendor/skills/pdf/SKILL.md": bareSkillText("pdf"),
-        "prompts/review.md": "# Review",
-        "team/plans/notes.md": "x",
+        "prompts/review.md": agentText("review"),
+        "team/plans/notes.md": agentText("notes"),
         "tools/report.ts": "export {}",
         "knowledge/readme.md": "x",
       },
@@ -179,8 +179,8 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
             )
             .sort();
           expect(declared).toEqual([
-            "command/notes:team",
-            "command/review:prompts/review.md",
+            "agent/notes:team",
+            "agent/review:prompts/review.md",
             "docs/handbook:knowledge",
             "script/report:tools/report.ts",
             "skill/pdf:vendor/skills",

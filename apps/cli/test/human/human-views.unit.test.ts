@@ -228,7 +228,7 @@ it("lists the user target's destinations with the target they belong to", () => 
 it("shows catalog resources by kind with tags, and each issue with the file to fix", () => {
   const text = view("catalog", 120);
   expect(text).toContain("Skills (7)");
-  expect(text).toContain("Commands (1)");
+  expect(text).toContain("Agents (1)");
   expect(text).toContain("Scripts (1)");
   expect(text).toMatch(/use-tack\s+builtin · opt-in/);
   expect(text).toContain("日本語の説明がここにあり");
@@ -243,13 +243,13 @@ it("shows catalog resources by kind with tags, and each issue with the file to f
 it("tags the user activation a resource resolves to, not the one it declares", () => {
   const text = renderHuman(
     mutated("catalog", (envelope) => {
-      const command = envelope.result.resources.find(
-        (resource: { kind: string }) => resource.kind === "command",
+      const agent = envelope.result.resources.find(
+        (resource: { kind: string }) => resource.kind === "agent",
       );
       const variant = (name: string, userActivation?: string) => ({
-        ...command,
-        address: { ...command.address, name },
-        filePath: `/fx/source/commands/${name}.md`,
+        ...agent,
+        address: { ...agent.address, name },
+        filePath: `/fx/source/agents/${name}.md`,
         ...(userActivation === undefined ? {} : { userActivation }),
       });
       envelope.result.resources.push(
@@ -260,11 +260,11 @@ it("tags the user activation a resource resolves to, not the one it declares", (
     }),
     plainStyle(120),
   );
-  // A command row starts with its `source:command:name` reference.
+  // An agent row starts with its `source:agent:name` reference.
   const row = (name: string) =>
     linesOf(text)
-      .find((line) => new RegExp(`^ {2}\\S+:command:${name} `).test(line))
-      ?.replace(/^\s*\S+:command:/, "")
+      .find((line) => new RegExp(`^ {2}\\S+:agent:${name} `).test(line))
+      ?.replace(/^\s*\S+:agent:/, "")
       .replace(/\s+/g, " ")
       .trim();
   // An omitted user-activation is opt-in, so it reads the same as a declared one.

@@ -16,7 +16,6 @@ export type SourceFinding = typeof SourceFindingSchema.Type;
 /** Counts of usable resources, using the same discovery as catalog. */
 const SourceCountsSchema = Schema.Struct({
   skill: Schema.Number,
-  command: Schema.Number,
   agent: Schema.Number,
   script: Schema.Number,
   docs: Schema.Number,

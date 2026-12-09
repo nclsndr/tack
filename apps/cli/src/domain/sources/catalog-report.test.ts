@@ -28,14 +28,15 @@ const skill = {
   projects: [],
   skillFilePath: "/source/skills/review/SKILL.md",
 } as const satisfies CatalogEntry;
-const command = {
+const agent = {
   ...source,
   activation: "default",
-  address: { kind: "command", name: "ship", sourceRegistrationId },
+  address: { kind: "agent", name: "ship", sourceRegistrationId },
   dependencies: [],
-  directoryPath: "/source/commands",
-  filePath: "/source/commands/ship.md",
-  frontmatter: { description: "Ship it" },
+  description: "Ship it",
+  directoryPath: "/source/agents",
+  filePath: "/source/agents/ship.md",
+  frontmatter: { name: "ship", description: "Ship it" },
   projects: [],
 } as const satisfies CatalogEntry;
 const script = {
@@ -55,7 +56,7 @@ const docs = {
 } as const satisfies CatalogEntry;
 
 const catalog = (overrides: Partial<Catalog> = {}): Catalog => ({
-  entries: [skill, command, script, docs],
+  entries: [skill, agent, script, docs],
   quarantined: [],
   unhealthySources: [],
   ...overrides,
@@ -65,7 +66,7 @@ const decodeResource = Schema.decodeUnknownSync(CatalogResourceSchema, {
   onExcessProperty: "error",
 });
 const decodeReport = Schema.decodeUnknownSync(CatalogReportSchema, { onExcessProperty: "error" });
-const kinds: ReadonlyArray<ResourceKind> = ["skill", "command", "script", "docs"];
+const kinds: ReadonlyArray<ResourceKind> = ["skill", "agent", "script", "docs"];
 
 describe("catalog resources", () => {
   it("carries the same kind on every resource and in its address", () => {
@@ -91,8 +92,7 @@ describe("catalog resources", () => {
 
   it("dispatches on the resource kind without inspecting its address", () => {
     const kindFact = (resource: CatalogResource): string => {
-      if (resource.kind === "skill" || resource.kind === "command" || resource.kind === "agent")
-        return resource.activation;
+      if (resource.kind === "skill" || resource.kind === "agent") return resource.activation;
       if (resource.kind === "script") return resource.declaredPath;
       return resource.readerConfig.path;
     };
@@ -117,7 +117,7 @@ describe("catalog resources", () => {
   });
 
   it("omits frontmatter by default and keeps one normalized description", () => {
-    const [skillResource, commandResource] = catalogReport(catalog()).resources;
+    const [skillResource, agentResource] = catalogReport(catalog()).resources;
 
     expect(skillResource).toEqual({
       kind: "skill",
@@ -132,37 +132,15 @@ describe("catalog resources", () => {
       sourcePath: "/source",
       sourceRegistrationId,
     });
-    expect(commandResource).toMatchObject({ description: "Ship it" });
-    expect(commandResource).not.toHaveProperty("frontmatter");
+    expect(agentResource).toMatchObject({ description: "Ship it" });
+    expect(agentResource).not.toHaveProperty("frontmatter");
   });
 
   it("returns the complete authored frontmatter with details", () => {
-    const [skillResource, commandResource] = catalogReport(catalog(), { details: true }).resources;
+    const [skillResource, agentResource] = catalogReport(catalog(), { details: true }).resources;
 
     expect(skillResource).toMatchObject({ frontmatter: skill.frontmatter });
-    expect(commandResource).toMatchObject({ frontmatter: command.frontmatter });
-  });
-
-  it("leaves a command description absent unless its frontmatter declares a usable one", () => {
-    const resources = catalogReport(
-      catalog({
-        entries: [
-          { ...command, frontmatter: {} },
-          {
-            ...command,
-            address: { ...command.address, name: "blank" },
-            frontmatter: { description: " " },
-          },
-          {
-            ...command,
-            address: { ...command.address, name: "number" },
-            frontmatter: { description: 1 },
-          },
-        ],
-      }),
-    ).resources;
-
-    expect(resources.map((resource) => "description" in resource)).toEqual([false, false, false]);
+    expect(agentResource).toMatchObject({ frontmatter: agent.frontmatter });
   });
 });
 

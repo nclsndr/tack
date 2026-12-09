@@ -145,7 +145,7 @@ const ownsBy =
   (observation, link) =>
     classify(observation, link).pipe(Effect.map(isOwnedClaim));
 
-/** A harness link can hold only a skill or a command; a destination for anything else is foreign. */
+/** A harness link can hold only a skill or an agent; a destination for anything else is foreign. */
 const classifyHarnessLink: LinkDeliveryKind["classify"] = (observation, link) => {
   const evidence = managedHarnessEvidence(link);
   if (evidence === undefined) return Effect.succeed("foreign");

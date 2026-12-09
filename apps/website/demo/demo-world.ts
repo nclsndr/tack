@@ -24,7 +24,7 @@ const builtInFiles: ReadonlyArray<DemoFile> = [
   ["/opt/tack/builtins/tack.yaml", "version: 1\nname: tack\nskills:\n  - path: skills\n"],
   [
     "/opt/tack/builtins/skills/use-tack/SKILL.md",
-    "---\nname: use-tack\ndescription: Operate Tack, which manages cross-agent skills and commands.\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    user-activation: default\n---\n\n# Use Tack\n",
+    "---\nname: use-tack\ndescription: Operate Tack, which manages cross-agent skills and agents.\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    user-activation: default\n---\n\n# Use Tack\n",
   ],
 ];
 
@@ -57,8 +57,8 @@ const docsSource: ReadonlyArray<DemoFile> = [
     "# Releases\n\nTag from main, write the changelog, then announce in #releases.\n",
   ],
   [
-    "team-docs/commands/release.md",
-    "---\ndescription: Prepare a release from main\n---\n\nRead the handbook's releases page, then list what changed since the last tag.\n",
+    "team-docs/agents/release.md",
+    "---\nname: release\ndescription: Prepares a release from main\n---\n\nRead the handbook's releases page, then list what changed since the last tag.\n",
   ],
 ];
 

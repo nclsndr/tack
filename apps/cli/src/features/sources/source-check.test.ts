@@ -2,7 +2,7 @@ import { writeUnder } from "#test/support/source-tree.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { bareSkillText } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText } from "#test/support/source-tree.ts";
 import { resolveCatalog } from "./catalog.ts";
 import { checkSource, inspectDeclaration } from "./source-check.ts";
 import { Source } from "./source.ts";
@@ -157,8 +157,8 @@ it.layer(LiveTestLayer)("source check", (test) => {
           "  - path: labs/solo",
           "  - path: ov",
           "  - path: ov/inner",
-          "commands:",
-          "  - path: commands",
+          "agents:",
+          "  - path: agents",
           "  - path: prompts/review.md",
           "scripts:",
           "  - name: report",
@@ -183,9 +183,9 @@ it.layer(LiveTestLayer)("source check", (test) => {
         "more/fine/SKILL.md": bareSkillText("fine"),
         "labs/solo/SKILL.md": bareSkillText("solo"),
         "ov/inner/q/SKILL.md": bareSkillText("q"),
-        "commands/ship.md": "# Ship",
-        "commands/team/plan.md": "# Plan",
-        "prompts/review.md": "# Review",
+        "agents/ship.md": agentText("ship"),
+        "agents/team/plan.md": agentText("plan"),
+        "prompts/review.md": agentText("review"),
         "tools/report.ts": "export {}",
         "knowledge/readme.md": "x",
         "manual/readme.md": "x",
@@ -207,29 +207,29 @@ it.layer(LiveTestLayer)("source check", (test) => {
 
   test.effect.each([
     {
-      case: "a profile file inside a commands folder refuses both",
+      case: "a profile file inside an agents folder refuses both",
       exclude: [],
       findings: [
         {
           code: "declaration-path-overlap",
           file: "cmds/ci.yaml",
           message:
-            'The profiles entry "ci" overlaps the commands entry "cmds". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the commands entry "cmds", or keep one of them.',
+            'The profiles entry "ci" overlaps the agents entry "cmds". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the agents entry "cmds", or keep one of them.',
         },
         {
           code: "declaration-path-overlap",
           file: "tack.yaml",
           message:
-            'The commands entry "cmds" overlaps the profiles entry "ci". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the commands entry "cmds", or keep one of them.',
+            'The agents entry "cmds" overlaps the profiles entry "ci". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the agents entry "cmds", or keep one of them.',
         },
       ],
-      commands: 0,
+      agents: 0,
     },
     {
       case: "an exclude of the profile file ends the overlap",
       exclude: ["    exclude: [ci.yaml]"],
       findings: [],
-      commands: 1,
+      agents: 1,
     },
   ])("$case", (row) =>
     Effect.gen(function* () {
@@ -239,7 +239,7 @@ it.layer(LiveTestLayer)("source check", (test) => {
         [
           "version: 1",
           "name: fixture",
-          "commands:",
+          "agents:",
           "  - path: cmds",
           ...row.exclude,
           "profiles:",
@@ -248,13 +248,13 @@ it.layer(LiveTestLayer)("source check", (test) => {
           "",
         ].join("\n"),
       );
-      yield* write("cmds/notes.md", "notes");
+      yield* write("cmds/notes.md", agentText("notes"));
       yield* write("cmds/ci.yaml", "version: 1\nname: ci\nmembers: []\n");
       const report = yield* checkSource(root);
       expect(report.findings.map(({ code, file, message }) => ({ code, file, message }))).toEqual(
         row.findings.map((finding) => ({ ...finding, file: path.join(root, finding.file) })),
       );
-      expect(report.counts.command).toBe(row.commands);
+      expect(report.counts.agent).toBe(row.agents);
     }),
   );
 
@@ -326,11 +326,27 @@ it.layer(LiveTestLayer)("source check", (test) => {
       const { root, write } = yield* folders;
       yield* write(
         "tack.yaml",
-        "version: 1\nname: fixture\nskills:\n  - path: .\ncommands:\n  - path: prompts\n",
+        "version: 1\nname: fixture\nskills:\n  - path: .\nagents:\n  - path: prompts\n",
       );
       const report = yield* checkSource(root);
       expect(report.findings).toMatchObject([
-        { code: "declaration-schema-invalid", field: "commands", line: 5 },
+        { code: "declaration-schema-invalid", field: "agents", line: 5 },
+      ]);
+    }),
+  );
+
+  test.effect("refuses a commands key at its line and names the skill to write instead", () =>
+    Effect.gen(function* () {
+      const { root, write } = yield* folders;
+      yield* write("tack.yaml", "version: 1\nname: fixture\ncommands:\n  - path: prompts\n");
+      const report = yield* checkSource(root);
+      expect(report.findings).toMatchObject([
+        {
+          code: "declaration-schema-invalid",
+          field: "commands",
+          line: 3,
+          message: expect.stringContaining("Turn each command into a skill"),
+        },
       ]);
     }),
   );

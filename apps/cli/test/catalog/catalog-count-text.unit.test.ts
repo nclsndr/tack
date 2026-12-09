@@ -9,10 +9,10 @@ it("pluralizes every catalog kind for zero, one and many", () => {
     "1 skill",
     "2 skills",
   ]);
-  expect(counts.map((count) => resourceCountText(count, "command"))).toEqual([
-    "0 commands",
-    "1 command",
-    "2 commands",
+  expect(counts.map((count) => resourceCountText(count, "agent"))).toEqual([
+    "0 agents",
+    "1 agent",
+    "2 agents",
   ]);
   expect(counts.map((count) => resourceCountText(count, "script"))).toEqual([
     "0 scripts",

@@ -162,7 +162,7 @@ That is the default `--layout archive`. The other layouts:
 
 - `kit`: the same, without the retired skill.
 - `hand-made`: `kit`, plus a skill the person made in `~/.claude/skills/my-notes`, and one committed in the project at `.claude/skills/review-changes`, named like a skill of `agent-kit`.
-- `flat`: skills directly at the top of `~/skills` (`pr-review`, `write-changelog`, `debug-flaky-test`), with commands in `~/skills/commands`, and the project.
+- `flat`: skills directly at the top of `~/skills` (`pr-review`, `write-changelog`, `debug-flaky-test`), with agents in `~/skills/agents`, and the project.
 - `team`: `kit`, plus Cursor's folder, a cloned team repository `code/team-skills` with `skills/`, and a second project, `code/api`.
 
 Each repository's commit is the same in every world. The script writes only under `<into>/home`, refuses a home that already holds something, and returns the paths of the home, the skills folder and `code/app`, and that project's commit.

@@ -436,7 +436,7 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
           },
           {
             code: "declaration-schema-invalid",
-            declaration: "version: 1\nowner: team\nkind: command\n",
+            declaration: "version: 1\nowner: team\nkind: agent\n",
             kind: "declaration",
           },
         ] as const;

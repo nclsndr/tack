@@ -25,8 +25,8 @@ export type ProfileFileFailure =
   | "profile-version-unsupported";
 
 /**
- * Reads a declared file without importing any source content. A file that a skills, commands,
- * context, scripts or docs entry also owns is refused, like any two overlapping entries.
+ * Reads a declared file without importing any source content. A file that a skills, agents,
+ * scripts or docs entry also owns is refused, like any two overlapping entries.
  */
 export const readProfileFile = Effect.fnUntraced(function* (
   sourcePath: string,

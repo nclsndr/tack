@@ -56,7 +56,7 @@ plain `tack init` is the fallback that looks for them. It plans the whole setup,
 3. **User links.** It applies the plan `tack sync --user` makes once those adapters are enabled. On
    a new machine that links the built-in skills; after an upgrade it points them at the new version.
 4. **Hand-made entries.** It lists the files, folders and links in those adapters' user skill and
-   command folders that Tack has no record of, and leaves them untouched. One at a built-in skill's
+   agent folders that Tack has no record of, and leaves them untouched. One at a built-in skill's
    path is that link's `foreign-destination` conflict; everything else still applies.
 
 It creates the state when absent, then, under one writer lock, enables the adapters and applies the

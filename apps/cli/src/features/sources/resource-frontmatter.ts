@@ -13,7 +13,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { dependencyTargetKinds } from "../../domain/resources/kinds.ts";
 
-/** The kinds a dependency can name, as a sentence lists them: `skill, command, and agent`. */
+/** The kinds a dependency can name, as a sentence lists them: `skill and agent`. */
 const dependencyTargetKindList = andList(dependencyTargetKinds);
 
 type YamlMappingErrorCodes =
@@ -30,7 +30,7 @@ type YamlMappingErrorCodes =
       readonly root: "agent-frontmatter-invalid";
     };
 
-/** A stable parse failure for one discovered resource candidate: a skill, a command or an agent. */
+/** A stable parse failure for one discovered resource candidate: a skill or an agent. */
 export class CatalogCandidateError extends Schema.TaggedError<CatalogCandidateError>()(
   "CatalogCandidateError",
   {
@@ -286,7 +286,7 @@ export const parseSkillDocument = Effect.fnUntraced(function* ({
   };
 });
 
-/** Parses the shared metadata carrier used by skills, commands and agents. */
+/** Parses the shared metadata carrier used by skills and agents. */
 export const parseResourceMetadata = Effect.fnUntraced(function* (
   frontmatter: Record<string, unknown>,
 ) {
@@ -460,28 +460,4 @@ export const parseAgentDocument = Effect.fnUntraced(function* ({
     frontmatter,
     name: frontmatter.name,
   };
-});
-
-/** Reads optional command frontmatter without requiring skill-specific fields. */
-export const parseCommandDocument = Effect.fnUntraced(function* (encoded: string) {
-  const frontmatter =
-    encoded.split(/\r?\n/)[0] === "---"
-      ? yield* extractFrontmatter(encoded).pipe(
-          Effect.flatMap((yaml) =>
-            parseYamlMapping(
-              yaml,
-              {
-                malformed: "skill-frontmatter-yaml-malformed",
-                root: "skill-frontmatter-root-not-mapping",
-              },
-              frontmatterFirstLine,
-            ),
-          ),
-          Effect.mapError(recodedAs("command-frontmatter-invalid")),
-        )
-      : {};
-  const metadata = yield* parseResourceMetadata(frontmatter).pipe(
-    Effect.mapError(recodedAs("command-metadata-invalid")),
-  );
-  return { ...metadata, frontmatter };
 });

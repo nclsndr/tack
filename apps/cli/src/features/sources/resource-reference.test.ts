@@ -31,7 +31,7 @@ const index: ReferenceIndex = {
     entry(team, "skill", "review"),
     entry(me, "skill", "review"),
     entry(team, "skill", "lint"),
-    entry(me, "command", "review"),
+    entry(me, "agent", "review"),
   ],
   sources: [source(team, "team"), source(me, "me")],
 };
@@ -44,7 +44,7 @@ it("names a resource by its bare name only when its kind and name are unique", (
     "me:review",
   );
   // The same name of another kind does not make a skill ambiguous.
-  expect(referenceFor(index, { kind: "command", name: "review", sourceRegistrationId: me })).toBe(
+  expect(referenceFor(index, { kind: "agent", name: "review", sourceRegistrationId: me })).toBe(
     "review",
   );
 });
@@ -79,9 +79,9 @@ it("names a selectable resource by its source, its kind and its name", () => {
   expect(pickReferenceFor(index, { kind: "skill", name: "lint", sourceRegistrationId: team })).toBe(
     "team:skill:lint",
   );
-  expect(
-    pickReferenceFor(index, { kind: "command", name: "review", sourceRegistrationId: me }),
-  ).toBe("me:command:review");
+  expect(pickReferenceFor(index, { kind: "agent", name: "review", sourceRegistrationId: me })).toBe(
+    "me:agent:review",
+  );
   const clashing = { ...index, sources: [source(team, "team", "clashing"), source(me, "me")] };
   expect(
     pickReferenceFor(clashing, { kind: "skill", name: "review", sourceRegistrationId: team }),
@@ -91,26 +91,26 @@ it("names a selectable resource by its source, its kind and its name", () => {
 const selectable = {
   entries: [
     { address: { kind: "skill" as const, name: "review", sourceRegistrationId: me } },
-    { address: { kind: "command" as const, name: "review", sourceRegistrationId: me } },
-    { address: { kind: "command" as const, name: "deploy", sourceRegistrationId: team } },
+    { address: { kind: "agent" as const, name: "review", sourceRegistrationId: me } },
+    { address: { kind: "agent" as const, name: "deploy", sourceRegistrationId: team } },
     { address: { kind: "script" as const, name: "review", sourceRegistrationId: me } },
   ],
   sources: [source(team, "team"), source(me, "me")],
 };
 
-it("resolves the skill and the command that share a name, each by its kind", () => {
+it("resolves the skill and the agent that share a name, each by its kind", () => {
   expect(Effect.runSync(resolvePickReference(selectable, "me:skill:review"))).toEqual({
     kind: "skill",
     name: "review",
     sourceRegistrationId: me,
   });
-  expect(Effect.runSync(resolvePickReference(selectable, `${me}:command:review`))).toEqual({
-    kind: "command",
+  expect(Effect.runSync(resolvePickReference(selectable, `${me}:agent:review`))).toEqual({
+    kind: "agent",
     name: "review",
     sourceRegistrationId: me,
   });
-  expect(Effect.runSync(resolvePickReference(selectable, "team:command:deploy"))).toEqual({
-    kind: "command",
+  expect(Effect.runSync(resolvePickReference(selectable, "team:agent:deploy"))).toEqual({
+    kind: "agent",
     name: "deploy",
     sourceRegistrationId: team,
   });
@@ -120,6 +120,7 @@ it.each([
   "me:skills:review",
   "me:script:review",
   "me:context:review",
+  "me:command:review",
   "me:Skill:review",
   "me:skill:",
   ":skill:review",
@@ -132,18 +133,18 @@ it.each([
   const error = Effect.runSync(Effect.flip(parsePickReference(reference)));
   expect(error).toMatchObject({
     code: "resource-reference-invalid",
-    message: `${reference} is not a resource reference. Write source:kind:name, where kind is skill, command, or agent, such as tools:skill:review. Run tack catalog to list each resource's reference.`,
+    message: `${reference} is not a resource reference. Write source:kind:name, where kind is skill or agent, such as tools:skill:review. Run tack catalog to list each resource's reference.`,
     candidates: [],
     next: [["tack", "catalog"]],
   });
 });
 
 it.each([
-  { reference: "review", meant: ["me:skill:review", "me:command:review"] },
-  { reference: "me:review", meant: ["me:skill:review", "me:command:review"] },
-  { reference: `${me}:review`, meant: ["me:skill:review", "me:command:review"] },
-  { reference: "me:skills:review", meant: ["me:skill:review", "me:command:review"] },
-  { reference: "deploy", meant: ["team:command:deploy"] },
+  { reference: "review", meant: ["me:skill:review", "me:agent:review"] },
+  { reference: "me:review", meant: ["me:skill:review", "me:agent:review"] },
+  { reference: `${me}:review`, meant: ["me:skill:review", "me:agent:review"] },
+  { reference: "me:skills:review", meant: ["me:skill:review", "me:agent:review"] },
+  { reference: "deploy", meant: ["team:agent:deploy"] },
   { reference: "skill:deploy", meant: [] },
   { reference: "team:review", meant: [] },
 ])("names the references an old form such as $reference meant", ({ reference, meant }) => {
@@ -223,7 +224,7 @@ it.each([
   { case: "a label", sources: [healthy(team, "team"), healthy(me, "me")] },
   {
     case: "a label that is a kind word",
-    sources: [healthy(team, "skill"), healthy(me, "command")],
+    sources: [healthy(team, "skill"), healthy(me, "agent")],
   },
   {
     case: "a clashing label, printed as the registration ID",
@@ -243,7 +244,7 @@ it.each([
 ])("reads back every pick reference it prints, for a source named by $case", ({ sources }) => {
   const named = withNamedSources({ sources });
   for (const sourceRegistrationId of [team, me])
-    for (const kind of ["skill", "command"] as const) {
+    for (const kind of ["skill", "agent"] as const) {
       const address = { kind, name: "review", sourceRegistrationId };
       expect(
         Effect.runSync(readPickReference(named, [], pickReferenceFor(named, address))),

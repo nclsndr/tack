@@ -81,11 +81,11 @@ describe("demo session", () => {
     expect(session.prompt()).toBe("~/skills");
   });
 
-  it("starts with the team's command, a skill made by hand, and Git ignores, which reset restores", async () => {
+  it("starts with the team's agent, a skill made by hand, and Git ignores, which reset restores", async () => {
     const session = makeDemoSession();
     const volume = () => session.machine().volume;
     const starting = () => [
-      volume().readdir("/home/you/team-docs/commands"),
+      volume().readdir("/home/you/team-docs/agents"),
       volume().readdir("/home/you/.claude/skills"),
       volume().exists("/home/you/code/app/.gitignore"),
       volume().exists("/home/you/code/api/.gitignore"),
@@ -155,7 +155,7 @@ describe("demo session", () => {
     expect(await runAll(session, ["tree team-docs"])).toMatchObject({
       output: [
         "~/team-docs",
-        "├── commands",
+        "├── agents",
         "│   └── release.md",
         "└── handbook",
         "    ├── index.md",

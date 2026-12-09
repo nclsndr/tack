@@ -146,9 +146,9 @@
     "handMade": [
       {
         "adapter": "cursor",
-        "entry": "file",
-        "kind": "command",
-        "path": "/fx/home/.cursor/commands/ship.md"
+        "entry": "directory",
+        "kind": "skill",
+        "path": "/fx/home/.cursor/skills/ship"
       },
       {
         "adapter": "cursor",
@@ -311,7 +311,6 @@
             ],
             "delivery": {
               "agent": "unsupported",
-              "command": "delivered",
               "skill": "delivered"
             },
             "summary": {

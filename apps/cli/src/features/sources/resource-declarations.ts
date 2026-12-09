@@ -221,7 +221,7 @@ type FoundFile = {
   readonly filePath: string;
 };
 
-/** The address a skill, command or agent name spells, or undefined when no address can spell it. */
+/** The address a skill or agent name spells, or undefined when no address can spell it. */
 const portableAddress = <Kind extends FolderKind>(
   kind: Kind,
   source: SourceRegistration,
@@ -260,7 +260,7 @@ const addFile = (discovery: Discovery, kind: FolderKind, found: FoundFile) => {
   if (candidate !== undefined) discovery.candidates.push(candidate);
 };
 
-/** Adds the one file a command or agent declaration names, named as if found in its folder. */
+/** Adds the one file an agent declaration names, named as if found in its folder. */
 const addDeclaredFile = (declared: FolderDeclared, discovery: Discovery) =>
   Effect.sync(() => addFile(discovery, declared.kind, { declared, filePath: declared.resolved }));
 
@@ -333,12 +333,11 @@ const folderKinds: { readonly [K in FolderKind]: FolderKindRules } = {
       yield* discovery.walk(declared, true);
     }),
   },
-  command: markdownFileKind("command"),
   agent: markdownFileKind("agent"),
 };
 
 /**
- * A path one entry owns, as the overlap rule compares it: a skills, commands, agents, scripts or docs
+ * A path one entry owns, as the overlap rule compares it: a skills, agents, scripts or docs
  * entry, or a profile declaration.
  */
 type Owner = {
@@ -653,7 +652,7 @@ const acceptDeclarations = Effect.fnUntraced(function* (
 });
 
 /**
- * Why the profile declared at `profilePath` is refused because a skills, commands, agents, scripts or docs
+ * Why the profile declared at `profilePath` is refused because a skills, agents, scripts or docs
  * entry also owns its file, or undefined when none does.
  */
 export const profileOverlap = Effect.fnUntraced(function* (
@@ -903,7 +902,7 @@ export const declaredSkillsFolders = Effect.fnUntraced(function* (
 /**
  * How a validated source's declarations would reach a `tack.yaml` written at `folder`, or
  * undefined when none would. `holds` names an entry whose declared path is or lies inside
- * `folder`; `walks` names a skills, commands or agents folder whose walk would enter `folder`,
+ * `folder`; `walks` names a skills or agents folder whose walk would enter `folder`,
  * with the path relative to that folder that an exclude must name. A docs folder and a `.` entry
  * reach nothing: their walks pass over another source without a finding.
  */

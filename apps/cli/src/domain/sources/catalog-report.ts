@@ -5,7 +5,6 @@ import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { ResourceKindSchema, type ActivationKind, type ResourceKind } from "../resources/kinds.ts";
 import {
   AgentAddressSchema,
-  CommandAddressSchema,
   DocsAddressSchema,
   ResourceAddressSchema,
   ResourceDependencySchema,
@@ -100,18 +99,6 @@ const SkillResourceSchema = Schema.Struct({
   filePath: CanonicalPathSchema,
 });
 
-/** A command Markdown file; its description is present when the frontmatter declares one. */
-const CommandResourceSchema = Schema.Struct({
-  kind: Schema.Literal("command"),
-  address: CommandAddressSchema,
-  ...provenanceFields,
-  ...declaredPathField,
-  ...activationFields,
-  ...frontmatterField,
-  description: Schema.optionalKey(Schema.String),
-  filePath: CanonicalPathSchema,
-});
-
 /** An agent Markdown file; its frontmatter always names and describes it. */
 const AgentResourceSchema = Schema.Struct({
   kind: Schema.Literal("agent"),
@@ -146,7 +133,6 @@ const DocsResourceSchema = Schema.Struct({
 /** One validated catalog resource, discriminated directly by `kind`. */
 export const CatalogResourceSchema = Schema.Union([
   SkillResourceSchema,
-  CommandResourceSchema,
   AgentResourceSchema,
   ScriptResourceSchema,
   DocsResourceSchema,
@@ -225,11 +211,6 @@ export type CatalogReportOptions = {
   readonly imported?: ReadonlyMap<string, typeof ImportedSkillSchema.Type> | undefined;
 };
 
-const frontmatterDescription = (frontmatter: Readonly<Record<string, unknown>>) => {
-  const description = frontmatter["description"];
-  return typeof description === "string" && description.trim().length > 0 ? { description } : {};
-};
-
 const activationOf = (entry: CatalogEntryOf<ActivationKind>) => ({
   activation: entry.activation,
   dependencies: entry.dependencies,
@@ -273,16 +254,6 @@ const resourceRows: {
       ...(imported === undefined || !details ? {} : { import: imported }),
     };
   },
-  command: (entry, { provenance, declared, details }) => ({
-    kind: "command",
-    address: entry.address,
-    ...provenance,
-    ...declared,
-    ...activationOf(entry),
-    ...frontmatterDescription(entry.frontmatter),
-    filePath: entry.filePath,
-    ...(details ? { frontmatter: entry.frontmatter } : {}),
-  }),
   agent: (entry, { provenance, declared, details }) => ({
     kind: "agent",
     address: entry.address,

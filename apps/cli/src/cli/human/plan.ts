@@ -11,7 +11,6 @@ import {
   type ReconciliationUnitPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { linkableKinds, type LinkableKind } from "../../domain/resources/kinds.ts";
 import {
   resourceAddressIdentity,
@@ -368,9 +367,8 @@ export const unitSections = (
 };
 
 /**
- * Why a selected command or agent is missing from a harness's folder, or arrives
- * degraded: only some adapters link each kind, and some harnesses run a linked command differently.
- * Nothing is said when every selected kind arrives as authored.
+ * Why a selected agent is missing from a harness's folder: only some adapters link each kind.
+ * Nothing is said when every selected kind arrives.
  */
 export const reachLines = (
   plan: typeof ReconciliationCommandPlanSchema.Type,
@@ -391,19 +389,11 @@ export const reachLines = (
     .flatMap((kind) => {
       const without = adapters(kind, "unsupported");
       const reach = adapters(kind, "delivered");
-      return [
-        ...(without.length > 0
-          ? [
-              `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link ${kindPlurals[kind]} for ${without.join(", ")}.`,
-            ]
-          : []),
-        ...(kind === "command"
-          ? reach.flatMap((adapter) => {
-              const limit = adapterDescriptor(adapter).commandLimit;
-              return limit === undefined ? [] : [`${adapter} ${limit}.`];
-            })
-          : []),
-      ];
+      return without.length > 0
+        ? [
+            `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link ${kindPlurals[kind]} for ${without.join(", ")}.`,
+          ]
+        : [];
     });
   return notes.flatMap((note) => wrapText(note, style.width).map((line) => style.dim(line)));
 };

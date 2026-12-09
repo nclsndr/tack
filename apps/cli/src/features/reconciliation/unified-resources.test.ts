@@ -1,4 +1,4 @@
-import { skillText } from "#test/support/source-tree.ts";
+import { agentText, skillText } from "#test/support/source-tree.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { writeUnder } from "#test/support/source-tree.ts";
 import { setChoice } from "#test/support/snapshot-helpers.ts";
@@ -33,6 +33,9 @@ const sourceLinkCreates = (action: ReconciliationAction) =>
     ? [action.destinationPath]
     : [];
 
+/** The `metadata.tack` lines that select a resource for the user by default. */
+const userDefault = ["user-activation: default"];
+
 const fixture = Effect.fnUntraced(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -47,15 +50,12 @@ const fixture = Effect.fnUntraced(function* () {
   yield* fs.makeDirectory(home);
   yield* write(
     "tack.yaml",
-    "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\n",
+    "version: 1\nname: source\nskills:\n  - path: skills\nagents:\n  - path: agents\n",
   );
-  yield* write(
-    "commands/review.md",
-    "---\nmetadata:\n  tack: |\n    version: 1\n    user-activation: default\n---\nReview\n",
-  );
+  yield* write("agents/review.md", agentText("review", { tack: userDefault }));
   yield* write(
     "skills/review/SKILL.md",
-    skillText("review", { description: "Review", tack: ["user-activation: default"], body: "" }),
+    skillText("review", { description: "Review", tack: userDefault, body: "" }),
   );
   yield* initializeState(options);
   yield* registerSource(options, { sourcePath: source });
@@ -67,7 +67,8 @@ const fixture = Effect.fnUntraced(function* () {
       cwd: home,
       selector: { _tag: "user" },
     });
-  const command = path.join(home, ".cursor", "commands", "review.md");
+  const agent = path.join(home, ".claude", "agents", "review.md");
+  const agentSource = path.join(source, "agents", "review.md");
   const skill = path.join(home, ".cursor", "skills", "review");
   return {
     fs,
@@ -80,32 +81,33 @@ const fixture = Effect.fnUntraced(function* () {
     sourceRegistrationId,
     write,
     reconcile,
-    command,
+    agent,
+    agentSource,
     skill,
   };
 });
 
-it("rejects persisted command ownership for adapters without command delivery", () => {
+it("rejects persisted agent ownership for adapters without agent delivery", () => {
   const evidence = {
     adapter: "codex",
     address: {
-      kind: "command",
+      kind: "agent",
       name: "review",
       sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
     },
-    sourceDirectoryPath: "/source/commands/review.md",
+    sourceDirectoryPath: "/source/agents/review.md",
     sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
     target: { _tag: "user", canonicalPath: "/home" },
   };
   expect(() => Schema.decodeUnknownSync(ManagedLinkEvidenceSchema)(evidence)).toThrow();
   expect(
-    Schema.decodeUnknownSync(ManagedLinkEvidenceSchema)({ ...evidence, adapter: "cursor" }),
-  ).toMatchObject({ address: { kind: "command" } });
+    Schema.decodeUnknownSync(ManagedLinkEvidenceSchema)({ ...evidence, adapter: "claude" }),
+  ).toMatchObject({ address: { kind: "agent" } });
 });
 
 it.layer(LiveTestLayer)("unified resource links", (test) => {
   test.effect(
-    "previews and applies separate command and skill links, reports undelivered resources, and cleans both",
+    "previews and applies separate agent and skill links, reports undelivered resources, and cleans both",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture();
@@ -120,17 +122,15 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
           preview.plan.units.flatMap((unit) => unit.actions).flatMap(sourceLinkCreates),
         ).toHaveLength(4);
         expect(yield* f.fs.readFileString(f.statePath)).toBe(before);
-        expect(yield* f.fs.exists(f.path.dirname(f.command))).toBe(false);
+        expect(yield* f.fs.exists(f.path.dirname(f.agent))).toBe(false);
         const applied = yield* f.reconcile();
         expect(applied.partial).toBe(false);
         expect(applied.plan).toEqual(preview.plan);
-        expect(yield* f.fs.readLink(f.command)).not.toMatch(/^\//);
-        expect(yield* f.fs.realPath(f.command)).toBe(
-          f.path.join(f.source, "commands", "review.md"),
-        );
+        expect(yield* f.fs.readLink(f.agent)).not.toMatch(/^\//);
+        expect(yield* f.fs.realPath(f.agent)).toBe(f.agentSource);
         expect(yield* f.fs.realPath(f.skill)).toBe(f.path.join(f.source, "skills", "review"));
         expect(yield* f.fs.exists(f.path.join(f.home, ".codex"))).toBe(false);
-        expect(yield* f.fs.exists(f.path.join(f.home, ".claude", "commands"))).toBe(false);
+        expect(yield* f.fs.exists(f.path.join(f.home, ".cursor", "agents"))).toBe(false);
         const status = yield* runStatus(f.options, { cwd: f.home, selector: { _tag: "user" } });
         expect(
           status.destinations.filter((destination) =>
@@ -144,13 +144,13 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
         );
         expect(status.namespaces[0]?.undelivered).toMatchObject([
           {
-            address: expect.objectContaining({ kind: "command", name: "review" }),
-            adapter: "claude",
+            address: expect.objectContaining({ kind: "agent", name: "review" }),
+            adapter: "codex",
             reason: "capability-unsupported",
           },
           {
-            address: expect.objectContaining({ kind: "command", name: "review" }),
-            adapter: "codex",
+            address: expect.objectContaining({ kind: "agent", name: "review" }),
+            adapter: "cursor",
             reason: "capability-unsupported",
           },
         ]);
@@ -159,10 +159,10 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
           cwd: f.home,
           selector: { _tag: "user" },
         });
-        expect(yield* f.fs.exists(f.command)).toBe(false);
+        expect(yield* f.fs.exists(f.agent)).toBe(false);
         expect(yield* f.fs.exists(f.skill)).toBe(false);
-        expect(yield* f.fs.exists(f.path.dirname(f.command))).toBe(true);
-        expect(yield* f.fs.exists(f.path.join(f.source, "commands", "review.md"))).toBe(true);
+        expect(yield* f.fs.exists(f.path.dirname(f.agent))).toBe(true);
+        expect(yield* f.fs.exists(f.agentSource)).toBe(true);
         const retained = yield* readState(f.options);
         expect(managedLinksOf(retained.data.links)).toEqual([]);
         expect(allChoices(retained)).toHaveLength(1);
@@ -170,146 +170,139 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
   );
 
   test.effect(
-    "removes only verified command collision links while preserving a same-name skill",
+    "removes only verified agent collision links while preserving a same-name skill",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture();
         yield* f.reconcile();
         yield* f.write(
           "private/tack.yaml",
-          "version: 1\nname: private\ncommands:\n  - path: commands\n",
+          "version: 1\nname: private\nagents:\n  - path: agents\n",
         );
         yield* f.write(
-          "private/commands/review.md",
-          "---\nmetadata:\n  tack: |\n    version: 1\n    user-activation: default\n---\nPrivate review\n",
+          "private/agents/review.md",
+          agentText("review", { description: "Private review", tack: userDefault }),
         );
         yield* registerSource(f.options, { sourcePath: f.path.join(f.source, "private") });
         const collision = yield* f.reconcile();
         expect(collision.partial).toBe(true);
         expect(
-          collision.plan.units.find((unit) => unit.adapter === "cursor")?.collisions,
+          collision.plan.units.find((unit) => unit.adapter === "claude")?.collisions,
         ).toMatchObject([
           {
             name: "review",
-            addresses: [{ kind: "command" }, { kind: "command" }],
+            addresses: [{ kind: "agent" }, { kind: "agent" }],
           },
         ]);
-        expect(yield* f.fs.exists(f.command)).toBe(false);
+        expect(yield* f.fs.exists(f.agent)).toBe(false);
         expect(yield* f.fs.exists(f.skill)).toBe(true);
-        yield* f.fs.writeFileString(f.command, "operator-owned");
+        yield* f.fs.writeFileString(f.agent, "operator-owned");
         yield* f.reconcile();
-        expect(yield* f.fs.readFileString(f.command)).toBe("operator-owned");
+        expect(yield* f.fs.readFileString(f.agent)).toBe("operator-owned");
       }),
   );
 
   test.effect.each(["file", "directory", "absolute-link", "relative-link"] as const)(
-    "preserves foreign %s at a command destination and still installs skills",
+    "preserves foreign %s at an agent destination and still installs skills",
     (kind) =>
       Effect.gen(function* () {
         const f = yield* fixture();
-        yield* f.fs.makeDirectory(f.path.dirname(f.command), { recursive: true });
-        const source = f.path.join(f.source, "commands", "review.md");
-        if (kind === "file") yield* f.fs.writeFileString(f.command, "foreign");
-        else if (kind === "directory") yield* f.fs.makeDirectory(f.command);
+        yield* f.fs.makeDirectory(f.path.dirname(f.agent), { recursive: true });
+        if (kind === "file") yield* f.fs.writeFileString(f.agent, "foreign");
+        else if (kind === "directory") yield* f.fs.makeDirectory(f.agent);
         // The relative link resolves to the source but is not byte-identical to Tack's, so it is foreign.
         else
           yield* f.fs.symlink(
             kind === "absolute-link"
-              ? source
-              : `./${f.path.relative(f.path.dirname(f.command), source)}`,
-            f.command,
+              ? f.agentSource
+              : `./${f.path.relative(f.path.dirname(f.agent), f.agentSource)}`,
+            f.agent,
           );
         const result = yield* f.reconcile();
         expect(result.partial).toBe(true);
         expect(
-          result.plan.units.find((unit) => unit.adapter === "cursor")?.conflicts,
-        ).toMatchObject([{ _tag: "foreign-destination", destinationPath: f.command }]);
+          result.plan.units.find((unit) => unit.adapter === "claude")?.conflicts,
+        ).toMatchObject([{ _tag: "foreign-destination", destinationPath: f.agent }]);
         expect(yield* f.fs.exists(f.skill)).toBe(true);
         yield* cleanManagedLinks(f.options, {
           apply: true,
           cwd: f.home,
           selector: { _tag: "user" },
         });
-        expect(yield* f.fs.exists(f.command)).toBe(true);
+        expect(yield* f.fs.exists(f.agent)).toBe(true);
       }),
   );
 
   test.effect(
-    "keeps a drifted command's reset evidence until a later reset can remove its exact link",
+    "keeps a drifted agent's reset evidence until a later reset can remove its exact link",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture();
         yield* f.reconcile();
-        yield* f.fs.remove(f.command);
+        yield* f.fs.remove(f.agent);
         yield* f.fs.symlink(
           f.path.relative(
-            f.path.dirname(f.command),
+            f.path.dirname(f.agent),
             f.path.join(f.source, "skills", "review", "SKILL.md"),
           ),
-          f.command,
+          f.agent,
         );
         const reset = yield* resetTack(f.options, { apply: true });
         expect(reset.applied?.pendingRemovals).toHaveLength(1);
         const retained = yield* readState(f.options);
         expect(pendingRemovalsOf(retained.data.links)[0]).toMatchObject({
           cause: "reset",
-          evidence: { address: { kind: "command", name: "review" } },
+          evidence: { address: { kind: "agent", name: "review" } },
         });
-        expect(yield* f.fs.exists(f.command)).toBe(true);
-        yield* f.fs.remove(f.command);
-        yield* f.fs.symlink(
-          f.path.relative(
-            f.path.dirname(f.command),
-            f.path.join(f.source, "commands", "review.md"),
-          ),
-          f.command,
-        );
+        expect(yield* f.fs.exists(f.agent)).toBe(true);
+        yield* f.fs.remove(f.agent);
+        yield* f.fs.symlink(f.path.relative(f.path.dirname(f.agent), f.agentSource), f.agent);
         yield* resetTack(f.options, { apply: true });
-        expect(yield* f.fs.exists(f.command)).toBe(false);
+        expect(yield* f.fs.exists(f.agent)).toBe(false);
         expect(yield* f.fs.exists(f.statePath)).toBe(false);
-        expect(yield* f.fs.exists(f.path.dirname(f.command))).toBe(true);
+        expect(yield* f.fs.exists(f.path.dirname(f.agent))).toBe(true);
       }),
   );
 
-  test.effect("keeps command-directory conflicts independent of healthy skill delivery", () =>
+  test.effect("keeps agent-directory conflicts independent of healthy skill delivery", () =>
     Effect.gen(function* () {
       const f = yield* fixture();
-      yield* f.fs.makeDirectory(f.path.join(f.home, ".cursor"));
-      yield* f.fs.writeFileString(f.path.dirname(f.command), "foreign directory replacement");
+      yield* f.fs.makeDirectory(f.path.join(f.home, ".claude"));
+      yield* f.fs.writeFileString(f.path.dirname(f.agent), "foreign directory replacement");
       const result = yield* f.reconcile();
       expect(result.partial).toBe(true);
       expect(yield* f.fs.exists(f.skill)).toBe(true);
-      expect(yield* f.fs.readFileString(f.path.dirname(f.command))).toBe(
+      expect(yield* f.fs.readFileString(f.path.dirname(f.agent))).toBe(
         "foreign directory replacement",
       );
     }),
   );
 
-  test.effect("does not suppress skills when creating the command directory fails", () =>
+  test.effect("does not suppress skills when creating the agent directory fails", () =>
     Effect.gen(function* () {
       const f = yield* fixture();
       const result = yield* provideTestFileSystem(f.reconcile(), {
         ...f.fs,
         makeDirectory: (directory, options) =>
-          directory === f.path.dirname(f.command)
+          directory === f.path.dirname(f.agent)
             ? Effect.fail(
                 PlatformError.badArgument({
                   module: "unified-resource-test",
                   method: "makeDirectory",
-                  description: "command directory denied",
+                  description: "agent directory denied",
                 }),
               )
             : f.fs.makeDirectory(directory, options),
       });
       expect(result.partial).toBe(true);
-      expect(yield* f.fs.exists(f.command)).toBe(false);
+      expect(yield* f.fs.exists(f.agent)).toBe(false);
       expect(yield* f.fs.exists(f.skill)).toBe(true);
       expect((yield* f.reconcile()).partial).toBe(false);
-      expect(yield* f.fs.exists(f.command)).toBe(true);
+      expect(yield* f.fs.exists(f.agent)).toBe(true);
     }),
   );
 
-  test.effect("recovers a prepared command link without adopting foreign links", () =>
+  test.effect("recovers a prepared agent link without adopting foreign links", () =>
     Effect.gen(function* () {
       const f = yield* fixture();
       const preview = yield* f.reconcile(false);
@@ -317,12 +310,12 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
         .flatMap((unit) => unit.actions)
         .find(
           (candidate) =>
-            candidate._tag === "link-create" && candidate.evidence.address.kind === "command",
+            candidate._tag === "link-create" && candidate.evidence.address.kind === "agent",
         );
       if (action === undefined || action._tag !== "link-create")
-        throw new Error("Expected command creation");
-      yield* f.fs.makeDirectory(f.path.dirname(f.command), { recursive: true });
-      yield* f.fs.symlink(action.relativeTarget, f.command);
+        throw new Error("Expected agent creation");
+      yield* f.fs.makeDirectory(f.path.dirname(f.agent), { recursive: true });
+      yield* f.fs.symlink(action.relativeTarget, f.agent);
       yield* mutateStateFixture(f.options, (state) => ({
         ...state,
         data: { ...state.data, journal: [{ _tag: "create", link: harnessLink(action.evidence) }] },
@@ -331,33 +324,32 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
       const state = yield* readState(f.options);
       expect(state.data.journal).toBeUndefined();
       expect(
-        managedLinksOf(state.data.links).filter((evidence) => evidence.address.kind === "command"),
+        managedLinksOf(state.data.links).filter((evidence) => evidence.address.kind === "agent"),
       ).toHaveLength(1);
       expect((yield* f.reconcile()).plan.units.flatMap((unit) => unit.actions)).toEqual([]);
     }),
   );
 
-  test.effect("rejects a command file replaced by a directory between planning and apply", () =>
+  test.effect("rejects an agent file replaced by a directory between planning and apply", () =>
     Effect.gen(function* () {
       const f = yield* fixture();
       const preview = yield* f.reconcile(false);
-      const source = f.path.join(f.source, "commands", "review.md");
-      yield* f.fs.remove(source);
-      yield* f.fs.makeDirectory(source);
+      yield* f.fs.remove(f.agentSource);
+      yield* f.fs.makeDirectory(f.agentSource);
       const result = yield* applyReconciliationPlan(f.options, preview.plan);
       expect(result.units.flatMap((unit) => unit.actions)).toContainEqual(
         expect.objectContaining({
           _tag: "failed",
-          action: expect.objectContaining({ destinationPath: f.command }),
+          action: expect.objectContaining({ destinationPath: f.agent }),
         }),
       );
-      expect(yield* f.fs.exists(f.command)).toBe(false);
+      expect(yield* f.fs.exists(f.agent)).toBe(false);
       expect(yield* f.fs.exists(f.skill)).toBe(true);
     }),
   );
 
   test.effect(
-    "refreshes project roots and safely removes commands from a reachable retired root",
+    "refreshes project roots and safely removes agents from a reachable retired root",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture();
@@ -376,11 +368,11 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
           },
         }));
         const git = fakeGit(anchor, [{ path: activeRoot }]);
-        // Out of the user's folder, so the project links the command itself.
+        // Out of the user's folder, so the project links the agent itself.
         yield* setChoice(f.options, {
           namespace: { _tag: "user" },
           address: {
-            kind: "command",
+            kind: "agent",
             name: "review",
             sourceRegistrationId: f.sourceRegistrationId,
           },
@@ -391,119 +383,98 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
           cwd: activeRoot,
           selector: { _tag: "project", projectName: "project" },
         }).pipe(Effect.provideService(Git, git));
-        const retiredCommand = f.path.join(retiredRoot, ".cursor", "commands", "review.md");
-        expect(yield* f.fs.exists(retiredCommand)).toBe(true);
+        const retiredAgent = f.path.join(retiredRoot, ".claude", "agents", "review.md");
+        expect(yield* f.fs.exists(retiredAgent)).toBe(true);
         yield* runProjectRefreshCommand(f.options, {
           apply: true,
           scope: { _tag: "project", projectName: "project" },
         }).pipe(Effect.provideService(Git, git));
-        expect(yield* f.fs.exists(retiredCommand)).toBe(false);
-        expect(yield* f.fs.exists(f.path.dirname(retiredCommand))).toBe(true);
-        expect(
-          yield* f.fs.exists(f.path.join(activeRoot, ".cursor", "commands", "review.md")),
-        ).toBe(true);
+        expect(yield* f.fs.exists(retiredAgent)).toBe(false);
+        expect(yield* f.fs.exists(f.path.dirname(retiredAgent))).toBe(true);
+        expect(yield* f.fs.exists(f.path.join(activeRoot, ".claude", "agents", "review.md"))).toBe(
+          true,
+        );
         expect((yield* readState(f.options)).data.projects?.[0]?.roots).toEqual([activeRoot]);
       }),
   );
 
-  test.effect(
-    "links skills and commands into the OpenCode and Pi folders and disables each one alone",
-    () =>
-      Effect.gen(function* () {
-        const f = yield* fixture();
-        yield* enableAdapters(f.options, ["opencode", "pi"]);
-        const native = {
-          opencode: {
-            command: f.path.join(f.home, ".config", "opencode", "commands", "review.md"),
-            skill: f.path.join(f.home, ".config", "opencode", "skills", "review"),
-          },
-          pi: {
-            command: f.path.join(f.home, ".pi", "agent", "prompts", "review.md"),
-            skill: f.path.join(f.home, ".pi", "agent", "skills", "review"),
-          },
-        };
-        const entries = [native.opencode, native.pi].flatMap((paths) => [
-          { link: paths.command, source: f.path.join(f.source, "commands", "review.md") },
-          { link: paths.skill, source: f.path.join(f.source, "skills", "review") },
-        ]);
+  test.effect("links skills into the OpenCode and Pi folders and disables each one alone", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* enableAdapters(f.options, ["opencode", "pi"]);
+      const native = {
+        opencode: f.path.join(f.home, ".config", "opencode", "skills", "review"),
+        pi: f.path.join(f.home, ".pi", "agent", "skills", "review"),
+      };
+      const skill = f.path.join(f.source, "skills", "review");
+      const links = [native.opencode, native.pi];
 
-        const preview = yield* f.reconcile(false);
-        expect(
-          preview.plan.units
-            .filter((unit) => unit.adapter === "opencode" || unit.adapter === "pi")
-            .flatMap((unit) => unit.actions)
-            .flatMap(sourceLinkCreates)
-            .sort(),
-        ).toEqual(entries.map((entry) => entry.link).sort());
-        expect(yield* f.fs.exists(f.path.join(f.home, ".config"))).toBe(false);
-        expect(yield* f.fs.exists(f.path.join(f.home, ".pi"))).toBe(false);
+      const preview = yield* f.reconcile(false);
+      expect(
+        preview.plan.units
+          .filter((unit) => unit.adapter === "opencode" || unit.adapter === "pi")
+          .flatMap((unit) => unit.actions)
+          .flatMap(sourceLinkCreates)
+          .sort(),
+      ).toEqual(links.toSorted());
+      expect(yield* f.fs.exists(f.path.join(f.home, ".config"))).toBe(false);
+      expect(yield* f.fs.exists(f.path.join(f.home, ".pi"))).toBe(false);
 
-        expect((yield* f.reconcile()).partial).toBe(false);
-        for (const entry of entries) {
-          expect(yield* f.fs.readLink(entry.link)).not.toMatch(/^\//);
-          expect(yield* f.fs.realPath(entry.link)).toBe(entry.source);
-        }
-        expect((yield* f.reconcile()).plan.units.flatMap((unit) => unit.actions)).toEqual([]);
+      expect((yield* f.reconcile()).partial).toBe(false);
+      for (const link of links) {
+        expect(yield* f.fs.readLink(link)).not.toMatch(/^\//);
+        expect(yield* f.fs.realPath(link)).toBe(skill);
+      }
+      expect((yield* f.reconcile()).plan.units.flatMap((unit) => unit.actions)).toEqual([]);
 
-        yield* disableAdapter(f.options, "opencode", { apply: true });
-        expect(yield* f.fs.exists(native.opencode.command)).toBe(false);
-        expect(yield* f.fs.exists(native.opencode.skill)).toBe(false);
-        expect(yield* f.fs.exists(native.pi.command)).toBe(true);
-        expect(yield* f.fs.exists(native.pi.skill)).toBe(true);
-        expect(yield* f.fs.exists(f.command)).toBe(true);
-        expect((yield* readState(f.options)).data.enabledAdapters).toEqual([
-          "claude",
-          "codex",
-          "cursor",
-          "pi",
-        ]);
-      }),
+      yield* disableAdapter(f.options, "opencode", { apply: true });
+      expect(yield* f.fs.exists(native.opencode)).toBe(false);
+      expect(yield* f.fs.exists(native.pi)).toBe(true);
+      expect(yield* f.fs.exists(f.agent)).toBe(true);
+      expect((yield* readState(f.options)).data.enabledAdapters).toEqual([
+        "claude",
+        "codex",
+        "cursor",
+        "pi",
+      ]);
+    }),
   );
 
-  test.effect(
-    "links skills into the Cline, Copilot and Gemini folders and commands into Cline's workflows only",
-    () =>
-      Effect.gen(function* () {
-        const f = yield* fixture();
-        yield* enableAdapters(f.options, ["cline", "copilot", "gemini"]);
-        const command = f.path.join(f.source, "commands", "review.md");
-        const skill = f.path.join(f.source, "skills", "review");
-        const entries = [
-          { link: f.path.join(f.home, ".cline", "skills", "review"), source: skill },
-          {
-            link: f.path.join(f.home, "Documents", "Cline", "Workflows", "review.md"),
-            source: command,
-          },
-          { link: f.path.join(f.home, ".copilot", "skills", "review"), source: skill },
-          { link: f.path.join(f.home, ".gemini", "skills", "review"), source: skill },
-        ];
-        const added = new Set(["cline", "copilot", "gemini"]);
+  test.effect("links skills into the Cline, Copilot and Gemini folders and no agent", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* enableAdapters(f.options, ["cline", "copilot", "gemini"]);
+      const skill = f.path.join(f.source, "skills", "review");
+      const links = [
+        f.path.join(f.home, ".cline", "skills", "review"),
+        f.path.join(f.home, ".copilot", "skills", "review"),
+        f.path.join(f.home, ".gemini", "skills", "review"),
+      ];
+      const added = new Set(["cline", "copilot", "gemini"]);
 
-        const preview = yield* f.reconcile(false);
-        const units = preview.plan.units.filter((unit) => added.has(unit.adapter));
-        expect(units.map((unit) => [unit.adapter, unit.delivery.command])).toEqual([
-          ["cline", "delivered"],
-          ["copilot", "unsupported"],
-          ["gemini", "unsupported"],
-        ]);
-        expect(
-          units
-            .flatMap((unit) => unit.actions)
-            .flatMap(sourceLinkCreates)
-            .sort(),
-        ).toEqual(entries.map((entry) => entry.link).sort());
+      const preview = yield* f.reconcile(false);
+      const units = preview.plan.units.filter((unit) => added.has(unit.adapter));
+      expect(units.map((unit) => [unit.adapter, unit.delivery.agent])).toEqual([
+        ["cline", "unsupported"],
+        ["copilot", "unsupported"],
+        ["gemini", "unsupported"],
+      ]);
+      expect(
+        units
+          .flatMap((unit) => unit.actions)
+          .flatMap(sourceLinkCreates)
+          .sort(),
+      ).toEqual(links.toSorted());
 
-        expect((yield* f.reconcile()).partial).toBe(false);
-        for (const entry of entries) {
-          expect(yield* f.fs.readLink(entry.link)).not.toMatch(/^\//);
-          expect(yield* f.fs.realPath(entry.link)).toBe(entry.source);
-        }
-        expect(yield* f.fs.exists(f.path.join(f.home, ".copilot", "commands"))).toBe(false);
-        expect(yield* f.fs.exists(f.path.join(f.home, ".gemini", "commands"))).toBe(false);
-      }),
+      expect((yield* f.reconcile()).partial).toBe(false);
+      for (const link of links) {
+        expect(yield* f.fs.readLink(link)).not.toMatch(/^\//);
+        expect(yield* f.fs.realPath(link)).toBe(skill);
+      }
+    }),
   );
 
-  test.effect("links skills and commands into the OpenCode and Pi folders of a project root", () =>
+  test.effect("links skills into the OpenCode and Pi folders of a project root", () =>
     Effect.gen(function* () {
       const f = yield* fixture();
       const anchor = f.path.join(f.root, "git-common");
@@ -517,19 +488,18 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
         },
       }));
       const git = fakeGit(anchor, [{ path: projectRoot }]);
-      // Out of the user's folders, so the project links both resources itself.
-      for (const kind of ["command", "skill"] as const)
-        yield* setChoice(f.options, {
-          namespace: { _tag: "user" },
-          address: { kind, name: "review", sourceRegistrationId: f.sourceRegistrationId },
-          decision: "exclude",
-        });
-      for (const kind of ["command", "skill"] as const)
-        yield* setChoice(f.options, {
-          namespace: { _tag: "project", projectName: "app" },
-          address: { kind, name: "review", sourceRegistrationId: f.sourceRegistrationId },
-          decision: "include",
-        });
+      const address = {
+        kind: "skill",
+        name: "review",
+        sourceRegistrationId: f.sourceRegistrationId,
+      } as const;
+      // Out of the user's folders, so the project links the skill itself.
+      yield* setChoice(f.options, { namespace: { _tag: "user" }, address, decision: "exclude" });
+      yield* setChoice(f.options, {
+        namespace: { _tag: "project", projectName: "app" },
+        address,
+        decision: "include",
+      });
       yield* enableAdapters(f.options, ["opencode", "pi"]);
 
       const result = yield* syncResources(f.options, {
@@ -541,15 +511,12 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
 
       expect(result.partial).toBe(false);
       expect(result.plan.units.map((unit) => unit.adapter)).toEqual(["opencode", "pi"]);
-      const command = f.path.join(f.source, "commands", "review.md");
       const skill = f.path.join(f.source, "skills", "review");
-      for (const [link, source] of [
-        [f.path.join(projectRoot, ".opencode", "commands", "review.md"), command],
-        [f.path.join(projectRoot, ".opencode", "skills", "review"), skill],
-        [f.path.join(projectRoot, ".pi", "prompts", "review.md"), command],
-        [f.path.join(projectRoot, ".pi", "skills", "review"), skill],
-      ] as const)
-        expect(yield* f.fs.realPath(link)).toBe(source);
+      for (const link of [
+        f.path.join(projectRoot, ".opencode", "skills", "review"),
+        f.path.join(projectRoot, ".pi", "skills", "review"),
+      ])
+        expect(yield* f.fs.realPath(link)).toBe(skill);
       expect(yield* f.fs.exists(f.path.join(projectRoot, ".cursor"))).toBe(false);
     }),
   );

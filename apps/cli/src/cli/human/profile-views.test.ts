@@ -13,8 +13,7 @@ const renderDedicated = (envelope: PublicEnvelope, style: Style) =>
 
 const sourceId = "00000000-0000-4000-8000-000000000001";
 const skill = (name: string) => ({ kind: "skill", name, sourceRegistrationId: sourceId }) as const;
-const command = (name: string) =>
-  ({ kind: "command", name, sourceRegistrationId: sourceId }) as const;
+const agent = (name: string) => ({ kind: "agent", name, sourceRegistrationId: sourceId }) as const;
 const digest = (character: string) => character.repeat(64);
 /**
  * A terminal whose catalog holds the members and labels their source, so each reads by its shortest
@@ -26,7 +25,7 @@ const labelled = styleOf({
   references: {
     entries: [
       { address: { kind: "skill", name: "review" }, sourceRegistrationId: sourceId },
-      { address: { kind: "command", name: "ship" }, sourceRegistrationId: sourceId },
+      { address: { kind: "agent", name: "ship" }, sourceRegistrationId: sourceId },
     ],
     sources: [{ registration: { id: sourceId }, label: "personal-brain", labelOrigin: "declared" }],
   },
@@ -42,7 +41,7 @@ describe("profile check lines", () => {
         structural: "invalid",
         linkage: "incomplete",
         direct: [skill("review")],
-        required: [command("ship")],
+        required: [agent("ship")],
         findings: [
           {
             code: "profile-member-missing",
@@ -70,7 +69,7 @@ describe("profile check lines", () => {
       "Direct members (1)",
       "  skill review",
       "Required dependencies (1)",
-      "  command ship",
+      "  agent ship",
       "review is not in the catalog.",
       "error profile-member-missing",
       "  ~/source/profiles/daily.yaml · members[0]",
@@ -128,7 +127,7 @@ const syncOf = (
           actions,
           collisions: [],
           conflicts: [],
-          delivery: { agent: "delivered", command: "unsupported", skill: "delivered" },
+          delivery: { agent: "delivered", skill: "delivered" },
           summary: {
             adopt: 0,
             blocked: 0,
@@ -152,7 +151,7 @@ const applyPlan = (overrides: Record<string, unknown> = {}) => ({
   targets: [projectRoot],
   existing: [],
   direct: [skill("review")],
-  required: [command("ship")],
+  required: [agent("ship")],
   findings: [],
   effects: [
     `directory-create: ${projectRoot}/.claude/skills`,
@@ -160,7 +159,7 @@ const applyPlan = (overrides: Record<string, unknown> = {}) => ({
   ],
   sync: syncOf([directoryCreate, linkCreate("review")]),
   delivery: {
-    notes: ["Claude reads commands from .claude/commands."],
+    notes: ["Cursor reads no agents."],
     skipped: [],
     incomplete: false,
   },
@@ -175,7 +174,7 @@ describe("profile apply view", () => {
         plan: applyPlan({
           delivery: {
             notes: [
-              "Claude reads commands from .claude/commands.",
+              "Cursor reads no agents.",
               `skill ${sourceId}:review: claude → .claude/skills/review`,
             ],
             skipped: [],
@@ -196,9 +195,9 @@ describe("profile apply view", () => {
         "Direct members (1)",
         "  skill review",
         "Required dependencies (1)",
-        "  command ship",
+        "  agent ship",
         "",
-        "Claude reads commands from .claude/commands.",
+        "Cursor reads no agents.",
         "skill review: claude → .claude/skills/review",
         "",
         "claude → demo · 2 to link",
@@ -213,9 +212,9 @@ describe("profile apply view", () => {
 
   it("lists each member an enabled adapter cannot take under that adapter, with the reason", () => {
     const skip = (adapter: string) => ({
-      member: `command ${sourceId}:ship`,
+      member: `agent ${sourceId}:ship`,
       adapter,
-      reason: `Tack does not link commands for ${adapter}`,
+      reason: `Tack does not link agents for ${adapter}`,
     });
     const text = renderDedicated(
       envelopeOf({
@@ -224,10 +223,10 @@ describe("profile apply view", () => {
           delivery: {
             notes: [
               `skill ${sourceId}:review: claude → .claude/skills/review`,
-              `command ${sourceId}:ship: Tack does not link commands for claude`,
-              `command ${sourceId}:ship: Tack does not link commands for codex`,
+              `agent ${sourceId}:ship: Tack does not link agents for cursor`,
+              `agent ${sourceId}:ship: Tack does not link agents for codex`,
             ],
-            skipped: [skip("claude"), skip("codex")],
+            skipped: [skip("cursor"), skip("codex")],
             incomplete: false,
           },
         }),
@@ -238,11 +237,11 @@ describe("profile apply view", () => {
       [
         "skill review: claude → .claude/skills/review",
         "",
-        "Skipped for claude",
-        "  command ship: Tack does not link commands for claude",
+        "Skipped for cursor",
+        "  agent ship: Tack does not link agents for cursor",
         "",
         "Skipped for codex",
-        "  command ship: Tack does not link commands for codex",
+        "  agent ship: Tack does not link agents for codex",
         "",
       ].join("\n"),
     );
@@ -352,7 +351,7 @@ describe("profile apply view", () => {
             delivery: {
               notes: [
                 `skill ${sourceId}:review: claude → ${projectRoot}/.claude/skills/review`,
-                "Claude reads commands from .claude/commands.",
+                "Cursor reads no agents.",
               ],
               skipped: [],
               incomplete: false,
@@ -361,9 +360,7 @@ describe("profile apply view", () => {
         }),
         labelled,
       );
-      expect(text).toContain(
-        `skill review: claude → ${shown}\nClaude reads commands from .claude/commands.\n`,
-      );
+      expect(text).toContain(`skill review: claude → ${shown}\nCursor reads no agents.\n`);
     },
   );
 
@@ -505,7 +502,7 @@ const savePlan = (overrides: Record<string, unknown> = {}) => ({
   declarationBefore: "profiles: []",
   declarationAfter: "profiles: [daily]",
   added: [skill("review")],
-  removed: [command("ship")],
+  removed: [agent("ship")],
   findings: [{ code: "profile-copy-note", message: "One member is opt-in." }],
   ...overrides,
 });
@@ -526,7 +523,7 @@ describe("profile save view", () => {
         "skill review · project demo, user",
         "",
         "+ skill review",
-        "- command ship",
+        "- agent ship",
         "",
         "--- profile before",
         "(new file)",
@@ -578,7 +575,7 @@ describe("profile enable and disable view", () => {
       { address: skill("review"), outcome: "added" },
       { address: skill("lint"), outcome: "kept", by: "default" },
       { address: skill("notes"), outcome: "superseded" },
-      { address: command("ship"), outcome: "blocked" },
+      { address: agent("ship"), outcome: "blocked" },
       {
         address: { kind: "docs", name: "guide", sourceRegistrationId: sourceId },
         outcome: "needs-project",
@@ -609,7 +606,7 @@ describe("profile enable and disable view", () => {
           "+ skill review from personal-brain/daily",
           "· skill personal-brain:lint from personal-brain/daily (already selected by default)",
           "○ skill personal-brain:notes kept out by your include of the same name",
-          "! command ship blocked by a required dependency",
+          "! agent ship blocked by a required dependency",
           "! docs personal-brain:guide needs a project, so a user profile skips it",
           "· script personal-brain:run runs by reference, whatever is enabled",
           "Your picks are unchanged: 1 include, 2 excludes.",
@@ -677,7 +674,7 @@ const manifest = {
     {
       key: "helpers",
       bindings: {},
-      resources: [{ kind: "command", name: "ship", path: "commands/ship.md", direct: false }],
+      resources: [{ kind: "agent", name: "ship", path: "agents/ship.md", direct: false }],
       prerequisites: [],
     },
   ],
@@ -694,7 +691,7 @@ const inventory = [
   `  direct skill review · skills/review · imported from https://example.test/repo.git @ abc123; current bytes ${digest("e")}`,
   "  Setup: Install ripgrep.",
   "Source helpers",
-  "  required command ship · commands/ship.md",
+  "  required agent ship · agents/ship.md",
 ].join("\n");
 const payload = [
   "Exact payload (2 files/directories)",

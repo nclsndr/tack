@@ -28,7 +28,6 @@ const declarationKeys = {
   guidance:
     "A list of guidance entries for agents, each a `when` and a `body`: how to read, use or edit the source. The `tack-sources` skill inlines them.",
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
-  commands: "A list of folder entries, each a folder of `.md` commands or one `.md` file.",
   agents:
     "A list of folder entries, each a folder of `.md` agents or one `.md` file, linked untranslated for harnesses that read the Claude Code format.",
   scripts: "A list of script entries, each one `.ts` module.",
@@ -56,81 +55,86 @@ const keysOff = (enabled: ReadonlyArray<ExtensionId>): ReadonlySet<string> =>
  * an optional note under its table. A shape whose keys are all off is left out.
  */
 const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
-  [
-    {
-      title: "Guidance entries",
-      declares: ["guidance"],
-      keys: "`guidance`",
-      fields: GuidanceEntrySchema.fields,
-      described: {
-        when: "When the entry applies, as one trigger line, such as `Before you read or use any runbook.`",
-        body: "The guidance, as Markdown addressed to agents. All bodies of a source together keep to about 2 KB: past that the skill keeps each `when` and `tack source check` warns.",
-      } satisfies Described<typeof GuidanceEntrySchema.fields>,
-    },
-    {
-      title: "Folder entries",
-      declares: ["skills", "commands", "agents"],
-      keys: "`skills`, `commands` and `agents`",
-      fields: folderEntrySchema.fields,
-      described: {
-        path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",
-        include:
-          "Glob patterns that a resource's path inside the folder must match; any path when absent.",
-        exclude:
-          'Glob patterns that leave a resource, or a whole folder written with a trailing `/`, out, such as `"**/_*/**"` for archived folders.',
-      } satisfies Described<typeof folderEntrySchema.fields>,
-    },
-    {
-      title: "Script entries",
-      declares: ["scripts"],
-      keys: "`scripts`",
-      fields: scriptEntrySchema.fields,
-      described: {
-        name: "The script's name: lowercase letters, digits and single hyphens.",
-        path: "The `.ts` module, relative to the source, whose default export is a `defineScript` definition.",
-        description: "What the script does, in one line.",
-      } satisfies Described<typeof scriptEntrySchema.fields>,
-    },
-    {
-      title: "Docs entries",
-      declares: ["docs"],
-      keys: "`docs`",
-      fields: docsEntrySchema.fields,
-      described: {
-        name: "The docs name: lowercase letters, digits and single hyphens.",
-        path: "The folder of Markdown, relative to the source; `.` for the source folder itself.",
-        reader:
-          "Docs reader settings: an inline mapping, or a source-relative `.yaml` file that holds them.",
-      } satisfies Described<typeof docsEntrySchema.fields>,
-      note: "A docs entry takes no `exclude`, so nothing ends its overlap with another entry.",
-    },
-    {
-      title: "Profile declarations",
-      declares: ["profiles"],
-      keys: "`profiles`",
-      fields: ProfileDeclarationSchema.fields,
-      described: {
-        name: "The profile's name: lowercase letters, digits and single hyphens.",
-        path: "The profile file, relative to the source.",
-      } satisfies Described<typeof ProfileDeclarationSchema.fields>,
-    },
-    {
-      title: "Bundle support",
-      declares: ["bundle-support"],
-      keys: "`bundle-support`",
-      fields: BundleSupportEntrySchema.fields,
-      described: {
-        kind: `The resource's kind: ${kindsOn(enabled)
-          .map((kind) => `\`${kind}\``)
-          .join(", ")}.`,
-        name: "The resource's name.",
-        complete: "`true`: `files` lists everything the resource needs.",
-        files: "The source-relative files and folders the resource needs.",
-        prerequisites: "The runtime requirements it needs, without secrets.",
-        package: "`none` for a resource that needs no package.",
-      } satisfies Described<typeof BundleSupportEntrySchema.fields>,
-    },
-  ]
+  (
+    [
+      {
+        title: "Guidance entries",
+        declares: ["guidance"],
+        keys: "`guidance`",
+        fields: GuidanceEntrySchema.fields,
+        described: {
+          when: "When the entry applies, as one trigger line, such as `Before you read or use any runbook.`",
+          body: "The guidance, as Markdown addressed to agents. All bodies of a source together keep to about 2 KB: past that the skill keeps each `when` and `tack source check` warns.",
+        } satisfies Described<typeof GuidanceEntrySchema.fields>,
+      },
+      {
+        title: "Folder entries",
+        declares: ["skills", "agents"],
+        keys: "`skills` and `agents`",
+        fields: folderEntrySchema.fields,
+        described: {
+          path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",
+          include:
+            "Glob patterns that a resource's path inside the folder must match; any path when absent.",
+          exclude:
+            'Glob patterns that leave a resource, or a whole folder written with a trailing `/`, out, such as `"**/_*/**"` for archived folders.',
+        } satisfies Described<typeof folderEntrySchema.fields>,
+      },
+      {
+        title: "Script entries",
+        declares: ["scripts"],
+        keys: "`scripts`",
+        fields: scriptEntrySchema.fields,
+        described: {
+          name: "The script's name: lowercase letters, digits and single hyphens.",
+          path: "The `.ts` module, relative to the source, whose default export is a `defineScript` definition.",
+          description: "What the script does, in one line.",
+        } satisfies Described<typeof scriptEntrySchema.fields>,
+      },
+      {
+        title: "Docs entries",
+        declares: ["docs"],
+        keys: "`docs`",
+        fields: docsEntrySchema.fields,
+        described: {
+          name: "The docs name: lowercase letters, digits and single hyphens.",
+          path: "The folder of Markdown, relative to the source; `.` for the source folder itself.",
+          reader:
+            "Docs reader settings: an inline mapping, or a source-relative `.yaml` file that holds them.",
+        } satisfies Described<typeof docsEntrySchema.fields>,
+        note: "A docs entry takes no `exclude`, so nothing ends its overlap with another entry.",
+      },
+      {
+        title: "Profile declarations",
+        declares: ["profiles"],
+        keys: "`profiles`",
+        fields: ProfileDeclarationSchema.fields,
+        described: {
+          name: "The profile's name: lowercase letters, digits and single hyphens.",
+          path: "The profile file, relative to the source.",
+        } satisfies Described<typeof ProfileDeclarationSchema.fields>,
+      },
+      {
+        title: "Bundle support",
+        declares: ["bundle-support"],
+        keys: "`bundle-support`",
+        fields: BundleSupportEntrySchema.fields,
+        described: {
+          kind: `The resource's kind: ${kindsOn(enabled)
+            .map((kind) => `\`${kind}\``)
+            .join(", ")}.`,
+          name: "The resource's name.",
+          complete: "`true`: `files` lists everything the resource needs.",
+          files: "The source-relative files and folders the resource needs.",
+          prerequisites: "The runtime requirements it needs, without secrets.",
+          package: "`none` for a resource that needs no package.",
+        } satisfies Described<typeof BundleSupportEntrySchema.fields>,
+      },
+    ] satisfies ReadonlyArray<{
+      readonly declares: ReadonlyArray<keyof typeof DeclarationSchema.fields>;
+      readonly [field: string]: unknown;
+    }>
+  )
     .map((shape): typeof shape & { readonly note?: string } => shape)
     .filter((shape) => shape.declares.some((key) => keysOff(enabled).has(key) === false));
 
@@ -180,7 +184,7 @@ export const tackYamlExample = {
   name: "brain",
   "depends-on": ["base-skills"],
   skills: [{ path: "personal/skills", exclude: ["**/_*/**"] }],
-  commands: [{ path: "prompts" }],
+  agents: [{ path: "agents" }],
   scripts: [{ name: "report", path: "tools/report.ts", description: "Write the weekly report" }],
   docs: [{ name: "handbook", path: "team/handbook" }],
 };
@@ -217,7 +221,7 @@ export const tackYamlGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds
     "",
     "## The source folder",
     "",
-    'An entry whose `path` is `.` declares the folder that holds the `tack.yaml`, such as `"skills": [{ "path": "." }]`; its walk skips dot, underscore and `node_modules` names. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack source check` refuses it. To hold several kinds, name each folder under its kind instead, a skill folder as its own entry, such as `"skills": [{ "path": "deploy-service" }, { "path": "rollback" }]` beside `"commands": [{ "path": "prompts" }]`.',
+    'An entry whose `path` is `.` declares the folder that holds the `tack.yaml`, such as `"skills": [{ "path": "." }]`; its walk skips dot, underscore and `node_modules` names. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack source check` refuses it. To hold several kinds, name each folder under its kind instead, a skill folder as its own entry, such as `"skills": [{ "path": "deploy-service" }, { "path": "rollback" }]` beside `"agents": [{ "path": "agents" }]`.',
     "",
     "## Entries",
     "",

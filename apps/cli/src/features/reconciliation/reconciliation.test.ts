@@ -130,30 +130,28 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         ];
         const skillsOnly = {
           agent: "unsupported",
-          command: "unsupported",
           skill: "delivered",
         } as const;
         const skillsAndAgents = { ...skillsOnly, agent: "delivered" } as const;
-        const skillsAndCommands = { ...skillsOnly, command: "delivered" } as const;
         expect(
           plan.units.map((unit) => [unit.target.canonicalPath, unit.adapter, unit.delivery]),
         ).toEqual([
           [project, "claude", skillsAndAgents],
-          [project, "cline", skillsAndCommands],
+          [project, "cline", skillsOnly],
           [project, "codex", skillsOnly],
           [project, "copilot", skillsOnly],
-          [project, "cursor", skillsAndCommands],
+          [project, "cursor", skillsOnly],
           [project, "gemini", skillsOnly],
-          [project, "opencode", skillsAndCommands],
-          [project, "pi", skillsAndCommands],
+          [project, "opencode", skillsOnly],
+          [project, "pi", skillsOnly],
           [home, "claude", skillsAndAgents],
-          [home, "cline", skillsAndCommands],
+          [home, "cline", skillsOnly],
           [home, "codex", skillsOnly],
           [home, "copilot", skillsOnly],
-          [home, "cursor", skillsAndCommands],
+          [home, "cursor", skillsOnly],
           [home, "gemini", skillsOnly],
-          [home, "opencode", skillsAndCommands],
-          [home, "pi", skillsAndCommands],
+          [home, "opencode", skillsOnly],
+          [home, "pi", skillsOnly],
         ]);
         expect(plan.units.map((unit) => unit.actions[0])).toEqual(
           skillDirectories.map((directoryPath) => ({ _tag: "directory-create", directoryPath })),
@@ -763,28 +761,29 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         });
         const root = yield* fileSystem.realPath(temporaryRoot);
         const home = path.join(root, "home");
-        const commandFile = path.join(root, "source", "commands", "ship.md");
+        const agentFile = path.join(root, "source", "agents", "ship.md");
         yield* fileSystem.makeDirectory(home, { recursive: true });
-        const command = {
+        const agent = {
           activation: "default",
-          address: { kind: "command", name: "ship", sourceRegistrationId: registrationId },
+          address: { kind: "agent", name: "ship", sourceRegistrationId: registrationId },
           dependencies: [],
-          directoryPath: path.dirname(commandFile),
-          filePath: commandFile,
-          frontmatter: {},
+          description: "Ship it",
+          directoryPath: path.dirname(agentFile),
+          filePath: agentFile,
+          frontmatter: { name: "ship", description: "Ship it" },
           projects: [],
           sourcePath: path.join(root, "source"),
           sourceRegistrationId: registrationId,
-        } satisfies CatalogEntryOf<"command">;
+        } satisfies CatalogEntryOf<"agent">;
         const plan = yield* planReconciliation({
           adapters: [adapterDescriptor("claude"), adapterDescriptor("cursor")],
-          catalogEntries: [command],
+          catalogEntries: [agent],
           managedLinks: [],
           namespaces: [
             {
               namespace: userNamespace,
               resolution: {
-                groups: [{ _tag: "selected", members: [command.address] }],
+                groups: [{ _tag: "selected", members: [agent.address] }],
                 requestBlockers: [],
               },
               targets: [targetUser(home)],
@@ -794,20 +793,20 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
 
         expect(plan.units).toMatchObject([
           {
-            actions: [],
-            adapter: "claude",
-            delivery: { agent: "delivered", command: "unsupported", skill: "delivered" },
-          },
-          {
             actions: [
-              { _tag: "directory-create", directoryPath: path.join(home, ".cursor", "commands") },
+              { _tag: "directory-create", directoryPath: path.join(home, ".claude", "agents") },
               {
                 _tag: "link-create",
-                destinationPath: path.join(home, ".cursor", "commands", "ship.md"),
+                destinationPath: path.join(home, ".claude", "agents", "ship.md"),
               },
             ],
+            adapter: "claude",
+            delivery: { agent: "delivered", skill: "delivered" },
+          },
+          {
+            actions: [],
             adapter: "cursor",
-            delivery: { agent: "unsupported", command: "delivered", skill: "delivered" },
+            delivery: { agent: "unsupported", skill: "delivered" },
           },
         ]);
       }),

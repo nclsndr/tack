@@ -218,18 +218,18 @@ describe("Schema", () => {
       ...domainModel,
       summary: "Three terms.",
       tables: domainModel.tables.map((table) =>
-        table.name === "Resource" ? { ...table, note: "one skill, command or doc" } : table,
+        table.name === "Resource" ? { ...table, note: "one skill, agent or doc" } : table,
       ),
     });
     expect(figure.querySelector(".tack-figure-summary")?.textContent).toBe("Three terms.");
     expect(card("Resource").querySelector(".tack-schema-note")?.textContent).toBe(
-      "one skill, command or doc",
+      "one skill, agent or doc",
     );
     await click(card("Resource"));
     expect(panel()).toContain("Pinned, an entity");
     expect(panel()).not.toContain(" in ");
     expect(ui.container.querySelector(".tack-figure-panel code")?.textContent).toBe(
-      "one skill, command or doc",
+      "one skill, agent or doc",
     );
   });
 

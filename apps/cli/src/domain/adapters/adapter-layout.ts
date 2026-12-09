@@ -24,7 +24,6 @@ type TargetKind = Pick<AdapterLayoutTarget, "_tag">;
 /** The descriptor fields that hold each linkable kind's folder, at a project and for the user. */
 const kindDirectoryFields = {
   skill: { project: "projectSkillDirectory", user: "userSkillDirectory" },
-  command: { project: "projectCommandDirectory", user: "userCommandDirectory" },
   agent: { project: "projectAgentDirectory", user: "userAgentDirectory" },
 } as const satisfies Record<AdapterLayoutKind, Record<"project" | "user", keyof AdapterDescriptor>>;
 
@@ -71,7 +70,7 @@ export const resourceDirectory = (
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
-/** Returns the adapter filename for one resource: commands and agents are Markdown files, skills directories. */
+/** Returns the adapter filename for one resource: agents are Markdown files, skills directories. */
 export const resourceName = (address: AdapterLayoutLink["address"]) =>
   resourceKinds[address.kind].entryType === "file" ? `${address.name}.md` : address.name;
 

@@ -273,6 +273,22 @@ it.effect("refuses a resource identity without a source in any collection", () =
   }),
 );
 
+it.effect("refuses a pick of a command, a kind Tack no longer delivers", () =>
+  Effect.gen(function* () {
+    const pick = (kind: string) => ({
+      address: { kind, name: "ship", sourceRegistrationId: source },
+      decision: "include",
+    });
+    const document = JSON.parse(JSON.stringify(emptyState()));
+    const withPick = (kind: string) => ({
+      ...document,
+      data: { ...document.data, userChoices: [pick(kind)] },
+    });
+    expect(yield* failsDecoding(withPick("agent"))).toBe(false);
+    expect(yield* failsDecoding(withPick("command"))).toBe(true);
+  }),
+);
+
 it.effect("refuses fields of earlier layouts and any other excess field", () =>
   Effect.gen(function* () {
     const document = JSON.parse(JSON.stringify(emptyState()));

@@ -154,22 +154,22 @@ function SourceFigure() {
   );
 }
 
-/** One skill folder and the links one sync makes from it, then the command's links. */
+/** One skill folder and the links one sync makes from it, then the agent's link. */
 function AgentsFigure() {
   const skills = agentsFigure.links.map((link) => ({ path: link.path, tag: link.agent }));
-  const commands = agentsFigure.commands.map((link) => ({ path: link.path, tag: link.agent }));
+  const agentFiles = agentsFigure.agentFiles.map((link) => ({ path: link.path, tag: link.agent }));
   return (
     <figure
       className="links-figure fp-links"
-      aria-label={`One sync links ${agentsFigure.source} into ${agentsFigure.links.map((link) => link.path).join(", ")}, and the command into ${agentsFigure.commands.map((link) => link.path).join(", ")}.`}
+      aria-label={`One sync links ${agentsFigure.source} into ${agentsFigure.links.map((link) => link.path).join(", ")}, and the agent into ${agentsFigure.agentFiles.map((link) => link.path).join(", ")}.`}
     >
       <Origin>{agentsFigure.source}</Origin>
       <span className="links-spine fp-spine" aria-hidden="true" />
       <Rows rows={skills} />
       <motion.p className="fp-figure-note" data-intro="" variants={settle(rowDelay(5), 0)}>
-        {agentsFigure.commandsLabel}
+        {agentsFigure.agentFilesLabel}
       </motion.p>
-      <Rows rows={commands} start={6} />
+      <Rows rows={agentFiles} start={6} />
     </figure>
   );
 }

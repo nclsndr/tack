@@ -36,11 +36,9 @@ skills:
     exclude: ["**/_*/**"] # skip archived and work-in-progress folders
   - path: vendor/skills # a second declared folder
   - path: labs/one-off # a folder that holds SKILL.md is one skill
-commands:
-  - path: commands
-  - path: prompts/review.md # one command
 agents:
   - path: agents # every .md file below it is an agent
+  - path: prompts/review.md # one agent
 scripts:
   - name: report
     path: tools/report.ts
@@ -58,7 +56,6 @@ docs:
 | `maintainers`    | A list of descriptive contacts. Tack shows it in `tack source` and `tack catalog` and never interprets it: it does not affect identity, selection, delivery, dependencies or editing.                                                                                                                                                            |
 | `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                     |
 | `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                        |
-| `commands`       | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is a command.                                                                                                                                                                                                               |
 | `agents`         | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is an agent. See [Agents](#agents).                                                                                                                                                                                         |
 | `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [tack script](./commands/script).                                                                                                                                                                                                                                     |
 | `profiles`       | `{ name, path }` declarations of profiles. See [Profile and bundle files](./profiles).                                                                                                                                                                                                                                                           |
@@ -124,7 +121,7 @@ the bodies. A Tack release older than these keys refuses a source that uses them
 
 ## The source folder as one entry
 
-A folder that holds only skill folders, only `.md` commands, only agents, or only docs
+A folder that holds only skill folders, only agents, or only docs
 declares itself with the
 path `.`, which names the folder that holds the `tack.yaml`:
 
@@ -135,11 +132,11 @@ skills:
   - path: .
 ```
 
-| Key        | What a `.` entry holds                                                                        |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| `skills`   | Each folder below the source folder that holds `SKILL.md`, as for any skills folder.          |
-| `commands` | Each `.md` file below the source folder whose name is a command name.                         |
-| `docs`     | The whole source folder, as one docs resource named by the entry's `name`. `reader` tunes it. |
+| Key      | What a `.` entry holds                                                                        |
+| -------- | --------------------------------------------------------------------------------------------- |
+| `skills` | Each folder below the source folder that holds `SKILL.md`, as for any skills folder.          |
+| `agents` | Each `.md` file below the source folder whose name is an agent name.                          |
+| `docs`   | The whole source folder, as one docs resource named by the entry's `name`. `reader` tunes it. |
 
 A `.` entry walks the source folder like any declared folder, with `include` and `exclude`, and
 passes over dot, underscore and `node_modules` names and the folders of other sources, as a docs
@@ -155,7 +152,7 @@ whose folder holds `SKILL.md` is one skill, and the source is unhealthy with `so
 Every `path`, docs included, is `.` for the source folder, or non-empty, relative and
 `/`-separated, with no `.`, `..`, empty segment or backslash. It resolves, after symbolic links, to
 a place inside the source and exists with the right type: a folder for `skills`, a folder or `.md` file
-for `commands`, a `.ts` file for `scripts`, a folder for `docs`. A declared path may be a
+for `agents`, a `.ts` file for `scripts`, a folder for `docs`. A declared path may be a
 symbolic link to a place inside the source. Everything found inside a declared folder must resolve
 inside that folder, or it is refused with `resource-boundary-violation`; to use content elsewhere in
 the source, declare that path.
@@ -185,7 +182,7 @@ A source has one `tack.yaml`, at its top, that declares every folder. A subfolde
 `tack.yaml` marks the edge of a source, as a nested repository does in Git. Below a source's root, a
 folder that holds `tack.yaml` and no `SKILL.md` belongs to another source, registered or not, and the
 parent never reads it; configurations never merge or inherit. A declared path that is or lies inside
-such a folder is refused with `declaration-reaches-source`. A skills, commands or agents folder
+such a folder is refused with `declaration-reaches-source`. A skills or agents folder
 whose walk meets one skips that folder and reports it with the same code; `exclude: ["vendor/**"]`
 on the entry says the nesting is intended. A docs folder passes over another source without a
 finding. A `tack.yaml` inside a skill folder is the skill's content.
@@ -194,7 +191,6 @@ finding. A `tack.yaml` inside a skill folder is the skill's content.
 
 - A skill is named by its own folder, which must match the frontmatter `name`, and has a
   description.
-- A command is named by its file name without `.md`.
 - An agent is named by its file name without `.md`, which must match the frontmatter
   `name`, and has a description.
 - A script is named by its declared `name`.
@@ -209,18 +205,18 @@ leaves the declared folder.
 ## Patterns
 
 `include` and `exclude` use the glob dialect of the docs reader's `content` setting and match a
-resource's path relative to the declared folder: a skill's folder path or a command's file
+resource's path relative to the declared folder: a skill's folder path or an agent's file
 path. A resource is contributed when it matches an `include` pattern (every path when
 `include` is absent) and no `exclude` pattern. A folder whose relative path followed by `/` matches
 an `exclude` pattern is not entered, so nothing inside it is read or reported. Patterns need a
-declared folder: on a single skill, command or agent the entry is quarantined. Folders whose name
+declared folder: on a single skill or agent the entry is quarantined. Folders whose name
 starts with an underscore mean nothing unless a pattern says so; `exclude: ["**/_*/**"]` skips them
 at any depth.
 
 ## Sources that load nothing
 
-A `tack.yaml` with none of `skills`, `commands`, `agents` or `scripts` (`docs` does not count) whose
-root holds a folder named `skills`, `commands`, `agents` or `scripts` makes the source unhealthy
+A `tack.yaml` with none of `skills`, `agents` or `scripts` (`docs` does not count) whose
+root holds a folder named `skills`, `agents` or `scripts` makes the source unhealthy
 with `declaration-resources-undeclared`. Its message names each folder and the entry that declares
 it. Tack writes nothing: edit `tack.yaml`, or write `skills: []` when a folder is ordinary content. A
 sync preview shows `source-unhealthy` with that code beside each removal the unhealthy source would
@@ -273,7 +269,7 @@ Tack links the file as written, and translates nothing. Only the Claude Code ada
 for agents: `.claude/agents/NAME.md` in a project and `~/.claude/agents/NAME.md` for you. Every other
 adapter gets no agents; the `tack sync` preview names those adapters, and `tack status`
 lists the agent as undelivered there with `capability-unsupported`. An agent may share its name
-with a skill or a command, as the kinds and their folders differ. A profile member then names its
+with a skill, as the kinds and their folders differ. A profile member then names its
 `kind`: a bare name that matches both is refused as `profile-member-ambiguous`.
 [Agent harness support](../harness-support) lists what each agent harness receives.
 
@@ -284,7 +280,7 @@ profile with a `kind: agent` member.
 
 ## Skill metadata
 
-`SKILL.md`, command and agent files can add Tack metadata in the frontmatter's `metadata.tack` YAML string.
+`SKILL.md` and agent files can add Tack metadata in the frontmatter's `metadata.tack` YAML string.
 For example, a skill:
 
 ```markdown
@@ -321,10 +317,10 @@ declares `activation: opt-in` and `user-activation: default`.
 
 ## Dependencies
 
-Dependencies may name skills, commands or agents. An edge names a `kind` and a `name`, and an optional
+Dependencies may name skills or agents. An edge names a `kind` and a `name`, and an optional
 `source` label, and takes no other key. Every edge is required: an edge that carries `optional`
-quarantines its resource with `skill-metadata-dependency-invalid` (`command-metadata-invalid` for a
-command, `agent-metadata-invalid` for an agent); remove the key, or remove the edge. An edge resolves by these rules:
+quarantines its resource with `skill-metadata-dependency-invalid` (`agent-metadata-invalid` for an
+agent); remove the key, or remove the edge. An edge resolves by these rules:
 
 1. A resource may depend on a resource in its own source.
 2. It may depend on another source's resource only if its own source lists that source's label in
@@ -338,7 +334,7 @@ command, `agent-metadata-invalid` for an agent); remove the key, or remove the e
 6. Each dependency's own edges resolve by its own source's rules.
 
 Edges extend the selection, opt-in resources included, and cycles form one group. Excluding a
-dependency blocks its requester. Command and agent dependencies join the same closure;
+dependency blocks its requester. Agent dependencies join the same closure;
 their delivery follows the adapter's directories.
 
 A blocked requester is reported as `dependency-blocked`. The text view names each blocker and the

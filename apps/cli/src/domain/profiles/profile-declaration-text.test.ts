@@ -14,18 +14,18 @@ it("replaces only the profiles section and refuses ambiguous text layouts", () =
   const declarations = [{ name: "ci", path: "ci.yaml" }];
   expect(
     declareProfileText(
-      "version: 1\nname: tools\nprofiles: []\n# untouched\ncommands: []\n",
+      "version: 1\nname: tools\nprofiles: []\n# untouched\nagents: []\n",
       declarations,
     ),
-  ).toMatchObject({ text: expect.stringContaining("path: ci.yaml\n# untouched\ncommands: []\n") });
+  ).toMatchObject({ text: expect.stringContaining("path: ci.yaml\n# untouched\nagents: []\n") });
   expect(
-    declareProfileText("{version: 1, name: tools, commands: []}\n", declarations),
+    declareProfileText("{version: 1, name: tools, agents: []}\n", declarations),
   ).toHaveProperty("error");
 });
 
 it.each([
   "version: 1\nname: tools\nprofiles:\n- name: existing\n  path: existing.yaml\nskills: []\n",
-  '"version": 1\nname: tools\n"profiles": [{name: existing, path: existing.yaml}]\ncommands: []\n',
+  '"version": 1\nname: tools\n"profiles": [{name: existing, path: existing.yaml}]\nagents: []\n',
   "version: 1\nname: tools\nprofiles:\n- name: existing\n# preserve this author note\n  path: existing.yaml\n# unrelated resource note\nskills: []\n",
 ])(
   "round-trips non-canonical YAML without dropping declarations or changing unrelated values: %s",
@@ -53,11 +53,11 @@ it("separates the new profiles section from text that does not end with a newlin
 it("rewrites a quoted flow profiles key in place as a block list", () => {
   expect(
     declareProfileText(
-      '"version": 1\nname: tools\n"profiles": [{name: ci, path: profiles/ci.yaml}]\ncommands: []\n',
+      '"version": 1\nname: tools\n"profiles": [{name: ci, path: profiles/ci.yaml}]\nagents: []\n',
       ci,
     ),
   ).toEqual({
-    text: '"version": 1\nname: tools\nprofiles:\n  - { name: ci, path: profiles/ci.yaml }\ncommands: []\n',
+    text: '"version": 1\nname: tools\nprofiles:\n  - { name: ci, path: profiles/ci.yaml }\nagents: []\n',
   });
 });
 

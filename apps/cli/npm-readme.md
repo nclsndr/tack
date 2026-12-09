@@ -6,7 +6,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nclsndr/tack/blob/main/LICENSE)
 [![CI status on main](https://github.com/nclsndr/tack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nclsndr/tack/actions/workflows/ci.yml?query=branch%3Amain)
 
-Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.
+Tack is an open-source CLI that combines the skills, agent definitions, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.
 
 ```sh
 npm install --global @tackup/cli

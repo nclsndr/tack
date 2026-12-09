@@ -172,7 +172,7 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
       ),
   );
 
-  adapterIt.effect("disables an adapter whose command and skill links share one target", () =>
+  adapterIt.effect("disables an adapter whose agent and skill links share one target", () =>
     withStateFixture(({ options, root }) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -186,43 +186,43 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
           canonicalPath: projectRoot,
           projectName: "project",
         };
-        // The command sorts after the skill by name but before it by resource kind.
-        const command = evidenceFor(
-          "cursor",
+        // The agent sorts after the skill by name but before it by resource kind.
+        const agent = evidenceFor(
+          "claude",
           target,
-          path.join(sourceRoot, "source", "commands", "review.md"),
+          path.join(sourceRoot, "source", "agents", "review.md"),
           "review",
-          "command",
+          "agent",
         );
         const skill = evidenceFor(
-          "cursor",
+          "claude",
           target,
           path.join(sourceRoot, "source", "skills", "alpha"),
           "alpha",
         );
-        const commandDestination = yield* setupLink(command);
+        const agentDestination = yield* setupLink(agent);
         const skillDestination = yield* setupLink(skill);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
           data: {
             ...state.data,
-            enabledAdapters: ["cursor"],
-            harnessLinks: [command, skill],
+            enabledAdapters: ["claude"],
+            harnessLinks: [agent, skill],
             projects: [project(projectRoot)],
           },
         }));
 
-        const dryRun = yield* disableAdapter(options, "cursor", { apply: false });
-        expect(dryRun.plan.removal.expectedManagedLinks).toEqual([command, skill]);
+        const dryRun = yield* disableAdapter(options, "claude", { apply: false });
+        expect(dryRun.plan.removal.expectedManagedLinks).toEqual([agent, skill]);
         expect(dryRun.plan.removal.actions.map((action) => action.destinationPath)).toEqual([
-          commandDestination,
+          agentDestination,
           skillDestination,
         ]);
         expect(Schema.decodeUnknownSync(AdapterDisablementPlanSchema)(dryRun.plan)).toEqual(
           dryRun.plan,
         );
 
-        const execution = yield* disableAdapter(options, "cursor", { apply: true });
+        const execution = yield* disableAdapter(options, "claude", { apply: true });
 
         expect(execution.plan).toEqual(dryRun.plan);
         expect(execution.applied?.removal.actions.map((outcome) => outcome._tag)).toEqual([
@@ -232,7 +232,7 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
         const after = yield* readState(options);
         expect(after.data.enabledAdapters ?? []).toEqual([]);
         expect(managedLinksOf(after.data.links)).toEqual([]);
-        expect(yield* fileSystem.exists(commandDestination)).toBe(false);
+        expect(yield* fileSystem.exists(agentDestination)).toBe(false);
         expect(yield* fileSystem.exists(skillDestination)).toBe(false);
       }),
     ),

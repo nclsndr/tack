@@ -95,7 +95,7 @@ const choices: Data = {
       namespace: { _tag: "user" },
     },
     {
-      address: { kind: "command", name: "review", sourceRegistrationId: sourceA },
+      address: { kind: "agent", name: "review", sourceRegistrationId: sourceA },
       decision: "exclude",
       namespace: { _tag: "project", projectName: "alpha" },
     },
@@ -129,10 +129,8 @@ const userLink = link("tone", {
   adapter: "claude",
   target: { _tag: "user", canonicalPath: home },
 });
-const commandLink = link("review", {
+const cursorLink = link("review", {
   adapter: "cursor",
-  address: { kind: "command", name: "review", sourceRegistrationId: sourceA },
-  sourceDirectoryPath: "/sources/a/commands/review.md",
   target: { _tag: "user", canonicalPath: home },
 });
 const agentLink = link("reviewer", {
@@ -149,7 +147,7 @@ const orphan = link("orphan", {
 });
 
 const harnessLinks: Data = {
-  harnessLinks: [retiring, link("writing"), userLink, commandLink, windowsLink],
+  harnessLinks: [retiring, link("writing"), userLink, cursorLink, windowsLink],
   pendingRemovals: [
     pending(windowsLink, "reset"),
     pending(retiring, "adapter-disable", { _tag: "blocked", message: "Keep this reason." }),

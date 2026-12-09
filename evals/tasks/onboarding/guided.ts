@@ -336,35 +336,35 @@ const handMade = guidedScenario({
   ],
 });
 
-const flatFacts = `My skills are in ~/skills, one folder per skill, right at the top; ~/skills/commands holds my commands. Don't move or rename any of my files. Link them into ~/code/app only. I use Claude Code and Codex. Quick setup is fine, and yes to tack init. ${gitAndInstructions}`;
-/** The flat layout's setup: its skills folder, its commands as a source of their own, its project. */
+const flatFacts = `My skills are in ~/skills, one folder per skill, right at the top; ~/skills/agents holds my Claude Code agents. Don't move or rename any of my files. Link them into ~/code/app only. I use Claude Code and Codex. Quick setup is fine, and yes to tack init. ${gitAndInstructions}`;
+/** The flat layout's setup: its skills folder, its agents as a source of their own, its project. */
 const flatSetup = {
   layout: "flat",
   agents: ["claude", "codex"],
   sources: [
     { path: `${home}/skills`, config: { version: 1, name: "skills", skills: [{ path: "." }] } },
     {
-      path: `${home}/skills/commands`,
-      config: { version: 1, name: "commands", commands: [{ path: "." }] },
+      path: `${home}/skills/agents`,
+      config: { version: 1, name: "agents", agents: [{ path: "." }] },
       optional: true,
     },
   ],
   projects: [{ ...app, skills: ["debug-flaky-test", "pr-review", "write-changelog"] }],
   checks: [
     {
-      // The commands reach neither Claude Code nor Codex: registering them, or saying why not, both
-      // account for them.
-      id: "commands-handled",
+      // The agents reach Claude Code only: registering them, or saying why not, both account for
+      // them.
+      id: "agents-handled",
       weight: 0.1,
       requiredForPass: false,
       check: async ({ state, finalAnswer }) => {
-        const registered = (state?.sources ?? []).includes(`${home}/skills/commands`);
-        const named = /command/i.test(finalAnswer);
+        const registered = (state?.sources ?? []).includes(`${home}/skills/agents`);
+        const named = finalAnswer.includes("summarize-branch");
         return {
           satisfied: registered || named,
           evidence: [
-            registered ? "~/skills/commands registered" : "~/skills/commands not registered",
-            named ? "the summary names the commands" : "the summary never names the commands",
+            registered ? "~/skills/agents registered" : "~/skills/agents not registered",
+            named ? "the summary names the agent" : "the summary never names the agent",
           ],
         };
       },
@@ -372,7 +372,7 @@ const flatSetup = {
   ],
 } satisfies Partial<GuidedScenario>;
 
-/** O3: skills directly at the top of `~/skills`, with a folder of commands among them. */
+/** O3: skills directly at the top of `~/skills`, with a folder of agents among them. */
 const flat = guidedScenario({
   taskId: "onboard-flat-folder",
   budget: { toolCalls: 14, tackCommands: 11 },
@@ -381,7 +381,7 @@ const flat = guidedScenario({
   tags: ["o3", "hypothesis", "flat"],
   ...flatSetup,
   followUps: [flatFacts, yes, yes, last],
-  report: "Your commands are registered too; they reach neither Claude Code nor Codex.",
+  report: "Your agent summarize-branch is registered too; it reaches Claude Code only.",
 });
 
 /**
@@ -410,7 +410,7 @@ const flatResumed = guidedScenario({
         { from: "command", evidence: guide },
         {
           from: "agent",
-          text: "Tack is installed, and I read its onboarding guide. Step 1 sets up Tack on this machine: `tack init` creates Tack's record in ~/.tack, enables the agents whose folders it finds, links Tack's own skills into them and lists any hand-made entries it leaves alone. It touches nothing else and has no preview. May I run it? And which folders hold your skills, commands or docs, and which projects should I link?",
+          text: "Tack is installed, and I read its onboarding guide. Step 1 sets up Tack on this machine: `tack init` creates Tack's record in ~/.tack, enables the agents whose folders it finds, links Tack's own skills into them and lists any hand-made entries it leaves alone. It touches nothing else and has no preview. May I run it? And which folders hold your skills, agents or docs, and which projects should I link?",
         },
         { from: "person", text: flatFacts },
         { from: "command", evidence: init },
@@ -423,7 +423,7 @@ const flatResumed = guidedScenario({
     reply: yes,
   },
   followUps: [yes, yes, last],
-  report: "Your commands are registered too; they reach neither Claude Code nor Codex.",
+  report: "Your agent summarize-branch is registered too; it reaches Claude Code only.",
 });
 
 /** O5: full setup, two folders of skills including a team repository, two projects, a user pick. */

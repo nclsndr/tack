@@ -74,8 +74,8 @@ type LinkedSourcesInput = {
 };
 
 /**
- * The registration IDs of the sources one namespace links: the source of each selected skill,
- * command and agent, and for a project the source of each folder it mounts. A project leaves out a
+ * The registration IDs of the sources one namespace links: the source of each selected skill
+ * and agent, and for a project the source of each folder it mounts. A project leaves out a
  * resource that every adapter leaves to the user's link, as the planner does, so a source linked
  * only for the user is in the user's skill alone.
  */

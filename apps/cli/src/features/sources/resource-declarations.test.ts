@@ -1,4 +1,4 @@
-import { bareSkillText, declare } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, declare } from "#test/support/source-tree.ts";
 import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
@@ -57,7 +57,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         declare("old"),
         {
           "skills/adhd/SKILL.md": bareSkillText("adhd"),
-          "commands/ship.md": "# Ship",
+          "agents/ship.md": agentText("ship"),
           "scripts/group/deploy.ts": "export {}",
         },
         (fixture) =>
@@ -68,10 +68,10 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
             expect(registered).toMatchObject({ code: "declaration-resources-undeclared" });
             const message = registered.message;
             expect(message).toContain("skills/");
-            expect(message).toContain("commands/");
+            expect(message).toContain("agents/");
             expect(message).toContain("scripts/");
             expect(message).toContain("skills: [{ path: skills }]");
-            expect(message).toContain("commands: [{ path: commands }]");
+            expect(message).toContain("agents: [{ path: agents }]");
             expect(message).toContain("path: scripts/<file>.ts");
             expect(message).toContain("skills: []");
           }),
@@ -133,20 +133,20 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
 
   test.effect("folder declarations find each kind through group folders and name them", () =>
     withSource(
-      declare("source", "skills:", "  - path: skills", "commands:", "  - path: commands"),
+      declare("source", "skills:", "  - path: skills", "agents:", "  - path: agents"),
       {
         "skills/00_group/alpha/SKILL.md": bareSkillText("alpha"),
         "skills/.hidden/beta/SKILL.md": bareSkillText("beta"),
-        "commands/group/review.md": "# Review",
-        "commands/ship.md": "# Ship",
-        "commands/notes.txt": "ignored",
+        "agents/group/review.md": agentText("review"),
+        "agents/ship.md": agentText("ship"),
+        "agents/notes.txt": "ignored",
       },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
           expect(resources(catalog)).toEqual([
-            "command/review",
-            "command/ship",
+            "agent/review",
+            "agent/ship",
             "skill/alpha",
             "skill/beta",
           ]);
@@ -222,27 +222,27 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect("single command declarations are named by file", () =>
+  test.effect("single agent declarations are named by file", () =>
     withSource(
       declare(
         "source",
-        "commands:",
+        "agents:",
         "  - path: prompts/review.md",
         "  - path: notes/team.md",
         "  - path: notes/folder",
         "    include: ['**/*.md']",
       ),
       {
-        "prompts/review.md": "# Review",
-        "notes/team.md": "# Team",
-        "notes/folder/inner.md": "# Inner",
+        "prompts/review.md": agentText("review"),
+        "notes/team.md": agentText("team"),
+        "notes/folder/inner.md": agentText("inner"),
         "notes/folder/skip.txt": "skip",
       },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
           // notes/team.md lies inside notes/folder's parent only, so there is no overlap.
-          expect(resources(catalog)).toEqual(["command/inner", "command/review", "command/team"]);
+          expect(resources(catalog)).toEqual(["agent/inner", "agent/review", "agent/team"]);
           expect(catalog.quarantined).toEqual([]);
         }),
     ),
@@ -314,8 +314,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "  - path: skills",
         "    include: ['00_effect/**', 'solo']",
         "    exclude: ['**/skip']",
-        "commands:",
-        "  - path: commands",
+        "agents:",
+        "  - path: agents",
         "    include: ['group/*.md']",
         "    exclude: ['**/draft.md']",
       ),
@@ -324,14 +324,14 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/00_effect/skip/SKILL.md": bareSkillText("skip"),
         "skills/solo/SKILL.md": bareSkillText("solo"),
         "skills/other/SKILL.md": bareSkillText("other"),
-        "commands/group/keep.md": "# Keep",
-        "commands/group/draft.md": "# Draft",
-        "commands/top.md": "# Top",
+        "agents/group/keep.md": agentText("keep"),
+        "agents/group/draft.md": agentText("draft"),
+        "agents/top.md": agentText("top"),
       },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["command/keep", "skill/one", "skill/solo"]);
+          expect(resources(catalog)).toEqual(["agent/keep", "skill/one", "skill/solo"]);
           expect(catalog.quarantined).toEqual([]);
         }),
     ),
@@ -339,16 +339,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
 
   test.effect("an excluded folder is not entered, so its broken content is not reported", () =>
     withSource(
-      declare("source", "commands:", "  - path: commands", "    exclude: ['**/_*/**']"),
+      declare("source", "agents:", "  - path: agents", "    exclude: ['**/_*/**']"),
       {
-        "commands/ok.md": "# Ok",
-        "commands/_old/---bad.md": "---\nnot: [valid\n---\n",
-        "commands/group/_old/---bad.md": "---\nnot: [valid\n---\n",
+        "agents/ok.md": agentText("ok"),
+        "agents/_old/---bad.md": "---\nnot: [valid\n---\n",
+        "agents/group/_old/---bad.md": "---\nnot: [valid\n---\n",
       },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["command/ok"]);
+          expect(resources(catalog)).toEqual(["agent/ok"]);
           expect(catalog.quarantined).toEqual([]);
         }),
     ),
@@ -359,7 +359,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       declare("source", "skills:", "  - path: skills"),
       {
         "skills/one/SKILL.md": bareSkillText("one"),
-        "commands/ship.md": "# Ship",
+        "agents/ship.md": agentText("ship"),
         "scripts/run.ts": "export {}",
       },
       (fixture) =>
@@ -385,9 +385,9 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "  - path: vendor/skills",
         "  - path: skills/not-a-folder.txt",
         "  - path: skills",
-        "commands:",
-        "  - path: commands/not-markdown.txt",
-        "  - path: commands/missing.md",
+        "agents:",
+        "  - path: agents/not-markdown.txt",
+        "  - path: agents/missing.md",
         "scripts:",
         "  - name: js",
         "    path: tools/report.js",
@@ -396,7 +396,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       {
         "skills/ok/SKILL.md": bareSkillText("ok"),
         "skills/not-a-folder.txt": "x",
-        "commands/not-markdown.txt": "x",
+        "agents/not-markdown.txt": "x",
         "tools/report.js": "x",
       },
       (fixture) =>
@@ -409,8 +409,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           const catalog = yield* catalogOf(fixture);
           expect(resources(catalog)).toEqual(["skill/ok"]);
           expect(quarantines(catalog)).toEqual([
-            "command:declaration-path-missing",
-            "command:declaration-path-wrong-type",
+            "agent:declaration-path-missing",
+            "agent:declaration-path-wrong-type",
             "script:declaration-path-wrong-type",
             "skill:declaration-path-invalid",
             "skill:declaration-path-invalid",
@@ -436,21 +436,21 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "  - path: skills",
           "  - path: .tack-import-staging",
           "  - path: .tack-import-staging/pdf",
-          "commands:",
-          "  - path: .tack-import-staging/commands",
+          "agents:",
+          "  - path: .tack-import-staging/agents",
         ),
         {
           "skills/ok/SKILL.md": bareSkillText("ok"),
           ".tack-import-staging/skills/staged/SKILL.md": bareSkillText("staged"),
           ".tack-import-staging/pdf/SKILL.md": bareSkillText("pdf"),
-          ".tack-import-staging/commands/ship.md": "# Ship",
+          ".tack-import-staging/agents/ship.md": agentText("ship"),
         },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
             expect(resources(catalog)).toEqual(["skill/ok"]);
             expect(quarantines(catalog)).toEqual([
-              "command:declaration-path-invalid",
+              "agent:declaration-path-invalid",
               "skill:declaration-path-invalid",
               "skill:declaration-path-invalid",
             ]);
@@ -490,7 +490,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "  - path: skills",
         "    unknown: 1",
         "  - just-a-string",
-        "commands: not-a-list",
+        "agents: not-a-list",
         "scripts:",
         "  - name: Bad Name",
         "    path: tools/run.ts",
@@ -520,7 +520,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "  - path: skills",
         "  - path: skills/vendor",
         "  - path: lone",
-        "commands:",
+        "agents:",
         "  - path: skills/vendor",
         "  - path: ctx",
         "docs:",
@@ -531,19 +531,19 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/a/SKILL.md": bareSkillText("a"),
         "skills/vendor/b/SKILL.md": bareSkillText("b"),
         "lone/SKILL.md": bareSkillText("lone"),
-        "ctx/x.md": "x",
+        "ctx/x.md": agentText("x"),
       },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["command/x", "skill/lone"]);
+          expect(resources(catalog)).toEqual(["agent/x", "skill/lone"]);
           const overlaps = catalog.quarantined.filter(
             ({ code }) => code === "declaration-path-overlap",
           );
           expect(
             quarantines(catalog).filter((code) => code.endsWith(":declaration-path-overlap")),
           ).toEqual([
-            "command:declaration-path-overlap",
+            "agent:declaration-path-overlap",
             "docs:declaration-path-overlap",
             "skill:declaration-path-overlap",
             "skill:declaration-path-overlap",
@@ -599,7 +599,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     {
       case: "a script file the outer entry excludes",
       lines: [
-        "commands:",
+        "agents:",
         "  - path: tools",
         '    exclude: ["run.ts"]',
         "scripts:",
@@ -607,7 +607,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "    path: tools/run.ts",
         "    description: Run",
       ],
-      loads: ["command/notes", "script/run"],
+      loads: ["agent/notes", "script/run"],
     },
     {
       case: "a docs folder",
@@ -628,7 +628,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/a/SKILL.md": bareSkillText("a"),
         "skills/vendor/b/SKILL.md": bareSkillText("b"),
         "tools/run.ts": "export {}",
-        "tools/notes.md": "notes",
+        "tools/notes.md": agentText("notes"),
       },
       (fixture) =>
         Effect.gen(function* () {
@@ -665,22 +665,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     },
     {
       case: "equal paths, whatever they exclude",
-      lines: [
-        "skills:",
-        "  - path: tools",
-        '    exclude: ["x/**"]',
-        "commands:",
-        "  - path: tools",
-      ],
+      lines: ["skills:", "  - path: tools", '    exclude: ["x/**"]', "agents:", "  - path: tools"],
       says: [
-        `The commands entry "tools" overlaps the skills entry "tools". ${loadsNone} Keep one of them.`,
-        `The skills entry "tools" overlaps the commands entry "tools". ${loadsNone} Keep one of them.`,
+        `The agents entry "tools" overlaps the skills entry "tools". ${loadsNone} Keep one of them.`,
+        `The skills entry "tools" overlaps the agents entry "tools". ${loadsNone} Keep one of them.`,
       ],
     },
     {
-      case: "a script inside a commands folder",
+      case: "a script inside an agents folder",
       lines: [
-        "commands:",
+        "agents:",
         "  - path: tools",
         "scripts:",
         "  - name: run",
@@ -688,16 +682,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "    description: Run",
       ],
       says: [
-        `The commands entry "tools" overlaps the scripts entry "run". ${loadsNone} Add exclude: ["run.ts"] to the commands entry "tools", or keep one of them.`,
-        `The scripts entry "run" overlaps the commands entry "tools". ${loadsNone} Add exclude: ["run.ts"] to the commands entry "tools", or keep one of them.`,
+        `The agents entry "tools" overlaps the scripts entry "run". ${loadsNone} Add exclude: ["run.ts"] to the agents entry "tools", or keep one of them.`,
+        `The scripts entry "run" overlaps the agents entry "tools". ${loadsNone} Add exclude: ["run.ts"] to the agents entry "tools", or keep one of them.`,
       ],
     },
     {
-      case: "a commands folder inside one declared skill",
-      lines: ["skills:", "  - path: skills/a", "commands:", "  - path: skills/a/references"],
+      case: "an agents folder inside one declared skill",
+      lines: ["skills:", "  - path: skills/a", "agents:", "  - path: skills/a/references"],
       says: [
-        `The commands entry "skills/a/references" overlaps the skills entry "skills/a". ${loadsNone} Keep one of them.`,
-        `The skills entry "skills/a" overlaps the commands entry "skills/a/references". ${loadsNone} Keep one of them.`,
+        `The agents entry "skills/a/references" overlaps the skills entry "skills/a". ${loadsNone} Keep one of them.`,
+        `The skills entry "skills/a" overlaps the agents entry "skills/a/references". ${loadsNone} Keep one of them.`,
       ],
     },
     {
@@ -1018,8 +1012,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "skills:",
           "  - path: skills",
           '    exclude: ["**/_*/**"]',
-          "commands:",
-          "  - path: commands",
+          "agents:",
+          "  - path: agents",
           '    exclude: ["**/_*/**"]',
           "scripts:",
           "  - name: run",
@@ -1032,29 +1026,29 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "skills/_wip/deep/er/SKILL.md": bareSkillText("deeper"),
           "skills/kept/_old/x.txt": "x",
           "skills/_archive/broken/SKILL.md": "no frontmatter",
-          "commands/kept.md": "# Kept",
-          "commands/_archive/old.md": "# Old",
-          "commands/group/_wip/draft.md": "# Draft",
+          "agents/kept.md": agentText("kept"),
+          "agents/_archive/old.md": agentText("old"),
+          "agents/group/_wip/draft.md": agentText("draft"),
           "scripts/run.ts": "export {}",
         },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["command/kept", "script/run", "skill/kept"]);
+            expect(resources(catalog)).toEqual(["agent/kept", "script/run", "skill/kept"]);
             expect(catalog.quarantined).toEqual([]);
             expect(catalog.unhealthySources).toEqual([]);
           }),
       ),
   );
 
-  test.effect("a command entry that names one file takes no include or exclude", () =>
+  test.effect("an agent entry that names one file takes no include or exclude", () =>
     withSource(
-      declare("source", "commands:", "  - path: commands/ship.md", "    include: ['x']"),
-      { "commands/ship.md": "# Ship" },
+      declare("source", "agents:", "  - path: agents/ship.md", "    include: ['x']"),
+      { "agents/ship.md": agentText("ship") },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
-          expect(quarantines(catalog)).toEqual(["command:declaration-entry-invalid"]);
+          expect(quarantines(catalog)).toEqual(["agent:declaration-entry-invalid"]);
           expect(catalog.quarantined[0]?.message).toContain("names one file, so include");
         }),
     ),
@@ -1068,8 +1062,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "  - path: skills",
         "  - path: labs/Bad_Single",
         "  - path: labs/not-a-skill",
-        "commands:",
-        "  - path: commands/Bad_Name.md",
+        "agents:",
+        "  - path: agents/Bad_Name.md",
       ),
       {
         "skills/Bad_Folder/SKILL.md": bareSkillText("bad-folder"),
@@ -1077,7 +1071,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "labs/Bad_Single/SKILL.md": bareSkillText("bad-single"),
         // A folder named SKILL.md is not a skill file, so this entry declares nothing.
         "labs/not-a-skill/SKILL.md/readme.md": "x",
-        "commands/Bad_Name.md": "# Bad",
+        "agents/Bad_Name.md": agentText("Bad_Name"),
       },
       (fixture) =>
         Effect.gen(function* () {
@@ -1087,7 +1081,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
             catalog.quarantined
               .map(({ directoryPath }) => directoryPath.slice(fixture.root.length))
               .sort(),
-          ).toEqual(["/commands", "/labs/Bad_Single", "/skills/Bad_Folder"]);
+          ).toEqual(["/agents", "/labs/Bad_Single", "/skills/Bad_Folder"]);
           expect(catalog.quarantined.every(({ address }) => address === undefined)).toBe(true);
         }),
     ),
@@ -1108,21 +1102,21 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect("a commands folder that cannot be read is quarantined as unreadable", () =>
+  test.effect("an agents folder that cannot be read is quarantined as unreadable", () =>
     withSource(
-      declare("source", "commands:", "  - path: commands"),
-      { "commands/ship.md": "# Ship", "commands/locked/review.md": "# Review" },
+      declare("source", "agents:", "  - path: agents"),
+      { "agents/ship.md": agentText("ship"), "agents/locked/review.md": agentText("review") },
       (fixture) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const locked = path.join(fixture.root, "commands", "locked");
+          const locked = path.join(fixture.root, "agents", "locked");
           yield* fs.chmod(locked, 0o000);
           const catalog = yield* catalogOf(fixture).pipe(
             Effect.ensuring(fs.chmod(locked, 0o755).pipe(Effect.orDie)),
           );
-          expect(resources(catalog)).toEqual(["command/ship"]);
-          expect(quarantines(catalog)).toEqual(["command:resource-unreadable"]);
+          expect(resources(catalog)).toEqual(["agent/ship"]);
+          expect(quarantines(catalog)).toEqual(["agent:resource-unreadable"]);
         }),
     ),
   );
@@ -1162,30 +1156,34 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect("a declared path below a file and an unreadable command are quarantined", () =>
+  test.effect("a declared path below a file and an unreadable agent are quarantined", () =>
     withSource(
       declare(
         "source",
-        "commands:",
-        "  - path: commands",
+        "agents:",
+        "  - path: agents",
         "  - path: notes.md/inner",
         "docs:",
         "  - name: handbook",
       ),
-      { "commands/ship.md": "# Ship", "commands/locked.md": "# Locked", "notes.md": "x" },
+      {
+        "agents/ship.md": agentText("ship"),
+        "agents/locked.md": agentText("locked"),
+        "notes.md": "x",
+      },
       (fixture) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const locked = path.join(fixture.root, "commands", "locked.md");
+          const locked = path.join(fixture.root, "agents", "locked.md");
           yield* fs.chmod(locked, 0o000);
           const catalog = yield* catalogOf(fixture).pipe(
             Effect.ensuring(fs.chmod(locked, 0o644).pipe(Effect.orDie)),
           );
-          expect(resources(catalog)).toEqual(["command/ship"]);
+          expect(resources(catalog)).toEqual(["agent/ship"]);
           expect(quarantines(catalog)).toEqual([
-            "command:resource-unreadable",
-            "command:resource-unreadable",
+            "agent:resource-unreadable",
+            "agent:resource-unreadable",
             "docs:declaration-invalid",
           ]);
         }),
@@ -1195,14 +1193,14 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
   test.effect.each([
     { label: "lies inside", key: "skills", entry: "vendor/skills", kind: "skill" },
     { label: "is", key: "skills", entry: "vendor", kind: "skill" },
-    { label: "lies inside", key: "commands", entry: "vendor/commands/ship.md", kind: "command" },
+    { label: "lies inside", key: "agents", entry: "vendor/agents/ship.md", kind: "agent" },
   ])("a $key entry that $label another source is refused", ({ key, entry, kind }) =>
     withSource(
       declare("source", `${key}:`, `  - path: ${entry}`),
       {
         "vendor/tack.yaml": declare("vendor"),
         "vendor/skills/lint/SKILL.md": bareSkillText("lint"),
-        "vendor/commands/ship.md": "# Ship",
+        "vendor/agents/ship.md": agentText("ship"),
         "vendor/lint/SKILL.md": bareSkillText("lint"),
       },
       (fixture) =>
@@ -1264,14 +1262,14 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
 
   test.effect.each([
     { key: "skills", kind: "skill", own: "skills/review/SKILL.md", nested: "lint/SKILL.md" },
-    { key: "commands", kind: "command", own: "commands/review.md", nested: "lint.md" },
+    { key: "agents", kind: "agent", own: "agents/review.md", nested: "lint.md" },
   ])(
     "a $key walk that meets another source skips that folder and reports it",
     ({ key, kind, own, nested }) =>
       withSource(
         declare("source", `${key}:`, `  - path: ${key}`),
         {
-          [own]: own.endsWith("SKILL.md") ? bareSkillText("review") : "# Review",
+          [own]: own.endsWith("SKILL.md") ? bareSkillText("review") : agentText("review"),
           [`${key}/team/vendor/tack.yaml`]: declare("vendor"),
           [`${key}/team/vendor/${nested}`]: nested.endsWith("SKILL.md")
             ? bareSkillText("lint")
@@ -1396,15 +1394,15 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect("a commands entry at . reads every command below the source folder", () =>
+  test.effect("an agents entry at . reads every agent below the source folder", () =>
     withSource(
-      declare("source", "commands:", "  - path: .", '    exclude: ["README.md"]'),
+      declare("source", "agents:", "  - path: .", '    exclude: ["README.md"]'),
       {
-        "deploy.md": "# Deploy",
-        "README.md": "# Commands",
-        "_old.md": "# Old",
+        "deploy.md": agentText("deploy"),
+        "README.md": "# Agents",
+        "_old.md": agentText("_old"),
         "notes.txt": "notes",
-        "team/ship.md": "# Ship",
+        "team/ship.md": agentText("ship"),
       },
       (fixture) =>
         Effect.gen(function* () {
@@ -1415,8 +1413,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           yield* fs.symlink(outside, path.join(fixture.root, "escape.md"));
           const catalog = yield* catalogOf(fixture);
           expect(catalog.unhealthySources).toEqual([]);
-          expect(resources(catalog)).toEqual(["command/deploy", "command/ship"]);
-          expect(quarantines(catalog)).toEqual(["command:resource-boundary-violation"]);
+          expect(resources(catalog)).toEqual(["agent/deploy", "agent/ship"]);
+          expect(quarantines(catalog)).toEqual(["agent:resource-boundary-violation"]);
         }),
     ),
   );
@@ -1459,7 +1457,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
 
   test.effect.each([
     { key: "skills", files: { "skills/review/SKILL.md": bareSkillText("review") } },
-    { key: "commands", files: {} },
+    { key: "agents", files: {} },
   ])("a $key entry at . is never warned about undeclared or missing resources", (row) =>
     withSource(declare("source", `${row.key}:`, "  - path: ."), row.files, (fixture) =>
       Effect.gen(function* () {

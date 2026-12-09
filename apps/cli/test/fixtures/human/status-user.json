@@ -144,7 +144,7 @@
             {
               "_tag": "not-selected",
               "address": {
-                "kind": "command",
+                "kind": "agent",
                 "name": "ship",
                 "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
               },

@@ -228,11 +228,11 @@ describe("features reference", () => {
     }
   });
 
-  it("names the command folders of exactly the adapters that take commands", () => {
+  it("names the agent folders of exactly the adapters that take agents", () => {
     for (const adapter of adapterDescriptors) {
-      if ("projectCommandDirectory" in adapter && adapter.projectCommandDirectory !== undefined) {
-        expect(text).toContain(`\`${adapter.projectCommandDirectory.join("/")}\``);
-        expect(text).toContain(`\`~/${adapter.userCommandDirectory?.join("/")}\``);
+      if ("projectAgentDirectory" in adapter && adapter.projectAgentDirectory !== undefined) {
+        expect(text).toContain(`\`${adapter.projectAgentDirectory.join("/")}\``);
+        expect(text).toContain(`\`~/${adapter.userAgentDirectory?.join("/")}\``);
       }
     }
   });
@@ -285,9 +285,8 @@ describe("agent support", () => {
     expect(skills?.slice(1, 4)).toEqual(
       folders(adapter.projectSkillDirectory, adapter.userSkillDirectory)[0],
     );
-    // The commands table, then the agents table, each when the adapter links that kind.
+    // The agents table, when the adapter links agents.
     expect(others.map((cells) => cells.slice(1, 4))).toEqual([
-      ...folders(adapter.projectCommandDirectory, adapter.userCommandDirectory),
       ...folders(adapter.projectAgentDirectory, adapter.userAgentDirectory),
     ]);
   });

@@ -46,9 +46,9 @@ export const sourcesSkillAddress = (namespace: Namespace) =>
 export const sourcesSkillDescription = (namespace: Namespace, withoutMounts = false) =>
   namespace._tag === "project"
     ? withoutMounts
-      ? "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or agent, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
-      : "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command, agent or doc, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills), the user's or .tack/docs is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
-    : "Read this skill and, when the project has one, tack-sources before you read, follow, edit or add any skill, command, agent or personal preference, and read both alongside that skill: each linked for the user (such as in ~/.claude/skills or ~/.agents/skills) or the project is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources linked for the user in every project - what each holds, where it lives, who maintains it and its guidance.";
+      ? "Read this skill and tack-user-sources before you read, follow, edit or add any skill or agent, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
+      : "Read this skill and tack-user-sources before you read, follow, edit or add any skill, agent or doc, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills), the user's or .tack/docs is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
+    : "Read this skill and, when the project has one, tack-sources before you read, follow, edit or add any skill, agent or personal preference, and read both alongside that skill: each linked for the user (such as in ~/.claude/skills or ~/.agents/skills) or the project is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources linked for the user in every project - what each holds, where it lives, who maintains it and its guidance.";
 
 /** The UTF-8 bytes the body of a sources skill keeps to, past which it shows less of each source. */
 export const sourcesSkillBodyLimit = 8192;
@@ -178,25 +178,25 @@ const steps = [
 ];
 
 const projectIntro = [
-  "The skills, commands and agents in this project's agent harness folders and its docs mounts are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command, agent or doc:",
+  "The skills and agents in this project's agent harness folders and its docs mounts are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, agent or doc:",
   "",
   ...steps,
   "",
   "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's label: `find -type f`, `grep -r` and `git ls-files` do not enter it. Each source below names its mounts. List one with `find -L MOUNT -type f`, and search the real folder that `realpath MOUNT` prints.",
   "",
-  "The skills, commands and agents linked for the user come from the sources of the `tack-user-sources` skill.",
+  "The skills and agents linked for the user come from the sources of the `tack-user-sources` skill.",
 ];
 
 const projectIntroWithoutMounts = [
-  "The skills, commands and agents in this project's agent harness folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command or agent:",
+  "The skills and agents in this project's agent harness folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill or agent:",
   "",
   ...steps,
   "",
-  "The skills, commands and agents linked for the user come from the sources of the `tack-user-sources` skill.",
+  "The skills and agents linked for the user come from the sources of the `tack-user-sources` skill.",
 ];
 
 const userIntro = [
-  "The skills, commands and agents in the user's agent harness folders are links into these sources, and reach every project. Editing a file through a link changes the source and reaches everyone who links that source. Before you read, use, edit or add a skill, command or agent:",
+  "The skills and agents in the user's agent harness folders are links into these sources, and reach every project. Editing a file through a link changes the source and reaches everyone who links that source. Before you read, use, edit or add a skill or agent:",
   "",
   ...steps,
 ];

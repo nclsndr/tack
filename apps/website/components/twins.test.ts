@@ -27,8 +27,8 @@ describe("the Markdown twins", () => {
 describe("the features page's twin", () => {
   const text = featuresMarkdown();
 
-  it("carries each agent's skill folder and command folder, which the page draws", () => {
-    for (const link of [...agentsFigure.links, ...agentsFigure.commands]) {
+  it("carries each agent's skill folder and agent folder, which the page draws", () => {
+    for (const link of [...agentsFigure.links, ...agentsFigure.agentFiles]) {
       expect(text).toMatch(new RegExp(`\\| ${link.agent} \\|.*\`${link.path}\``, "u"));
     }
   });

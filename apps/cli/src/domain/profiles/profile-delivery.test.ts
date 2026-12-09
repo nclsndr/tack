@@ -60,10 +60,10 @@ it("marks docs in a user profile as blocked because docs need a project", () => 
 
 it("skips a member for an adapter that cannot take its kind, without making delivery incomplete", () => {
   const skill = { kind: "skill", name: "review", sourceRegistrationId: source } as const;
-  const command = { kind: "command", name: "ship", sourceRegistrationId: source } as const;
+  const agent = { kind: "agent", name: "ship", sourceRegistrationId: source } as const;
   const delivery = profileDelivery(
     {
-      ...application({ _tag: "project", projectName: "demo" }, [skill, command]),
+      ...application({ _tag: "project", projectName: "demo" }, [skill, agent]),
       targets: ["/work/demo", "/work/demo-worktree"],
     },
     on(["claude", "cursor"]),
@@ -73,16 +73,14 @@ it("skips a member for an adapter that cannot take its kind, without making deli
   // One skip per member and adapter, however many targets the application has.
   expect(delivery.skipped).toEqual([
     {
-      member: `command ${source}:ship`,
-      adapter: "claude",
-      reason: "Tack does not link commands for claude",
+      member: `agent ${source}:ship`,
+      adapter: "cursor",
+      reason: "Tack does not link agents for cursor",
     },
   ]);
+  expect(delivery.notes).toContain(`agent ${source}:ship: Tack does not link agents for cursor`);
   expect(delivery.notes).toContain(
-    `command ${source}:ship: Tack does not link commands for claude`,
-  );
-  expect(delivery.notes).toContain(
-    `command ${source}:ship: cursor → /work/demo/.cursor/commands/ship.md`,
+    `agent ${source}:ship: claude → /work/demo/.claude/agents/ship.md`,
   );
 });
 

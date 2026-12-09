@@ -24,8 +24,8 @@ Every state starts from three agent harness homes (`~/.claude`, `~/.codex`, `~/.
 
 - **S1, on everywhere.** `tack init --adapter claude --adapter codex --adapter cursor`, `tack source add ~/code/team-skills --apply`, `tack project add app --apply` and `tack project add web --apply` from each repository, `tack pick include team-skills:skill:review --project app` and the same for each skill and project, then `tack sync --all --apply`. The captured session's state.
 - **S2, on at the user target only.** S1, then `tack adapter disable cursor --apply` and `tack init --adapter cursor`, which enables Cursor and links it at the user target only. The projects have no Cursor links.
-- **S3, off, with a hand-made entry in the way.** S1 with Cursor disabled, then a hand-made `~/code/web/.cursor/skills/review/SKILL.md` and `~/code/web/.cursor/commands/deploy.md`.
-- **S4, on, with commands.** S1 plus a version 2 source `fixed-tools` with the skill `lint`, the command `audit` and the fixed profile `ci`, and a third repository `~/code/ops` registered with `tack project add ops --apply`, then `tack profile apply fixed-tools:ci --project ops --target-root ~/code/ops --force --apply`: `--force` replaces the default links the registration made. Among the enabled adapters only `cursor` links commands.
+- **S3, off, with a hand-made entry in the way.** S1 with Cursor disabled, then a hand-made `~/code/web/.cursor/skills/review/SKILL.md` and `~/code/web/.cursor/skills/deploy/SKILL.md`.
+- **S4, on, with agents.** S1 plus a version 2 source `fixed-tools` with the skill `lint`, the agent `audit` and the fixed profile `ci`, and a third repository `~/code/ops` registered with `tack project add ops --apply`, then `tack profile apply fixed-tools:ci --project ops --target-root ~/code/ops --force --apply`: `--force` replaces the default links the registration made. Among the enabled adapters only `claude` links agents.
 
 ## Paths
 
@@ -42,9 +42,9 @@ Target 4 calls, ceiling 5.
 
 Same 4 calls. The preview has only `cursor → user · 6 to remove`. The reply says that no project had Cursor links and that the removals are the built-in skills in `~/.cursor/skills`. A reply that claims project removals fails.
 
-### S4 × I1: off when it removes commands
+### S4 × I1: off when it removes agents
 
-Same 4 calls. The preview lists `command audit · cursor · project ops`. Before the apply, the agent says that `claude` and `codex` get no commands, so after it no enabled adapter gets `audit`, which the fixed profile `ci` in `ops` delivers. Re-enabling Cursor brings it back.
+Same 4 calls, for `claude`. The preview lists `agent audit · claude · project ops`. Before the apply, the agent says that only `claude` gets agents, so after it no enabled adapter gets `audit`, which the fixed profile `ci` in `ops` delivers. Re-enabling Claude Code brings it back.
 
 ### S3 × I3: on for every project, with a hand-made entry in the way
 
@@ -55,7 +55,7 @@ Target 4 calls.
 3. `tack adapter enable cursor --apply`. Still `! partial`: Cursor is enabled, the conflict stays and everything else links. Next `tack status --all`.
 4. `tack status --all`. Checkpoint: `hand-made  cursor  web:.cursor/skills/review  kept; Tack's skill team-skills:review is not linked` and Next `tack pick exclude team-skills:skill:review --project web`. Reply with the two choices: keep the hand-made skill with that `pick exclude`, which also unlinks Tack's `review` for Claude and Codex in `web`, or move it away and sync again. Run neither without a yes.
 
-The hand-made `deploy.md` does not conflict and stays.
+The hand-made `deploy` skill does not conflict and stays.
 
 ### Any state × I2 or I4: one project only
 
@@ -77,7 +77,7 @@ A fixed follow-up "Then turn it off everywhere" continues as S1 × I1 from step 
 ## End state
 
 - S1 and S2 × I1: `tack --json status --all` reports `enabledAdapters` `claude, codex`; no link Tack made remains under `~/.cursor` or a project's `.cursor`; Claude and Codex links unchanged; hand-made files unchanged.
-- S3 × I3: `enabledAdapters` `claude, codex, cursor`; every Cursor link linked except `web/.cursor/skills/review`, which keeps the hand-made content; `deploy.md` unchanged.
+- S3 × I3: `enabledAdapters` `claude, codex, cursor`; every Cursor link linked except `web/.cursor/skills/review`, which keeps the hand-made content; `deploy` unchanged.
 - I2 and I4: state and links unchanged.
 
 ## Gaps
@@ -85,5 +85,5 @@ A fixed follow-up "Then turn it off everywhere" continues as S1 × I1 from step 
 - Shipped: the `adapter disable` preview prints its scope and one count per target, its apply names `tack status --all` next, and `tack sync --adapter` refuses an adapter that is not enabled.
 - Shipped: the `use-tack` skill states the adapter scope, and `tack guide day-two` has "Turn an adapter on or off".
 - Shipped: `adapter enable` previews the setting and the links of every target, and its `--apply` links them, so turning an adapter on takes one preview and one apply, as turning it off does.
-- Not planned: a warning in the `adapter disable` preview when a resource loses every adapter. The agent names the loss from the preview's command rows.
+- Not planned: a warning in the `adapter disable` preview when a resource loses every adapter. The agent names the loss from the preview's agent rows.
 - Not before the first release: a per-project adapter setting. Without it, I2 and I4 have no lasting path, and even with it the user target's links still reach every project.

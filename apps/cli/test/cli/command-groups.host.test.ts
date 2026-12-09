@@ -25,9 +25,10 @@ const files: Record<string, string> = {
   "sources/long-folder/team-tools/skills/review/SKILL.md":
     "---\nname: review\ndescription: Use when reviewing a change.\n---\n\n# Review\n",
   "sources/long-folder/team-tools/profiles/ci.yaml":
-    "version: 1\nname: ci\ndepends-on: [helpers]\nmembers:\n  - review\n  - {kind: command, name: audit, source: helpers}\n",
-  "sources/helpers/tack.yaml": "version: 1\nname: helpers\ncommands:\n  - path: commands\n",
-  "sources/helpers/commands/audit.md": "Audit the change.\n",
+    "version: 1\nname: ci\ndepends-on: [helpers]\nmembers:\n  - review\n  - {kind: agent, name: audit, source: helpers}\n",
+  "sources/helpers/tack.yaml": "version: 1\nname: helpers\nagents:\n  - path: agents\n",
+  "sources/helpers/agents/audit.md":
+    "---\nname: audit\ndescription: Audits a change.\n---\n\nAudit the change.\n",
   "drafts/tack.yaml": "version: 1\nname: drafts\nskills:\n  - path: skills\n",
   "drafts/skills/plan/SKILL.md":
     "---\nname: plan\ndescription: Use when planning a change.\n---\n\n# Plan\n",

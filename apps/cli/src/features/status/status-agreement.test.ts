@@ -1,4 +1,4 @@
-import { writeUnder, bareSkillText, tackMetadata } from "#test/support/source-tree.ts";
+import { writeUnder, bareSkillText } from "#test/support/source-tree.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { expect, it } from "@effect/vitest";
@@ -21,7 +21,7 @@ import {
 import { compareCodeUnits } from "@tackup/definitions";
 
 /**
- * A source with a default skill, a default command, a skill only projects select, and one
+ * A source with a skill the user gets by default, a skill only projects select, and one
  * registered project, so selections differ by namespace.
  */
 const agreementFixture = Effect.fnUntraced(function* () {
@@ -46,10 +46,6 @@ const agreementFixture = Effect.fnUntraced(function* () {
   );
   // Only projects select it; a project leaves the others to the user's links.
   yield* write("skills/local/SKILL.md", bareSkillText("local", { description: "Local" }));
-  yield* write(
-    "commands/review.md",
-    `---\n${tackMetadata("user-activation: default")}---\nReview\n`,
-  );
   yield* initializeState(options);
   yield* registerSource(options, { sourcePath: source });
   yield* enableAdapters(options, ["claude", "codex", "cursor"]);

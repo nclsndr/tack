@@ -1,6 +1,6 @@
 # Resource metadata and dependencies in detail
 
-Skills, commands and agents may carry Tack metadata in the `metadata.tack` YAML string of their frontmatter:
+Skills and agents may carry Tack metadata in the `metadata.tack` YAML string of their frontmatter:
 
 ```yaml
 metadata:
@@ -21,7 +21,7 @@ metadata:
 
 Dependencies are declared per resource, in `metadata.tack.dependencies`; `depends-on` in the source's `tack.yaml` is the source-level allow list. A required dependency is selected with its requester even when opt-in, and excluding it blocks the requester. See [the worked source](worked-source.md) for matching declarations and frontmatter.
 
-An edge names a `kind` (`skill`, `command` or `agent`) and a `name`, and optionally a `source`. Every edge is required: a selected resource brings every resource its edges name, opt-in ones included, and an edge that cannot resolve blocks it. An edge takes no other key; one that still carries `optional` quarantines its resource with `skill-metadata-dependency-invalid` (`command-metadata-invalid` for a command, `agent-metadata-invalid` for an agent): remove the key, or remove the edge. These rules decide where an edge resolves:
+An edge names a `kind` (`skill` or `agent`) and a `name`, and optionally a `source`. Every edge is required: a selected resource brings every resource its edges name, opt-in ones included, and an edge that cannot resolve blocks it. An edge takes no other key; one that still carries `optional` quarantines its resource with `skill-metadata-dependency-invalid` (`agent-metadata-invalid` for an agent): remove the key, or remove the edge. These rules decide where an edge resolves:
 
 1. A resource may depend on a resource in its own source.
 2. It may depend on another source's resource only when its own source lists that source's label in `depends-on`.

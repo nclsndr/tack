@@ -11,7 +11,7 @@ describe("kindAndNameKey", () => {
   it.each([
     [
       { kind: "skill", name: "review" },
-      { kind: "command", name: "review" },
+      { kind: "agent", name: "review" },
     ],
     [
       { kind: "skill", name: "review" },

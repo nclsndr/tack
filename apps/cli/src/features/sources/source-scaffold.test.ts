@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Result } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { seedSource, skillText } from "#test/support/source-tree.ts";
+import { agentText, seedSource, skillText } from "#test/support/source-tree.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { checkSource } from "./source-check.ts";
@@ -33,7 +33,7 @@ const everyKind = {
   "personal/skills/review/SKILL.md": skillText("review"),
   "personal/skills/group/commit/SKILL.md": skillText("commit"),
   "alpha/documents/index.md": "# Alpha",
-  "prompts/ship.md": "Ship it",
+  "agents/ship.md": agentText("ship"),
   "notes/guide.md": "Guide",
   "tools/report.ts": "export {}",
 };
@@ -50,7 +50,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         const declaration = {
           docs: [{ path: "alpha/documents", name: "alpha" }],
           scripts: [{ name: "report", path: "tools/report.ts", description: "Weekly report" }],
-          commands: [{ path: "prompts" }],
+          agents: [{ path: "agents" }],
           skills: [{ path: "personal/skills", exclude: ["**/_*/**"] }],
           name: "brain",
           version: 1,
@@ -66,8 +66,8 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
             "  - path: personal/skills",
             "    exclude:",
             '      - "**/_*/**"',
-            "commands:",
-            "  - path: prompts",
+            "agents:",
+            "  - path: agents",
             "scripts:",
             "  - name: report",
             "    path: tools/report.ts",
@@ -83,7 +83,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
           plan?.entries.map(({ kind, path: at, resources }) => ({ kind, at, resources })),
         ).toEqual([
           { kind: "skill", at: "personal/skills", resources: ["commit", "review"] },
-          { kind: "command", at: "prompts", resources: ["ship"] },
+          { kind: "agent", at: "agents", resources: ["ship"] },
           { kind: "script", at: "tools/report.ts", resources: ["report"] },
           { kind: "docs", at: "alpha/documents", resources: ["alpha"] },
         ]);
@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         yield* fs.writeFileString(path.join(root, "tack.yaml"), plan?.content ?? "");
         const report = yield* checkSource(root);
         expect(report.findings).toEqual([]);
-        expect(report.counts).toEqual({ skill: 2, command: 1, agent: 0, script: 1, docs: 1 });
+        expect(report.counts).toEqual({ skill: 2, agent: 1, script: 1, docs: 1 });
       }),
   );
   test.effect("writes the one version Tack reads into the tack.yaml of a config without one", () =>
@@ -117,10 +117,10 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       entry: { kind: "skill", path: ".", resources: ["review"] },
     },
     {
-      key: "commands",
-      declaration: { version: 1, name: "prompts", commands: [{ path: "." }] },
-      files: { "ship.md": "Ship it" },
-      entry: { kind: "command", path: ".", resources: ["ship"] },
+      key: "agents",
+      declaration: { version: 1, name: "reviewers", agents: [{ path: "." }] },
+      files: { "ship.md": agentText("ship") },
+      entry: { kind: "agent", path: ".", resources: ["ship"] },
     },
     {
       key: "docs",
@@ -376,17 +376,16 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       suggests: '{"name":"source","skills":[{"path":"."}]}.',
     },
     {
-      layout: "skill folders at its top beside skills, commands, agents and docs folders",
+      layout: "skill folders at its top beside skills, agents and docs folders",
       files: {
         "review/SKILL.md": skillText("review"),
         "agents/critic.md": "Critic",
-        "commands/ship.md": "Ship it",
         "skills/lint/SKILL.md": skillText("lint"),
         "docs/index.md": "# Docs",
       },
       // The skills entry "." holds skills/.
       suggests:
-        '{"name":"source","skills":[{"path":"."}]}, {"name":"agents","agents":[{"path":"."}]} for ROOT/agents as a source of its own, {"name":"commands","commands":[{"path":"."}]} for ROOT/commands as a source of its own, and {"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
+        '{"name":"source","skills":[{"path":"."}]}, {"name":"agents","agents":[{"path":"."}]} for ROOT/agents as a source of its own, and {"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
     },
     {
       layout: "folders named after the kinds they hold",
@@ -394,11 +393,11 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         "skills/review/SKILL.md": skillText("review"),
         "context/rules.md": "Rules",
         "Docs/index.md": "# Docs",
-        "command/ship.md": "Ship it",
+        "agent/critic.md": "Critic",
         ".git/HEAD": "ref",
         "notes/todo.md": "Todo",
       },
-      suggests: '{"name":"source","skills":[{"path":"skills"}],"commands":[{"path":"command"}]}.',
+      suggests: '{"name":"source","skills":[{"path":"skills"}],"agents":[{"path":"agent"}]}.',
     },
     {
       layout: "folders that name no kind",
@@ -489,9 +488,9 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
     },
     {
       case: "a declared folder itself",
-      declaration: { version: 1, name: "parent", commands: [{ path: "skills/team" }] },
+      declaration: { version: 1, name: "parent", agents: [{ path: "skills/team" }] },
       target: "skills/team",
-      says: 'holds the commands entry "skills/team" of source parent.',
+      says: 'holds the agents entry "skills/team" of source parent.',
     },
   ] satisfies ReadonlyArray<{
     case: string;

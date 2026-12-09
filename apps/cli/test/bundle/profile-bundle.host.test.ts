@@ -1,5 +1,5 @@
 import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
-import { skillText } from "#test/support/source-tree.ts";
+import { agentText, skillText } from "#test/support/source-tree.ts";
 import { packBundle, buildBundleManifest } from "../../src/domain/bundles/bundle-codec.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
 import { expect, it } from "@effect/vitest";
@@ -16,18 +16,18 @@ import { collectProfileInput } from "../../src/features/profiles/profile-copy.ts
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
-  test.effect("carries nested commands while excluding support files from resource discovery", () =>
+  test.effect("carries nested agents while excluding support files from resource discovery", () =>
     Effect.gen(function* () {
       const { fs, path, root, options, write } = yield* profileFixture;
       yield* write(
         "source/tack.yaml",
-        "version: 1\nname: tools\ncommands: [{path: commands}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: command, name: guide, complete: true, files: [commands/nested/support.md], prerequisites: []}]\n",
+        "version: 1\nname: tools\nagents: [{path: agents}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: agent, name: guide, complete: true, files: [agents/nested/support.md], prerequisites: []}]\n",
       );
       yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [guide, other]\n");
-      yield* write("source/commands/nested/guide.md", "Guide");
-      yield* write("source/commands/nested/other.md", "Other");
-      yield* write("source/commands/nested/support.md", "Supporting content");
-      const file = path.join(root, "commands.tar.gz");
+      yield* write("source/agents/nested/guide.md", agentText("guide"));
+      yield* write("source/agents/nested/other.md", agentText("other"));
+      yield* write("source/agents/nested/support.md", "Supporting content");
+      const file = path.join(root, "agents.tar.gz");
       const exported = yield* runBundleExport(options, {
         reference: "tools:ci",
         output: file,

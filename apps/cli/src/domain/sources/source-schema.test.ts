@@ -33,7 +33,7 @@ const decode = (value: unknown) =>
 
 it.each([
   { version: 1, name: "personal", skills: [{ path: "." }], "depends-on": ["base"] },
-  { version: 1, name: "prompts", commands: [{ path: "." }], maintainers: ["me"] },
+  { version: 1, name: "reviewers", agents: [{ path: "." }], maintainers: ["me"] },
   {
     version: 1,
     name: "notes",
@@ -63,19 +63,19 @@ it("refuses another resource key beside a . entry, at each other key", () => {
       version: 1,
       name: "brain",
       skills: [{ path: "vendor" }, { path: "." }],
-      commands: [{ path: "prompts" }],
+      agents: [{ path: "reviewers" }],
       docs: [],
     }),
   ).toEqual(
-    ["commands", "docs"].map((other) => ({
+    ["agents", "docs"].map((other) => ({
       field: other,
       message: `${other}: The skills entry "." declares the source folder itself, so this tack.yaml declares skills only. List each skill folder instead of ".", or name the folder that holds the skills, or move ${other} to a tack.yaml of its own folder.`,
     })),
   );
-  expect(issuesOf({ version: 1, name: "brain", commands: [{ path: "." }], scripts: [] })).toEqual([
+  expect(issuesOf({ version: 1, name: "brain", agents: [{ path: "." }], scripts: [] })).toEqual([
     {
       field: "scripts",
-      message: `scripts: The commands entry "." declares the source folder itself, so this tack.yaml declares commands only. List each command file instead of ".", or name the folder that holds the commands, or move scripts to a tack.yaml of its own folder.`,
+      message: `scripts: The agents entry "." declares the source folder itself, so this tack.yaml declares agents only. List each agent file instead of ".", or name the folder that holds the agents, or move scripts to a tack.yaml of its own folder.`,
     },
   ]);
 });
@@ -85,11 +85,6 @@ it.each([
     parsed: { version: 1, name: "personal", kind: "skills", "depends-on": ["base"] },
     yaml: ["version: 1", "name: personal", "depends-on:", "  - base", "skills:", "  - path: ."],
     json: '{"version":1,"name":"personal","depends-on":["base"],"skills":[{"path":"."}]}',
-  },
-  {
-    parsed: { version: 1, name: "prompts", kind: "commands" },
-    yaml: ["version: 1", "name: prompts", "commands:", "  - path: ."],
-    json: '{"version":1,"name":"prompts","commands":[{"path":"."}]}',
   },
   {
     parsed: {
@@ -119,6 +114,26 @@ it.each([
   ]);
   expect(issuesOf(row.parsed, "json")).toEqual([
     { field: "kind", message: `${says}\n  ${row.json}` },
+  ]);
+});
+
+it("refuses a commands key and names the skill to write instead", () => {
+  const says = {
+    field: "commands",
+    message:
+      "Tack no longer delivers commands, so a tack.yaml takes no commands key. Turn each command into a skill: a folder named after it, holding a SKILL.md whose frontmatter sets name, description and, to keep it to explicit calls, disable-model-invocation: true. Declare those folders under skills; tack guide tack-yaml lists every key.",
+  };
+  expect(issuesOf({ version: 1, name: "brain", commands: [{ path: "prompts" }] })).toEqual([says]);
+  expect(issuesOf({ version: 1, name: "brain", commands: [] }, "json")).toEqual([says]);
+});
+
+it("refuses the retired kind commands with the . entry of a skill", () => {
+  expect(issuesOf({ version: 1, name: "brain", kind: "commands" })).toEqual([
+    {
+      field: "kind",
+      message:
+        'A tack.yaml takes no kind key. Declare the folder that holds it as a "." entry, such as skills: [{ path: "." }]; tack guide tack-yaml lists every key.',
+    },
   ]);
 });
 

@@ -19,16 +19,14 @@ export const listOutput = [
 export const enableOutput = [
   "tack adapter enable · adapter opencode · ✓ success",
   "",
-  "Preview only: nothing was written. Enables opencode. Plans 15 changes on every",
+  "Preview only: nothing was written. Enables opencode. Plans 13 changes on every",
   "target.",
   "",
   "Scope  every project and the user target",
   "Enabled adapters  claude, codex → claude, codex, opencode",
   "",
-  "opencode → app · 7 to link",
-  "  create  .opencode/commands/                directory",
+  "opencode → app · 6 to link",
   "  create  .opencode/skills/                  directory",
-  "  create  .opencode/commands/ship.md         command agent-setup:ship",
   "  create  .opencode/skills/commit-message    skill acme:commit-message",
   "  create  .opencode/skills/debug-flaky-test  skill agent-setup:debug-flaky-test",
   "  create  .opencode/skills/incident-report   skill acme:incident-report",
@@ -59,13 +57,13 @@ export const enableOutput = [
 export const disableOutput = [
   "tack adapter disable · adapter opencode · ✓ success",
   "",
-  "Preview only: nothing was written. 12 to remove.",
+  "Preview only: nothing was written. 11 to remove.",
   "",
   "Scope  every project and the user target",
   "Enabled adapters  claude, codex, opencode → claude, codex",
   "",
   "opencode → user · 5 to remove",
-  "opencode → app · 7 to remove",
+  "opencode → app · 6 to remove",
   "",
   "Actions",
   "  − remove  ~/.config/opencode/skills/author-tack-profiles   skill",
@@ -84,9 +82,6 @@ export const disableOutput = [
   "                                                             opencode · user",
   "  − remove  ~/.config/opencode/skills/use-tack               skill use-tack ·",
   "                                                             opencode · user",
-  "  − remove  ~/code/app/.opencode/commands/ship.md            command ship ·",
-  "                                                             opencode · project",
-  "                                                             app",
   "  − remove  ~/code/app/.opencode/skills/commit-message       skill",
   "                                                             commit-message ·",
   "                                                             opencode · project",
@@ -102,7 +97,11 @@ export const disableOutput = [
   "  − remove  ~/code/app/.opencode/skills/pr-review            skill pr-review ·",
   "                                                             opencode · project",
   "                                                             app",
-  "  2 more; use --details",
+  "  − remove  ~/code/app/.opencode/skills/release-notes        skill",
+  "                                                             release-notes ·",
+  "                                                             opencode · project",
+  "                                                             app",
+  "  1 more; use --details",
   "",
   "Next",
   "  tack adapter disable opencode --apply",
@@ -128,13 +127,12 @@ This guide uses a machine where Claude Code and Codex are enabled, with the proj
 ## Add an agent harness
 
 Enabling an adapter previews the setting and every link the new agent harness needs: the project's
-skills, commands and agents, and in your user folders Tack's built-in skills and your user picks. The
+skills and agents, and in your user folders Tack's built-in skills and your user picks. The
 harnesses you already had are not touched.
 
 <Terminal commands={["tack adapter enable opencode"]} output={enableOutput} />
 
-Apply it with `tack adapter enable opencode --apply`: it enables OpenCode, then links. OpenCode
-takes commands, so it also gets `ship`. A hand-made entry in the agent harness's folder stays, as a
+Apply it with `tack adapter enable opencode --apply`: it enables OpenCode, then links. A hand-made entry in the agent harness's folder stays, as a
 `foreign-destination` conflict; the rest links and OpenCode is enabled.
 
 Name several adapters at once, such as `tack adapter enable opencode pi`. To sync only some of the

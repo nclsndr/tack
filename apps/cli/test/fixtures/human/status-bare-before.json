@@ -403,7 +403,7 @@
         ],
         "desired": [
           {
-            "kind": "command",
+            "kind": "agent",
             "name": "ship",
             "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
           },
@@ -441,16 +441,7 @@
         "undelivered": [
           {
             "address": {
-              "kind": "command",
-              "name": "ship",
-              "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
-            },
-            "adapter": "claude",
-            "reason": "capability-unsupported"
-          },
-          {
-            "address": {
-              "kind": "command",
+              "kind": "agent",
               "name": "ship",
               "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
             },
@@ -469,7 +460,7 @@
               "_tag": "selected",
               "members": [
                 {
-                  "kind": "command",
+                  "kind": "agent",
                   "name": "ship",
                   "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
                 }
@@ -543,7 +534,7 @@
             {
               "_tag": "selected",
               "address": {
-                "kind": "command",
+                "kind": "agent",
                 "name": "ship",
                 "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
               },
@@ -662,7 +653,7 @@
             {
               "_tag": "not-selected",
               "address": {
-                "kind": "command",
+                "kind": "agent",
                 "name": "ship",
                 "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
               },

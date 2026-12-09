@@ -6,7 +6,7 @@
 
 `tack` exists so that the resources and tools that make agents useful are written once and reach every agent harness that runs them, such as Claude Code, Codex or Cursor.
 It is a synchronization engine: it keeps the resources declared in sources in step with the places each harness reads them, for the user and for every project and worktree.
-Resources are what agents read, today skills and commands.
+Resources are what agents read, today skills and agents.
 Tools are what agents use, today docs to read and search, and scripts to run.
 The list of kinds follows how agents work: a kind joins when agents need it, and a kind leaves when agents stop using it.
 Tack delivers both the same way to every harness it supports, with no harness preferred.

@@ -37,7 +37,7 @@ depends-on: [team]
 members:
   - review
   - name: audit
-    kind: command
+    kind: agent
     source: team
 ```
 

@@ -13,7 +13,7 @@ export const checkErrorOutput = [
   "",
   "source ~/agent-setup",
   "  skill: 2",
-  "  command: 1",
+  "  agent: 0",
   "  script: 0",
   "  docs: 0",
   "",
@@ -31,7 +31,7 @@ export const checkOutput = [
   "",
   "source ~/agent-setup",
   "  skill: 3",
-  "  command: 1",
+  "  agent: 0",
   "  script: 0",
   "  docs: 0",
 ].join("\n");
@@ -46,8 +46,6 @@ export const syncNothingOutput = [
   "codex → app · up to date",
   "",
   "cursor → app · up to date",
-  "",
-  "Commands reach cursor only: Tack does not link commands for claude, codex.",
 ].join("\n");
 
 export const pickOutput = [
@@ -72,8 +70,6 @@ export const syncOutput = [
   "",
   "cursor → app · 1 to link",
   "  create  .cursor/skills/triage-issue  skill agent-setup:triage-issue",
-  "",
-  "Commands reach cursor only: Tack does not link commands for claude, codex.",
   "",
   "Next",
   "  tack sync --project app --apply",
@@ -143,12 +139,12 @@ metadata:
 Search for a duplicate first. Then label the issue and ask for what is missing to reproduce it.
 ```
 
-| Setting           | Applies to                                            | When omitted  |
-| ----------------- | ----------------------------------------------------- | ------------- |
-| `activation`      | Every project                                         | `default`     |
-| `user-activation` | Your user folders                                     | `opt-in`      |
-| `projects`        | Limits `activation: default` to the named projects    | every project |
-| `dependencies`    | Skills, commands or agents it needs, selected with it | none          |
+| Setting           | Applies to                                         | When omitted  |
+| ----------------- | -------------------------------------------------- | ------------- |
+| `activation`      | Every project                                      | `default`     |
+| `user-activation` | Your user folders                                  | `opt-in`      |
+| `projects`        | Limits `activation: default` to the named projects | every project |
+| `dependencies`    | Skills or agents it needs, selected with it        | none          |
 
 A dependency names a `kind` and a `name`. Here `triage-issue` needs `pr-review` from the same
 source, so including `triage-issue` in a project selects `pr-review` too:

@@ -119,9 +119,9 @@ it.layer(LiveTestLayer)("import destination", (test) => {
     ),
   );
 
-  test.effect("a commands entry at . declares no skills folder to import into", () =>
+  test.effect("an agents entry at . declares no skills folder to import into", () =>
     withDestination(
-      declare("personal-brain", "commands: [{ path: . }]"),
+      declare("personal-brain", "agents: [{ path: . }]"),
       { "ship.md": "# Ship" },
       ({ inspections }) =>
         Effect.gen(function* () {

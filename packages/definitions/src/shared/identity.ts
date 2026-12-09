@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 /**
- * A portable lowercase name used by skills, commands, docs and source labels. The pattern carries
+ * A portable lowercase name used by skills, agents, docs and source labels. The pattern carries
  * the `u` flag, which matches the same ASCII names, so a JSON Schema built from it keeps the pattern.
  */
 export const PortableNameSchema = Schema.String.check(Schema.isMinLength(1))

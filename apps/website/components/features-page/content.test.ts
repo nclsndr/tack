@@ -69,7 +69,7 @@ describe("features page commands", () => {
   });
 });
 
-/** The folder a figure row links into: its path without the skill or command it names. */
+/** The folder a figure row links into: its path without the skill or agent it names. */
 const folder = (path: string) => path.split("/").slice(0, -1).join("/");
 
 describe("features page agents", () => {
@@ -79,12 +79,12 @@ describe("features page agents", () => {
     );
   });
 
-  it("draws a command link for exactly the adapters that take commands", () => {
-    expect(agentsFigure.commands.map((link) => folder(link.path)).toSorted()).toEqual(
+  it("draws an agent link for exactly the adapters that take agents", () => {
+    expect(agentsFigure.agentFiles.map((link) => folder(link.path)).toSorted()).toEqual(
       adapterDescriptors
         .flatMap((adapter) =>
-          "projectCommandDirectory" in adapter && adapter.projectCommandDirectory !== undefined
-            ? [adapter.projectCommandDirectory.join("/")]
+          "projectAgentDirectory" in adapter && adapter.projectAgentDirectory !== undefined
+            ? [adapter.projectAgentDirectory.join("/")]
             : [],
         )
         .toSorted(),
@@ -107,15 +107,10 @@ describe("features page install", () => {
 });
 
 describe("features page limits", () => {
-  /** The agent names a sentence lists, by the agents the skills figure names. */
-  const named = (sentence: string) =>
-    agentsFigure.links.map((link) => link.agent).filter((agent) => sentence.includes(agent));
-
   it("leads the limits with what Tack does not do yet, and links to it from the head", () => {
     expect(groundRules.notYetHeading).toBe("What Tack does not do yet");
     expect(intro.limitsLink.startsWith(groundRules.notYetHeading)).toBe(true);
     expect(groundRules.notYet.map((limit) => limit.title)).toEqual([
-      "Commands for every agent harness.",
       "Write MCP server definitions.",
       "Watch an imported skill upstream.",
       "Deliver without symbolic links.",
@@ -131,19 +126,6 @@ describe("features page limits", () => {
     for (const limit of [...groundRules.notYet, ...groundRules.limits]) {
       expect(page).toContain(`**${limit.title}**`);
     }
-  });
-
-  it("names exactly the agents that take commands, then every other one", () => {
-    const commandLimit = groundRules.notYet.find((limit) => limit.title.startsWith("Commands"));
-    const [reach = "", without = ""] = commandLimit?.text.split(". ") ?? [];
-    const takers: ReadonlyArray<string> = agentsFigure.commands.map((link) => link.agent);
-    expect(named(reach).toSorted()).toEqual(takers.toSorted());
-    expect(named(without).toSorted()).toEqual(
-      agentsFigure.links
-        .map((link) => link.agent)
-        .filter((agent) => !takers.includes(agent))
-        .toSorted(),
-    );
   });
 });
 

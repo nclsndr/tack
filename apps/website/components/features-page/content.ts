@@ -3,8 +3,7 @@
  * claim, the situation it serves, plain lines, one command as its proof, a small figure, and its
  * features: the first three in view, the rest behind "More". Text in `backticks` shows as inline
  * code. Every `command` and `proof` is a real command path whose flags exist (`content.test.ts`
- * runs each one's help). Commands reach Cline, Cursor, OpenCode and Pi only, so no line here says
- * otherwise.
+ * runs each one's help). Agents reach Claude Code only, so no line here says otherwise.
  */
 
 /** One feature: a title, a plain line and, when one shows it, a command. */
@@ -64,7 +63,7 @@ export const install = {
 
 /**
  * What a source author writes and what an agent then reads: a `tack.yaml` that declares skills
- * and commands with a description, maintainers and guidance, and the part of the
+ * and agents with a description, maintainers and guidance, and the part of the
  * project's generated `tack-sources` skill that a sync writes from it: an excerpt of what the CLI
  * writes, without its blank lines and the line that introduces the guidance.
  */
@@ -81,7 +80,7 @@ export const sourceFigure = {
       "  - when: Before you edit any skill of this source.",
       "    body: Branch first, never commit on main.",
       "skills: [{ path: skills }]",
-      "commands: [{ path: commands }]",
+      "agents: [{ path: agents }]",
     ],
     /** The lines the skill carries to the agents, drawn in the accent. */
     marked: [2, 3, 4, 5, 6],
@@ -105,7 +104,7 @@ export const sourceFigure = {
 } as const;
 
 /**
- * One skill folder and the links one sync makes from it in a project, and its commands, by the
+ * One skill folder and the links one sync makes from it in a project, and its agent, by the
  * project folders of the CLI's adapters (`apps/cli/src/domain/adapters/adapter.ts`).
  */
 export const agentsFigure = {
@@ -120,13 +119,8 @@ export const agentsFigure = {
     { path: ".opencode/skills/review", agent: "OpenCode" },
     { path: ".pi/skills/review", agent: "Pi" },
   ],
-  commandsLabel: "and the command ship.md, for the agent harnesses that take commands",
-  commands: [
-    { path: ".clinerules/workflows/ship.md", agent: "Cline" },
-    { path: ".cursor/commands/ship.md", agent: "Cursor" },
-    { path: ".opencode/commands/ship.md", agent: "OpenCode" },
-    { path: ".pi/prompts/ship.md", agent: "Pi" },
-  ],
+  agentFilesLabel: "and the agent reviewer.md, for the agent harnesses that take agents",
+  agentFiles: [{ path: ".claude/agents/reviewer.md", agent: "Claude Code" }],
 } as const;
 
 /** Where an agent without its own adapter reads skills, by the folder a Tack adapter fills. */
@@ -142,12 +136,12 @@ type SharedAgent = {
 /**
  * Agents without an adapter that still read a folder an adapter fills: `.agents/skills` (the
  * `codex` adapter) or `.claude/skills` (the `claude` adapter). Only agents whose own docs or source
- * name the folder are listed. They get skills only; commands need an adapter of their own.
+ * name the folder are listed. They get skills only.
  */
 export const sharedAgents = {
   heading: "More agent harnesses, through folders they share",
   intro:
-    "These agent harnesses have no adapter of their own, but read skills from a folder one already fills: `.agents/skills`, from the Codex adapter, or `.claude/skills`, from the Claude Code adapter. They get skills, not commands.",
+    "These agent harnesses have no adapter of their own, but read skills from a folder one already fills: `.agents/skills`, from the Codex adapter, or `.claude/skills`, from the Claude Code adapter. They get skills only.",
   rows: [
     {
       agent: "Amp",
@@ -362,10 +356,10 @@ export const lenses = [
   {
     id: "sources",
     name: "Sources",
-    when: "You keep skills, commands, docs and scripts in folders of your own and in your team's.",
+    when: "You keep skills, agents, docs and scripts in folders of your own and in your team's.",
     claim: "Host it once. Every project draws from it.",
     lines: [
-      "A source is a folder, usually a Git repository, whose `tack.yaml` declares its skills, commands, docs and scripts. Projects link to it.",
+      "A source is a folder, usually a Git repository, whose `tack.yaml` declares its skills, agents, docs and scripts. Projects link to it.",
       "Add your team's source beside yours: its edits arrive with `git pull`, and its guidance reaches your agents.",
     ],
     proof: "tack source add ~/agent-setup",
@@ -382,7 +376,7 @@ export const lenses = [
       },
       {
         title: "Skills that need other skills.",
-        text: "A skill can declare the skills and commands it depends on. Selecting it brings them along.",
+        text: "A skill can declare the skills and agents it depends on. Selecting it brings them along.",
       },
       {
         title: "No tack.yaml yet? Tack writes it.",
@@ -454,8 +448,8 @@ export const lenses = [
         command: "tack adapter enable opencode pi",
       },
       {
-        title: "Commands where harnesses read them.",
-        text: "Cline, Cursor, OpenCode and Pi also get your commands, as the same Markdown file; Cline calls them workflows and Pi prompt templates. Claude Code gets skills and agents; Codex, Copilot CLI and Gemini CLI get skills only.",
+        title: "Agents where Claude Code reads them.",
+        text: "Claude Code also gets your agents, its subagent files, as written. Cline, Codex, Copilot CLI, Cursor, Gemini CLI, OpenCode and Pi get skills only.",
       },
       {
         title: "Your agent can run Tack.",
@@ -657,10 +651,6 @@ export const groundRules = {
   ],
   notYetHeading: "What Tack does not do yet",
   notYet: [
-    {
-      title: "Commands for every agent harness.",
-      text: "Commands reach Cline, Cursor, OpenCode and Pi. Claude Code gets skills and agents; Codex, GitHub Copilot CLI and Gemini CLI get skills only.",
-    },
     {
       title: "Write MCP server definitions.",
       text: "Tack links files. It does not yet write a harness's MCP server entries into its configuration.",

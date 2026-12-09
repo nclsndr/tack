@@ -43,7 +43,6 @@ const details: {
   readonly [Kind in ResourceKind]: (resource: ResourceOf<Kind>, style: Style) => Cell;
 } = {
   skill: described,
-  command: described,
   agent: described,
   script: described,
   docs: (resource, style) => cell(style.path(resource.directoryPath), style.dim),
@@ -233,7 +232,6 @@ const issueLines = (issues: ReadonlyArray<CatalogIssue>, style: Style): Readonly
 const kindNouns: Record<CatalogResource["kind"], readonly [singular: string, pluralForm: string]> =
   {
     skill: ["skill", "skills"],
-    command: ["command", "commands"],
     agent: ["agent", "agents"],
     script: ["script", "scripts"],
     docs: ["doc", "docs"],

@@ -16,10 +16,10 @@ quality-tools/
     git/SKILL.md
   vendor/skills/format/SKILL.md
   labs/one-off/SKILL.md
-  commands/release.md
-  commands/generated/changelog.md
-  prompts/review.md
   agents/reviewer.md
+  agents/release.md
+  agents/generated/changelog.md
+  prompts/review.md
 ```
 
 Write `quality-tools/tack.yaml`:
@@ -35,20 +35,18 @@ skills:
     exclude: ["**/_*/**"]
   - path: vendor/skills
   - path: labs/one-off
-commands:
-  - path: commands
+agents:
+  - path: agents
     include: ["**/*.md"]
     exclude: ["generated/**"]
   - path: prompts/review.md
-agents:
-  - path: agents
 ```
 
 The skill names are `review`, `git`, `format` and `one-off`. `delivery` is a group folder; it never prefixes `review`. Every skill's frontmatter name must match its folder. `references/checklist.md` is content delivered with `review`. A skill is a leaf: another `SKILL.md` inside `review` would remain content, not become a second skill.
 
-Patterns match paths relative to each declared folder. Under `skills`, `delivery/review` matches `delivery/**`; `delivery/_drafts/` matches the exclude and is not entered. `git` is included explicitly. Under `commands`, `release.md` loads and `generated/changelog.md` does not. The single-skill entry `labs/one-off` takes no patterns. The three skills paths are disjoint: do not also declare `skills/delivery`, because it overlaps `skills`, whose walk enters `delivery`. Only an `exclude` that prunes `delivery` on the `skills` entry would end that overlap; an `include` does not.
+Patterns match paths relative to each declared folder. Under `skills`, `delivery/review` matches `delivery/**`; `delivery/_drafts/` matches the exclude and is not entered. `git` is included explicitly. Under `agents`, `reviewer.md` and `release.md` load and `generated/changelog.md` does not. The single-skill entry `labs/one-off` takes no patterns. The three skills paths are disjoint: do not also declare `skills/delivery`, because it overlaps `skills`, whose walk enters `delivery`. Only an `exclude` that prunes `delivery` on the `skills` entry would end that overlap; an `include` does not.
 
-The command `review` and skill `review` coexist because they have different kinds.
+The agent `review` and skill `review` coexist because they have different kinds.
 
 `agents/reviewer.md` is the agent `reviewer`, a Claude Code subagent file linked as written. Its `name` must equal its filename, and its edge brings the skill it preloads:
 
@@ -106,14 +104,14 @@ metadata:
       - kind: skill
         name: lint
         source: base-skills
-      - kind: command
+      - kind: agent
         name: release
 ---
 
 Read references/checklist.md before reviewing the change.
 ```
 
-`git` resolves in the requester's own source, `quality-tools`. `lint` resolves in `base-skills`, which `depends-on` allows. The edge to the local `release` command selects it whenever `review` is selected. `depends-on` alone selects nothing: the per-resource edges say which resources are needed. Required edges can select opt-in dependencies; an explicit exclusion blocks the requester. See [metadata rules](metadata.md) for activation defaults.
+`git` resolves in the requester's own source, `quality-tools`. `lint` resolves in `base-skills`, which `depends-on` allows. The edge to the local `release` agent selects it whenever `review` is selected. `depends-on` alone selects nothing: the per-resource edges say which resources are needed. Required edges can select opt-in dependencies; an explicit exclusion blocks the requester. See [metadata rules](metadata.md) for activation defaults.
 
 ## Resolve name clashes
 

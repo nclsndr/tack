@@ -31,7 +31,7 @@ describe("machine view", () => {
     ]);
     expect(outline(treeOf(volume, "/home/you/team-docs", "team-docs"))).toEqual([
       "team-docs/",
-      "  commands/",
+      "  agents/",
       "    release.md",
       "  handbook/",
       "    index.md",
@@ -52,6 +52,7 @@ describe("machine view", () => {
     const home = treeOf(volume, "/home/you", "~");
 
     expect(outline(app).filter((line) => line.includes("->"))).toEqual([
+      "      release.md -> ../../../../team-docs/agents/release.md",
       "      commit -> ../../../../skills/commit",
       "      review -> ../../../../skills/review",
       "      tack-sources -> ../../../../.tack/generated/projects/app/tack-sources",
@@ -66,6 +67,10 @@ describe("machine view", () => {
       "team-docs",
     ]);
     expect(linkEdges(app)).toEqual([
+      {
+        from: "/home/you/code/app/.claude/agents/release.md",
+        to: "/home/you/team-docs/agents/release.md",
+      },
       { from: "/home/you/code/app/.claude/skills/commit", to: "/home/you/skills/commit" },
       { from: "/home/you/code/app/.claude/skills/review", to: "/home/you/skills/review" },
       {

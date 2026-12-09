@@ -411,7 +411,6 @@
             "conflicts": [],
             "delivery": {
               "agent": "delivered",
-              "command": "unsupported",
               "skill": "delivered"
             },
             "summary": {
@@ -517,7 +516,6 @@
             "conflicts": [],
             "delivery": {
               "agent": "unsupported",
-              "command": "unsupported",
               "skill": "delivered"
             },
             "summary": {
