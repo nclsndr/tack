@@ -3,7 +3,7 @@ import { adapterDescriptor } from "../adapters/adapter.ts";
 import type { AdapterId, SameNameRule } from "../adapters/adapter-schema.ts";
 import type { LinkableAddress, SelectableAddress } from "../sources/catalog-schema.ts";
 import { andList, orList } from "../word-lists.ts";
-import { argvLine } from "./next-commands.ts";
+import { argvLine, projectAddAnywhere } from "./next-commands.ts";
 
 /** The code of each setup warning, which is also the ID of its doctor check. */
 export const setupWarningCodes = [
@@ -21,13 +21,43 @@ export const setupWarningCodes = [
  * command or the lines that settle it. Each code has one builder here, which owns its wording.
  */
 export type SetupWarning = {
-  readonly code: (typeof setupWarningCodes)[number];
   readonly message: string;
-  /** The command that settles it, as argv; absent when the fix is an edit the message names. */
-  readonly next?: ReadonlyArray<string>;
-  /** What it is about, published as `details.subject`. */
-  readonly subject: { readonly [key: string]: unknown };
-};
+  /** The command that settles it, as argv. */
+  readonly next: ReadonlyArray<string>;
+} & SetupSubject;
+
+/** Each setup warning's code with what it is about, published as `details.subject`. */
+type SetupSubject =
+  | {
+      readonly code: "resource-shadowed";
+      readonly subject: {
+        readonly addresses: ReadonlyArray<LinkableAddress>;
+        readonly projectName: string;
+        readonly rules: ReadonlyArray<{
+          readonly adapter: AdapterId;
+          readonly rule: SameNameRule | "not-documented";
+        }>;
+      };
+    }
+  | {
+      readonly code: "resource-name-clash";
+      readonly subject: { readonly clashes: ReadonlyArray<NameClash> };
+    }
+  | {
+      readonly code: "projects-unmatched";
+      readonly subject: {
+        readonly address: SelectableAddress;
+        readonly projects: ReadonlyArray<string>;
+      };
+    }
+  | {
+      readonly code: "root-source-unregistered";
+      readonly subject: { readonly projectName: string; readonly root: string };
+    }
+  | {
+      readonly code: "link-not-ignored";
+      readonly subject: { readonly lines: ReadonlyArray<string>; readonly projectName: string };
+    };
 
 /** Names a resource as `tack pick` reads it, `source:kind:name`. */
 type Reference = (address: SelectableAddress) => string;
@@ -38,6 +68,8 @@ type Reference = (address: SelectableAddress) => string;
  */
 export type ShadowedResource = {
   readonly adapters: ReadonlyArray<AdapterId>;
+  /** The project's context has a fixed profile application, which refuses picks. */
+  readonly fixed: boolean;
   readonly projectName: string;
   readonly user: LinkableAddress;
   readonly project: LinkableAddress;
@@ -58,8 +90,11 @@ const sameNameRule = (adapter: AdapterId, kind: LinkableAddress["kind"]) =>
 
 /** Warns that a user resource and a project resource of one name reach the same harnesses. */
 export const shadowedWarning = (shadow: ShadowedResource, reference: Reference): SetupWarning => {
-  const { adapters, project, projectName, user } = shadow;
-  const exclude = ["tack", "pick", "exclude", reference(project), "--project", projectName];
+  const { adapters, fixed, project, projectName, user } = shadow;
+  // A fixed profile application refuses picks in the project, so the user's side gives way.
+  const [exclude, keeps] = fixed
+    ? [["tack", "pick", "exclude", reference(user), "--user"], "the project's"]
+    : [["tack", "pick", "exclude", reference(project), "--project", projectName], "the user's"];
   const rules = adapters.map((adapter) => ({
     adapter,
     rule: sameNameRule(adapter, project.kind) ?? ("not-documented" as const),
@@ -70,7 +105,7 @@ export const shadowedWarning = (shadow: ShadowedResource, reference: Reference):
       : `${adapter} ${ruleWords[rule]}`;
   return {
     code: "resource-shadowed",
-    message: `Two different ${project.kind}s named ${project.name} reach the folders of ${andList(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By the documentation of the harness each adapter is named for, ${andList(rules.map(ruleText))}. Run ${argvLine(exclude)} to keep only the user's.`,
+    message: `Two different ${project.kind}s named ${project.name} reach the folders of ${andList(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By the documentation of the harness each adapter is named for, ${andList(rules.map(ruleText))}. Run ${argvLine(exclude)} to keep only ${keeps}.`,
     next: exclude,
     subject: { addresses: [user, project], projectName, rules },
   };
@@ -85,14 +120,20 @@ export type NameClash = {
 
 /** Warns that registered sources hold resources of one kind under one name. */
 export const nameClashWarning = (
-  { addresses, kind, name }: NameClash,
+  clashes: readonly [NameClash, ...NameClash[]],
   reference: Reference,
-): SetupWarning => ({
-  code: "resource-name-clash",
-  message: `${addresses.length} sources hold the ${kind} ${name}: ${andList(addresses.map(reference))}. Name the one you mean by its source in a pick, and keep both out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
-  next: ["tack", "catalog"],
-  subject: { addresses: [...addresses], kind, name },
-});
+): SetupWarning => {
+  const held = clashes.map(
+    ({ addresses, kind, name }) =>
+      `${addresses.length} sources hold the ${kind} ${name}: ${andList(addresses.map(reference))}.`,
+  );
+  return {
+    code: "resource-name-clash",
+    message: `${held.join(" ")} Name the one you mean by its source in a pick, and keep two of one name out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
+    next: ["tack", "catalog"],
+    subject: { clashes: clashes.map((clash) => ({ ...clash, addresses: [...clash.addresses] })) },
+  };
+};
 
 /** Warns that a resource lists only projects that no registered project is named. */
 export const unmatchedProjectsWarning = (
@@ -101,11 +142,10 @@ export const unmatchedProjectsWarning = (
   reference: Reference,
 ): SetupWarning => {
   const [name] = projects;
-  // Run from anywhere, the command names the repository; its own folder needs no flag.
-  const add = ["tack", "project", "add", name, "--repository-cwd", "PATH"];
+  const add = projectAddAnywhere(name);
   return {
     code: "projects-unmatched",
-    message: `${reference(address)} has projects: [${projects.join(", ")}] in its metadata, and no registered project is named ${orList(projects)}, so no project selects it by default. Register the project from its repository with tack project add ${name}, or correct the name in its metadata.`,
+    message: `${reference(address)} has projects: [${projects.join(", ")}] in its metadata, and no registered project is named ${orList(projects)}, so no project selects it by default. Register the project with ${argvLine(add)}, where PATH is its repository, or correct the name in its metadata.`,
     next: add,
     subject: { address, projects: [...projects] },
   };
@@ -126,15 +166,24 @@ export const rootSourceWarning = (root: string, projectName: string): SetupWarni
   };
 };
 
+/** How many `.gitignore` lines the `link-not-ignored` message quotes; `details` holds them all. */
+const quotedIgnoreLines = 3;
+
 /**
- * Warns that Git does not ignore links Tack keeps in a project, so they show as untracked files a
- * commit can take; the message holds the `.gitignore` lines to add.
+ * Warns that Git neither ignores nor tracks paths Tack keeps in a project, so they show as new
+ * files a commit can take. The message quotes the first lines to add; the command it names prints
+ * them all, one per line, and `details.subject.lines` holds them.
  */
 export const unignoredLinksWarning = (
   projectName: string,
   lines: ReadonlyArray<string>,
-): SetupWarning => ({
-  code: "link-not-ignored",
-  message: `Git does not ignore ${plural(lines.length, "link")} Tack keeps in project ${projectName}, so a commit can take ${lines.length === 1 ? "it" : "them"}. Add to its .gitignore: ${lines.join(" ")}`,
-  subject: { lines: [...lines], projectName },
-});
+): SetupWarning => {
+  const details = ["tack", "status", "--project", projectName, "--details"];
+  const rest = lines.length - quotedIgnoreLines;
+  return {
+    code: "link-not-ignored",
+    message: `Git neither ignores nor tracks ${plural(lines.length, "path")} Tack keeps in project ${projectName}, which a commit can take as new files. Add their lines to its .gitignore, such as ${lines.slice(0, quotedIgnoreLines).join(", ")}${rest > 0 ? `, and ${rest} more` : ""}; ${argvLine(details)} prints every line.`,
+    next: details,
+    subject: { lines: [...lines], projectName },
+  };
+};

@@ -76,10 +76,11 @@ export const addAgentSource = Effect.fnUntraced(function* (
 });
 
 /**
- * Turns on Claude Code, Codex and Cursor, whose docs state no same-name rule, and registers two sources beside the world's own: `ada`, a
- * personal source whose `review` skill and `reviewer` agent are linked for the user only, and
- * `team`, whose skill and agent of the same names the project `workspace` selects, with a `scoped`
- * skill that lists the project `acme`, which no one registered.
+ * Turns on Claude Code, Codex and Cursor, the last of which documents no same-name rule, and
+ * registers two sources beside the world's own: `ada`, a personal source whose `review` skill
+ * and `reviewer` agent are linked for the user only, and `team`, whose skill and agent of the same
+ * names the project `workspace` selects, with a `scoped` skill that lists the project `acme`,
+ * which no one registered.
  */
 export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWorld) {
   const path = yield* Path.Path;

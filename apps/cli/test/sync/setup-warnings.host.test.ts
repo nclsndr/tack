@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
-import { expectSuccess } from "#test/support/envelope.ts";
+import { Effect, Path } from "effect";
+import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
 import { addShadowingSources, hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
 const setupCodes = new Set(["resource-shadowed", "projects-unmatched"]);
@@ -80,6 +81,39 @@ it.layer(LiveTestLayer)("the setup warnings of a sync", (syncIt) => {
               .filter(({ code }) => code === "resource-shadowed")
               .map(({ message }) => message.startsWith("Two different agents")),
           ).toEqual([true]);
+        }),
+      ),
+  );
+
+  syncIt.effect(
+    "reports no shadow for a user resource that collides with another, and none for a user-only sync",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          yield* addShadowingSources(fixture);
+          // bob's review collides with ada's for the user, so the user's folder holds neither.
+          const bob = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "bob"), {
+            "tack.yaml": declare("bob", "skills: [{path: skills}]"),
+            "skills/review/SKILL.md": skillText("review", {
+              tack: ["activation: opt-in", "user-activation: default"],
+            }),
+          });
+          expect(
+            expectPartial(yield* hostTack(fixture, ["source", "add", bob, "--apply"])).diagnostics,
+          ).toContainEqual(expect.objectContaining({ code: "selection-collision" }));
+          const project = expectSuccess(
+            yield* hostTack(fixture, ["sync", "--project", "workspace"]),
+          );
+          expect(
+            project.diagnostics
+              .filter(({ code }) => code === "resource-shadowed")
+              .map(({ message }) => message.split(":")[0]),
+          ).toEqual(["Two different agents named reviewer reach the folders of claude"]);
+
+          // A sync of the user alone has no project to report a project's names against.
+          const user = expectPartial(yield* hostTack(fixture, ["sync", "--user"]));
+          expect(user.diagnostics.filter(({ code }) => setupCodes.has(code))).toEqual([]);
         }),
       ),
   );

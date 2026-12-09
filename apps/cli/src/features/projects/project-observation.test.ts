@@ -128,7 +128,7 @@ it.layer(LiveTestLayer)("project observation", (observationIt) => {
         worktree: check,
       }).pipe(
         Effect.provideService(Git, {
-          ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
+          ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: (candidate) => {
             calls.push(["list", candidate]);
             return Effect.succeed([

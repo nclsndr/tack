@@ -16,7 +16,7 @@ export const fakeGit = (
   onCall?: (operation: "list" | "resolve", cwd: string) => void,
 ) =>
   ({
-    ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
+    ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
     listWorktrees: (cwd) => {
       onCall?.("list", cwd);
       return Effect.succeed(
@@ -51,7 +51,7 @@ export const notARepositoryError = (
 
 /** A Git for a directory outside every repository: each question fails as Git does there. */
 export const outsideRepositoryGit = {
-  ignoredPaths: (cwd, paths) =>
+  ignoredOrTracked: (cwd, paths) =>
     Effect.fail(notARepositoryError(cwd, ["check-ignore", "--no-index", "--", ...paths])),
   listWorktrees: (cwd) =>
     Effect.fail(notARepositoryError(cwd, ["worktree", "list", "--porcelain", "-z"])),

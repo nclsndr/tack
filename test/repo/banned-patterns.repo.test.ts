@@ -196,7 +196,8 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
   {
     writes: "an English word list by hand (`new Intl.ListFormat(`)",
     pattern: /new Intl\.ListFormat\(/g,
-    files: production,
+    // The CLI's helper; a package that first needs one moves it to `@tackup/definitions`.
+    files: ["apps/cli/src/**/*.{ts,tsx}"],
     home: "apps/cli/src/domain/word-lists.ts",
     allowed: {},
     useInstead:

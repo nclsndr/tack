@@ -756,7 +756,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           Effect.map(envelopeFrom),
         );
       const outsideGit = {
-        ignoredPaths: () => Effect.die("not reached"),
+        ignoredOrTracked: () => Effect.die("not reached"),
         listWorktrees: () => Effect.die("not reached"),
         resolveCommonDirectory: (cwd: string) =>
           Effect.fail(

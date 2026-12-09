@@ -174,7 +174,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         );
         const setup = [
           ...(yield* statusWarnings(snapshot, status)),
-          ...nameClashWarnings(yield* snapshot.catalog, builtIns),
+          ...nameClashWarnings(yield* snapshot.catalog),
           ...(yield* rootSourceWarnings(
             snapshot.state.data.projects.filter(
               (project) => projectLifecycle(project) === "active",

@@ -1,4 +1,5 @@
 import { unmatchedProjectEntries } from "../../domain/choices/selection.ts";
+import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import {
   shadowedWarning,
   unmatchedProjectsWarning,
@@ -15,8 +16,9 @@ import { shadowedResources, type UserLink } from "./linked-for-user.ts";
 
 /**
  * The setup warnings `sync` and `status` both report about what is selected: each user and project
- * resource of one name that reach one harness in the projects given, and each resource whose
- * `projects` metadata names no registered project.
+ * resource of one name that reach one harness in the projects given, and, when it covers a project,
+ * each resource whose `projects` metadata names no registered project. In a project with a fixed
+ * profile application, which refuses picks, a shadow names the exclude for the user's side.
  *
  * @param projects - The projects the command reports, each with the linkable resources it selects.
  * @param sourceRegistrationId - The one source a sync names, whose resources alone it reports, as
@@ -37,12 +39,21 @@ export const selectionWarnings = (
     sourceRegistrationId === undefined ||
     addresses.some((address) => address.sourceRegistrationId === sourceRegistrationId);
   return [
-    ...shadowedResources(userLinks, projects).flatMap((shadow) =>
+    ...shadowedResources(
+      userLinks,
+      projects.map((project) => ({
+        ...project,
+        fixed:
+          profileApplicationFor(state, { _tag: "project", projectName: project.projectName }) !==
+          undefined,
+      })),
+    ).flatMap((shadow) =>
       concerns(shadow.user, shadow.project) ? [shadowedWarning(shadow, reference)] : [],
     ),
-    ...unmatchedProjectEntries(
-      catalog,
-      new Set(state.data.projects.map(({ name }) => name)),
+    // A command about the user alone has no project to compare the names with.
+    ...(projects.length === 0
+      ? []
+      : unmatchedProjectEntries(catalog, new Set(state.data.projects.map(({ name }) => name)))
     ).flatMap(({ address, projects: names }) =>
       concerns(address) ? [unmatchedProjectsWarning(address, names, reference)] : [],
     ),

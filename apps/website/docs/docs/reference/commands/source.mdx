@@ -191,7 +191,10 @@ A folder below a checked source that holds its own `tack.yaml`, such as a teamma
 each one is the warning `nested-source-not-read` at its `tack.yaml`, whose fix is the check that
 names them all, such as `tack source check . personal/ada`. The search goes three folders deep,
 stops at each source it finds, and passes over links, dot and underscore names and `node_modules`.
-A warning changes no exit code.
+It also passes over a skill folder, whose `tack.yaml` is the skill's own content, and a source that
+declares the name of a built-in source, which a check by path refuses. A source vendored below
+yours, which someone else owns, keeps the warning: nothing turns it off. A warning changes no exit
+code, and a report whose only findings are nested sources asks for no file fix.
 
 A check whose every target is a path reads no state, so CI runs `tack source check .` without
 `tack init`. Dependency edges and profile linkage then use only the source folders passed in the

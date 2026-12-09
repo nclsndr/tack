@@ -43,7 +43,7 @@ describe("memory git", () => {
         );
         const git = makeMemoryGit(volume);
         expect(
-          yield* git.ignoredPaths("/home/you/code/app", [
+          yield* git.ignoredOrTracked("/home/you/code/app", [
             ".claude/skills/review",
             ".claude/skills/other",
             ".cursor/skills/review",
@@ -52,11 +52,11 @@ describe("memory git", () => {
         ).toEqual([".claude/skills/review", ".cursor/skills/review"]);
         // A repository without a .gitignore ignores nothing.
         expect(
-          yield* world().ignoredPaths("/home/you/code/app", [".claude/skills/review"]),
+          yield* world().ignoredOrTracked("/home/you/code/app", [".claude/skills/review"]),
         ).toEqual([]);
         // Outside a repository it fails as every other question does.
         volume.mkdir("/home/you/notes", { recursive: true });
-        expect(yield* Effect.flip(git.ignoredPaths("/home/you/notes", ["a"]))).toMatchObject({
+        expect(yield* Effect.flip(git.ignoredOrTracked("/home/you/notes", ["a"]))).toMatchObject({
           exitCode: 128,
         });
       }),

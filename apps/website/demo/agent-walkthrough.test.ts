@@ -50,6 +50,7 @@ const facts: ReadonlyArray<readonly [command: string, fact: string]> = [
   ["cd ~/code/app && tack project add app", "command team-docs:release"],
   ["tack project add api --repository-cwd ~/code/api --apply", "Registered project api."],
   ["tack status --project app", "10 linked, 0 need attention"],
+  ["tack status --project app", "warning link-not-ignored"],
   ["cd ~/skills && git pull --ff-only", "ship/SKILL.md"],
 ];
 

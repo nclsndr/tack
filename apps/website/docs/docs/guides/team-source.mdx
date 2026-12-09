@@ -190,7 +190,7 @@ registers it with `tack source add`. See [Personal sources](./team-onboarding#pe
 A link is a file to Git. When a project ignores its links instead of committing them, each new skill
 needs its own line in `.gitignore`. `tack status --project app --details` prints the lines under
 "For .gitignore in project app"; add the new ones. Tack never edits `.gitignore`; `tack status`
-warns with `link-not-ignored` and prints each line Git does not ignore yet.
+warns with `link-not-ignored` while a path is neither ignored nor tracked, and names that command.
 
 ## Next
 

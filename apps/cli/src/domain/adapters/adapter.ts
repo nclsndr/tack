@@ -35,7 +35,7 @@ const adapterTable = {
   codex: {
     projectSkillDirectory: [".agents", "skills"],
     userSkillDirectory: [".agents", "skills"],
-    // "Codex doesn't merge them; both can appear": https://developers.openai.com/codex/skills
+    // "Codex doesn't merge them; both can appear": https://learn.chatgpt.com/docs/build-skills
     sameName: { skill: "both" },
   },
   // Copilot CLI reads Markdown commands only from Claude Code's `.claude/commands`, so it gets none.

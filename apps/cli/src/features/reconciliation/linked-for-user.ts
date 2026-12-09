@@ -74,18 +74,27 @@ export const linkedForUser = (
  * The resources each project selects that share their kind and name with a different resource the
  * user namespace links, grouped by pair with every enabled adapter that links both: the adapter's
  * harness reaches one from the user's folder and the other from the project's. The same resource
- * in both is no pair, since the planner leaves it to the user's link.
+ * in both is no pair, since the planner leaves it to the user's link, and neither is a resource
+ * that collides with a namesake on its own side: Tack links neither of those.
  */
 export const shadowedResources = (
   userLinks: ReadonlyArray<UserLink>,
-  projects: ReadonlyArray<{
-    readonly projectName: string;
-    readonly selected: ReadonlyArray<LinkableAddress>;
-  }>,
-): ReadonlyArray<ShadowedResource> =>
-  projects.flatMap(({ projectName, selected }) =>
+  projects: ReadonlyArray<
+    Pick<ShadowedResource, "projectName" | "fixed"> & {
+      readonly selected: ReadonlyArray<LinkableAddress>;
+    }
+  >,
+): ReadonlyArray<ShadowedResource> => {
+  const linked = userLinks.filter(
+    (link) =>
+      userLinks.some(
+        (other) => other.adapter === link.adapter && isNamesake(other.address, link.address),
+      ) === false,
+  );
+  return projects.flatMap(({ fixed, projectName, selected }) =>
     selected.flatMap((project) => {
-      const pairs = userLinks
+      if (selected.some((other) => isNamesake(other, project))) return [];
+      const pairs = linked
         .filter(
           ({ adapter, address }) =>
             isNamesake(address, project) &&
@@ -94,11 +103,12 @@ export const shadowedResources = (
         .reduce((byUser, { adapter, address }) => {
           const identity = resourceAddressIdentity(address);
           const adapters = [...(byUser.get(identity)?.adapters ?? []), adapter];
-          return byUser.set(identity, { adapters, projectName, project, user: address });
+          return byUser.set(identity, { adapters, fixed, projectName, project, user: address });
         }, new Map<string, ShadowedResource>());
       return [...pairs.values()];
     }),
   );
+};
 
 /**
  * The project excludes among `choices` whose resource `userLinks` links for the user. The

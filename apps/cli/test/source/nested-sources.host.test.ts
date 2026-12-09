@@ -8,8 +8,8 @@ import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
 
 /**
  * A team source with a member's source in `personal/ada`, and a draft source in `_drafts/old` and
- * a link to a source outside it, which every walk of a source folder passes over, and a source
- * four folders down, below the search's depth.
+ * a link to a source outside it, which every walk of a source folder passes over, a source four
+ * folders down, below the search's depth, a `tack.yaml` inside a skill, and a built-in source.
  */
 const teamSource = Effect.fnUntraced(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -26,6 +26,10 @@ const teamSource = Effect.fnUntraced(function* () {
     "_drafts/old/tack.yaml": declare("old", "skills: []"),
     // Deeper than the search goes.
     "vendor/pack/lib/deep/tack.yaml": declare("deep", "skills: []"),
+    // A skill's own example, which is the skill's content.
+    "skills/review/example/tack.yaml": declare("example", "skills: []"),
+    // A built-in source Tack ships itself, which a path check refuses.
+    "extension/builtin/tack.yaml": declare("tack-docs", "skills: []"),
   });
   // A link to a source outside the team's folder is not the team's to report.
   yield* seedSource(path.join(root, "elsewhere"), {
@@ -58,6 +62,15 @@ it.layer(LiveTestLayer)("a source check and the sources nested in it", (checkIt)
       expect(findings.map(({ file }) => file)).toEqual(
         nested.length === 0 ? [] : [path.join(team, "personal", "ada", "tack.yaml")],
       );
+    }),
+  );
+
+  checkIt.effect("asks for no file fix when the only finding is a nested source", () =>
+    Effect.gen(function* () {
+      const { home, team } = yield* teamSource();
+      const run = yield* runTackInProcess(["source", "check"], { cwd: team, home });
+      expect(run.stdout).toContain("nested-source-not-read");
+      expect(run.stdout).not.toContain("repeat until clean");
     }),
   );
 });

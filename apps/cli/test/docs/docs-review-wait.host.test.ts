@@ -27,7 +27,7 @@ import { encodeStateFixture } from "#test/support/state-fixture.ts";
 
 const unusedGit = Git.of({
   resolveCommonDirectory: () => Effect.die("Waiting must not discover project registrations."),
-  ignoredPaths: () => Effect.die("Waiting must not read ignore rules."),
+  ignoredOrTracked: () => Effect.die("Waiting must not read ignore rules."),
   listWorktrees: () => Effect.die("Waiting must not discover other worktrees."),
 });
 

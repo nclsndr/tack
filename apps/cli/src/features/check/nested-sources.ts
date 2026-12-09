@@ -1,6 +1,7 @@
-import { compareCodeUnits } from "@tackup/definitions";
+import { builtinSourceNames, compareCodeUnits } from "@tackup/definitions";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Predicate, Result } from "effect";
+import { Yaml } from "../../domain/runtime-neutral.ts";
 import type { CheckFinding } from "../../domain/check/check-schema.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
@@ -14,9 +15,24 @@ import type { CheckInput } from "./path-discovery.ts";
 const nestedSourceDepth = 3;
 
 /**
- * The folders below `root` that hold their own `tack.yaml`, and so are other sources. The search
- * passes over dot, underscore and `node_modules` names as a docs walk does, and links, stops at
- * each source it finds, and finds nothing in a file or a folder it cannot read.
+ * Whether the `tack.yaml` text declares a built-in source's name: a path check refuses such a
+ * source, as Tack ships it itself, so naming it as one to check could never work.
+ */
+const declaresBuiltinName = (text: string) => {
+  // Text that is not YAML declares no name.
+  const parsed = Result.getOrUndefined(Yaml.read(text));
+  return (
+    Predicate.hasProperty(parsed, "name") &&
+    typeof parsed.name === "string" &&
+    builtinSourceNames.includes(parsed.name)
+  );
+};
+
+/**
+ * The folders below `root` that hold their own `tack.yaml`, and so are other sources, apart from
+ * a built-in source's own folder. The search passes over dot, underscore and `node_modules` names
+ * as a docs walk does, and links; it stops at each source it finds and at each skill folder,
+ * whose `tack.yaml` is the skill's content, and finds nothing in a file or a folder it cannot read.
  */
 const nestedSourcesBelow = (root: string) =>
   Effect.gen(function* () {
@@ -25,7 +41,11 @@ const nestedSourcesBelow = (root: string) =>
     const below = (folder: string, depth: number): Effect.Effect<ReadonlyArray<string>> =>
       Effect.gen(function* () {
         const names = yield* fs.readDirectory(folder);
-        if (folder !== root && marksSourceEdge(names)) return [folder];
+        if (names.includes("SKILL.md") === true) return [];
+        if (folder !== root && marksSourceEdge(names)) {
+          const text = yield* fs.readFileString(path.join(folder, declarationFileName));
+          return declaresBuiltinName(text) === true ? [] : [folder];
+        }
         if (depth === nestedSourceDepth) return [];
         // A link is passed over: what it reaches may lie outside the source.
         const entries = yield* Effect.filter(

@@ -5,7 +5,7 @@ import { Git, GitCommandError, GitOutputParseError } from "../../services/git.ts
 import type { Destination } from "../../services/destination.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
-import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
+import { NextCommandsSchema, projectAddAnywhere } from "../../domain/hints/next-commands.ts";
 import { HandMadeEntrySchema } from "../../domain/adapters/hand-made-entry.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
@@ -261,7 +261,7 @@ const notInRepository = (name: string, repositoryCwd: string) =>
     code: "repository-cwd-not-in-git",
     message: "This directory is not inside a Git repository.",
     path: repositoryCwd,
-    next: [["tack", "project", "add", name, "--repository-cwd", "PATH"]],
+    next: [projectAddAnywhere(name)],
   });
 
 /**

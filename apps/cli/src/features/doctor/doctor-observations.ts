@@ -29,12 +29,21 @@ const setupCheckOk = {
     "Every resource that lists projects in its metadata names a registered project.",
   "root-source-unregistered":
     "No registered project holds a tack.yaml at its root that no source reads.",
-  "link-not-ignored": "Git ignores every link Tack keeps in a project.",
+  "link-not-ignored":
+    "Git ignores or tracks every path Tack keeps in a project, or could not be asked about it.",
 } as const satisfies Record<SetupWarning["code"], string>;
+
+/** The setup warning codes `tack status --all` also reports, every one of them. */
+const statusReports: ReadonlySet<SetupWarning["code"]> = new Set([
+  "resource-shadowed",
+  "projects-unmatched",
+  "link-not-ignored",
+]);
 
 /**
  * One check per setup warning code: `ok` when none was found, otherwise a warning with the first
- * one's message and command, and how many more there are.
+ * one's message and command. Of more than one, a code status reports names `tack status --all`,
+ * which lists them all, and any other code adds the message of each further one.
  */
 export const setupChecks = (
   warnings: ReadonlyArray<SetupWarning>,
@@ -49,39 +58,39 @@ export const setupChecks = (
       message:
         more.length === 0
           ? first.message
-          : `${first.message} And ${plural(more.length, "more warning")} of this kind.`,
-      ...(first.next === undefined ? {} : { next: next(first.next) }),
+          : statusReports.has(id)
+            ? `${first.message} And ${plural(more.length, "more warning")} of this kind, which tack status --all lists.`
+            : [first, ...more].map(({ message }) => message).join(" "),
+      next: next(first.next),
     };
   });
 
 /**
- * One `resource-name-clash` warning per kind and name that resources of several registered
- * sources share. The built-in and generated sources take reserved names, so they are left out.
- *
- * @param builtIns - The registration IDs of the built-in sources.
+ * One `resource-name-clash` warning naming each kind and name that resources of several
+ * registered sources share. The built-in and generated sources take reserved names, and a bundle's sources
+ * are never picked, so all three are left out.
  */
-export const nameClashWarnings = (
-  catalog: Catalog,
-  builtIns: ReadonlySet<string>,
-): ReadonlyArray<SetupWarning> => {
+export const nameClashWarnings = (catalog: Catalog): ReadonlyArray<SetupWarning> => {
   const groups = catalogSelectableEntries(catalog)
     .filter(
-      ({ sourceRegistrationId }) =>
-        builtIns.has(sourceRegistrationId) === false &&
-        sourceRegistrationId !== generatedSkillRegistrationId,
+      ({ origin, sourceRegistrationId }) =>
+        origin === undefined && sourceRegistrationId !== generatedSkillRegistrationId,
     )
     .reduce((byName, { address }) => {
       const key = kindAndNameKey(address);
       const addresses = [...(byName.get(key)?.addresses ?? []), address];
       return byName.set(key, { kind: address.kind, name: address.name, addresses });
     }, new Map<string, NameClash>());
-  return [...groups]
+  const [first, ...rest] = [...groups]
     .toSorted(([left], [right]) => compareCodeUnits(left, right))
     .flatMap(([, clash]) =>
       new Set(clash.addresses.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
-        ? [nameClashWarning(clash, (address) => pickReferenceFor(catalog, address))]
+        ? [clash]
         : [],
     );
+  return first === undefined
+    ? []
+    : [nameClashWarning([first, ...rest], (address) => pickReferenceFor(catalog, address))];
 };
 
 const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>

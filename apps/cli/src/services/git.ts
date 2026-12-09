@@ -46,10 +46,11 @@ export type GitService = {
     cwd: string,
   ) => Effect.Effect<ReadonlyArray<GitWorktree>, GitCommandError | GitOutputParseError>;
   /**
-   * The paths among `paths`, relative to the worktree `cwd`, that its ignore rules match, whether
-   * or not Git tracks them. `paths` holds at least one path: Git refuses to check none.
+   * The paths among `paths`, relative to the worktree `cwd`, that Git keeps out of a commit's new
+   * files: those its ignore rules match, and those it tracks already, as a committed link is.
+   * `paths` holds at least one path: Git refuses to check none.
    */
-  readonly ignoredPaths: (
+  readonly ignoredOrTracked: (
     cwd: string,
     paths: ReadonlyArray<string>,
   ) => Effect.Effect<ReadonlyArray<string>, GitCommandError>;

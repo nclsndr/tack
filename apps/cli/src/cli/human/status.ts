@@ -10,11 +10,8 @@ import {
   resourceAddressIdentity,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import {
-  destinationPlace,
-  ignoreLineOf,
-  keptLinkTags,
-} from "../../domain/status/destination-place.ts";
+import { destinationPlace } from "../../domain/status/destination-place.ts";
+import { projectIgnoreLines } from "../../domain/status/ignore-lines.ts";
 import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
 import { commandLine } from "../envelope/command-line.ts";
@@ -161,14 +158,6 @@ const aliasLines = (report: StatusPayload, style: Style): ReadonlyArray<string> 
   ];
 };
 
-/**
- * The `.gitignore` line for a project's docs mounts: the whole `.tack/` folder for a destination
- * inside it, which Tack owns, or the configured folder itself. Docs mounts are folders, so the line
- * ends with `/`.
- */
-const docsIgnoreLine = (docsDestination: string) =>
-  sanitize(`/${docsDestination.split("/")[0] === ".tack" ? ".tack" : docsDestination}/`);
-
 /** Why a line ends with `/`, when the docs mounts or the mounts an off extension keeps have one. */
 const folderNote = (hasDocs: boolean, paths: ReadonlySet<string>) => {
   if (hasDocs) return " The docs mounts are in a folder, so their line ends with /.";
@@ -182,48 +171,28 @@ const folderNote = (hasDocs: boolean, paths: ReadonlySet<string>) => {
  * A project with docs attached adds the line for its docs mounts, and the mounts of an extension
  * that is off keep theirs.
  */
-const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<ReadonlyArray<string>> => {
-  const withDocs = new Map(
-    report.projects.flatMap((project) =>
-      project.docsDestination === undefined
-        ? []
-        : [[project.name, new Set([docsIgnoreLine(project.docsDestination)])] as const],
+const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<ReadonlyArray<string>> =>
+  [
+    ...Map.groupBy(
+      projectIgnoreLines(report).toSorted((left, right) =>
+        compareCodeUnits(left.projectName, right.projectName),
+      ),
+      ({ projectName }) => projectName,
     ),
-  );
-  const byProject = report.destinations.reduce((projects, destination) => {
-    const { target } = destination;
-    const line = ignoreLineOf(destination);
-    if (target._tag !== "project-root" || keptLinkTags.has(destination._tag) === false)
-      return projects;
-    if (line === undefined) return projects;
-    const paths = projects.get(target.projectName) ?? new Set<string>();
-    paths.add(sanitize(line));
-    return projects.set(target.projectName, paths);
-  }, new Map(withDocs));
-  const withKept = (report.keptMounts ?? []).reduce(
-    (projects, { destinationPath, projectName }) => {
-      const root = report.projects
-        .find(({ name }) => name === projectName)
-        ?.roots.find(({ path }) => destinationPath.startsWith(`${path}/`));
-      if (root === undefined) return projects;
-      const line = destinationPath.slice(root.path.length);
-      const paths = projects.get(projectName) ?? new Set<string>();
-      paths.add(line.startsWith("/.tack/") ? "/.tack/" : sanitize(line));
-      return projects.set(projectName, paths);
-    },
-    byProject,
-  );
-  return [...withKept]
-    .toSorted(([left], [right]) => compareCodeUnits(left, right))
-    .map(([projectName, paths]) => [
+  ].map(([projectName, lines]) => {
+    const paths = new Set(lines.map(({ line }) => sanitize(line)));
+    return [
       style.bold(`For .gitignore in project ${projectName}`),
       ...wrapText(
-        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new link needs its own line.${folderNote(withDocs.has(projectName), paths)}`,
+        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new link needs its own line.${folderNote(
+          lines.some(({ docs }) => docs),
+          paths,
+        )}`,
         style.width - 2,
       ).map((line) => `  ${style.dim(line)}`),
       ...[...paths].toSorted(),
-    ]);
-};
+    ];
+  });
 
 const namespaceTitle = (namespace: StatusNamespace) =>
   namespace.namespace._tag === "project" ? `Project ${namespace.namespace.projectName}` : "User";

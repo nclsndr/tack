@@ -1,5 +1,6 @@
 import { Effect, FileSystem, Match, Path } from "effect";
 import { Git } from "../../services/git.ts";
+import { projectAddAnywhere } from "../../domain/hints/next-commands.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
@@ -181,5 +182,5 @@ export const projectRegistrationNext = Effect.fnUntraced(function* (state: State
     return ["tack", "project", "add", checkout.suggestedName];
   return state.data.projects.some((project) => projectLifecycle(project) === "active")
     ? undefined
-    : ["tack", "project", "add", "NAME", "--repository-cwd", "PATH"];
+    : projectAddAnywhere("NAME");
 });

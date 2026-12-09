@@ -351,7 +351,7 @@ export const withSetupWarnings = (
           ...outcome.diagnostics,
           ...warnings.map(({ code, message, next, subject }) => ({
             code,
-            details: toJson({ subject, ...(next === undefined ? {} : { next }) }),
+            details: toJson({ subject, next }),
             message,
             severity: "warning" as const,
           })),

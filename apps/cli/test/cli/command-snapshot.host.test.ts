@@ -49,7 +49,7 @@ const fixture = Effect.gen(function* () {
     ]),
   );
   const git = {
-    ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
+    ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
     listWorktrees: (cwd) => Effect.succeed([{ bare: false, detached: false, path: cwd }]),
     resolveCommonDirectory: (cwd) => Effect.succeed(path.join(root, "anchors", path.basename(cwd))),
   } satisfies GitService;

@@ -569,7 +569,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           },
         }));
         const git: GitService = {
-          ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
+          ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: (cwd) =>
             Effect.succeed(
               cwd === firstAnchor
@@ -638,7 +638,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
         }));
         const calls: Array<string> = [];
         const git: GitService = {
-          ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
+          ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: (cwd) => {
             calls.push(`worktree list ${cwd}`);
             return Effect.succeed(
@@ -1107,7 +1107,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           },
         }));
         const git: GitService = {
-          ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
+          ignoredOrTracked: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: (cwd) =>
             Effect.succeed(
               cwd === anchorOne
