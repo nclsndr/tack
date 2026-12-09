@@ -145,7 +145,6 @@ const KindDeliverySchema = Schema.Literals(["delivered", "unsupported"]);
  */
 const ReconciliationUnitDeliverySchema = Schema.Struct({
   agent: KindDeliverySchema,
-  command: KindDeliverySchema,
   skill: KindDeliverySchema,
 });
 

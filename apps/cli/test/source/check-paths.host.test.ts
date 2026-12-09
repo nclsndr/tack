@@ -71,12 +71,15 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         const f = yield* fixture;
         yield* f.write(
           "helpers/tack.yaml",
-          "version: 1\nname: helpers\ncommands: [{path: audit.md}]\n",
+          "version: 1\nname: helpers\nagents: [{path: audit.md}]\n",
         );
-        yield* f.write("helpers/audit.md", "Audit changes\n");
+        yield* f.write(
+          "helpers/audit.md",
+          "---\nname: audit\ndescription: Audits changes\n---\nAudit changes\n",
+        );
         yield* f.write(
           "tools/ci.yaml",
-          "version: 1\nname: ci\ndepends-on: [helpers]\nmembers: [review, {kind: command, name: audit, source: helpers}]\n",
+          "version: 1\nname: ci\ndepends-on: [helpers]\nmembers: [review, {kind: agent, name: audit, source: helpers}]\n",
         );
         const missing = yield* checkWithDocs([f.profile]);
         expect(missing.findings).toContainEqual(

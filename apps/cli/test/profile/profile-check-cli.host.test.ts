@@ -18,9 +18,12 @@ it.layer(LiveTestLayer)("profile files through profile check", (test) => {
         );
         yield* fs.writeFileString(
           path.join(root, "tack.yaml"),
-          "version: 1\nname: tools\ncommands:\n  - path: run.md\nprofiles:\n  - name: ci\n    path: ci.yaml\n",
+          "version: 1\nname: tools\nagents:\n  - path: run.md\nprofiles:\n  - name: ci\n    path: ci.yaml\n",
         );
-        yield* fs.writeFileString(path.join(root, "run.md"), "Run");
+        yield* fs.writeFileString(
+          path.join(root, "run.md"),
+          "---\nname: run\ndescription: Run\n---\nRun",
+        );
         yield* fs.writeFileString(
           path.join(root, "ci.yaml"),
           "version: 1\nname: ci\nmembers: [run]\n",

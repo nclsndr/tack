@@ -163,10 +163,8 @@ it("documents the adapter table in the selection reference row for row", () => {
   const coded = adapterDescriptors.map((adapter) => [
     `\`${adapter.id}\``,
     directory(adapter.userSkillDirectory, "~/"),
-    files(adapter.userCommandDirectory, "~/"),
     files(adapter.userAgentDirectory, "~/"),
     directory(adapter.projectSkillDirectory, ""),
-    files(adapter.projectCommandDirectory, ""),
     files(adapter.projectAgentDirectory, ""),
   ]);
   expect(documented).toEqual(coded);

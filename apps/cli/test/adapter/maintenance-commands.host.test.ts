@@ -105,41 +105,36 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
   );
 
   maintenanceIt.effect(
-    "disables Cursor after it links both commands and skills into a project root",
+    "disables Claude after it links both agents and skills into a project root",
     () =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          // The command sorts after the "valid" skill by name but before it by resource kind.
-          yield* fileSystem.makeDirectory(path.join(fixture.sourceDirectory, "commands"));
+          // The agent sorts after the "valid" skill by name but before it by resource kind.
+          yield* fileSystem.makeDirectory(path.join(fixture.sourceDirectory, "agents"));
           yield* fileSystem.writeFileString(
-            path.join(fixture.sourceDirectory, "commands", "write.md"),
-            "# Write\n",
+            path.join(fixture.sourceDirectory, "agents", "write.md"),
+            "---\nname: write\ndescription: Writes\n---\n# Write\n",
           );
           yield* fileSystem.writeFileString(
             path.join(fixture.sourceDirectory, "tack.yaml"),
-            "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\n",
+            "version: 1\nname: source\nskills:\n  - path: skills\nagents:\n  - path: agents\n",
           );
-          yield* enableAdapters(fixture.options, ["cursor"]);
+          yield* enableAdapters(fixture.options, ["claude"]);
           expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
-          const commandDestination = path.join(
-            fixture.primaryRoot,
-            ".cursor",
-            "commands",
-            "write.md",
-          );
-          const skillDestination = adapterDestination("cursor", fixture.primaryRoot, path);
-          expect(yield* fileSystem.exists(commandDestination)).toBe(true);
+          const agentDestination = path.join(fixture.primaryRoot, ".claude", "agents", "write.md");
+          const skillDestination = path.join(fixture.primaryRoot, ".claude", "skills", "valid");
+          expect(yield* fileSystem.exists(agentDestination)).toBe(true);
           expect(yield* fileSystem.exists(skillDestination)).toBe(true);
 
-          const dryRun = expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "cursor"]));
+          const dryRun = expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "claude"]));
           const applied = expectSuccess(
-            yield* hostTack(fixture, ["adapter", "disable", "cursor", "--apply"]),
+            yield* hostTack(fixture, ["adapter", "disable", "claude", "--apply"]),
           );
 
           expect(applied.plan).toEqual(dryRun.plan);
-          expect(yield* fileSystem.exists(commandDestination)).toBe(false);
+          expect(yield* fileSystem.exists(agentDestination)).toBe(false);
           expect(yield* fileSystem.exists(skillDestination)).toBe(false);
           expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",

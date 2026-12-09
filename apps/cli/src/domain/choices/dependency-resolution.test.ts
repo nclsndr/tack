@@ -214,14 +214,14 @@ it.each([
   }
 });
 
-it("blocks missing required commands", () => {
-  const command = { kind: "command", name: "review" } as const;
-  const required = entry("root", { dependencies: [command] });
+it("blocks missing required agents", () => {
+  const agent = { kind: "agent", name: "review" } as const;
+  const required = entry("root", { dependencies: [agent] });
   const independent = entry("independent");
   const blocked = resolve({ entries: [required, independent] });
   expect(groupFor(blocked, "root")).toMatchObject({
     _tag: "blocked",
-    blockers: [{ _tag: "required-missing", dependency: command }],
+    blockers: [{ _tag: "required-missing", dependency: agent }],
   });
   expect(selectedNames(blocked)).toEqual(["shared/independent"]);
 });
@@ -462,7 +462,7 @@ it("lists every edge that names no single resource, with its position", () => {
       { kind: "skill", name: "target" },
       { kind: "skill", name: "absent" },
       { kind: "skill", name: "target", source: "elsewhere" },
-      { kind: "command", name: "broken" },
+      { kind: "agent", name: "broken" },
       { kind: "skill", name: "twin" },
     ],
     "default",
@@ -477,8 +477,8 @@ it("lists every edge that names no single resource, with its position", () => {
     ],
     quarantined: [
       {
-        address: { kind: "command", name: "broken", sourceRegistrationId: sharedId },
-        code: "command-metadata-invalid",
+        address: { kind: "agent", name: "broken", sourceRegistrationId: sharedId },
+        code: "agent-metadata-invalid",
         directoryPath: "/sources/shared",
         filePath: "/sources/shared/broken.md",
         message: "invalid",

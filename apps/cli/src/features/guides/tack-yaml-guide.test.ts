@@ -146,7 +146,7 @@ it("prints an example that decodes as a declaration whose every entry decodes", 
   expect(Effect.runSync(decodeSourceDeclaration(declaration))).toEqual(declaration);
   for (const [key, kind] of [
     ["skills", "skill"],
-    ["commands", "skill"],
+    ["agents", "skill"],
     ["scripts", "script"],
   ] as const)
     for (const entry of tackYamlExample[key])

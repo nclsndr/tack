@@ -16,7 +16,6 @@ export const saveOutput = [
   "",
   "skill commit-message · user, project app",
   "skill release-notes · project app",
-  "command ship · project app",
   "skill debug-flaky-test · project app",
   "skill pr-review · project app",
   "skill triage-issue · project app",
@@ -24,7 +23,6 @@ export const saveOutput = [
   "",
   "+ skill commit-message",
   "+ skill release-notes",
-  "+ command ship",
   "+ skill debug-flaky-test",
   "+ skill pr-review",
   "+ skill triage-issue",
@@ -43,8 +41,6 @@ export const saveOutput = [
   "  - kind: skill",
   "    name: release-notes",
   "    source: acme",
-  "  - kind: command",
-  "    name: ship",
   "  - kind: skill",
   "    name: debug-flaky-test",
   "  - kind: skill",
@@ -62,8 +58,6 @@ export const saveOutput = [
   "name: agent-setup",
   "skills:",
   "  - path: skills",
-  "commands:",
-  "  - path: commands",
   "scripts:",
   "  - name: todo-report",
   "    path: scripts/todo-report.ts",
@@ -77,8 +71,6 @@ export const saveOutput = [
   "name: agent-setup",
   "skills:",
   "  - path: skills",
-  "commands:",
-  "  - path: commands",
   "scripts:",
   "  - name: todo-report",
   "    path: scripts/todo-report.ts",
@@ -102,10 +94,9 @@ export const checkOutput = [
   "",
   "profile ~/agent-setup/profiles/reviewer.yaml",
   "  Structure: valid · Source linkage: complete",
-  "  Direct members (7)",
+  "  Direct members (6)",
   "  acme:skill:commit-message",
   "  acme:skill:release-notes",
-  "  agent-setup:command:ship",
   "  agent-setup:skill:debug-flaky-test",
   "  agent-setup:skill:pr-review",
   "  agent-setup:skill:triage-issue",
@@ -120,9 +111,8 @@ export const applyOutput = [
   "Target: ~/ci/app",
   "Existing selection: none (computed defaults do not count)",
   "",
-  "Direct members (7)",
+  "Direct members (6)",
   "  skill commit-message",
-  "  command ship",
   "  skill debug-flaky-test",
   "  skill pr-review",
   "  skill triage-issue",
@@ -133,7 +123,6 @@ export const applyOutput = [
   "skill commit-message: claude → .claude/skills/commit-message",
   "skill commit-message: codex → .agents/skills/commit-message",
   "skill commit-message: cursor → .cursor/skills/commit-message",
-  "command ship: cursor → .cursor/commands/ship.md",
   "skill debug-flaky-test: claude → .claude/skills/debug-flaky-test",
   "skill debug-flaky-test: codex → .agents/skills/debug-flaky-test",
   "skill debug-flaky-test: cursor → .cursor/skills/debug-flaky-test",
@@ -147,12 +136,6 @@ export const applyOutput = [
   "skill release-notes: codex → .agents/skills/release-notes",
   "skill release-notes: cursor → .cursor/skills/release-notes",
   "docs handbook: project docs mounts",
-  "",
-  "Skipped for claude",
-  "  command ship: Tack does not link commands for claude",
-  "",
-  "Skipped for codex",
-  "  command ship: Tack does not link commands for codex",
   "",
   "claude → ci · 1 to link, 1 to remove, 1 linked for the user",
   "  remove  .claude/skills/incident-report  skill acme:incident-report ·",
@@ -204,7 +187,6 @@ export const exportOutput = [
   "Source source-1 · agent-setup",
   "  source requirement acme → source-0",
   "  source requirement agent-setup → source-1",
-  "  direct command ship · commands/ship.md",
   "  direct skill debug-flaky-test · skills/debug-flaky-test",
   "  direct skill pr-review · skills/pr-review",
   "  direct skill triage-issue · skills/triage-issue",
@@ -239,8 +221,6 @@ export const enableOutput = [
   "  ·  skill commit-message    from agent-setup/reviewer (already included by you)",
   "  ·  skill release-notes     from agent-setup/reviewer (already selected by",
   "                             default)",
-  "  ·  command ship            from agent-setup/reviewer (already selected by",
-  "                             default)",
   "  ○  skill debug-flaky-test  kept out by your exclude",
   "  ·  skill pr-review         from agent-setup/reviewer (already selected by",
   "                             default)",
@@ -264,7 +244,6 @@ export const disableOutput = [
   "",
   "  ·  skill commit-message    stays: included by you",
   "  ·  skill release-notes     stays: selected by default",
-  "  ·  command ship            stays: selected by default",
   "  ○  skill debug-flaky-test  kept out by your exclude",
   "  ·  skill pr-review         stays: selected by default",
   "  −  skill triage-issue      leaves the selection",
@@ -279,7 +258,7 @@ export const disableOutput = [
 # Share a fixed set with a profile
 
 Picks drift: each teammate includes and excludes what suits them. A profile is a file in a source
-that lists the exact skills, commands and docs a project gets. You review it like any other change,
+that lists the exact skills, agents and docs a project gets. You review it like any other change,
 and whoever applies it gets that set and nothing else, until they apply another one.
 
 <GuideVideo name="profiles" title="Share a fixed set with a profile" />
@@ -331,8 +310,7 @@ selection, so the profile's list replaces those links:
   output={applyOutput}
 />
 
-Claude Code and Codex take no commands, so the preview lists `ship` as skipped for them: it reaches
-Cursor only. Apply it:
+Apply it:
 
 ```sh
 tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --apply
@@ -362,11 +340,11 @@ tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --fo
 
 ### When an agent cannot take a member
 
-A member an enabled adapter cannot take is skipped for that adapter, not failed. Here Claude
-Code and Codex cannot take the command `ship`: the apply lists it under `Skipped for claude` and
-`Skipped for codex`, links it for Cursor, and exits `0`. `tack doctor` passes its `profiles` check
-and names the skipped member in a note. A CI runner whose only agent harness takes no commands can
-hold the same profile.
+A member an enabled adapter cannot take is skipped for that adapter, not failed. An agent member,
+which only Claude Code takes, is listed under `Skipped for codex` and `Skipped for cursor`, linked
+for Claude Code, and the apply exits `0`. `tack doctor` passes its `profiles` check and names the
+skipped member in a note. A CI runner whose only agent harness takes no agents can hold the same
+profile.
 
 ## 3. Carry it to another machine
 
@@ -417,9 +395,7 @@ tack bundle apply ~/reviewer.tar.gz --project ci --target-root ~/app --apply
   output={bundleOutput}
 />
 
-Every skill is linked. This bundle holds the command `ship` and Claude Code takes no commands, so
-the result lists `ship` under `Skipped for claude` and still exits `0`. See
-[When an agent cannot take a member](#when-an-agent-cannot-take-a-member).
+Every skill is linked.
 
 The bundle's sources get labels that start with `bundle-`, so they never mix with a source of the
 same name on that machine. No script, hook or installer in a bundle runs while it is applied.

@@ -12,7 +12,7 @@ The module default-exports a `defineScript` definition imported from `@tackup/cl
 
 After symlinks, the path must be a `.ts` file inside the source; another type is refused with `declaration-path-wrong-type`.
 
-A script entry is a file entry, so it overlaps a folder entry that holds its file, and every overlapping entry is quarantined with `declaration-path-overlap`. An `exclude` of the script's file on the folder entry ends the overlap: a `commands` entry `tools` with `exclude: ["run.ts"]` beside a script `tools/run.ts`. An `include` does not. The finding names the exclude to add. A profile file on the script's path overlaps it too.
+A script entry is a file entry, so it overlaps a folder entry that holds its file, and every overlapping entry is quarantined with `declaration-path-overlap`. An `exclude` of the script's file on the folder entry ends the overlap: an `agents` entry `tools` with `exclude: ["run.ts"]` beside a script `tools/run.ts`. An `include` does not. The finding names the exclude to add. A profile file on the script's path overlaps it too.
 
 ## A worked source
 

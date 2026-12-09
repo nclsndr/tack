@@ -34,7 +34,7 @@ _Avoid_: machine configuration, registration, inherited defaults, area declarati
 
 **Source folder entry**:
 A resource declaration whose path is `.`: the folder that holds the `tack.yaml` is a folder of
-skills, of commands, or of docs. A `tack.yaml` with one declares that one kind, so content of
+skills, of agents, or of docs. A `tack.yaml` with one declares that one kind, so content of
 another kind beside it is its own source.
 _Avoid_: collection, flat source, top entry, kind source
 
@@ -49,7 +49,7 @@ it resolves inside the source.
 _Avoid_: root (a project worktree), location (a remote import location), target
 
 **Declared folder**:
-A folder named by a skills, commands or agents declaration. Tack finds that kind's resources
+A folder named by a skills or agents declaration. Tack finds that kind's resources
 anywhere inside it, narrowed by the declaration's patterns, except inside a folder of another
 source.
 _Avoid_: kind folder, root, area, scope
@@ -126,7 +126,7 @@ text, and never a global skill, even though `sync --user` links it at user level
 _Avoid_: mandatory skill, always-loaded skill, global skill
 
 **Kind**:
-The category of a resource: skill, command, agent, script, or docs. Each kind has its own
+The category of a resource: skill, agent, script, or docs. Each kind has its own
 identity, selection, and delivery rules.
 _Avoid_: source
 
@@ -136,7 +136,7 @@ it available elsewhere.
 _Avoid_: copied content, installed package
 
 **Resource identity**:
-The source registration, the kind, and the name of one resource. It applies to skills, commands,
+The source registration, the kind, and the name of one resource. It applies to skills, agents,
 script entrypoints and docs resources alike. The same kind and name in two sources
 are two identities. Code and JSON carry it as a resource address.
 _Avoid_: qualified name
@@ -150,7 +150,7 @@ _Avoid_: reference (the text an operator types), qualified name, path
 **Resource reference**:
 The text an operator or agent types to name one resource. `tack pick` reads only
 `source:kind:name`, exactly three parts read by position: the source part is a source
-label or a source registration ID, and the kind is `skill`, `command` or `agent`. Every pick
+label or a source registration ID, and the kind is `skill` or `agent`. Every pick
 command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
 form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
 printed too, but the skill stays locked. `tack script run`
@@ -284,12 +284,7 @@ _Avoid_: global project, all projects
 A named directory of agent instructions identified by its skill document. Its directory name and
 declared name agree. The directory is a leaf: files below it, including another skill document,
 are its content.
-_Avoid_: command, plugin, arbitrary Markdown file
-
-**Command**:
-An agent-facing Markdown instruction resource whose identity uses its filename without the
-extension. Its containing folders do not qualify its name.
-_Avoid_: Tack CLI command, shell command, script entrypoint
+_Avoid_: plugin, arbitrary Markdown file
 
 **Agent**:
 A resource of kind `agent`: one Markdown file that defines a subagent, which the agent working in
@@ -300,12 +295,12 @@ could mean the AI that works in a session, say "agent definition".
 _Avoid_: subagent as the kind's name (it is Claude Code's word for what the file defines), persona, mode
 
 **Activation**:
-A skill, command or agent's default selection policy for one namespace. Project and user activation are
+A skill or agent's default selection policy for one namespace. Project and user activation are
 independent, and explicit choices and enabled profiles can override them.
 _Avoid_: loading, invocation, installed state
 
 **Project compatibility**:
-A skill, command or agent's declared restriction on default selection in project namespaces. An explicit
+A skill or agent's declared restriction on default selection in project namespaces. An explicit
 positive choice or an enabled profile can force selection outside that restriction.
 _Avoid_: activation, harness compatibility, run-target applicability
 
@@ -321,7 +316,7 @@ each. A pick and a choice are the same record.
 _Avoid_: install, pin, selection
 
 **Resource dependency**:
-An edge from a skill, command or agent to another one, naming a kind and a name. It resolves
+An edge from a skill or agent to another one, naming a kind and a name. It resolves
 inside the requester's source or a source the requester's source declares. Every dependency is
 required: it extends selection, and one that cannot resolve blocks its requester.
 _Avoid_: package dependency, name-only dependency, optional dependency, capability requirement
@@ -350,19 +345,19 @@ attachment alone does not imply delivery, and delivery does not imply agent inst
 _Avoid_: selection, activation, instruction loading
 
 **Instruction loading**:
-An agent's act of bringing a skill or command's instructions into its working context. Discovery
+An agent's act of bringing a skill's instructions into its working context. Discovery
 and delivery make instructions available without guaranteeing this act.
 _Avoid_: installation, activation, script execution
 
 **Invocation**:
-A request to use a skill or command, or to execute a Tack script. Availability and selection alone
+A request to use a skill, or to execute a Tack script. Availability and selection alone
 do not constitute an invocation.
 _Avoid_: activation, delivery
 
 ### Harness delivery and maintenance
 
 **Harness**:
-An agent harness: the program that runs agents and reads skills and commands from its folders,
+An agent harness: the program that runs agents and reads skills and agent definitions from its folders,
 such as Claude Code, Codex or Cursor. Tack reaches a harness through the adapter whose
 destinations it reads, so one adapter can serve several harnesses: every harness that reads
 `.agents/skills` gets what the `codex` adapter links there.

@@ -5,7 +5,7 @@ description: Everything Tack does, in the six parts of the features page - sourc
 
 # Features
 
-Tack keeps your skills, commands, docs and scripts in sources you own and links them into the
+Tack keeps your skills, agents, docs and scripts in sources you own and links them into the
 folders each agent harness reads. This page lists every feature in the six parts of the
 [features page](/features), with the command that shows it. The [guides](./guides/add-a-source)
 walk through each task from start to end.
@@ -13,7 +13,7 @@ walk through each task from start to end.
 ## Sources
 
 **Write it once, in one place every project draws from.** A source is a folder, usually a Git
-repository, that hosts your resources. A resource is one thing an agent uses: a skill, a command, a
+repository, that hosts your resources. A resource is one thing an agent uses: a skill, an agent, a
 set of docs or a script. The source's `tack.yaml` declares each one; Tack does
 not guess from folder names.
 
@@ -21,12 +21,12 @@ not guess from folder names.
 ~/agent-setup                    a source, under your own version control
 ├── tack.yaml                    declares the resources below
 ├── skills/review/SKILL.md       a skill
-├── commands/ship.md             a command
+├── agents/reviewer.md           an agent
 ├── docs/handbook/               docs
 └── scripts/report.ts            a script
 ```
 
-Projects and agent harnesses keep no copy of a resource. Tack links skills, commands and docs from
+Projects and agent harnesses keep no copy of a resource. Tack links skills, agents and docs from
 their source into each project and worktree that picks them, and runs scripts from it by name, so
 one edit in the source reaches every project, worktree and harness:
 
@@ -44,12 +44,12 @@ arrive with their own `git pull`.
 | Set up the machine         | Creates Tack's state, enables the adapters you name, or on a first setup those of the agent harnesses it finds in your home, and links the built-in skills. Safe to repeat, and the one step after an upgrade. | `tack init --adapter claude`                                                                   |
 | Register a source          | Previews registering a folder that has a `tack.yaml` and what it links; `--apply` registers and links it.                                                                                                      | `tack source add ~/agent-setup`                                                                |
 | Draft a `tack.yaml`        | Write it as JSON, inline or on standard input. Tack previews the `tack.yaml` it would write; `--apply` writes it and registers the source.                                                                     | `tack source add ~/agent-setup --config '{"name":"agent-setup","skills":[{"path":"skills"}]}'` |
-| The source folder          | A folder of skill folders, of commands, of agents or of docs declares itself with the path `.`.                                                                                                                | `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`                |
+| The source folder          | A folder of skill folders, of agents or of docs declares itself with the path `.`.                                                                                                                             | `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`                |
 | Import from GitHub         | Copies the skills you choose into a source you own and records where they came from. The only command that reaches the network.                                                                                | `tack import add github:org/repo --skill pdf --into agent-setup`                               |
-| Dependencies               | A skill can declare the skills, commands and agents it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                                          |                                                                                                |
+| Dependencies               | A skill can declare the skills and agents it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                                                    |                                                                                                |
 | Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                                      | `tack source check ~/agent-setup`                                                              |
 | Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                                          | `tack source relocate SOURCE PATH`                                                             |
-| See what the sources offer | Lists every skill, command, agent, script and docs resource, with its source.                                                                                                                                  | `tack catalog`                                                                                 |
+| See what the sources offer | Lists every skill, agent, script and docs resource, with its source.                                                                                                                                           | `tack catalog`                                                                                 |
 | Tell agents whose it is    | Each sync writes a skill that names the source behind every link, its maintainers and the guidance its authors wrote for agents.                                                                               |                                                                                                |
 
 Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./guides/team-source),
@@ -83,22 +83,20 @@ Tack links one skill folder into each of them, so an edit reaches every harness 
 
 Tack has an adapter for eight agent harnesses. `tack init --adapter ID` enables the ones you name;
 without `--adapter`, a first `tack init` enables each one whose folder exists in your home.
-`tack adapter enable` adds one later. Every adapter links skills. Cline, Cursor, OpenCode and Pi
-also link commands, as the same Markdown file: Cline calls them workflows and runs one as
-`/NAME.md`, and Pi calls them prompt templates. Claude Code also links agents, its subagent files,
-into `.claude/agents` and `~/.claude/agents`; no other agent harness gets them. Codex, GitHub
-Copilot CLI and Gemini CLI get skills only.
+`tack adapter enable` adds one later. Every adapter links skills. Claude Code also links agents,
+its subagent files, into `.claude/agents` and `~/.claude/agents`; no other agent harness gets them.
+The other harnesses get skills only.
 
-| Agent harness (adapter)        | Project skills     | User skills                 | Project commands        | User commands                 |
-| ------------------------------ | ------------------ | --------------------------- | ----------------------- | ----------------------------- |
-| Claude Code (`claude`)         | `.claude/skills`   | `~/.claude/skills`          | none                    | none                          |
-| Cline (`cline`)                | `.cline/skills`    | `~/.cline/skills`           | `.clinerules/workflows` | `~/Documents/Cline/Workflows` |
-| Codex (`codex`)                | `.agents/skills`   | `~/.agents/skills`          | none                    | none                          |
-| GitHub Copilot CLI (`copilot`) | `.github/skills`   | `~/.copilot/skills`         | none                    | none                          |
-| Cursor (`cursor`)              | `.cursor/skills`   | `~/.cursor/skills`          | `.cursor/commands`      | `~/.cursor/commands`          |
-| Gemini CLI (`gemini`)          | `.gemini/skills`   | `~/.gemini/skills`          | none                    | none                          |
-| OpenCode (`opencode`)          | `.opencode/skills` | `~/.config/opencode/skills` | `.opencode/commands`    | `~/.config/opencode/commands` |
-| Pi (`pi`)                      | `.pi/skills`       | `~/.pi/agent/skills`        | `.pi/prompts`           | `~/.pi/agent/prompts`         |
+| Agent harness (adapter)        | Project skills     | User skills                 | Project agents   | User agents        |
+| ------------------------------ | ------------------ | --------------------------- | ---------------- | ------------------ |
+| Claude Code (`claude`)         | `.claude/skills`   | `~/.claude/skills`          | `.claude/agents` | `~/.claude/agents` |
+| Cline (`cline`)                | `.cline/skills`    | `~/.cline/skills`           | none             | none               |
+| Codex (`codex`)                | `.agents/skills`   | `~/.agents/skills`          | none             | none               |
+| GitHub Copilot CLI (`copilot`) | `.github/skills`   | `~/.copilot/skills`         | none             | none               |
+| Cursor (`cursor`)              | `.cursor/skills`   | `~/.cursor/skills`          | none             | none               |
+| Gemini CLI (`gemini`)          | `.gemini/skills`   | `~/.gemini/skills`          | none             | none               |
+| OpenCode (`opencode`)          | `.opencode/skills` | `~/.config/opencode/skills` | none             | none               |
+| Pi (`pi`)                      | `.pi/skills`       | `~/.pi/agent/skills`        | none             | none               |
 
 Without `--adapter`, `tack init` finds an agent harness by its home folder: `~/.claude`,
 `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.copilot`, `~/.cursor`,
@@ -121,7 +119,7 @@ in those harnesses. An open agent session can need a restart, or `/reload` in Pi
 These agent harnesses have no adapter of their own, but their own docs or source say they read
 skills from a folder an adapter already fills: `.agents/skills`, from the Codex adapter, or
 `.claude/skills`, from the Claude Code adapter. Enable that adapter and they get your skills. They
-get skills only; commands reach a harness only through its own adapter. "Project and user" means
+get skills only. "Project and user" means
 the harness reads the project folder and the one in your home.
 
 | Agent harness                                                                                                        | Folder           | Reads it at                                                          |
@@ -226,8 +224,6 @@ Guides: [Check health](./guides/check-health), [Remove a source, a project or Ta
 
 ## What Tack does not do yet
 
-- **Commands for every agent harness.** Commands reach Cline, Cursor, OpenCode and Pi. Claude Code
-  gets skills and agents; Codex, GitHub Copilot CLI and Gemini CLI get skills only.
 - **Write MCP server definitions.** Tack links files. It does not yet write a harness's MCP server
   entries into its configuration.
 - **Watch an imported skill upstream.** Tack records the revision it copied and tells you, offline,

@@ -52,7 +52,7 @@ describe("source-owned YAML reader settings", () => {
         version: 1,
         name: "mixed",
         skills: [{ path: "skills", exclude: ["**/_*/**"] }],
-        commands: [{ path: "commands" }],
+        agents: [{ path: "agents" }],
         scripts: [{ name: "report", path: "tools/report.ts", description: "Report" }],
         docs: [{ name: "handbook", path: "docs", reader: selection }],
       }),

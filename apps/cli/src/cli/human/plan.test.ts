@@ -46,9 +46,9 @@ describe("sync plan view", () => {
               },
               {
                 alsoReachedBy: ["codex"],
-                directory: `${root}/.claude/commands`,
-                kind: "command",
-                physicalDirectory: `${root}/.claude/commands`,
+                directory: `${root}/.claude/agents`,
+                kind: "agent",
+                physicalDirectory: `${root}/.claude/agents`,
               },
             ],
           },
@@ -88,7 +88,7 @@ describe("sync plan view", () => {
     expect(flatText).toContain(
       `· alias ${root}/.claude/skills → ${root}/.agents/skills, shared with codex`,
     );
-    expect(flatText).toContain(`· ${root}/.claude/commands is shared with codex`);
+    expect(flatText).toContain(`· ${root}/.claude/agents is shared with codex`);
   });
 
   it("previews a replaced link and a blocked harness directory", () => {
@@ -129,29 +129,13 @@ describe("sync plan view", () => {
     expect(hints).toContain("tack sync --project demo --apply");
   });
 
-  it("says which adapters a selected command reaches, and why", () => {
+  it("says which adapters a selected agent reaches, and nothing when only skills are selected", () => {
     const { plan } = planOf("reconcile-preview");
-    const [unit] = plan.units;
     const [resolution] = plan.namespaceResolutions;
-    if (unit === undefined || resolution === undefined) throw new Error("The fixture is empty.");
-    // The fixture selects a command for claude and codex, which take none.
+    if (resolution === undefined) throw new Error("The fixture is empty.");
+    // The fixture selects an agent for claude, which links it, and codex, which does not.
     expect(render({ plan }).flatText).toContain(
-      "Commands reach no agent harness here: Tack does not link commands for claude, codex.",
-    );
-    const cursor = {
-      ...unit,
-      adapter: "cursor",
-      delivery: { agent: "unsupported", command: "delivered", skill: "delivered" },
-    };
-    expect(render({ plan: { ...plan, units: [...plan.units, cursor] } }).flatText).toContain(
-      "Commands reach cursor only: Tack does not link commands for claude, codex.",
-    );
-    expect(render({ plan: { ...plan, units: [...plan.units, cursor] } }).flatText).not.toContain(
-      "extension included",
-    );
-    const cline = { ...cursor, adapter: "cline" };
-    expect(render({ plan: { ...plan, units: [...plan.units, cline] } }).flatText).toContain(
-      "Commands reach cline only: Tack does not link commands for claude, codex. cline runs a command as /NAME.md, extension included.",
+      "Agents reach claude only: Tack does not link agents for codex.",
     );
     const skill = {
       kind: "skill",
@@ -170,7 +154,7 @@ describe("sync plan view", () => {
         },
       ],
     };
-    expect(render({ plan: onlySkill }).flatText).not.toContain("Commands reach");
+    expect(render({ plan: onlySkill }).flatText).not.toContain("reach");
   });
 
   it("says which adapters a selected agent reaches, and names none when all take it", () => {

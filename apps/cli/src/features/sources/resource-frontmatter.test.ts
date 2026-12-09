@@ -1,43 +1,7 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import {
-  parseAgentDocument,
-  parseCommandDocument,
-  parseSkillDocument,
-} from "./resource-frontmatter.ts";
-
-it.effect("reads optional command frontmatter and the shared Tack metadata contract", () =>
-  Effect.gen(function* () {
-    expect(yield* parseCommandDocument("Plain markdown")).toEqual({
-      activation: "default",
-      dependencies: [],
-      projects: [],
-      frontmatter: {},
-    });
-    const command = yield* parseCommandDocument(
-      "---\nname: cannot-rename\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    projects: [workspace]\n    dependencies:\n      - kind: command\n        name: review\n---\n",
-    );
-    expect(command).toMatchObject({
-      activation: "opt-in",
-      projects: ["workspace"],
-      dependencies: [{ kind: "command", name: "review" }],
-    });
-  }),
-);
-
-it.effect.each([
-  ["---\nmissing closing fence", "command-frontmatter-invalid"],
-  ["---\n[broken\n---", "command-frontmatter-invalid"],
-  ["---\n- scalar\n---", "command-frontmatter-invalid"],
-  ["---\nmetadata: invalid\n---", "command-metadata-invalid"],
-  ["---\nmetadata:\n  tack: 2\n---", "command-metadata-invalid"],
-  ["---\nmetadata:\n  tack: |\n    version: 99\n---", "command-metadata-invalid"],
-] as const)("quarantines invalid supplied command metadata %s", ([encoded, code]) =>
-  Effect.gen(function* () {
-    expect(yield* Effect.flip(parseCommandDocument(encoded))).toMatchObject({ code });
-  }),
-);
+import { parseAgentDocument, parseSkillDocument } from "./resource-frontmatter.ts";
 
 it.effect("reads an agent's name, description, other keys and Tack metadata", () =>
   Effect.gen(function* () {
@@ -191,11 +155,13 @@ it.effect("rejects an invalid global activation policy", () =>
 it.effect("refuses a dependency with an unknown key", () =>
   Effect.gen(function* () {
     const error = yield* Effect.flip(
-      parseCommandDocument(
-        "---\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: review\n        extra: true\n---\n",
-      ),
+      parseAgentDocument({
+        fileStem: "reviewer",
+        encoded:
+          "---\nname: reviewer\ndescription: Reviews\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: review\n        extra: true\n---\n",
+      }),
     );
-    expect(error).toMatchObject({ code: "command-metadata-invalid" });
+    expect(error).toMatchObject({ code: "agent-metadata-invalid" });
   }),
 );
 

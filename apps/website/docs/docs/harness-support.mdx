@@ -1,12 +1,12 @@
 ---
 title: Agent harness support
-description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills, commands and agents, and how tack init finds it.
+description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills and agents, and how tack init finds it.
 ---
 
 # Agent harness support
 
 Tack reaches an agent harness in one of two ways. Eight harnesses have an adapter of their own: Tack
-links into their folders, four of them also get commands, and Claude Code also gets agents.
+links into their folders, and Claude Code also gets agents.
 Nineteen more read skills from a folder an adapter already fills, `.agents/skills` from the Codex
 adapter or `.claude/skills` from the Claude Code adapter, so they get skills once that adapter is
 enabled.
@@ -30,15 +30,6 @@ Every adapter links skills, into a project folder and a user folder:
 | OpenCode           | `opencode` | `.opencode/skills` | `~/.config/opencode/skills` |
 | Pi                 | `pi`       | `.pi/skills`       | `~/.pi/agent/skills`        |
 
-Four adapters also link commands, as the same Markdown file:
-
-| Agent harness | Adapter    | Commands, project       | Commands, user                | The harness calls them |
-| ------------- | ---------- | ----------------------- | ----------------------------- | ---------------------- |
-| Cline         | `cline`    | `.clinerules/workflows` | `~/Documents/Cline/Workflows` | workflows              |
-| Cursor        | `cursor`   | `.cursor/commands`      | `~/.cursor/commands`          | commands               |
-| OpenCode      | `opencode` | `.opencode/commands`    | `~/.config/opencode/commands` | commands               |
-| Pi            | `pi`       | `.pi/prompts`           | `~/.pi/agent/prompts`         | prompt templates       |
-
 One adapter also links agents, the `agent` kind, as the same Markdown file:
 
 | Harness     | Adapter  | Agents, project  | Agents, user       | The harness calls them |
@@ -54,18 +45,13 @@ its `--apply` enables it and links it on every target.
 
 What to know about each:
 
-- **Claude Code, Codex, Gemini CLI and GitHub Copilot CLI get no commands.** Copilot CLI reads
-  Markdown commands only from Claude Code's `.claude/commands`, and Gemini CLI reads commands only
-  as TOML files. The `tack sync` preview names the agent harnesses a selected command does not
-  reach.
 - **Only Claude Code gets agents.** An agent is a Claude Code subagent file, and Tack links it as
   written: Codex reads TOML, Gemini CLI, Cline and OpenCode read other fields or file names and skip
   linked files or Claude Code's tool names, and Pi has no subagents. The `tack sync` preview names
   the agent harnesses a selected agent does not reach, and `tack status` lists it as undelivered
   there. Cursor and GitHub Copilot CLI also read Claude Code agent files; Tack does not link agents
   for them yet.
-- **Cline** calls commands workflows and runs a linked one as `/NAME.md`, extension included.
-- **Pi** calls commands prompt templates. It reads a project's `.pi` folders from the folder it
+- **Pi** reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust
   the project. Run `/reload` in Pi to see a new link.
 - **Cursor** also reads `.agents/skills`, and, when its _Include Third-Party Plugins, Skills, and
@@ -86,8 +72,7 @@ What to know about each:
 These agent harnesses have no adapter. Their own docs or source say they read skills from
 `.agents/skills`, which the Codex adapter fills, or `.claude/skills`, which the Claude Code adapter
 fills: enable that adapter with `tack adapter enable codex --apply` or
-`tack adapter enable claude --apply`. They get skills only; commands reach a harness only through
-its own adapter.
+`tack adapter enable claude --apply`. They get skills only.
 
 | Agent harness                                                                                                        | Skills, project  | Skills, user       | Notes                                                                |
 | -------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------ | -------------------------------------------------------------------- |

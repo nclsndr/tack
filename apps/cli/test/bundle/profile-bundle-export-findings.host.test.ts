@@ -98,16 +98,19 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
   );
 
   test.effect(
-    "a command and docs with a reader file export together, once the reader settings parse",
+    "an agent and docs with a reader file export together, once the reader settings parse",
     () =>
       Effect.gen(function* () {
         const f = yield* profileFixture;
         yield* f.write(
           "source/tack.yaml",
-          "version: 1\nname: tools\ncommands: [{path: commands}]\ndocs: [{name: guide, path: docs, reader: guide.reader.yaml}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: docs, name: guide, complete: true, files: [], prerequisites: []}]\n",
+          "version: 1\nname: tools\nagents: [{path: agents}]\ndocs: [{name: guide, path: docs, reader: guide.reader.yaml}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: docs, name: guide, complete: true, files: [], prerequisites: []}]\n",
         );
         yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [lint, guide]\n");
-        yield* f.write("source/commands/lint.md", "---\ndescription: Lint\n---\nLint it.\n");
+        yield* f.write(
+          "source/agents/lint.md",
+          "---\nname: lint\ndescription: Lint\n---\nLint it.\n",
+        );
         yield* f.write("source/docs/guide.md", "# Guide\n");
         yield* f.write("source/guide.reader.yaml", "title: [broken\n");
         expect(yield* exportCi(f, "broken-reader")).toMatchObject({
@@ -125,9 +128,9 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
         expect(repaired).toMatchObject({ exported: true, written: true, findings: [] });
         const archive = yield* inspectBundle(repaired.output);
         expect(archive.manifest.files.map((file) => file.path)).toEqual([
+          "sources/source-0/agents",
+          "sources/source-0/agents/lint.md",
           "sources/source-0/ci.yaml",
-          "sources/source-0/commands",
-          "sources/source-0/commands/lint.md",
           "sources/source-0/docs",
           "sources/source-0/docs/guide.md",
           "sources/source-0/guide.reader.yaml",
@@ -136,7 +139,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
         expect(
           archive.manifest.sources[0]?.resources.map((resource) => [resource.kind, resource.name]),
         ).toEqual([
-          ["command", "lint"],
+          ["agent", "lint"],
           ["docs", "guide"],
         ]);
       }),

@@ -15,14 +15,14 @@ const HandMadeEntryTypeSchema = Schema.Literals([
 ]);
 
 /**
- * One entry in a harness's folder for skills, commands or agents that Tack holds no record of: the operator or
+ * One entry in a harness's folder for skills or agents that Tack holds no record of: the operator or
  * another tool made it. Tack reports it and leaves it untouched; it never moves, adopts or blocks
  * on it.
  */
 export const HandMadeEntrySchema = Schema.Struct({
   adapter: AdapterIdSchema,
   kind: Schema.Literals(linkableKinds).annotate({
-    description: "The folder it was found in: the adapter's folder for skills, commands or agents.",
+    description: "The folder it was found in: the adapter's folder for skills or agents.",
   }),
   path: Schema.String.annotate({ description: "The absolute path of the entry." }),
   entry: HandMadeEntryTypeSchema,

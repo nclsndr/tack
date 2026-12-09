@@ -94,7 +94,7 @@ export const pickableCatalog = <Index extends PickCatalog>(
     : catalog;
 
 /**
- * The skill, command or agent a `source:kind:name` reference names for a new pick: one the catalog holds.
+ * The skill or agent a `source:kind:name` reference names for a new pick: one the catalog holds.
  * Its source part is read as the views print it, unhealthy sources by their derived name included.
  */
 export const resolvePick = (catalog: PickCatalog, reference: string) =>

@@ -10,7 +10,7 @@ export type DeliveryCollision<Address extends ResourceAddress = ResourceAddress>
   readonly addresses: readonly [Address, Address, ...Array<Address>];
 };
 
-/** Finds linked deliveries (skill, command, agent) claimed by several exact source identities. */
+/** Finds linked deliveries (skill, agent) claimed by several exact source identities. */
 export const profileDeliveryCollisions = <Address extends ResourceAddress>(
   addresses: ReadonlyArray<Address>,
 ): ReadonlyArray<DeliveryCollision<Address>> => {

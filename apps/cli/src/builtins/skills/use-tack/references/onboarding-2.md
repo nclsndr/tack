@@ -10,21 +10,21 @@ Quick: use the folders the person named. Full: ask which folders hold their skil
 
 For each folder:
 
-1. Look inside, such as with `find PATH -maxdepth 3 -name SKILL.md`, and say what it seems to hold: skills (a folder per skill with `SKILL.md`), commands or agents (`agents/`). Full: ask the person to confirm each folder and which ones Tack should serve. Quick: take it from the layout and ask only about a folder it does not explain. Worker: use only what your instructions name.
+1. Look inside, such as with `find PATH -maxdepth 3 -name SKILL.md`, and say what it seems to hold: skills (a folder per skill with `SKILL.md`) or agents (`agents/`). Full: ask the person to confirm each folder and which ones Tack should serve. Quick: take it from the layout and ask only about a folder it does not explain. Worker: use only what your instructions name.
 2. With a `tack.yaml`, `tack source add PATH` previews the registration. Without one, a bare `tack source add PATH` refuses and suggests a declaration from the layout: write it as JSON and preview it with `tack source add PATH --config '<json>'`, or pipe it to `--config -`. The preview checks it and shows the `tack.yaml` it would write and what each entry finds. `tack guide tack-yaml` lists every key. By layout:
    - `PATH/SKILL.md`: PATH is one skill. Ask: register its parent folder as a folder of skills, or `tack import add` for a remote repository.
-   - Skill folders at the top of PATH: PATH itself is the skills folder, `{"name": "skills", "skills": [{"path": "."}]}`. Each other folder there that holds commands is its own source, such as `{"name": "prompts", "commands": [{"path": "."}]}` for `PATH/prompts`.
-   - Folders that group skills or commands, such as `skills/`, and nothing at the top: one entry per folder, relative to PATH, such as `{"name": "team", "skills": [{"path": "skills"}]}`.
+   - Skill folders at the top of PATH: PATH itself is the skills folder, `{"name": "skills", "skills": [{"path": "."}]}`. Each other folder there that holds agents is its own source, such as `{"name": "agents", "agents": [{"path": "."}]}` for `PATH/agents`.
+   - Folders that group skills or agents, such as `skills/`, and nothing at the top: one entry per folder, relative to PATH, such as `{"name": "team", "skills": [{"path": "skills"}]}`.
 3. Compare each skills entry's count with `find FOLDER -name SKILL.md`. Add `include` or `exclude` patterns to the JSON as the `manage-tack-sources` skill says; `"exclude": ["**/_*/**"]` keeps folders such as `_archive` out.
 4. When others use the folder through Git, say that the `tack.yaml` written there must be committed for them to see it.
 
-Show the folders together ("2 folders: ~/skills with 2 skills, ~/team with 5 skills and 1 command"), then ask once. On yes, rerun each previewed `tack source add` with `--apply`, piping the same JSON again for `-`: it registers the source and links its default skills for the agent harnesses and projects already set up. Then run `tack source check SOURCE` with the name it took, and fix every error the same way, showing each fix. Step 4's `SOURCE:KIND:NAME` picks use that name.
+Show the folders together ("2 folders: ~/skills with 2 skills, ~/team with 5 skills and 1 agent"), then ask once. On yes, rerun each previewed `tack source add` with `--apply`, piping the same JSON again for `-`: it registers the source and links its default skills for the agent harnesses and projects already set up. Then run `tack source check SOURCE` with the name it took, and fix every error the same way, showing each fix. Step 4's `SOURCE:KIND:NAME` picks use that name.
 
 ## 4. Scope (full only)
 
 Why: decide which skills reach every project, and which stay out of one.
 
-Run `tack catalog`. Explain: each project gets the default skills of every source; user scope gets only Tack's own skills unless you pick more. Commands reach Cline, Cursor, OpenCode and Pi only; agents reach Claude Code only. Ask which skills go everywhere and which stay out of a project. The picks are `tack pick include SOURCE:KIND:NAME --user` and `tack pick exclude SOURCE:KIND:NAME --project PROJECT` (once step 5 registered the project). They save at once: run them after the yes.
+Run `tack catalog`. Explain: each project gets the default skills of every source; user scope gets only Tack's own skills unless you pick more. Agents reach Claude Code only. Ask which skills go everywhere and which stay out of a project. The picks are `tack pick include SOURCE:KIND:NAME --user` and `tack pick exclude SOURCE:KIND:NAME --project PROJECT` (once step 5 registered the project). They save at once: run them after the yes.
 
 ## 5. Projects
 

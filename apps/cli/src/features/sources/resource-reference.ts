@@ -137,7 +137,7 @@ export const listedReference = (
 ): string =>
   isSelectableKind(address.kind) ? pickReferenceFor(index, address) : referenceFor(index, address);
 
-/** The kinds a pick reference may name, as a reader says them: `skill, command, or agent`. */
+/** The kinds a pick reference may name, as a reader says them: `skill or agent`. */
 export const selectableKindChoice = orList(selectableKinds);
 
 /** The three parts of a pick reference, each read by its position. */

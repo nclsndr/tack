@@ -17,7 +17,6 @@ const entries = {
 /** The resource keys, each a list of the entries its discovery decodes. */
 const resourceLists = {
   skills: Schema.optionalKey(Schema.Array(entries.folder)),
-  commands: Schema.optionalKey(Schema.Array(entries.folder)),
   agents: Schema.optionalKey(Schema.Array(entries.folder)),
   scripts: Schema.optionalKey(Schema.Array(entries.script)),
   docs: Schema.optionalKey(Schema.Array(entries.docs)),

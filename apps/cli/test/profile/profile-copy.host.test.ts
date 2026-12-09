@@ -36,8 +36,8 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           run,
           request: applyRequest,
         } = yield* profileFixture;
-        yield* write("team/tack.yaml", "version: 1\nname: team\ncommands: [{path: audit.md}]\n");
-        yield* write("team/audit.md", "Audit");
+        yield* write("team/tack.yaml", "version: 1\nname: team\nagents: [{path: audit.md}]\n");
+        yield* write("team/audit.md", "---\nname: audit\ndescription: Audit\n---\nAudit");
         const external = yield* registerSource(options, {
           sourcePath: path.join(root, "team"),
         });
@@ -48,7 +48,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
             userChoices: [
               {
                 address: {
-                  kind: "command",
+                  kind: "agent",
                   name: "audit",
                   sourceRegistrationId: external.registration.id,
                 },
@@ -70,7 +70,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         );
         expect(profile).toMatchObject({
           "depends-on": ["team"],
-          members: [{ name: "audit", kind: "command", source: "team" }],
+          members: [{ name: "audit", kind: "agent", source: "team" }],
         });
         expect((yield* checkPaths([source, path.join(root, "team")])).summary.errors).toBe(0);
         expect(
@@ -83,7 +83,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           )).plan.refused,
         ).toBe(false);
         // A source without a name is unhealthy, so its members are missing rather than unnamed.
-        yield* write("team/tack.yaml", "version: 1\ncommands: [{path: audit.md}]\n");
+        yield* write("team/tack.yaml", "version: 1\nagents: [{path: audit.md}]\n");
         expect(
           (yield* runProfileSaveSelection(options, { ...request, name: "unnamed" })).plan.findings,
         ).toEqual(
@@ -110,7 +110,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
             }),
           )).plan.refused,
         ).toBe(true);
-        yield* write("team/tack.yaml", "version: 1\nname: team\ncommands: [{path: audit.md}]\n");
+        yield* write("team/tack.yaml", "version: 1\nname: team\nagents: [{path: audit.md}]\n");
         yield* fs.rename(path.join(root, "team"), path.join(root, "different-checkout"));
         yield* mutateStateFixture(options, (state) => ({
           ...state,
@@ -138,10 +138,10 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
             ),
           },
         }));
-        yield* write("source/audit.md", "A different audit");
+        yield* write("source/audit.md", "---\nname: audit\ndescription: A different audit\n---\n");
         yield* write(
           "source/tack.yaml",
-          "version: 1\nname: tools\ncommands: [{path: audit.md}]\nprofiles: [{name: portable, path: profiles/portable.yaml}]\n",
+          "version: 1\nname: tools\nagents: [{path: audit.md}]\nprofiles: [{name: portable, path: profiles/portable.yaml}]\n",
         );
         const checked = yield* checkPaths([path.join(source, "profiles/portable.yaml")]);
         expect(checked.checks.flatMap((item) => item.details)).toContain("Direct members (0)");
@@ -253,7 +253,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           ...state.data,
           userChoices: [
             {
-              address: { kind: "command", name: "ghost", sourceRegistrationId: sourceId },
+              address: { kind: "agent", name: "ghost", sourceRegistrationId: sourceId },
               decision: "include",
             },
             {
@@ -277,7 +277,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       expect(unresolved?.code).toBe("profile-copy-input-unresolved");
       // The refusal names what it would otherwise omit.
       expect(unresolved?.message).toContain(
-        "user has missing or blocked identities: command ghost (missing), skill phantom (excluded but missing), skill review needs skill style (excluded).",
+        "user has missing or blocked identities: agent ghost (missing), skill phantom (excluded but missing), skill review needs skill style (excluded).",
       );
       yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
       yield* write(
@@ -556,8 +556,8 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       Effect.gen(function* () {
         const f = yield* profileFixture;
         yield* f.fs.makeDirectory(f.path.join(f.root, "git"));
-        yield* f.write("team/tack.yaml", "version: 1\nname: team\ncommands: [{path: audit.md}]\n");
-        yield* f.write("team/audit.md", "Audit\n");
+        yield* f.write("team/tack.yaml", "version: 1\nname: team\nagents: [{path: audit.md}]\n");
+        yield* f.write("team/audit.md", "---\nname: audit\ndescription: Audit\n---\nAudit\n");
         const team = yield* registerSource(f.options, { sourcePath: f.path.join(f.root, "team") });
         yield* mutateStateFixture(f.options, (state) => ({
           ...state,
@@ -566,7 +566,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
             userChoices: [
               {
                 address: {
-                  kind: "command",
+                  kind: "agent",
                   name: "audit",
                   sourceRegistrationId: team.registration.id,
                 },
@@ -586,14 +586,11 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         let companion = f.path.join(f.root, "team");
         const extras: string[] = [];
         if (situation === "unnamed")
-          yield* f.write("team/tack.yaml", "version: 1\ncommands: [{path: audit.md}]\n");
+          yield* f.write("team/tack.yaml", "version: 1\nagents: [{path: audit.md}]\n");
         if (situation === "reserved")
-          yield* f.write(
-            "team/tack.yaml",
-            "version: 1\nname: tack\ncommands: [{path: audit.md}]\n",
-          );
+          yield* f.write("team/tack.yaml", "version: 1\nname: tack\nagents: [{path: audit.md}]\n");
         if (situation === "duplicate") {
-          yield* f.write("duplicate/tack.yaml", "version: 1\nname: team\ncommands: []\n");
+          yield* f.write("duplicate/tack.yaml", "version: 1\nname: team\nagents: []\n");
           yield* registerSource(f.options, { sourcePath: f.path.join(f.root, "duplicate") });
           extras.push(f.path.join(f.root, "duplicate"));
         }

@@ -22,7 +22,7 @@
         "variadic": false
       },
       {
-        "description": "Resource kind: skill, command or context",
+        "description": "Resource kind: skill or agent",
         "name": "kind",
         "required": true,
         "type": "string",

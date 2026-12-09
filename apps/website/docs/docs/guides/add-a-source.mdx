@@ -1,13 +1,13 @@
 ---
 title: Add a source
-description: Register a folder of skills, commands and docs as a Tack source, with or without a tack.yaml, check it and deliver it to every project.
+description: Register a folder of skills, agents and docs as a Tack source, with or without a tack.yaml, check it and deliver it to every project.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
 import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const sourceConfig =
-  '{"name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
+  '{"name": "agent-setup", "skills": [{"path": "skills"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
 
 export const sourceAddCommand = `tack source add ~/agent-setup --config '${sourceConfig}'`;
 
@@ -21,17 +21,12 @@ export const previewOutput = [
   "  name: agent-setup",
   "  skills:",
   "    - path: skills",
-  "  commands:",
-  "    - path: commands",
   "  docs:",
   "    - name: handbook",
   "      path: handbook",
   "",
   "skills skills · 2 skills",
   "  debug-flaky-test, pr-review",
-  "",
-  "commands commands · 1 command",
-  "  ship",
   "",
   "docs handbook · 1 docs",
   "  handbook",
@@ -61,7 +56,7 @@ export const applyOutput = [
   "    info extension-needed · extension docs · sources agent-setup · kinds docs ·",
   "    next tack extension enable docs",
   "",
-  "2 skills · 1 command · 0 scripts · 1 docs",
+  "2 skills · 0 agents · 0 scripts · 1 docs",
   "",
   "Next",
   "  tack project add NAME --repository-cwd PATH",
@@ -77,7 +72,7 @@ export const teamOutput = [
   "Delivery",
   "Nothing was linked.",
   "",
-  "2 skills · 0 commands · 0 scripts · 0 docs",
+  "2 skills · 0 agents · 0 scripts · 0 docs",
   "",
   "Next",
   "  tack project add NAME --repository-cwd PATH",
@@ -90,7 +85,7 @@ export const checkOutput = [
   "",
   "source ~/agent-setup",
   "  skill: 2",
-  "  command: 1",
+  "  agent: 0",
   "  script: 0",
   "  docs: 1",
   "",
@@ -107,7 +102,7 @@ export const checkOutput = [
 
 # Add a source
 
-A source is a folder you own that holds skills, commands, docs or scripts, with a
+A source is a folder you own that holds skills, agents, docs or scripts, with a
 `tack.yaml` at its top that says where each kind lives. Tack reads the folder where it is: it
 never moves or copies your files. Register each folder once; every project then picks from it.
 
@@ -127,7 +122,6 @@ Say your folder looks like this:
 
 ```text
 ~/agent-setup
-├── commands/ship.md
 ├── handbook/release-process.md
 └── skills
     ├── debug-flaky-test/SKILL.md
@@ -141,7 +135,6 @@ source by what it holds, and `name` is required: Tack adds the `version`. Here i
 {
   "name": "agent-setup",
   "skills": [{ "path": "skills" }],
-  "commands": [{ "path": "commands" }],
   "docs": [{ "name": "handbook", "path": "handbook" }]
 }
 ```
@@ -152,7 +145,7 @@ holds, and changes nothing:
 
 <Terminal commands={[sourceAddCommand]} output={previewOutput} />
 
-Check that every skill, command and docs folder you expect is listed. A file that does not parse is
+Check that every skill and docs folder you expect is listed. A file that does not parse is
 left out: the preview then reads `! partial` and lists the file under `Problems`. A mistake in the
 JSON, such as an unknown key or a missing `name`, fails the preview: Tack lists every problem at
 once, each with its field and its line in the JSON. Then run the same command with `--apply`:
@@ -172,7 +165,6 @@ tack source add ~/agent-setup --config - <<'EOF'
 {
   "name": "agent-setup",
   "skills": [{ "path": "skills" }],
-  "commands": [{ "path": "commands" }],
   "docs": [{ "name": "handbook", "path": "handbook" }]
 }
 EOF
@@ -185,13 +177,13 @@ JSON. [tack source add](../reference/commands/source#tack-source-add) lists ever
 
 Run `tack source add ~/agent-setup` without `--config` and Tack refuses with
 `declaration-config-required`. It reads the top of the folder and suggests a JSON declaration for
-the folders it recognises by name, here `skills` and `commands`; add the `handbook` docs yourself.
+the folders it recognises by name, here `skills`; add the `handbook` docs yourself.
 Its `Next` is `tack guide tack-yaml`.
 
 When the skill folders sit at the top of the folder, such as `~/skills/review/SKILL.md`, declare the
 folder itself with the path `.`: `{"name": "skills", "skills": [{"path": "."}]}`. Its
 walk passes over dot and underscore folders, `node_modules` and the folders of other sources. A
-`tack.yaml` with a `.` entry declares that one kind. When a folder of commands or docs sits beside
+`tack.yaml` with a `.` entry declares that one kind. When a folder of agents or docs sits beside
 the skills, keep one `tack.yaml` and name each folder instead of `.`, a skill folder as an entry of
 its own:
 
@@ -245,7 +237,7 @@ Once the source is registered, edit its `tack.yaml` directly. Your agent's built
 
 ## Deliver it
 
-`--apply` links the source as well as registering it: each skill, command and agent that is on by default
+`--apply` links the source as well as registering it: each skill and agent that is on by default
 goes into every registered project, and a skill picked for you into your home folders, as
 `tack sync --all --source agent-setup` plans them. The preview lists those links under `Delivery`,
 and nothing of your other sources changes. Here no project is registered yet, so nothing is linked:

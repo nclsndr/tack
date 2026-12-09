@@ -5,7 +5,6 @@ import { adapterDescriptor } from "../adapters/adapter.ts";
 import { deliversKind, managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import {
   AgentAddressSchema,
-  CommandAddressSchema,
   DocsAddressSchema,
   SkillAddressSchema,
   isLinkableAddress,
@@ -66,7 +65,6 @@ const LinkDeliverySchema = Schema.Union([
 /** The resources a link can deliver, each an exact identity with its source. */
 const LinkResourceSchema = Schema.Union([
   SkillAddressSchema,
-  CommandAddressSchema,
   AgentAddressSchema,
   DocsAddressSchema,
 ]);

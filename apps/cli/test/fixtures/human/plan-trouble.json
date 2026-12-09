@@ -90,7 +90,7 @@
               "_tag": "selected",
               "members": [
                 {
-                  "kind": "command",
+                  "kind": "agent",
                   "name": "ship",
                   "owner": "shared",
                   "sourceRegistrationId": "0d5b3402-2162-4620-ae41-ddc81538eb23"
@@ -215,7 +215,6 @@
         ],
         "delivery": {
           "agent": "delivered",
-          "command": "unsupported",
           "skill": "delivered"
         },
         "summary": {
@@ -268,7 +267,6 @@
         ],
         "delivery": {
           "agent": "unsupported",
-          "command": "unsupported",
           "skill": "delivered"
         },
         "summary": {

@@ -9,20 +9,20 @@ const broken = "22222222-2222-4222-8222-222222222222";
 const gone = "33333333-3333-4333-8333-333333333333";
 const builtin = "44444444-4444-4444-8444-444444444444";
 
-const address = (sourceRegistrationId: string, kind: "skill" | "command", name: string) => ({
+const address = (sourceRegistrationId: string, kind: "skill" | "agent", name: string) => ({
   kind,
   name,
   sourceRegistrationId,
 });
 
 /**
- * `tools` holds a skill and a command named review, the release a built-in skill, and `broken` is a
+ * `tools` holds a skill and an agent named review, the release a built-in skill, and `broken` is a
  * registered source Tack cannot read, so it has no label and no resource.
  */
 const catalog = {
   entries: [
     { address: address(tools, "skill", "review") },
-    { address: address(tools, "command", "review") },
+    { address: address(tools, "agent", "review") },
     { address: address(builtin, "skill", "use-tack"), origin: "builtin" },
   ],
   sources: [
@@ -43,7 +43,7 @@ const catalog = {
   ],
 };
 
-const pick = (sourceRegistrationId: string, kind: "skill" | "command", name: string): Choice => ({
+const pick = (sourceRegistrationId: string, kind: "skill" | "agent", name: string): Choice => ({
   address: address(sourceRegistrationId, kind, name),
   decision: "include",
   namespace: { _tag: "user" },
@@ -52,7 +52,7 @@ const pick = (sourceRegistrationId: string, kind: "skill" | "command", name: str
 /** The user's picks: both review resources of `tools`, a skill of `broken`, one of a gone source. */
 const choices = [
   pick(tools, "skill", "review"),
-  pick(tools, "command", "review"),
+  pick(tools, "agent", "review"),
   pick(broken, "skill", "lint"),
   pick(gone, "skill", "format"),
 ];
@@ -66,7 +66,7 @@ const refused = (reference: string, picks: ReadonlyArray<Choice> = choices) =>
 describe("the stored pick a reference names", () => {
   it.each([
     { reference: "tools:skill:review", expected: address(tools, "skill", "review") },
-    { reference: "tools:command:review", expected: address(tools, "command", "review") },
+    { reference: "tools:agent:review", expected: address(tools, "agent", "review") },
     { reference: `${tools}:skill:review`, expected: address(tools, "skill", "review") },
     // An unhealthy source goes by the folder name `tack pick` prints for it, or by its ID.
     { reference: "kit:skill:lint", expected: address(broken, "skill", "lint") },
@@ -99,7 +99,7 @@ describe("the stored pick a reference names", () => {
   it("names the stored picks an old reference meant", () => {
     expect(refused("tools:review")).toMatchObject({
       code: "resource-reference-invalid",
-      candidates: ["tools:skill:review", "tools:command:review"],
+      candidates: ["tools:skill:review", "tools:agent:review"],
     });
     expect(refused("lint")).toMatchObject({ candidates: ["kit:skill:lint"] });
   });
@@ -138,8 +138,8 @@ describe("the resource a reference names for a new pick", () => {
   );
 
   it("resolves a catalog resource, and refuses one only a stored pick names", () => {
-    expect(Effect.runSync(resolvePick(catalog, "tools:command:review"))).toEqual(
-      address(tools, "command", "review"),
+    expect(Effect.runSync(resolvePick(catalog, "tools:agent:review"))).toEqual(
+      address(tools, "agent", "review"),
     );
     expect(Effect.runSync(Effect.flip(resolvePick(catalog, "kit:skill:lint")))).toMatchObject({
       code: "resource-not-found",

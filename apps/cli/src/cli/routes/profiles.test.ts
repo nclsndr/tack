@@ -105,13 +105,16 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       const world = yield* profileFixture;
       yield* world.write(
         "source/tack.yaml",
-        "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: commands}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+        "version: 1\nname: tools\nskills: [{path: skills}]\nagents: [{path: agents}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
-      yield* world.write("source/commands/ship.md", "---\ndescription: Ship it\n---\nShip.\n");
+      yield* world.write(
+        "source/agents/ship.md",
+        "---\nname: ship\ndescription: Ship it\n---\nShip.\n",
+      );
       yield* world.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [notes, ship]\n");
       yield* mutateStateFixture(world.options, (state) => ({
         ...state,
-        data: { ...state.data, enabledAdapters: ["claude"] },
+        data: { ...state.data, enabledAdapters: ["claude", "codex"] },
       }));
       const outcome = yield* world.run(
         outcomeOf(
@@ -125,9 +128,9 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
             incomplete: false,
             skipped: [
               {
-                member: `command ${world.sourceId}:ship`,
-                adapter: "claude",
-                reason: "Tack does not link commands for claude",
+                member: `agent ${world.sourceId}:ship`,
+                adapter: "codex",
+                reason: "Tack does not link agents for codex",
               },
             ],
           },

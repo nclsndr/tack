@@ -510,7 +510,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           _tag: "unsafe",
           code: "docs-destination-escape",
         });
-        // A harness link can only hold a skill or a command; anything else is never Tack's.
+        // A harness link can only hold a skill or an agent; anything else is never Tack's.
         const harnessDocs: LinkEvidence = {
           ...docs,
           delivery: { _tag: "harness", adapter: "cursor" },
@@ -559,11 +559,11 @@ it("describes every way a create or remove ends, once for every caller", () => {
   expect(
     describeCreate({
       _tag: "source-refused",
-      refusal: { _tag: "wrong-type", kind: "command", expected: "file" },
+      refusal: { _tag: "wrong-type", kind: "agent", expected: "file" },
     }),
   ).toStrictEqual({
     code: "source-changed",
-    message: "The recorded command source must be a file.",
+    message: "The recorded agent source must be a file.",
     conclusion: "blocked",
   });
   expect(

@@ -8,7 +8,7 @@ Preview `tack bundle export tools:ci /artifacts/ci.tar.gz`: direct and required 
 
 `tack bundle inspect /artifacts/ci.tar.gz` reads its manifest, files and setup information; `tack bundle check /artifacts/ci.tar.gz` validates archive safety, integrity and the profile's direct and required inventory. Both work without state, original sources or network, and run nothing. Checksums prove integrity, not publisher authenticity.
 
-The artifact holds `manifest.json`, the profile file, one projection per source and only the required resource and support content: whole skill folders, command files and declared support. State, registration IDs, history, `.env` and credentials are excluded. Known sensitive paths such as `.git-credentials` refuse even when declared as support. Ordinary text is not certified secret-free.
+The artifact holds `manifest.json`, the profile file, one projection per source and only the required resource and support content: whole skill folders, agent files and declared support. State, registration IDs, history, `.env` and credentials are excluded. Known sensitive paths such as `.git-credentials` refuse even when declared as support. Ordinary text is not certified secret-free.
 
 ## Declare support
 

@@ -4,7 +4,7 @@ A source declaration is version 1, the only version Tack reads. Beside resource 
 
 **The label.** `name` is the label operators and other sources write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens. Every `tack.yaml` declares it: the label never comes from the folder. `tack`, `tack-docs`, `tack-scripts` and generated `bundle-` labels are reserved, a registration-ID-shaped value is rejected, and two sources with one label cannot qualify a reference until one changes. Picks store IDs, never labels.
 
-**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only what it holds, such as `commands` alone. Each resource key is a list and may be empty: `skills: []`. A kind with no entries has no resources, whatever folders exist, so name every folder that holds resources. Group folders, the folders between a declared folder and a resource, organize a source and never change a name. `skills`, `commands` and `agents` entries have a `path` to a folder or one resource, `.` for the source folder, and optional `include` and `exclude` globs that need a folder. A key an extension adds takes entries of its own shape, which that extension's skill gives. Add `exclude` patterns only for what must stay out, such as archives: `exclude: ["**/_*/**"]`.
+**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only what it holds, such as `agents` alone. Each resource key is a list and may be empty: `skills: []`. A kind with no entries has no resources, whatever folders exist, so name every folder that holds resources. Group folders, the folders between a declared folder and a resource, organize a source and never change a name. `skills` and `agents` entries have a `path` to a folder or one resource, `.` for the source folder, and optional `include` and `exclude` globs that need a folder. A key an extension adds takes entries of its own shape, which that extension's skill gives. Add `exclude` patterns only for what must stay out, such as archives: `exclude: ["**/_*/**"]`.
 
 ## The source folder
 
@@ -16,8 +16,7 @@ skills:
 ```
 
 - A `skills` entry `.`: the source folder is a folder of skills. Its walk finds each folder below it that holds `SKILL.md`, as for any skills folder.
-- A `commands` entry `.`: each `.md` file below the source folder whose name is a command name is a command. Exclude a `README.md` with `exclude: ["README.md"]`.
-- An `agents` entry `.`: the same for agents.
+- An `agents` entry `.`: each `.md` file below the source folder whose name is an agent name is an agent. Exclude a `README.md` with `exclude: ["README.md"]`.
 
 A `.` entry walks the source folder as a declared folder, with `include` and `exclude`, and it passes over dot, underscore and `node_modules` names, so `_drafts/` and `.git/` stay out. It passes over another source's folder without a finding. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack source check` refuses each other key with `declaration-schema-invalid`. To hold several kinds, keep the one `tack.yaml` and list each folder under its kind instead of `.`: each skill folder at the top is an entry of its own.
 
@@ -27,13 +26,13 @@ name: ops
 skills:
   - path: deploy-service
   - path: rollback
-commands:
-  - path: commands
+agents:
+  - path: agents
 ```
 
 A source with a skills entry `.` whose folder holds `SKILL.md` is one skill, and the source is unhealthy with `source-is-one-skill`: register the folder above it, or import it with `tack import add`.
 
-**Agents.** An `agents` entry declares a folder of agents, or one `.md` file: Claude Code subagent files, one Markdown file each, whose frontmatter opens on line 1 and holds `name` and a non-empty `description`. The name is the filename without `.md`, and `name` must equal it, or the file is quarantined with `agent-name-mismatch`. Tack links the file untranslated into `.claude/agents` for a project and `~/.claude/agents` for the user; other agent harnesses read another format, so `tack sync` notes that they get none. Every other frontmatter key, such as `tools` or `model`, is the agent's and Tack does not check it, but the frontmatter must be valid YAML: quote a `description` that holds `: `, or write it as a block scalar. An agent may depend on a skill it preloads, and a skill or command may depend on an agent. A Tack release older than the `agents` key refuses the whole source with `declaration-schema-invalid`, and its next applied sync removes that source's links: upgrade every machine that links the source before you add the key. The same holds for a profile with a `kind: agent` member.
+**Agents.** An `agents` entry declares a folder of agents, or one `.md` file: Claude Code subagent files, one Markdown file each, whose frontmatter opens on line 1 and holds `name` and a non-empty `description`. The name is the filename without `.md`, and `name` must equal it, or the file is quarantined with `agent-name-mismatch`. Tack links the file untranslated into `.claude/agents` for a project and `~/.claude/agents` for the user; other agent harnesses read another format, so `tack sync` notes that they get none. Every other frontmatter key, such as `tools` or `model`, is the agent's and Tack does not check it, but the frontmatter must be valid YAML: quote a `description` that holds `: `, or write it as a block scalar. An agent may depend on a skill it preloads, and a skill may depend on an agent. A Tack release older than the `agents` key refuses the whole source with `declaration-schema-invalid`, and its next applied sync removes that source's links: upgrade every machine that links the source before you add the key. The same holds for a profile with a `kind: agent` member.
 
 ```yaml
 version: 1
@@ -81,13 +80,13 @@ docs:
 
 A bad entry is quarantined alone: the rest of the source keeps working. `tack source` lists each declaration's patterns, resource count and problems, and `tack catalog --details` shows the entry that found each resource. A declaration that finds nothing, such as an empty folder before an import, is valid and shows `0`.
 
-**Paths.** Every `path` is `.`, the source folder, or relative and `/`-separated, with no `.`, `..`, empty segment or backslash. After symlinks it must exist inside the source with the right type: a folder for `skills` and a folder or one `.md` file for `commands` and `agents`. Everything found inside a declared folder must resolve inside that folder, or it is refused with `resource-boundary-violation`: declare the other path instead. Resource declarations may not overlap, so one file belongs to one declaration: two entries overlap when their paths are equal or one lies inside the other, and every overlapping entry is quarantined with `declaration-path-overlap`. A profile declaration counts as a file entry, so a profile inside a declared folder is refused too. An `exclude` on the outer folder entry that prunes the inner path ends the overlap, because its walk never reaches that path: `skills` with `exclude: ["vendor/**"]` beside a `skills/vendor` entry. An `include` does not, since the walk still enters every folder. The finding names that exclude.
+**Paths.** Every `path` is `.`, the source folder, or relative and `/`-separated, with no `.`, `..`, empty segment or backslash. After symlinks it must exist inside the source with the right type: a folder for `skills` and a folder or one `.md` file for `agents`. Everything found inside a declared folder must resolve inside that folder, or it is refused with `resource-boundary-violation`: declare the other path instead. Resource declarations may not overlap, so one file belongs to one declaration: two entries overlap when their paths are equal or one lies inside the other, and every overlapping entry is quarantined with `declaration-path-overlap`. A profile declaration counts as a file entry, so a profile inside a declared folder is refused too. An `exclude` on the outer folder entry that prunes the inner path ends the overlap, because its walk never reaches that path: `skills` with `exclude: ["vendor/**"]` beside a `skills/vendor` entry. An `include` does not, since the walk still enters every folder. The finding names that exclude.
 
-**Nested sources.** A source has one `tack.yaml`, at its top: declare every folder there rather than splitting a kind into a subfolder with a `tack.yaml` of its own. A nested `tack.yaml` is an edge case, such as a vendored repository that is a source already. Each `tack.yaml` marks the edge of a source. Below the source's root, a folder that holds `tack.yaml` and no `SKILL.md` is another source, registered or not, and this source never reads it: configurations never merge or inherit. An entry whose path is or lies inside such a folder is refused with `declaration-reaches-source`; declare those resources in that folder's `tack.yaml`. A skills, commands or agents walk that meets one skips the folder and reports `declaration-reaches-source`; add `exclude: ["vendor/**"]` to the entry when the nesting is intended. A `tack.yaml` inside a skill folder is the skill's content. `tack source check` does not read a nested source either: it warns `nested-source-not-read` for each one it does not name, and names the check that reads them together, such as `tack source check . personal/ada`.
+**Nested sources.** A source has one `tack.yaml`, at its top: declare every folder there rather than splitting a kind into a subfolder with a `tack.yaml` of its own. A nested `tack.yaml` is an edge case, such as a vendored repository that is a source already. Each `tack.yaml` marks the edge of a source. Below the source's root, a folder that holds `tack.yaml` and no `SKILL.md` is another source, registered or not, and this source never reads it: configurations never merge or inherit. An entry whose path is or lies inside such a folder is refused with `declaration-reaches-source`; declare those resources in that folder's `tack.yaml`. A skills or agents walk that meets one skips the folder and reports `declaration-reaches-source`; add `exclude: ["vendor/**"]` to the entry when the nesting is intended. A `tack.yaml` inside a skill folder is the skill's content. `tack source check` does not read a nested source either: it warns `nested-source-not-read` for each one it does not name, and names the check that reads them together, such as `tack source check . personal/ada`.
 
-**Patterns.** `include` and `exclude` match a resource's path relative to the declared folder: a skill's folder path or a command's or agent's file path. A resource is contributed when it matches an `include` (any path when absent) and no `exclude`. A folder whose relative path followed by `/` matches an `exclude` is not entered, so nothing inside it is read or reported. A folder whose name starts with an underscore means nothing: exclude archives with `exclude: ["**/_*/**"]`. Patterns need a declared folder: on an entry that names one skill or one command, the entry is quarantined with `declaration-entry-invalid`.
+**Patterns.** `include` and `exclude` match a resource's path relative to the declared folder: a skill's folder path or an agent's file path. A resource is contributed when it matches an `include` (any path when absent) and no `exclude`. A folder whose relative path followed by `/` matches an `exclude` is not entered, so nothing inside it is read or reported. A folder whose name starts with an underscore means nothing: exclude archives with `exclude: ["**/_*/**"]`. Patterns need a declared folder: on an entry that names one skill or one agent, the entry is quarantined with `declaration-entry-invalid`.
 
-**Skill folders are leaves.** A folder that holds `SKILL.md` is one skill and Tack never looks inside it for more skills: a `SKILL.md` below it is content. Tack finds skills, commands and agents at any depth, and group folders never change a name.
+**Skill folders are leaves.** A folder that holds `SKILL.md` is one skill and Tack never looks inside it for more skills: a `SKILL.md` below it is content. Tack finds skills and agents at any depth, and group folders never change a name.
 
 **Imports.** `tack import add --into SOURCE --apply` writes a skill folder into a declared skills folder and one record per skill into the top-level `imports` key, after the comment `# Written by tack import`. Tack rewrites only that block, whole, and keeps every other byte of the file; hand edits inside it are lost. `imports` in flow style, with an anchor, indented or repeated, makes every import command refuse the source with the line number. The catalog never reads it. Tack stages a write in `.tack-import-staging/` at the top of the source; an entry that names that folder or a path inside it is quarantined with `declaration-path-invalid`.
 
@@ -101,13 +100,13 @@ tack source add /absolute/path --config '{"name": "personal", "skills": [{"path"
 tack catalog --details
 ```
 
-For skills under `personal/skills` minus archived folders and a folder of commands, pass:
+For skills under `personal/skills` minus archived folders and a folder of agents, pass:
 
 ```json
 {
   "name": "personal",
   "skills": [{ "path": "personal/skills", "exclude": ["**/_*/**"] }],
-  "commands": [{ "path": "personal/commands" }]
+  "agents": [{ "path": "personal/agents" }]
 }
 ```
 

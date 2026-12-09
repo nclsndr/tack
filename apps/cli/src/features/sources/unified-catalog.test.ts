@@ -36,7 +36,7 @@ const identities = (catalog: {
 
 const all = [
   "skills:\n  - path: skills",
-  "commands:\n  - path: commands",
+  "agents:\n  - path: agents",
   "scripts:\n  - { name: run, path: scripts/run.ts, description: Run }",
 ];
 
@@ -69,13 +69,13 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
           );
           yield* write(root, "notes/guide.md");
           yield* write(root, "skills/valid/SKILL.md", bareSkillText("valid"));
-          yield* write(root, "commands/review.md", "review");
+          yield* write(root, "agents/review.md", agentText("review"));
           yield* write(root, "scripts/run.ts");
           yield* write(root, "private/skills/personal/SKILL.md", bareSkillText("personal"));
           yield* registerSource(options, { sourcePath: root });
           const catalog = yield* resolveCatalogAt(options);
           expect(identities(catalog)).toEqual([
-            "shared/command/review",
+            "shared/agent/review",
             "shared/docs/handbook",
             "shared/script/run",
             "shared/skill/valid",
@@ -94,8 +94,8 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         );
         yield* write(root, "skills/parent/SKILL.md", bareSkillText("parent"));
         yield* write(root, "skills/parent/child/SKILL.md", bareSkillText("child"));
-        yield* write(root, "commands/nested/review.md", "# Plain command");
-        yield* write(root, "commands/ignored.MD", "ignored");
+        yield* write(root, "agents/nested/review.md", agentText("review"));
+        yield* write(root, "agents/ignored.MD", "ignored");
         yield* write(root, "team/tack.yaml", "version: 1\nname: team\n");
         yield* write(root, "scripts/run.ts", 'throw new Error("must never import");');
         yield* write(root, "scripts/unlisted.ts", "invalid syntax");
@@ -103,9 +103,9 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         yield* write(root, "unknown/ignored/SKILL.md", bareSkillText("ignored"));
         yield* registerSource(options, { sourcePath: root });
         const catalog = yield* resolveCatalogAt(options);
-        // team/tack.yaml makes the declared commands folder team another source, so it is refused.
+        // team/tack.yaml makes the declared agents folder team another source, so it is refused.
         expect(identities(catalog)).toEqual([
-          "shared/command/review",
+          "shared/agent/review",
           "shared/script/run",
           "shared/skill/parent",
         ]);
@@ -120,18 +120,18 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          yield* write(root, "tack.yaml", declare("shared", "commands:", "  - path: commands"));
-          const target = yield* write(root, "commands/real.md", "real");
-          yield* fs.symlink(target, path.join(root, "commands", "alias.md"));
-          yield* fs.symlink(path.join(root, "commands"), path.join(root, "commands", "cycle"));
+          yield* write(root, "tack.yaml", declare("shared", "agents:", "  - path: agents"));
+          const target = yield* write(root, "agents/real.md", agentText("real"));
+          yield* fs.symlink(target, path.join(root, "agents", "alias.md"));
+          yield* fs.symlink(path.join(root, "agents"), path.join(root, "agents", "cycle"));
           yield* write(root, "elsewhere/note.md");
           yield* fs.symlink(
             path.join(root, "elsewhere", "note.md"),
-            path.join(root, "commands", "escape.md"),
+            path.join(root, "agents", "escape.md"),
           );
           yield* registerSource(options, { sourcePath: root });
           const catalog = yield* resolveCatalogAt(options);
-          expect(identities(catalog)).toEqual(["shared/command/real"]);
+          expect(identities(catalog)).toEqual(["shared/agent/real"]);
           expect(catalog.quarantined.map((entry) => entry.code)).toEqual([
             "resource-boundary-violation",
           ]);
@@ -142,7 +142,7 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
     withSource(({ root, options }) =>
       Effect.gen(function* () {
         yield* write(root, "private/private", "ordinary file");
-        yield* write(root, "private/commands/review.md", "review");
+        yield* write(root, "private/agents/review.md", agentText("review"));
         yield* registerSource(options, { sourcePath: root });
         const catalog = yield* resolveCatalogAt(options);
         expect(identities(catalog)).toEqual([]);
@@ -151,37 +151,37 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
     ),
   );
   test.effect(
-    "quarantines only valid command duplicates and keeps order independent of registrations",
+    "quarantines only valid agent duplicates and keeps order independent of registrations",
     () =>
       withSource(({ root, options }) =>
         Effect.gen(function* () {
-          yield* write(root, "tack.yaml", declare("shared", "commands:", "  - path: commands"));
-          yield* write(root, "commands/one/review.md", "review");
-          yield* write(root, "commands/two/review.md", "review again");
-          yield* write(root, "commands/valid.md", "valid");
-          yield* write(root, "commands/other/valid.md", "---\nmetadata: false\n---");
-          yield* write(root, "commands/Invalid.md", "invalid name");
-          const other = `${root}/other-source`;
+          yield* write(root, "tack.yaml", declare("shared", "agents:", "  - path: agents"));
+          yield* write(root, "agents/one/review.md", agentText("review"));
+          yield* write(root, "agents/two/review.md", agentText("review", { description: "Again" }));
+          yield* write(root, "agents/valid.md", agentText("valid"));
           yield* write(
-            other,
-            "tack.yaml",
-            declare("other-source", "commands:", "  - path: commands"),
+            root,
+            "agents/other/valid.md",
+            agentText("valid", { frontmatter: "metadata: false\n" }),
           );
-          yield* write(other, "commands/valid.md", "other valid");
+          yield* write(root, "agents/Invalid.md", agentText("Invalid"));
+          const other = `${root}/other-source`;
+          yield* write(other, "tack.yaml", declare("other-source", "agents:", "  - path: agents"));
+          yield* write(other, "agents/valid.md", agentText("valid", { description: "Other" }));
           yield* registerSource(options, { sourcePath: root });
           yield* registerSource(options, { sourcePath: other });
           const inspections = yield* inspectSources(yield* readState(options));
           const first = yield* resolveCatalog(inspections);
           expect(yield* resolveCatalog([...inspections].reverse())).toEqual(first);
-          expect(identities(first)).toEqual(["shared/command/valid", "shared/command/valid"]);
+          expect(identities(first)).toEqual(["shared/agent/valid", "shared/agent/valid"]);
           expect(
             first.quarantined.filter((entry) => entry.code === "resource-address-duplicate"),
           ).toHaveLength(2);
           expect(
-            first.quarantined.filter((entry) => entry.code === "command-metadata-invalid"),
+            first.quarantined.filter((entry) => entry.code === "agent-metadata-invalid"),
           ).toHaveLength(1);
           expect(
-            first.quarantined.filter((entry) => entry.code === "command-name-invalid"),
+            first.quarantined.filter((entry) => entry.code === "agent-name-invalid"),
           ).toHaveLength(1);
         }),
       ),
@@ -223,17 +223,17 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          yield* write(root, "tack.yaml", declare("shared", "commands:", "  - path: commands"));
+          yield* write(root, "tack.yaml", declare("shared", "agents:", "  - path: agents"));
           yield* write(root, "private", "not an area");
-          yield* write(root, "commands/review.md", "review");
+          yield* write(root, "agents/review.md", agentText("review"));
           yield* registerSource(options, { sourcePath: root });
           const files = yield* resolveCatalogAt(options);
-          expect(identities(files)).toEqual(["shared/command/review"]);
+          expect(identities(files)).toEqual(["shared/agent/review"]);
           expect(files.quarantined).toEqual([]);
           yield* fs.remove(path.join(root, "private"));
           yield* fs.symlink(path.join(root, "missing"), path.join(root, "private"));
           const links = yield* resolveCatalogAt(options);
-          expect(identities(links)).toEqual(["shared/command/review"]);
+          expect(identities(links)).toEqual(["shared/agent/review"]);
         }),
       ),
   );
@@ -276,7 +276,7 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         yield* write(root, "tack.yaml", declare("shared", ...all.slice(0, 2)));
-        yield* write(root, "commands/review.md", "review");
+        yield* write(root, "agents/review.md", agentText("review"));
         yield* write(root, "skills/valid/SKILL.md", bareSkillText("valid"));
         yield* registerSource(options, { sourcePath: root });
         const catalog = yield* provideTestFileSystem(resolveCatalogAt(options), {
@@ -291,7 +291,7 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
                 )
               : fs.readDirectory(target),
         });
-        expect(identities(catalog)).toEqual(["shared/command/review"]);
+        expect(identities(catalog)).toEqual(["shared/agent/review"]);
         expect(catalog.quarantined.map((entry) => entry.code)).toEqual([
           "skill-directory-unreadable",
         ]);

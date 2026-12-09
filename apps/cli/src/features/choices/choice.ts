@@ -272,7 +272,7 @@ export const catalogAddressCandidates = (
   catalog: { readonly entries: ReadonlyArray<{ readonly address: ResourceAddress }> },
   address: SelectableAddress,
 ): ReadonlyArray<SelectableAddress> | undefined => {
-  // Only selectable kinds (skills, commands and agents) can be chosen, so only they are candidates.
+  // Only selectable kinds (skills and agents) can be chosen, so only they are candidates.
   const addresses = catalog.entries.map((entry) => entry.address).filter(isSelectableAddress);
   const identity = resourceAddressIdentity(address);
   if (addresses.some((candidate) => resourceAddressIdentity(candidate) === identity)) {

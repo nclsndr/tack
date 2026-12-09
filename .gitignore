@@ -15,7 +15,6 @@ coverage/
 
 .claude/skills
 .cursor/skills/
-.cursor/commands
 .agents/
 .opencode/skills/
 .DS_Store

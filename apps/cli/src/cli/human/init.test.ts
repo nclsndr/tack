@@ -54,24 +54,12 @@ describe("init view", () => {
     expect(hints).toEqual(["tack guide onboarding", "tack source add PATH"]);
   });
 
-  it("names the commands, agents and failures an apply reports", () => {
+  it("names the agents and failures an apply reports", () => {
     const [unit] = applied.user.resources?.units ?? [];
     const [first, ...rest] = unit?.actions ?? [];
     if (unit === undefined || first === undefined) throw new Error("The fixture applied nothing.");
     const action = first.action;
     if (action._tag !== "link-create") throw new Error("The fixture's first action is no link.");
-    // Cursor links commands too: a command link lands in its command folder.
-    const command = {
-      _tag: "applied",
-      action: {
-        ...action,
-        destinationPath: "/fx/home/.cursor/commands/ship.md",
-        evidence: {
-          ...action.evidence,
-          address: { ...action.evidence.address, kind: "command", name: "ship" },
-        },
-      },
-    };
     const agent = {
       _tag: "applied",
       action: {
@@ -109,13 +97,13 @@ describe("init view", () => {
           ...applied.user,
           resources: {
             ...applied.user.resources,
-            units: [{ ...unit, actions: [command, agent, failed, removed, ...rest] }],
+            units: [{ ...unit, actions: [agent, failed, removed, ...rest] }],
           },
         },
       },
     });
     expect(flatText).toContain(
-      "Linked 2 skills, 1 command, and 1 agent at user scope. Removed 1 link. 1 link failed.",
+      "Linked 2 skills and 1 agent at user scope. Removed 1 link. 1 link failed.",
     );
   });
 

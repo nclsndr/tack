@@ -76,7 +76,7 @@ export const SourceGuidanceSchema = Schema.Array(GuidanceEntrySchema).check(
  * The resource keys whose resources sit in a folder named after the key by convention: every key
  * but `docs`. A declaration without any of them has its root checked for those folders.
  */
-export const kindFolderKeys = ["skills", "commands", "agents", "scripts"] as const;
+export const kindFolderKeys = ["skills", "agents", "scripts"] as const;
 
 /**
  * The resource keys of a declaration. `docs` is a resource key, but a source that declares only
@@ -84,7 +84,7 @@ export const kindFolderKeys = ["skills", "commands", "agents", "scripts"] as con
  */
 export const declarationResourceKeys = [...kindFolderKeys, "docs"] as const;
 
-/** The resource keys as a sentence offers them: `skills, commands, agents, scripts, or docs`. */
+/** The resource keys as a sentence offers them: `skills, agents, scripts, or docs`. */
 export const declarationResourceKeyChoice = orList(declarationResourceKeys);
 
 /** The declared path that names the source folder itself, the one that holds the `tack.yaml`. */
@@ -109,7 +109,6 @@ export const keysAtSourceFolder = (value: { readonly [key: string]: unknown }) =
  */
 const eachOf = {
   skills: "each skill folder",
-  commands: "each command file",
   agents: "each agent file",
   scripts: "each script",
   docs: "each docs folder",
@@ -148,7 +147,6 @@ export const DeclarationSchema = Schema.Struct({
   // Resource keys are decoded as unknown here and validated entry by entry by discovery, so one
   // bad entry never makes the whole source unhealthy.
   skills: Schema.optionalKey(Schema.Unknown),
-  commands: Schema.optionalKey(Schema.Unknown),
   agents: Schema.optionalKey(Schema.Unknown),
   scripts: Schema.optionalKey(Schema.Unknown),
   docs: Schema.optionalKey(Schema.Unknown),
@@ -173,7 +171,13 @@ export const decodeSourceDeclaration = (parsed: unknown) =>
   Schema.decodeUnknownEffect(DeclarationSchema, decodeOptions)(parsed);
 
 /** The resource keys a retired `kind` key named, each now declared by a `.` entry. */
-const retiredKinds = ["skills", "commands", "docs"] as const;
+const retiredKinds = ["skills", "docs"] as const;
+
+/**
+ * Why a declaration with a `commands` key is refused: Tack no longer delivers commands, and a
+ * skill the user calls by name does what a command did.
+ */
+const commandsKeyMessage = `Tack no longer delivers commands, so a tack.yaml takes no commands key. Turn each command into a skill: a folder named after it, holding a SKILL.md whose frontmatter sets name, description and, to keep it to explicit calls, disable-model-invocation: true. Declare those folders under skills; tack guide tack-yaml lists every key.`;
 
 /** How a declaration is written: a `tack.yaml`, or the JSON `source add --config` takes. */
 export type DeclarationFormat = "yaml" | "json";
@@ -261,6 +265,8 @@ export const declarationIssues = (
         // The formatter gives every issue a path, the empty one for the declaration as a whole.
         const field = fieldOf(path ?? /* v8 ignore next -- @preserve */ []);
         if (field === "") return { message };
+        if (message === leafMarkers.unexpected && field === "commands")
+          return { field, message: commandsKeyMessage };
         if (message === leafMarkers.unexpected)
           return {
             field,

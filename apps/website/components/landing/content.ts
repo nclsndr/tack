@@ -11,7 +11,7 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.";
+  "Tack is an open-source CLI that combines the skills, agent definitions, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.";
 
 /**
  * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
@@ -75,7 +75,7 @@ export const story = {
     {
       id: "sources",
       title: "Write it once.",
-      text: "Skills, commands and docs live in sources: folders you own and Git repositories your team shares.",
+      text: "Skills, agents and docs live in sources: folders you own and Git repositories your team shares.",
       proof: "~/skills/review/SKILL.md",
       region: { left: 1.6, top: 5.5, width: 27.6, height: 67.5 },
       caption: { left: 31, top: 12 },
@@ -149,7 +149,7 @@ export const demo = {
  * The features, as a strip of six parts that each lead to their section of the features page,
  * which has the commands, figures and details. The parts follow the features page's order, and
  * `content.test.ts` keeps their ids and names in step with it. Text in `backticks` shows as inline
- * code. Commands reach Cline, Cursor, OpenCode and Pi only, so no line here says otherwise.
+ * code. Agents reach Claude Code only, so no line here says otherwise.
  */
 export const features = {
   label: "Features",
@@ -161,7 +161,7 @@ export const features = {
     {
       id: "sources",
       name: "Sources",
-      line: "A source hosts your skills, commands, docs and scripts, yours beside your team's. Every project links to it; edits arrive with `git pull`. Agents learn who maintains each source and its rules.",
+      line: "A source hosts your skills, agents, docs and scripts, yours beside your team's. Every project links to it; edits arrive with `git pull`. Agents learn who maintains each source and its rules.",
     },
     {
       id: "projects",

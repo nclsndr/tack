@@ -60,7 +60,7 @@ describe("diagnostic subject text", () => {
       about({
         subject: {
           address: review,
-          addresses: [review, { kind: "command", name: "ship" }, "not an address"],
+          addresses: [review, { kind: "agent", name: "ship" }, "not an address"],
           members: [{ kind: "skill", name: 3 }],
           adapter: "codex",
           target: { _tag: "user" },
@@ -68,7 +68,7 @@ describe("diagnostic subject text", () => {
           issue: { message: "No code here." },
         },
       }),
-    ).toBe(`skill ${sourceId}:review, command ship · codex · user · No code here.`);
+    ).toBe(`skill ${sourceId}:review, agent ship · codex · user · No code here.`);
   });
 
   it("names one destination by path and several by the first and a count", () => {

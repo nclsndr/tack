@@ -70,7 +70,7 @@ Run these against your change and read the code, not the skill, to decide what i
 | Docs conflict reasons, mounts, search | `packages/extension-docs/src` (`docs-links.ts`), the code table of `reference/automation.mdx` and the `use-tack-docs` references. Update every name, not one. |
 | Adapters, delivery paths, which kinds an adapter links | `domain/adapters/adapter.ts` and the adapter table in `selection.md`. |
 | Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. |
-| Skill, command or agent metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
+| Skill or agent metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
 | Source or project health, `doctor` checks | `features/doctor`, `source-schema.ts` warnings, and `manage-tack-sources/references/catalog-issues.md`. |
 | Profiles, fixed application, the `profile` commands | `domain/profiles`, `features/profiles/profile-*.ts`, `cli/commands/profiles.ts`, and `author-tack-profiles` with its `apply` and `copy-workflows` references. |
 | Profile layers: order, diagnostics, `enable` and `disable` | `domain/choices/profile-layer.ts` and `profile-layer-schema.ts`, `features/profiles/profile-layer.ts`, `selection.md`, `reference/selection.mdx` and `reference/commands/profile.mdx`. |
@@ -95,7 +95,7 @@ Run these against your change and read the code, not the skill, to decide what i
 - `guidance-commands.repo.test.ts` fails when a built-in skill, a reference page, `AGENTS.md`, `CONTRIBUTING.md` or a golden path names a command, flag or diagnostic code the executable no longer has, when the stable-JSON set or the adapter table drifts, or when the source skill misses a declaration key or quarantine code. It decodes fenced `version: 1` declarations and worked frontmatter and metadata examples with the real decoders: keep examples fenced as `yaml` or `markdown`, and keep the worked-source reference's three declarations.
 - `guidance-drift.repo.test.ts` fails on a resource tier Tack removed, the retired folder-based layout, and retired resource groupings and source labels.
 - `builtin-skill-guidance.repo.test.ts` fails when the `use-tack` skills leave a command of the tree undocumented or lose a sentence it pins, and checks the shape of `manage-tack-sources`, `prepare-tack-checkout` and the printed guides. `builtin-skill-size.repo.test.ts` enforces the budgets below.
-- None catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "commands reach every harness" are behavior claims: read the handler and run the command.
+- None catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "agents reach every harness" are behavior claims: read the handler and run the command.
 
 ## Writing rules for the skills
 

@@ -14,7 +14,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 
 const namespace = { _tag: "project", projectName: "project" } as const;
-const resource = (kind: "skill" | "command", name: string): LinkableCatalogEntry => {
+const resource = (kind: "skill" | "agent", name: string): LinkableCatalogEntry => {
   const common = {
     activation: "default" as const,
     address: { kind, name, sourceRegistrationId: "00000000-0000-4000-8000-000000000001" },
@@ -35,7 +35,8 @@ const resource = (kind: "skill" | "command", name: string): LinkableCatalogEntry
     : {
         ...common,
         address: { ...common.address, kind },
-        frontmatter: {},
+        description: name,
+        frontmatter: { name, description: name },
         filePath: `${common.directoryPath}.md`,
       };
 };
@@ -49,13 +50,13 @@ it("refuses a script as a selectable address", () => {
   ).toThrow();
 });
 
-it("applies independent command activation, compatibility, and choice precedence", () => {
-  const command = { ...resource("command", "review"), projects: ["other"] };
+it("applies independent agent activation, compatibility, and choice precedence", () => {
+  const agent = { ...resource("agent", "review"), projects: ["other"] };
   for (const decision of [undefined, "include", "exclude"] as const) {
     const selected = resolveInitialSelection({
-      entries: [command],
+      entries: [agent],
       namespace,
-      choices: decision === undefined ? [] : [{ namespace, address: command.address, decision }],
+      choices: decision === undefined ? [] : [{ namespace, address: agent.address, decision }],
     });
     expect(selected.decisions[0]).toMatchObject(
       decision === "include"
@@ -67,25 +68,25 @@ it("applies independent command activation, compatibility, and choice precedence
     );
   }
   const global = resolveInitialSelection({
-    entries: [command],
+    entries: [agent],
     namespace: { _tag: "user" },
     choices: [],
   });
   expect(global.decisions[0]).toMatchObject({ _tag: "not-selected", reason: "opt-in" });
   const globalDefault = resolveInitialSelection({
-    entries: [{ ...command, userActivation: "default" }],
+    entries: [{ ...agent, userActivation: "default" }],
     namespace: { _tag: "user" },
     choices: [],
   });
   expect(globalDefault.decisions[0]).toMatchObject({ _tag: "selected", reason: "default" });
 });
 
-it("closes mixed skill-command cycles", () => {
+it("closes mixed skill-agent cycles", () => {
   const skill = resource("skill", "review");
-  const command = resource("command", "review");
+  const agent = resource("agent", "review");
   const entries = [
-    { ...skill, dependencies: [command.address] },
-    { ...command, activation: "opt-in" as const, dependencies: [skill.address] },
+    { ...skill, dependencies: [agent.address] },
+    { ...agent, activation: "opt-in" as const, dependencies: [skill.address] },
   ];
   const initialSelection = resolveInitialSelection({ entries, namespace, choices: [] });
   const required = resolveDependencyClosure({
@@ -93,13 +94,11 @@ it("closes mixed skill-command cycles", () => {
     initialSelection,
     quarantined: [],
   });
-  expect(required.groups).toEqual([
-    { _tag: "selected", members: [command.address, skill.address] },
-  ]);
+  expect(required.groups).toEqual([{ _tag: "selected", members: [agent.address, skill.address] }]);
   const excluded = resolveInitialSelection({
     entries,
     namespace,
-    choices: [{ namespace, address: command.address, decision: "exclude" }],
+    choices: [{ namespace, address: agent.address, decision: "exclude" }],
   });
   const blocked = resolveDependencyClosure({
     entries,
@@ -109,13 +108,13 @@ it("closes mixed skill-command cycles", () => {
   expect(selectedDependencyAddresses(blocked)).toEqual([]);
   expect(blocked.groups[0]).toMatchObject({
     _tag: "blocked",
-    blockers: [{ _tag: "required-excluded", dependency: command.address }],
+    blockers: [{ _tag: "required-excluded", dependency: agent.address }],
   });
 });
 
 it("composes initial selection and dependency closure once per namespace", () => {
   const skill = resource("skill", "review");
-  const extra = resource("command", "extra");
+  const extra = resource("agent", "extra");
   const entries = [
     { ...skill, dependencies: [extra.address] },
     { ...extra, activation: "opt-in" as const },

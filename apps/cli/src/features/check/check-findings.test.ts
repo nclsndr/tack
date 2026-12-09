@@ -39,12 +39,12 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       // A flow mapping puts every key on line 1, where the message alone orders the findings.
       yield* write(
         "tack.yaml",
-        "{version: 1, name: flow, skills: [{path: .}], docs: [], commands: []}\n",
+        "{version: 1, name: flow, skills: [{path: .}], docs: [], agents: []}\n",
       );
       const report = yield* checkPaths([root]);
       expect(
         report.findings.map(({ line, message }) => `${line} ${message.split(":")[0]}`),
-      ).toEqual(["1 commands", "1 docs"]);
+      ).toEqual(["1 agents", "1 docs"]);
     }),
   );
 
@@ -99,7 +99,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
         const { path, root, write } = yield* sourceFolder;
         yield* write(
           "kit/tack.yaml",
-          "version: 1\nname: kit\ndepends-on: [base]\nskills: [{path: skills}]\ncommands: [{path: ship.md}]\n",
+          "version: 1\nname: kit\ndepends-on: [base]\nskills: [{path: skills}]\nagents: [{path: ship.md}]\n",
         );
         const release = yield* write(
           "kit/skills/release/SKILL.md",
@@ -113,7 +113,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
               "    name: git",
               "  - kind: skill",
               "    name: changelog",
-              "  - kind: command",
+              "  - kind: agent",
               "    name: audit",
               "    source: elsewhere",
             ],
@@ -121,7 +121,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
         );
         const ship = yield* write(
           "kit/ship.md",
-          `---\n${tackMetadata("projects: [app]", "dependencies:", "- {kind: skill, name: deploy}")}---\nShip it\n`,
+          `---\nname: ship\ndescription: Ships it\n${tackMetadata("projects: [app]", "dependencies:", "- {kind: skill, name: deploy}")}---\nShip it\n`,
         );
         yield* write("base/tack.yaml", "version: 1\nname: base\nskills: [{path: skills}]\n");
         yield* write("base/skills/git/SKILL.md", skillText("git"));
@@ -142,9 +142,9 @@ it.layer(LiveTestLayer)("check findings", (test) => {
             code: "dependency-missing",
             severity: "error",
             file: ship,
-            line: 7,
+            line: 9,
             message:
-              "command ship needs skill deploy, which neither kit nor a source it declares provides.",
+              "agent ship needs skill deploy, which neither kit nor a source it declares provides.",
           },
           {
             code: "dependency-missing",
@@ -167,7 +167,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
             file: release,
             line: 15,
             message:
-              "skill release needs command elsewhere:audit, from elsewhere, which kit does not declare.",
+              "skill release needs agent elsewhere:audit, from elsewhere, which kit does not declare.",
           },
         ]);
         expect(report.summary).toMatchObject({ errors: 4, warnings: 0 });
@@ -513,7 +513,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
 it.each([
   [
     "a block list, past a nested list and a comment",
-    "---\nmetadata:\n  tack: |\n    dependencies:\n      - kind: skill\n        tags:\n          - nested\n      # note\n      - kind: command\n    projects: [app]\n---\n",
+    "---\nmetadata:\n  tack: |\n    dependencies:\n      - kind: skill\n        tags:\n          - nested\n      # note\n      - kind: agent\n    projects: [app]\n---\n",
     1,
     9,
   ],

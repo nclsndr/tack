@@ -86,12 +86,11 @@ does. [Targets](../commands#targets) describes which targets a sync covers.
 adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
 on every target.
 
-What an adapter delivers follows from its directories: every adapter links skills, only one with
-command directories links commands, and only one with directories for agents, Claude Code's, links
+What an adapter delivers follows from its directories: every adapter links skills, and only one with directories for agents, Claude Code's, links
 agents. Each plan unit states which kinds its adapter delivers, such as
-`delivery: { agent: "unsupported", command: "unsupported", skill: "delivered" }`; a selected
+`delivery: { agent: "unsupported", skill: "delivered" }`; a selected
 resource of an unsupported kind is not linked for that adapter. The text preview names the adapters a
-selected command or agent does not reach, such as
+selected agent does not reach, such as
 `Agents reach claude only: Tack does not link agents for codex.`, and
 `tack status` lists it as undelivered there with `capability-unsupported`.
 

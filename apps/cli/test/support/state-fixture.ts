@@ -299,7 +299,7 @@ export const evidenceFor = (
   target: ManagedLinkTarget,
   sourceDirectoryPath: string,
   name: string,
-  kind: "command" | "skill" = "skill",
+  kind: "agent" | "skill" = "skill",
 ): ManagedLinkEvidence => ({
   adapter,
   address: { kind, name, sourceRegistrationId: fixtureSourceId },
@@ -318,17 +318,17 @@ export const relativeLink = Effect.fnUntraced(function* (destination: string, so
 });
 
 /**
- * Lays out the link that `evidence` records: its source (a directory, or a command file) and a
+ * Lays out the link that `evidence` records: its source (a directory, or an agent file) and a
  * relative link at its derived destination. Returns the destination.
  */
 export const setupLink = Effect.fnUntraced(function* (evidence: ManagedLinkEvidence) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  if (evidence.address.kind === "command") {
+  if (evidence.address.kind === "agent") {
     yield* fileSystem.makeDirectory(path.dirname(evidence.sourceDirectoryPath), {
       recursive: true,
     });
-    yield* fileSystem.writeFileString(evidence.sourceDirectoryPath, "# Command\n");
+    yield* fileSystem.writeFileString(evidence.sourceDirectoryPath, "# Agent\n");
   } else yield* fileSystem.makeDirectory(evidence.sourceDirectoryPath, { recursive: true });
   return yield* relativeLink(managedLinkDestinationPath(evidence), evidence.sourceDirectoryPath);
 });

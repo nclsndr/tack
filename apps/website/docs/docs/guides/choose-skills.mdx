@@ -32,8 +32,6 @@ export const excludeSyncOutput = [
   "  remove  .cursor/skills/incident-report  skill acme:incident-report ·",
   "                                          deselected",
   "",
-  "Commands reach cursor only: Tack does not link commands for claude, codex.",
-  "",
   "Next",
   "  tack sync --project app --apply",
 ].join("\n");
@@ -87,8 +85,6 @@ export const userSyncOutput = [
   "cursor → user · 1 to link",
   "  create  .cursor/skills/commit-message  skill acme:commit-message",
   "",
-  "Commands reach cursor only: Tack does not link commands for claude, codex.",
-  "",
   "Sources skills",
   "  write  tack-user-sources · user · stale",
   "",
@@ -99,7 +95,7 @@ export const userSyncOutput = [
 export const statusOutput = [
   "tack status · project app · ✓ success",
   "",
-  "Destinations 16 linked, 0 need attention",
+  "Destinations 15 linked, 0 need attention",
   "  linked  codex   app:.agents/skills/debug-flaky-test  skill",
   "                                                       agent-setup:debug-flaky-",
   "                                                       test",
@@ -120,7 +116,6 @@ export const statusOutput = [
   "                                                       generated:tack-sources",
   "  linked  claude  app:.claude/skills/triage-issue      skill",
   "                                                       agent-setup:triage-issue",
-  "  linked  cursor  app:.cursor/commands/ship.md         command agent-setup:ship",
   "  linked  cursor  app:.cursor/skills/debug-flaky-test  skill",
   "                                                       agent-setup:debug-flaky-",
   "                                                       test",
@@ -137,19 +132,16 @@ export const statusOutput = [
   "            codex: 5 skills, 1162 description characters",
   "            cursor: 5 skills, 1162 description characters",
   "  Sources   3 sources, all healthy",
-  "  Catalog   11 resources",
+  "  Catalog   10 resources",
   "  Projects  app (1 root)",
   "  State     ~/.tack",
   "",
   "Project app",
-  "  selected command  ship",
-  "  selected skill    debug-flaky-test, pr-review, triage-issue, commit-message,",
-  "                    release-notes",
-  "  choices           +skill triage-issue −skill incident-report",
-  "  not delivered     command ship → claude, codex (adapter cannot deliver this",
-  "                    kind)",
-  "  not delivered     skill commit-message → claude, codex, cursor (linked for the",
-  "                    user instead)",
+  "  selected skill  debug-flaky-test, pr-review, triage-issue, commit-message,",
+  "                  release-notes",
+  "  choices         +skill triage-issue −skill incident-report",
+  "  not delivered   skill commit-message → claude, codex, cursor (linked for the",
+  "                  user instead)",
   "",
   "For .gitignore in project app",
   "  One line per link Tack keeps in this repository. A link is a file to Git, so a",
@@ -164,7 +156,6 @@ export const statusOutput = [
   "/.claude/skills/release-notes",
   "/.claude/skills/tack-sources",
   "/.claude/skills/triage-issue",
-  "/.cursor/commands/ship.md",
   "/.cursor/skills/debug-flaky-test",
   "/.cursor/skills/pr-review",
   "/.cursor/skills/release-notes",
@@ -174,7 +165,7 @@ export const statusOutput = [
 
 # Choose what each project gets
 
-Every project starts with the skills, commands and agents its sources turn on by default. A pick changes
+Every project starts with the skills and agents its sources turn on by default. A pick changes
 that for one target: one project with `--project`, or your user folders with `--user`. A pick saves
 at once and links nothing; `tack sync` then previews the links it calls for. A pick names its
 resource by source, kind and name, such as `agent-setup:skill:triage-issue`, as `tack catalog` prints it.

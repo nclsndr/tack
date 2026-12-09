@@ -103,20 +103,20 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
         yield* f.fs.makeDirectory(f.path.join(f.root, "git"));
         yield* f.write(
           "source/tack.yaml",
-          "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: audit.md}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+          "version: 1\nname: tools\nskills: [{path: skills}]\nagents: [{path: audit.md}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
         );
-        yield* f.write("source/audit.md", "Audit\n");
+        yield* f.write("source/audit.md", "---\nname: audit\ndescription: Audit\n---\nAudit\n");
         yield* f.write(
           "source/ci.yaml",
-          "version: 1\nname: ci\nmembers: [review, {kind: command, name: audit}]\n",
+          "version: 1\nname: ci\nmembers: [review, {kind: agent, name: audit}]\n",
         );
         const applied = yield* f.run(runProfileApply(f.options, f.request));
-        const skip = `command ${f.sourceId}:audit: Tack does not link commands for codex`;
+        const skip = `agent ${f.sourceId}:audit: Tack does not link agents for codex`;
         expect(applied.plan.delivery).toMatchObject({
           incomplete: false,
-          skipped: [{ member: `command ${f.sourceId}:audit`, adapter: "codex" }],
+          skipped: [{ member: `agent ${f.sourceId}:audit`, adapter: "codex" }],
         });
-        for (const adapters of [["codex"], ["codex", "cursor"], ["cursor"]] as const) {
+        for (const adapters of [["codex"], ["codex", "claude"], ["claude"]] as const) {
           const skipped = adapters.some((adapter) => adapter === "codex");
           if (skipped === false) yield* f.run(disableAdapter(f.options, "codex", { apply: true }));
           else yield* enableAdapters(f.options, adapters);
@@ -168,13 +168,13 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             yield* f.fs.exists(
               f.path.join(
                 f.project,
-                skipped === true ? ".agents/skills/review" : ".cursor/skills/review",
+                skipped === true ? ".agents/skills/review" : ".claude/skills/review",
               ),
             ),
           ).toBe(true);
         }
         // With no adapter left, no member can land anywhere: delivery is incomplete everywhere.
-        yield* f.run(disableAdapter(f.options, "cursor", { apply: true }));
+        yield* f.run(disableAdapter(f.options, "claude", { apply: true }));
         const synced = yield* f.run(
           runSyncCommand(f.options, {
             apply: false,

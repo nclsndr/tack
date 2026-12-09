@@ -1,6 +1,6 @@
 ---
 title: Move an existing setup into Tack
-description: Turn the skills, commands and agents you keep in ~/.claude, ~/.cursor or a repository's .claude folder into a Tack source, and let Tack link them back for every agent harness.
+description: Turn the skills and agents you keep in ~/.claude, ~/.cursor or a repository's .claude folder into a Tack source, and let Tack link them back for every agent harness.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -50,15 +50,13 @@ export const initOutput = [
   "Hand-made, left untouched",
   "  ~/.claude/skills/pr-review  folder · claude skill",
   "  ~/.claude/skills/standup    folder · claude skill",
-  "  ~/.cursor/commands/ship.md  file · cursor command",
   "",
   "Next",
   "  tack guide onboarding",
   "  tack source add PATH",
 ].join("\n");
 
-export const sourceConfig =
-  '{"name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}]}';
+export const sourceConfig = '{"name": "agent-setup", "skills": [{"path": "skills"}]}';
 
 export const sourceCommand = `tack source add ~/agent-setup --config '${sourceConfig}'`;
 
@@ -76,14 +74,9 @@ export const sourceOutput = [
   "  name: agent-setup",
   "  skills:",
   "    - path: skills",
-  "  commands:",
-  "    - path: commands",
   "",
   "skills skills · 2 skills",
   "  pr-review, standup",
-  "",
-  "commands commands · 1 command",
-  "  ship",
   "",
   "Delivery",
   "Nothing to link: no enabled adapter or registered project takes a resource of this",
@@ -96,18 +89,15 @@ export const sourceOutput = [
 export const userSyncOutput = [
   "tack sync · user · ✓ success",
   "",
-  "Nothing was written. 5 changes planned.",
+  "Nothing was written. 4 changes planned.",
   "",
   "claude → user · 2 to link",
   "  create  .claude/skills/pr-review  skill agent-setup:pr-review",
   "  create  .claude/skills/standup    skill agent-setup:standup",
   "",
-  "cursor → user · 3 to link",
-  "  create  .cursor/commands/ship.md  command agent-setup:ship",
+  "cursor → user · 2 to link",
   "  create  .cursor/skills/pr-review  skill agent-setup:pr-review",
   "  create  .cursor/skills/standup    skill agent-setup:standup",
-  "",
-  "Commands reach cursor only: Tack does not link commands for claude.",
   "",
   "Sources skills",
   "  write  tack-user-sources · user · stale",
@@ -137,12 +127,11 @@ export const projectAddOutput = [
   "  skip    skill pr-review              linked for the user",
   "  skip    skill standup                linked for the user",
   "",
-  "cursor → app · 1 to link, 3 linked for the user",
+  "cursor → app · 1 to link, 2 linked for the user",
   "  create  .cursor/skills/              directory",
   "  create  .cursor/skills/tack-sources  skill generated:tack-sources",
   "  skip    skill pr-review              linked for the user",
   "  skip    skill standup                linked for the user",
-  "  skip    command ship                 linked for the user",
   "",
   "Sources skills",
   "  write  tack-sources · project app · missing",
@@ -186,7 +175,7 @@ export const repoSourceOutput = [
 
 # Move an existing setup into Tack
 
-You may already keep skills in `~/.claude/skills`, commands in `~/.cursor/commands`, or a skill in a
+You may already keep skills in `~/.claude/skills` or `~/.cursor/skills`, or a skill in a
 repository's own `.claude/skills`. Each one then serves one agent harness, and a copy for another
 harness drifts. Moving them into a Tack source keeps one copy of each, and Tack links it back into
 every harness's folder.
@@ -196,13 +185,8 @@ every harness's folder.
 Tack never moves or adopts a file it did not make. You move the folders yourself with `mv`, once;
 Tack then links them back. This guide moves:
 
-- two skills from `~/.claude/skills` and one command from `~/.cursor/commands`, which reached every
-  project;
+- two skills from `~/.claude/skills`, which reached every project;
 - the skill `app-conventions` from the repository `~/code/app`, which only that project used.
-
-Leave Claude Code's own commands, in `~/.claude/commands` or a repository's `.claude/commands`,
-where they are: Tack links no commands for Claude Code, so a command moved into a source would no
-longer reach it. Turn one into a skill if you want Tack to manage it.
 
 Claude Code's agents, in `~/.claude/agents` or a repository's `.claude/agents`, can move the same
 way: declare their folder under `agents` in the `tack.yaml`, and Tack links each file back into
@@ -226,13 +210,12 @@ diff -r ~/.claude/skills/pr-review ~/.cursor/skills/pr-review
 ```
 
 Create a folder for your source, ideally a Git repository you push somewhere, and move the skills
-and commands into it:
+into it:
 
 ```sh
-mkdir -p ~/agent-setup/skills ~/agent-setup/commands
+mkdir -p ~/agent-setup/skills
 git -C ~/agent-setup init
 mv ~/.claude/skills/pr-review ~/.claude/skills/standup ~/agent-setup/skills/
-mv ~/.cursor/commands/ship.md ~/agent-setup/commands/
 ```
 
 Commit the folder, and push it to a remote of your own when you want a backup or to share it.
@@ -254,13 +237,12 @@ Skills in `~/.claude/skills` reached every project. In Tack that is a user pick:
 at user level until you include it.
 
 ```sh
-tack pick include agent-setup:skill:pr-review agent-setup:skill:standup agent-setup:command:ship --user
+tack pick include agent-setup:skill:pr-review agent-setup:skill:standup --user
 ```
 
 <Terminal commands={["tack sync --user"]} output={userSyncOutput} />
 
-Cursor now gets the skills too, and Claude Code gets nothing for `ship`, because it takes no
-commands. Apply it with `tack sync --user --apply`. The skills are back in `~/.claude/skills`, as
+Cursor now gets the skills too. Apply it with `tack sync --user --apply`. The skills are back in `~/.claude/skills`, as
 links:
 
 <Terminal commands={["ls -l ~/.claude/skills"]} output={userLinksOutput} />

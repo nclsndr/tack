@@ -106,7 +106,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         checks: [
           expect.objectContaining({
             kind: "source",
-            details: expect.arrayContaining(["skill: 1", "command: 0", "script: 0", "docs: 0"]),
+            details: expect.arrayContaining(["skill: 1", "agent: 0", "script: 0", "docs: 0"]),
           }),
         ],
         findings: [],
@@ -122,7 +122,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       const { root, state, path, write } = yield* scratch;
       yield* write(
         "source/tack.yaml",
-        "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: missing\n  - path: absent\n",
+        "version: 1\nname: source\nskills:\n  - path: skills\nagents:\n  - path: missing\n  - path: absent\n",
       );
       yield* write("source/skills/review/SKILL.md", "---\nname: review\n---\n");
       const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
@@ -153,7 +153,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       expect(result.result).toMatchObject({
         checks: [
           expect.objectContaining({
-            details: expect.arrayContaining(["skill: 0", "command: 0", "script: 0", "docs: 0"]),
+            details: expect.arrayContaining(["skill: 0", "agent: 0", "script: 0", "docs: 0"]),
           }),
         ],
         findings: [
@@ -169,20 +169,17 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
     Effect.gen(function* () {
       const { root, state, path, write } = yield* scratch;
       const fs = yield* FileSystem.FileSystem;
-      yield* write("source/tack.yaml", "version: 1\nname: source\ncommands:\n  - path: commands\n");
-      yield* write("source/commands/a/review.md", "Review");
-      yield* write("source/commands/b/review.md", "Review");
+      yield* write("source/tack.yaml", "version: 1\nname: source\nagents:\n  - path: agents\n");
+      yield* write("source/agents/a/review.md", "---\nname: review\ndescription: Review\n---\n");
+      yield* write("source/agents/b/review.md", "---\nname: review\ndescription: Review\n---\n");
       yield* write("outside.md", "Outside");
-      yield* fs.symlink(
-        path.join(root, "outside.md"),
-        path.join(root, "source/commands/escape.md"),
-      );
+      yield* fs.symlink(path.join(root, "outside.md"), path.join(root, "source/agents/escape.md"));
       const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
       expect(exitCodeForEnvelope(result)).toBe(1);
       expect(result.result).toMatchObject({
         checks: [
           expect.objectContaining({
-            details: expect.arrayContaining(["command: 0"]),
+            details: expect.arrayContaining(["agent: 0"]),
           }),
         ],
         findings: expect.arrayContaining([
@@ -294,7 +291,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           "source/personal/skills/review/SKILL.md",
           "---\nname: review\ndescription: Review changes\n---\n",
         );
-        yield* write("source/prompts/review.md", "---\ndescription: Review\n---\n");
+        yield* write("source/prompts/review.md", "---\nname: review\ndescription: Review\n---\n");
         yield* write("source/alpha/documents/index.md", "# Guide");
         const directory = path.join(root, "source");
         const declaration = path.join(directory, "tack.yaml");
@@ -302,7 +299,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           version: 1,
           name: "source",
           skills: [{ path: "personal/skills" }],
-          commands: [{ path: "prompts" }],
+          agents: [{ path: "prompts" }],
           docs: [{ name: "documents", path: "alpha/documents" }],
         });
         const bare = yield* json(root, state, ["source", "add", directory, "--apply"]);
@@ -326,7 +323,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           content: expect.stringMatching(/^version: 1\nname: source\n/),
           entries: [
             { kind: "skill", path: "personal/skills", resources: ["review"] },
-            { kind: "command", path: "prompts", resources: ["review"] },
+            { kind: "agent", path: "prompts", resources: ["review"] },
             { kind: "docs", path: "alpha/documents", resources: ["documents"] },
           ],
         });
@@ -364,7 +361,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         expect(applied.applied).toMatchObject({
           scaffolded: declaration,
           name: "source",
-          inspection: { counts: { skill: 1, command: 1, agent: 0, script: 0, docs: 1 } },
+          inspection: { counts: { skill: 1, agent: 1, script: 0, docs: 1 } },
         });
         const content = yield* fs.readFileString(declaration);
         expect(preview.plan).toMatchObject({ content });
@@ -613,13 +610,16 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           "---\nname: review\ndescription: Review a change.\n---\nReview.\n",
         );
         // An unquoted colon in a description is a common hand-written frontmatter mistake.
-        yield* write("source/commands/ship.md", "---\ndescription: Ship it: now\n---\nShip.\n");
+        yield* write(
+          "source/agents/ship.md",
+          "---\nname: ship\ndescription: Ship it: now\n---\nShip.\n",
+        );
         const directory = path.join(root, "source");
         const declared = config({
           version: 1,
           name: "source",
           skills: [{ path: "skills" }],
-          commands: [{ path: "commands" }],
+          agents: [{ path: "agents" }],
         });
         yield* run(root, state, ["state", "init"]);
 
@@ -630,9 +630,9 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           classification: "partial",
           diagnostics: [
             {
-              code: "command-frontmatter-invalid",
+              code: "agent-frontmatter-invalid",
               severity: "error",
-              details: { file: path.join(directory, "commands", "ship.md") },
+              details: { file: path.join(directory, "agents", "ship.md") },
             },
           ],
           next: [],
@@ -640,7 +640,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         const text = yield* run(root, state, args);
         // Listed once, under Problems, not again beside its entry.
         expect(text).toContain("Problems");
-        expect(text.split("command-frontmatter-invalid").length).toBe(2);
+        expect(text.split("agent-frontmatter-invalid").length).toBe(2);
       }),
   );
   test.effect(
@@ -658,7 +658,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           version: 1,
           name: "source",
           skills: [{ path: "guide.md" }],
-          commands: [{ path: "notes.txt" }],
+          agents: [{ path: "notes.txt" }],
         });
         yield* run(root, state, ["state", "init"]);
         const stateFile = path.join(state, "state.json");
@@ -671,7 +671,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           {
             code: "declaration-path-wrong-type",
             severity: "error",
-            details: { field: "commands[0]", line: 10 },
+            details: { field: "agents[0]", line: 10 },
           },
           {
             code: "declaration-path-wrong-type",
@@ -684,7 +684,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         expect(preview.plan).toMatchObject({
           entries: [
             { kind: "skill", resources: [], findings: [{ code: "declaration-path-wrong-type" }] },
-            { kind: "command", resources: [], findings: [{ code: "declaration-path-wrong-type" }] },
+            { kind: "agent", resources: [], findings: [{ code: "declaration-path-wrong-type" }] },
           ],
         });
         const text = yield* run(root, state, args);

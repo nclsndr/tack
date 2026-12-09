@@ -1,9 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import {
-  parseAgentDocument,
-  parseSkillDocument,
-  parseCommandDocument,
-} from "./resource-frontmatter.ts";
+import { parseAgentDocument, parseSkillDocument } from "./resource-frontmatter.ts";
 import { discoverSource, catalogQuarantine, type ResourceCandidate } from "./catalog-discovery.ts";
 import {
   declarationFacts,
@@ -52,11 +48,11 @@ type CandidateParser<Candidate extends ResourceCandidate> = (
 ) => Effect.Effect<CatalogEntry | CatalogQuarantine, never, FileSystem.FileSystem | Path.Path>;
 
 /**
- * Reads a skill, command or agent document and parses it, or quarantines the candidate under the
- * given code when the document cannot be read.
+ * Reads a skill or agent document and parses it, or quarantines the candidate under the given
+ * code when the document cannot be read.
  */
 const parseDocument = Effect.fnUntraced(function* (
-  candidate: CandidateOf<"skill"> | CandidateOf<"command"> | CandidateOf<"agent">,
+  candidate: CandidateOf<"skill"> | CandidateOf<"agent">,
   common: EntryCommon,
   unreadable: CatalogQuarantine["code"],
   parse: (encoded: string) => Effect.Effect<CatalogEntry | CatalogQuarantine>,
@@ -112,43 +108,6 @@ const candidateParsers: {
       ),
     );
   }),
-  command: (candidate, common) => {
-    const { source, filePath, address } = candidate;
-    return parseDocument(candidate, common, "resource-unreadable", (encoded) =>
-      address === undefined
-        ? Effect.succeed(
-            catalogQuarantine(
-              source,
-              common.directoryPath,
-              "command-name-invalid",
-              "A command filename must have a valid portable name.",
-              undefined,
-              filePath,
-              "command",
-            ),
-          )
-        : parseCommandDocument(encoded).pipe(
-            Effect.map((metadata): CatalogEntry => ({
-              ...common,
-              ...metadata,
-              address: { ...address, kind: "command" },
-              filePath,
-            })),
-            Effect.catch((error) =>
-              Effect.succeed(
-                catalogQuarantine(
-                  source,
-                  common.directoryPath,
-                  error.code,
-                  error.message,
-                  address,
-                  filePath,
-                ),
-              ),
-            ),
-          ),
-    );
-  },
   agent: (candidate, common) => {
     const { source, filePath, address } = candidate;
     const quarantine = (error: {

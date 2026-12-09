@@ -138,7 +138,7 @@ describe("the onboarding-world script", () => {
         ".claude/settings.json",
         ".codex/config.toml",
         "code/app/README.md",
-        "skills/commands/summarize-branch.md",
+        "skills/agents/summarize-branch.md",
         "skills/debug-flaky-test/SKILL.md",
         "skills/pr-review/SKILL.md",
         "skills/write-changelog/SKILL.md",

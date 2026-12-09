@@ -210,9 +210,7 @@ it.effect("describes the root and every group with subcommands that resolve", ()
 it.effect("leads root help with source-owned resources and names no extension's tool", () =>
   Effect.gen(function* () {
     const root = decodeHelp(yield* help([]));
-    expect(root.description).toMatch(
-      /^Manage source-owned resources, such as skills and commands\./,
-    );
+    expect(root.description).toMatch(/^Manage source-owned resources, such as skills and agents\./);
     expect(root.description).not.toMatch(/docs|scripts/);
   }),
 );

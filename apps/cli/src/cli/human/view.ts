@@ -72,7 +72,6 @@ export const capRows = <A>(items: ReadonlyArray<A>, details: boolean) =>
 /** How each resource kind reads as a plural noun: `2 skills`, `2 docs`. */
 export const kindPlurals: Readonly<Record<ResourceKind, string>> = {
   skill: "skills",
-  command: "commands",
   agent: "agents",
   script: "scripts",
   docs: "docs",

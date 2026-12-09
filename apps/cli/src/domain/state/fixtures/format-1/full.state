@@ -30,7 +30,7 @@
         "choices": [
           {
             "address": {
-              "kind": "command",
+              "kind": "agent",
               "name": "review",
               "sourceRegistrationId": "21380456-fa78-4ed4-95ae-110da2a6d41c"
             },
@@ -129,10 +129,10 @@
         }
       },
       {
-        "destinationPath": "/home/me/.cursor/commands/review.md",
-        "sourceDirectoryPath": "/sources/a/commands/review.md",
+        "destinationPath": "/home/me/.cursor/skills/review",
+        "sourceDirectoryPath": "/sources/a/skills/review",
         "resource": {
-          "kind": "command",
+          "kind": "skill",
           "name": "review",
           "sourceRegistrationId": "21380456-fa78-4ed4-95ae-110da2a6d41c"
         },

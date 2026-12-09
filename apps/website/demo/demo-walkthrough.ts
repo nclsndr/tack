@@ -7,8 +7,8 @@ export type WalkthroughStep = {
 /** Declares the skills folder as its own skills entry `.`, with its `tack.yaml` as inline JSON. */
 export const sourceSkills = `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`;
 
-/** Declares the team docs folder's commands and docs, with its `tack.yaml` as inline JSON. */
-export const sourceDocs = `tack source add ~/team-docs --config '{"name":"team-docs","commands":[{"path":"commands"}],"docs":[{"name":"handbook","path":"handbook"}]}'`;
+/** Declares the team docs folder's agent and docs, with its `tack.yaml` as inline JSON. */
+export const sourceDocs = `tack source add ~/team-docs --config '{"name":"team-docs","agents":[{"path":"agents"}],"docs":[{"name":"handbook","path":"handbook"}]}'`;
 
 /**
  * The tack CLI walkthrough, which the terminal suggests one step at a time once the visitor opens
@@ -33,7 +33,7 @@ export const demoWalkthrough: ReadonlyArray<WalkthroughStep> = [
     command: `${sourceSkills} --apply`,
   },
   {
-    caption: "The team docs and their command, declared and registered in one go.",
+    caption: "The team docs and their agent, declared and registered in one go.",
     command: `${sourceDocs} --apply`,
   },
   {

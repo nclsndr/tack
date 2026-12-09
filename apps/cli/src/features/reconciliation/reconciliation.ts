@@ -848,7 +848,6 @@ const planUnit = Effect.fnUntraced(function* (
     adapter: descriptor.id,
     delivery: {
       agent: kindDelivery(descriptor, target, "agent"),
-      command: kindDelivery(descriptor, target, "command"),
       skill: kindDelivery(descriptor, target, "skill"),
     } satisfies ReconciliationUnitDelivery,
     target,

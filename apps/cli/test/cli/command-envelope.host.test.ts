@@ -1033,10 +1033,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const write = writeUnder(fixture.sourceDirectory);
-          yield* write("commands/review.md", "# Review");
+          yield* write("agents/review.md", "---\nname: review\ndescription: Review\n---\n# Review");
           yield* write(
             "tack.yaml",
-            "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\nscripts:\n  - name: broken\n    path: scripts/broken.ts\n    description: Listed without executable validation\n",
+            "version: 1\nname: source\nskills:\n  - path: skills\nagents:\n  - path: agents\nscripts:\n  - name: broken\n    path: scripts/broken.ts\n    description: Listed without executable validation\n",
           );
           yield* write("scripts/broken.ts", "this is deliberately invalid TypeScript !!!");
           yield* write(
@@ -1045,7 +1045,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           );
           yield* write(
             "skills/blocked/SKILL.md",
-            "---\nname: blocked\ndescription: Blocked\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source: source\n        kind: command\n        name: review\n---\n",
+            "---\nname: blocked\ndescription: Blocked\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source: source\n        kind: agent\n        name: review\n---\n",
           );
           for (const args of [
             ["state", "init"],
@@ -1062,6 +1062,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             else expectSuccess(result);
           }
           yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+            "claude",
             "cursor",
           ]);
           const catalog = decodeEnvelope((yield* hostTack(fixture, ["catalog"])).stdout);
@@ -1071,7 +1072,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           });
           const facts = decodeReport(catalog.result);
           expect(facts.resources.map((resource) => resource.kind).sort()).toEqual([
-            "command",
+            "agent",
             "script",
             "skill",
             "skill",
@@ -1160,19 +1161,17 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           );
           expect(yield* fs.exists(path.join(destination, "blocked"))).toBe(true);
           expect(
-            yield* fs.realPath(
-              path.join(fixture.homeDirectory, ".cursor", "commands", "review.md"),
-            ),
-          ).toBe(path.join(fixture.sourceDirectory, "commands", "review.md"));
+            yield* fs.realPath(path.join(fixture.homeDirectory, ".claude", "agents", "review.md")),
+          ).toBe(path.join(fixture.sourceDirectory, "agents", "review.md"));
           expectSuccess(
-            yield* hostTack(fixture, ["pick", "exclude", "source:command:review", "--user"]),
+            yield* hostTack(fixture, ["pick", "exclude", "source:agent:review", "--user"]),
           );
           const excluded = decodeEnvelope(
             (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,
           );
           expect(excluded).toMatchObject({ classification: "partial" });
           expect(
-            yield* fs.exists(path.join(fixture.homeDirectory, ".cursor", "commands", "review.md")),
+            yield* fs.exists(path.join(fixture.homeDirectory, ".claude", "agents", "review.md")),
           ).toBe(false);
         }),
       ),

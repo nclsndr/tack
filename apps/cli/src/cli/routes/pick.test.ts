@@ -11,7 +11,7 @@ import { routes } from "#test/support/views.ts";
 import { routeOutcome } from "./route.test-support.ts";
 
 /**
- * Two sources: `tools` with a skill and a command named review and a skill lint, `more` with the
+ * Two sources: `tools` with a skill and an agent named review and a skill lint, `more` with the
  * skills review and format.
  */
 const scene = Effect.gen(function* () {
@@ -23,9 +23,9 @@ const scene = Effect.gen(function* () {
   const write = writeUnder(root);
   yield* write(
     "tools/tack.yaml",
-    "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: review.md}]\n",
+    "version: 1\nname: tools\nskills: [{path: skills}]\nagents: [{path: review.md}]\n",
   );
-  yield* write("tools/review.md", "Review the change");
+  yield* write("tools/review.md", "---\nname: review\ndescription: Review\n---\nReview the change");
   yield* write(
     "tools/skills/review/SKILL.md",
     skillText("review", { description: "Review", body: "" }),
@@ -97,7 +97,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
   test.effect("includes and excludes the resource of the kind each reference names", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
-      expect(yield* include(options, ["tools:command:review"])).toMatchObject({
+      expect(yield* include(options, ["tools:agent:review"])).toMatchObject({
         classification: "success",
       });
       expect(
@@ -110,7 +110,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
       ).toMatchObject({ classification: "success" });
       expect((yield* userPicks(options)).toSorted()).toEqual([
         "exclude skill review",
-        "include command review",
+        "include agent review",
       ]);
     }),
   );
@@ -143,7 +143,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
     }),
   );
 
-  test.effect("excludes the skills that share a name with a command, one per source", () =>
+  test.effect("excludes the skills that share a name with an agent, one per source", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
       expect(
@@ -256,7 +256,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
   test.effect("removes the stored pick of one kind and keeps the other kind of that name", () =>
     Effect.gen(function* () {
       const { options, toolsId } = yield* scene;
-      yield* include(options, ["tools:command:review", "tools:skill:review"]);
+      yield* include(options, ["tools:agent:review", "tools:skill:review"]);
       const refused = yield* remove(options, ["review", "tools:review"]);
       expect(failures(refused)).toEqual([
         "review resource-reference-invalid",
@@ -264,7 +264,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
       ]);
       expect((yield* userPicks(options)).length).toBe(2);
 
-      expect(yield* remove(options, ["tools:command:review"])).toMatchObject({
+      expect(yield* remove(options, ["tools:agent:review"])).toMatchObject({
         classification: "success",
       });
       expect(yield* userPicks(options)).toEqual(["include skill review"]);

@@ -15,7 +15,7 @@ const decodeChoices = Schema.decodeUnknownSync(
 );
 
 /**
- * Registers two more sources in the world: `tools` declares a skill and a command that are both
+ * Registers two more sources in the world: `tools` declares a skill and an agent that are both
  * named `review`, `more` declares another `review` skill. Returns the folder of `more`.
  */
 const twoSources = Effect.fnUntraced(function* (world: TackWorld) {
@@ -23,9 +23,8 @@ const twoSources = Effect.fnUntraced(function* (world: TackWorld) {
   const root = path.dirname(world.sourceDirectory);
   const review = (label: string) => skillText("review", { description: `The ${label} review.` });
   const tools = yield* seedSource(path.join(root, "tools"), {
-    "tack.yaml":
-      "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: review.md}]\n",
-    "review.md": "Review the change\n",
+    "tack.yaml": "version: 1\nname: tools\nskills: [{path: skills}]\nagents: [{path: review.md}]\n",
+    "review.md": "---\nname: review\ndescription: Reviews the change.\n---\nReview the change\n",
     "skills/review/SKILL.md": review("tools"),
   });
   const more = yield* seedSource(path.join(root, "more"), {
@@ -58,11 +57,11 @@ it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
         yield* twoSources(world);
         const catalog = yield* humanTack(world, ["catalog"]);
         const references = [
-          ...catalog.matchAll(/^ {2}((?:tools|more):(?:skill|command):\S+) /gmu),
+          ...catalog.matchAll(/^ {2}((?:tools|more):(?:skill|agent):\S+) /gmu),
         ].map(([, reference]) => reference ?? "");
         expect(references.toSorted(compareCodeUnits)).toEqual([
           "more:skill:review",
-          "tools:command:review",
+          "tools:agent:review",
           "tools:skill:review",
         ]);
         // The catalog prints a built-in skill's reference too, and the skill stays locked.
@@ -90,8 +89,8 @@ it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
         Effect.gen(function* () {
           yield* twoSources(world);
           for (const [reference, meant] of [
-            ["review", ["tools:skill:review", "tools:command:review", "more:skill:review"]],
-            ["tools:review", ["tools:skill:review", "tools:command:review"]],
+            ["review", ["tools:skill:review", "tools:agent:review", "more:skill:review"]],
+            ["tools:review", ["tools:skill:review", "tools:agent:review"]],
             ["skill:review", []],
           ] as const) {
             const run = yield* hostTack(world, ["pick", "include", reference, "--user"]);

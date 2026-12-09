@@ -251,11 +251,11 @@ it.each([
           key: "source-0",
           bindings: {},
           prerequisites: [],
-          resources: [{ kind: "command" as const, name: "ghost", path: "ghost.md", direct: true }],
+          resources: [{ kind: "agent" as const, name: "ghost", path: "ghost.md", direct: true }],
         },
       ],
     },
-    "Missing command:ghost content in source source-0.",
+    "Missing agent:ghost content in source source-0.",
   ],
   [
     "a duplicate resource identity",
@@ -267,13 +267,13 @@ it.each([
           bindings: {},
           prerequisites: [],
           resources: [
-            { kind: "command" as const, name: "same", path: "ci.yaml", direct: true },
-            { kind: "command" as const, name: "same", path: "ci.yaml", direct: true },
+            { kind: "agent" as const, name: "same", path: "ci.yaml", direct: true },
+            { kind: "agent" as const, name: "same", path: "ci.yaml", direct: true },
           ],
         },
       ],
     },
-    "Duplicate resource identity in source source-0: command:same",
+    "Duplicate resource identity in source source-0: agent:same",
   ],
 ])("refuses an inventory with %s", (_case, bad: BundleContent, message) => {
   expect(

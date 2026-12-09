@@ -355,7 +355,7 @@ describe("source add", () => {
           inspection: {
             kind: "source-check",
             sourcePath,
-            counts: { skill: 1, command: 0, agent: 0, script: 0, docs: 0 },
+            counts: { skill: 1, agent: 0, script: 0, docs: 0 },
             findings: [],
           },
           registrationId: provisional,
@@ -451,7 +451,7 @@ describe("source add", () => {
               resources: ["documents"],
               findings: [],
             },
-            { kind: "command", path: "prompts", resources: [], findings: [] },
+            { kind: "agent", path: "agents", resources: [], findings: [] },
           ],
           findings: [
             {
@@ -485,7 +485,7 @@ describe("source add", () => {
       "docs alpha/documents · 1 docs",
       "  documents",
       "",
-      "commands prompts · 0 commands",
+      "agents agents · 0 agents",
       "",
       "A folder that is no skill.",
       "warning collection-folder-not-skill",
@@ -735,9 +735,9 @@ describe("project add", () => {
           entry: "directory",
         },
         {
-          adapter: "cursor",
-          kind: "command",
-          path: "/home/me/code/demo-wt/.cursor/commands/ship.md",
+          adapter: "claude",
+          kind: "agent",
+          path: "/home/me/code/demo-wt/.claude/agents/ship.md",
           entry: "file",
         },
       ]),
@@ -746,8 +746,8 @@ describe("project add", () => {
     const heading = shown.indexOf("Hand-made, left untouched");
     expect(heading).toBeGreaterThan(shown.indexOf("Registered project demo."));
     expect(shown.slice(heading + 1, heading + 3)).toEqual([
-      "  ~/code/demo/.claude/skills/code-review   folder · claude skill",
-      "  ~/code/demo-wt/.cursor/commands/ship.md  file · cursor command",
+      "  ~/code/demo/.claude/skills/code-review  folder · claude skill",
+      "  ~/code/demo-wt/.claude/agents/ship.md   file · claude agent",
     ]);
     expect(heading).toBeLessThan(shown.indexOf("Next"));
     expect(hintsIn(output)).toEqual(["tack catalog"]);

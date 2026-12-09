@@ -23,10 +23,10 @@ tack catalog [flags]
 
 **Mode** `(read)` changes nothing.
 
-| Flag              | Description                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------- |
-| `--details`       | Add each resource's authored frontmatter and declaration path.                                                  |
-| `--kind <choice>` | Report only this kind and the issues that can concern it. One of `skill`, `command`, `agent`, `script`, `docs`. |
+| Flag              | Description                                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `--details`       | Add each resource's authored frontmatter and declaration path.                                       |
+| `--kind <choice>` | Report only this kind and the issues that can concern it. One of `skill`, `agent`, `script`, `docs`. |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
 
@@ -41,20 +41,20 @@ tack catalog --kind script --details
 
 {/* End of the generated part. */}
 
-`tack catalog` reports skills, commands, scripts and declared docs. Choices cover skills and
-commands, which share activation metadata and dependency resolution. Every adapter links skills, and
-Cline, Cursor, OpenCode and Pi also link commands. `tack status` reports a selected resource no
+`tack catalog` reports skills, agents, scripts and declared docs. Choices cover skills and
+agents, which share activation metadata and dependency resolution. Every adapter links skills, and
+Claude Code also links agents. `tack status` reports a selected resource no
 adapter delivers as undelivered. Scripts are run by reference, not selected: see
 [tack script run](./script#tack-script-run). Docs are attached: see
 [tack docs attach](./docs#tack-docs-attach).
 
 `tack catalog` returns `resources`, `issues` and `complete`. Each resource carries its `kind`, and
-a skill, command or agent carries its description. `--details` adds the complete authored frontmatter and
+a skill or agent carries its description. `--details` adds the complete authored frontmatter and
 each resource's `declaredPath`, the path of the `tack.yaml` entry that put it in the catalog. Each
 issue names its `subject`: a rejected candidate, with its address when one is known, or an
 unavailable source. `complete` is false whenever an issue kept something out, so an empty incomplete
 catalog never proves absence. `tack catalog --kind KIND` scopes the same report to one kind (`skill`,
-`command`, `script` or `docs`), keeping only the issues that can concern it. `tack catalog` only
+`agent`, `script` or `docs`), keeping only the issues that can concern it. `tack catalog` only
 reports; `tack explore` edits. A healthy source that declares what an off extension handles gives the
 info `extension-needed`.
 
@@ -108,9 +108,9 @@ tack pick include [flags] <reference...>
 
 **Mode** `(now)` saves at once.
 
-| Argument         | Description                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `<reference>...` | Resource as source:kind:name, where kind is skill, command, or agent; tack catalog prints each reference; repeatable. |
+| Argument         | Description                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill or agent; tack catalog prints each reference; repeatable. |
 
 | Flag               | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |
@@ -131,8 +131,8 @@ tack pick include tools:skill:review tools:skill:lint --project demo
 
 ```sh
 tack pick include quality-tools:skill:review --project tack
-tack pick include quality-tools:command:review --project tack
-tack pick include quality-tools:skill:review quality-tools:skill:lint audit-tools:command:format --project tack
+tack pick include quality-tools:agent:review --project tack
+tack pick include quality-tools:skill:review quality-tools:skill:lint audit-tools:agent:format --project tack
 ```
 
 A new choice stores the exact resource: namespace, source registration, kind, name and decision. It
@@ -166,9 +166,9 @@ tack pick exclude [flags] <reference...>
 
 **Mode** `(now)` saves at once.
 
-| Argument         | Description                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `<reference>...` | Resource as source:kind:name, where kind is skill, command, or agent; tack catalog prints each reference; repeatable. |
+| Argument         | Description                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill or agent; tack catalog prints each reference; repeatable. |
 
 | Flag               | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |
@@ -212,9 +212,9 @@ tack pick remove [flags] <reference...>
 
 **Mode** `(now)` saves at once.
 
-| Argument         | Description                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `<reference>...` | Resource as source:kind:name, where kind is skill, command, or agent; tack catalog prints each reference; repeatable. |
+| Argument         | Description                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill or agent; tack catalog prints each reference; repeatable. |
 
 | Flag               | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |
@@ -235,7 +235,7 @@ tack pick remove tools:skill:review tools:skill:lint --user
 
 ```sh
 tack pick remove quality-tools:skill:review --user
-tack pick remove quality-tools:skill:review quality-tools:command:review --user
+tack pick remove quality-tools:skill:review quality-tools:agent:review --user
 ```
 
 `tack pick remove` forgets picks, so the defaults and enabled profiles decide again. It resolves its

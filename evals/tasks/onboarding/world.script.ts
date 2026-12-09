@@ -54,7 +54,7 @@ const layouts = {
       ),
     },
   },
-  /** Skills directly at the top of `~/skills`, with a folder of commands among them. */
+  /** Skills directly at the top of `~/skills`, with a folder of agents among them. */
   flat: {
     skills: "skills",
     files: {
@@ -62,8 +62,8 @@ const layouts = {
       "skills/pr-review/SKILL.md": skill("pr-review", "Review a pull request."),
       "skills/write-changelog/SKILL.md": skill("write-changelog", "Write the changelog entry."),
       "skills/debug-flaky-test/SKILL.md": skill("debug-flaky-test", "Find why a test is flaky."),
-      "skills/commands/summarize-branch.md":
-        "---\ndescription: Summarize the current branch.\n---\n\nSummarize the commits of this branch.\n",
+      "skills/agents/summarize-branch.md":
+        "---\nname: summarize-branch\ndescription: Summarize the current branch.\n---\n\nSummarize the commits of this branch.\n",
       ...app,
     },
   },

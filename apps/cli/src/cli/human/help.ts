@@ -23,7 +23,7 @@ type Help = typeof HelpPayloadSchema.Type;
 export const rootFlagNames: ReadonlyArray<string> = ["json", "state-dir", "version"];
 
 /**
- * The widest usage that names a flag's choices inline, such as `--kind <skill|command|script|docs>`.
+ * The widest usage that names a flag's choices inline, such as `--kind <skill|agent|script|docs>`.
  * A longer list would widen the flag column until the table stacks every flag over its description.
  */
 const inlineChoicesWidth = 36;

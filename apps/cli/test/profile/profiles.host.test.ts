@@ -1,4 +1,4 @@
-import { skillText } from "#test/support/source-tree.ts";
+import { agentText, skillText } from "#test/support/source-tree.ts";
 import { writeUnder, seedSource, bareSkillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
@@ -23,19 +23,19 @@ const fixture = Effect.gen(function* () {
   // The profile lives under `profiles/`, so this source does not start from the standard tree.
   yield* seedSource(path.join(root, "owner"), {
     "tack.yaml":
-      "version: 1\nname: owner\nskills:\n  - path: skills\ncommands:\n  - path: commands\nprofiles:\n  - name: ci\n    path: profiles/ci.yaml\n",
+      "version: 1\nname: owner\nskills:\n  - path: skills\nagents:\n  - path: agents\nprofiles:\n  - name: ci\n    path: profiles/ci.yaml\n",
     "skills/review/SKILL.md": bareSkillText("review", {
       description: "Review",
       tack: [
         "activation: opt-in",
         "projects: [other]",
         "dependencies:",
-        "  - kind: command",
+        "  - kind: agent",
         "    name: lint",
       ],
     }),
-    "commands/lint.md": "Lint",
-    "commands/optional.md": "Optional",
+    "agents/lint.md": agentText("lint"),
+    "agents/optional.md": agentText("optional"),
     "profiles/ci.yaml": "version: 1\nname: ci\nmembers: [review]\n",
   });
   const check = () =>
@@ -74,8 +74,8 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         "owner/skills/review/SKILL.md",
         skillText("review", { description: "Review", body: "" }),
       );
-      yield* write("team/tack.yaml", "version: 1\nname: team\ncommands: [{path: audit.md}]\n");
-      yield* write("team/audit.md", "Audit");
+      yield* write("team/tack.yaml", "version: 1\nname: team\nagents: [{path: audit.md}]\n");
+      yield* write("team/audit.md", agentText("audit"));
       yield* initializeState(options);
       yield* registerSource(options, { sourcePath: path.join(root, "team") });
       const before = yield* readState(options);
@@ -114,7 +114,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       expect((yield* check()).summary.errors).toBeGreaterThan(0);
       yield* write(
         "owner/tack.yaml",
-        "version: 1\nname: owner\nskills: []\ncommands: []\nprofiles: [42]\n",
+        "version: 1\nname: owner\nskills: []\nagents: []\nprofiles: [42]\n",
       );
       expect(
         (yield* saveProfile(options, {
@@ -122,7 +122,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
           profile: { version: 1, name: "ci", members: [] },
         })).saved,
       ).toBe(false);
-      yield* write("owner/tack.yaml", "{version: 1, name: owner, commands: []}\n");
+      yield* write("owner/tack.yaml", "{version: 1, name: owner, agents: []}\n");
       expect(
         (yield* saveProfile(options, {
           sourcePath: path.join(root, "owner"),
@@ -363,10 +363,10 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     () =>
       Effect.gen(function* () {
         const { root, path, write, check, fs } = yield* fixture;
-        yield* write("owner/commands/new-default.md", "Default");
+        yield* write("owner/agents/new-default.md", agentText("new-default"));
         yield* write(
           "owner/tack.yaml",
-          "version: 1\nname: owner\ncommands: [{path: commands}]\nscripts: [{name: danger, path: danger.ts, description: Never execute}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: profiles/ci.yaml}]\n",
+          "version: 1\nname: owner\nagents: [{path: agents}]\nscripts: [{name: danger, path: danger.ts, description: Never execute}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: profiles/ci.yaml}]\n",
         );
         yield* write("owner/danger.ts", "throw new Error('profile check executed supplied code');");
         yield* write("owner/docs/index.md", "# Guide\n");
@@ -417,8 +417,8 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       Effect.gen(function* () {
         const { root, path, options, write, check, fs } = yield* fixture;
         yield* initializeState(options);
-        yield* write("team/tack.yaml", "version: 1\nname: team\ncommands:\n  - path: commands\n");
-        yield* write("team/commands/audit.md", "Audit");
+        yield* write("team/tack.yaml", "version: 1\nname: team\nagents:\n  - path: agents\n");
+        yield* write("team/agents/audit.md", agentText("audit"));
         yield* registerSource(options, { sourcePath: path.join(root, "team") });
         const before = yield* readState(options);
         const saved = yield* saveProfile(options, {
@@ -427,7 +427,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
             version: 1,
             name: "second",
             "depends-on": ["team"],
-            members: [{ name: "audit", kind: "command", source: "team" }],
+            members: [{ name: "audit", kind: "agent", source: "team" }],
           },
         });
         expect(saved.saved).toBe(true);
@@ -468,7 +468,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
             "Direct members (1)",
             "owner:skill:review",
             "Required dependencies (1)",
-            "owner:command:lint",
+            "owner:agent:lint",
           ]),
         );
         expect(yield* fs.exists(options.stateDirectory)).toBe(false);
@@ -531,14 +531,14 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
   test.effect("reports kind candidates and refuses duplicate portable source names", () =>
     Effect.gen(function* () {
       const { root, path, write, check, options } = yield* fixture;
-      yield* write("owner/commands/review.md", "Review");
+      yield* write("owner/agents/review.md", agentText("review"));
       const ambiguous = yield* check();
       expect(ambiguous.findings).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             code: "profile-member-ambiguous",
             candidates: expect.arrayContaining([
-              expect.objectContaining({ kind: "command" }),
+              expect.objectContaining({ kind: "agent" }),
               expect.objectContaining({ kind: "skill" }),
             ]),
           }),
@@ -550,7 +550,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       );
       yield* initializeState(options);
       for (const dir of ["one", "two"]) {
-        yield* write(`${dir}/tack.yaml`, "version: 1\nname: team\ncommands: []\n");
+        yield* write(`${dir}/tack.yaml`, "version: 1\nname: team\nagents: []\n");
         yield* registerSource(options, { sourcePath: path.join(root, dir) });
       }
       expect((yield* check()).findings).toEqual(
@@ -566,7 +566,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
   test.effect("preserves resource dependency rules and reports blocked chains", () =>
     Effect.gen(function* () {
       const { root, path, fs, check } = yield* fixture;
-      yield* fs.rename(path.join(root, "owner/commands/lint.md"), path.join(root, "lint.md"));
+      yield* fs.rename(path.join(root, "owner/agents/lint.md"), path.join(root, "lint.md"));
       expect((yield* check()).findings).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -587,7 +587,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         for (const [index, key] of ["profiles", '"profiles"'].entries()) {
           yield* f.write(
             "owner/tack.yaml",
-            `"version": 1\nname: owner\n# keep resource bytes\nskills: [{path: skills}]\ncommands: [{path: commands}]\n${key}:\n- name: ci\n# keep declaration note\n  path: profiles/ci.yaml\n`,
+            `"version": 1\nname: owner\n# keep resource bytes\nskills: [{path: skills}]\nagents: [{path: agents}]\n${key}:\n- name: ci\n# keep declaration note\n  path: profiles/ci.yaml\n`,
           );
           const ci = yield* f.fs.readFileString(f.path.join(sourcePath, "profiles/ci.yaml"));
           const saved = yield* saveProfile(f.options, {
@@ -600,7 +600,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
           expect(yield* f.fs.readFileString(declarationFile)).toContain("# keep declaration note");
         }
         const alias =
-          "version: 1\nname: owner\nskills: []\ncommands: []\nimports: &declarations []\nprofiles: *declarations\n";
+          "version: 1\nname: owner\nskills: []\nagents: []\nimports: &declarations []\nprofiles: *declarations\n";
         yield* f.write("owner/tack.yaml", alias);
         const refused = yield* saveProfile(f.options, {
           sourcePath,

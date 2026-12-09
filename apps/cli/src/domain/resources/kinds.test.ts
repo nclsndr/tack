@@ -12,9 +12,9 @@ import {
 
 describe("resource kind table", () => {
   it("derives each set of kinds in catalog order", () => {
-    expect(selectableKinds).toEqual(["skill", "command", "agent"]);
-    expect(linkableKinds).toEqual(["skill", "command", "agent"]);
-    expect(dependencyTargetKinds).toEqual(["skill", "command", "agent"]);
+    expect(selectableKinds).toEqual(["skill", "agent"]);
+    expect(linkableKinds).toEqual(["skill", "agent"]);
+    expect(dependencyTargetKinds).toEqual(["skill", "agent"]);
   });
 
   it("delivers only kinds that a namespace can select", () => {
@@ -40,7 +40,6 @@ describe("resource kind table", () => {
       ),
     ).toEqual({
       skill: "directory",
-      command: "file",
       agent: "file",
       script: "file",
       docs: "directory",

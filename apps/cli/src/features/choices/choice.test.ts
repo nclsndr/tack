@@ -16,7 +16,7 @@ import {
 import { type Namespace, type Choice } from "../../domain/choices/choice-schema.ts";
 
 it("suggests catalog addresses near a chosen address the catalog lacks", () => {
-  const entry = (kind: "command" | "skill", name: string, owner: "private" | "shared") => ({
+  const entry = (kind: "agent" | "skill", name: string, owner: "private" | "shared") => ({
     address: {
       kind,
       name,
@@ -30,7 +30,7 @@ it("suggests catalog addresses near a chosen address the catalog lacks", () => {
     entries: [
       entry("skill", "review", "shared"),
       entry("skill", "reviews", "private"),
-      entry("command", "review", "shared"),
+      entry("agent", "review", "shared"),
       entry("skill", "deploy", "shared"),
     ],
   };
@@ -46,7 +46,7 @@ it("suggests catalog addresses near a chosen address the catalog lacks", () => {
       sourceRegistrationId: unlisted,
     }),
   ).toEqual([
-    entry("command", "review", "shared").address,
+    entry("agent", "review", "shared").address,
     entry("skill", "review", "shared").address,
     entry("skill", "reviews", "private").address,
   ]);
@@ -157,15 +157,15 @@ it.layer(LiveTestLayer)("namespace choices", (choiceIt) => {
     withFixture(({ options }) =>
       Effect.gen(function* () {
         const projectA = projectNamespace("project-a");
-        const command = (namespace: Namespace, owner: "shared" | "private") =>
+        const agent = (namespace: Namespace, owner: "shared" | "private") =>
           ({
-            address: { ...address(owner, "alpha"), kind: "command" as const },
+            address: { ...address(owner, "alpha"), kind: "agent" as const },
             decision: "include",
             namespace,
           }) satisfies Choice;
         yield* setChoice(options, choice(userNamespace, "shared", "alpha", "include"));
         yield* setChoice(options, choice(userNamespace, "private", "alpha", "exclude"));
-        yield* setChoice(options, command(userNamespace, "shared"));
+        yield* setChoice(options, agent(userNamespace, "shared"));
         yield* setChoice(options, choice(projectA, "shared", "alpha", "include"));
 
         // Setting one exact pick never replaces a pick of another source, kind or namespace.
@@ -177,7 +177,7 @@ it.layer(LiveTestLayer)("namespace choices", (choiceIt) => {
         expect(replaced).toMatchObject({ changed: true, choice: { decision: "exclude" } });
         expect(yield* listChoices(options)).toEqual([
           choice(projectA, "shared", "alpha", "include"),
-          command(userNamespace, "shared"),
+          agent(userNamespace, "shared"),
           choice(userNamespace, "shared", "alpha", "exclude"),
           choice(userNamespace, "private", "alpha", "exclude"),
         ]);

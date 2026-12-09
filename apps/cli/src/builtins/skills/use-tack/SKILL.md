@@ -1,6 +1,6 @@
 ---
 name: use-tack
-description: Operate Tack, which links skills, commands and agents into agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
+description: Operate Tack, which links skills and agents into agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
 metadata:
   tack: |
     version: 1
@@ -10,7 +10,7 @@ metadata:
 
 # Use Tack
 
-Tack links skills, commands and agents from registered sources into enabled agent harnesses. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
+Tack links skills and agents from registered sources into enabled agent harnesses. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
 - A new project, worktree, clone, source or skill after setup, or an adapter or a profile turned on or off: `tack guide day-two`.

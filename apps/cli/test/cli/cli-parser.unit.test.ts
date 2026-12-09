@@ -340,10 +340,10 @@ const pickRows: Rows = [
     },
   ],
   [
-    ["pick", "include", "tools:skill:alpha", "tools:command:beta", "--user"],
+    ["pick", "include", "tools:skill:alpha", "tools:agent:beta", "--user"],
     {
       _tag: "pick-include",
-      references: ["tools:skill:alpha", "tools:command:beta"],
+      references: ["tools:skill:alpha", "tools:agent:beta"],
       namespace: { _tag: "user" },
     },
   ],
@@ -352,10 +352,10 @@ const pickRows: Rows = [
     { _tag: "pick-exclude", references: ["tools:skill:beta"], namespace: { _tag: "user" } },
   ],
   [
-    ["pick", "exclude", "tools:skill:alpha", "tools:command:beta", "--project", "workspace"],
+    ["pick", "exclude", "tools:skill:alpha", "tools:agent:beta", "--project", "workspace"],
     {
       _tag: "pick-exclude",
-      references: ["tools:skill:alpha", "tools:command:beta"],
+      references: ["tools:skill:alpha", "tools:agent:beta"],
       namespace: { _tag: "project", projectName: "workspace" },
     },
   ],

@@ -43,7 +43,7 @@ file.
 | You write | What your agent harnesses get                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Skills    | A link in each harness's skills folder, for you across every project or for one project.                                        |
-| Commands  | A link in the commands folder of the harnesses that have one: Cline, Cursor, OpenCode and Pi.                                   |
+| Agents    | A link in Claude Code's agents folder, for you across every project or for one project.                                         |
 | Docs      | A mount at `.tack/docs` in every worktree, a local browser reader and `tack docs search`.                                       |
 | Scripts   | `tack script run NAME` in any registered project, with only the secrets the script declares and a run history.                  |
 | Profiles  | A reviewed set to turn on beside your own picks, or to fix a project to exactly, carried to another machine in one bundle file. |
