@@ -117,6 +117,7 @@ const packages: Readonly<Record<string, PackageLayers>> = {
           "docs-links.ts",
           "docs-selection.ts",
           "docs-availability.ts",
+          "docs-reader-cache.ts",
         ],
         imports: [],
         packages: withReader,

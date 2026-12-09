@@ -1,7 +1,7 @@
 /**
- * The reader cache's `build/` folder, which only the serving session writes. Its manifest names the
- * key everything in the folder was written under; its `corpus/` folder keeps each page's facts
- * between sessions.
+ * The reader cache's `build/` folder, which only the serving session writes and one-shot commands
+ * read. Its manifest names the key everything in the folder was written under; its `corpus/` folder
+ * keeps each page's facts between sessions.
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile, rm } from "node:fs/promises";
@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { Option, Schema } from "effect";
 import { writeWhole } from "../write-whole.ts";
 import type { DocumentFacts } from "./facts.ts";
+
+/** The build folder of the reader cache at `cacheDirectory`, the folder its key versions. */
+export const buildCacheOf = (cacheDirectory: string) => join(cacheDirectory, "build");
 
 /** The manifest's name in the folder. */
 const manifestFile = "cache.json";
@@ -25,13 +28,17 @@ const decodeManifest = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ key: Schema.String })),
 );
 
+/** The key the folder at `buildCache` was written under, or `undefined` when no manifest says. */
+const writtenKey = async (buildCache: string) =>
+  (await readDecoded(join(buildCache, manifestFile), decodeManifest))?.key;
+
 /**
  * Makes `buildCache` hold only what was written under `key`. A folder whose manifest names `key`
  * stays as it is; any other, a missing or unreadable manifest included, is emptied, then given a
  * manifest that names `key`. Call it holding the session's lock, before anything reads the folder.
  */
 export async function claimBuildCache(buildCache: string, key: string): Promise<void> {
-  if ((await readDecoded(join(buildCache, manifestFile), decodeManifest))?.key === key) return;
+  if ((await writtenKey(buildCache)) === key) return;
   await rm(buildCache, { recursive: true, force: true });
   await writeWhole(join(buildCache, manifestFile), { key, written: new Date().toISOString() });
 }
@@ -97,15 +104,28 @@ export type CorpusStore = {
   readonly write?: (entries: StoredEntries, changed: ReadonlySet<string>) => void;
 };
 
+/** The folder of the build cache that holds one file per analysis key. */
+const corpusFolderOf = (buildCache: string) => join(buildCache, "corpus");
+
+/** The name of the file an analysis key's entries are kept in. */
+const nameOf = (key: string) =>
+  `${createHash("sha256").update(key).digest("hex").slice(0, 24)}.json`;
+
+/** The entries the build cache keeps under `key`: none when its file is missing or unreadable. */
+const readKept = async (buildCache: string, key: string) => {
+  const stored = await readDecoded(join(corpusFolderOf(buildCache), nameOf(key)), decodeStoredFile);
+  return new Map(stored?.key === key ? stored.entries : []);
+};
+
 /**
- * A store of one JSON file per analysis key in `folder`, so a resource whose pages did not change
- * is not written again. It writes `delay` milliseconds after the last load that changed something,
- * each file whole, and `flush` writes at once what is waiting. Its first write also drops the file
- * of every key the session never read: a resource detached, or under other settings since.
+ * A store of one JSON file per analysis key in the `corpus/` folder of `buildCache`, so a resource
+ * whose pages did not change is not written again. It writes `delay` milliseconds after the last
+ * load that changed something, each file whole, and `flush` writes at once what is waiting. Its
+ * first write also drops the file of every key the session never read: a resource detached, or
+ * under other settings since. Only the session holding the reader cache's lock may write it.
  */
-export function fileCorpusStore(folder: string, options: { delay?: number } = {}) {
-  const nameOf = (key: string) =>
-    `${createHash("sha256").update(key).digest("hex").slice(0, 24)}.json`;
+export function fileCorpusStore(buildCache: string, options: { delay?: number } = {}) {
+  const folder = corpusFolderOf(buildCache);
   /** The files of the keys this session read or wrote. */
   const known = new Set<string>();
   let swept = false;
@@ -157,10 +177,9 @@ export function fileCorpusStore(folder: string, options: { delay?: number } = {}
   };
 
   return {
-    read: async (key: string) => {
+    read: (key: string) => {
       known.add(nameOf(key));
-      const stored = await readDecoded(join(folder, nameOf(key)), decodeStoredFile);
-      return new Map(stored?.key === key ? stored.entries : []);
+      return readKept(buildCache, key);
     },
     write: (entries: StoredEntries, changed: ReadonlySet<string>) => {
       waiting = { entries, changed: new Set([...(waiting?.changed ?? []), ...changed]) };
@@ -171,4 +190,30 @@ export function fileCorpusStore(folder: string, options: { delay?: number } = {}
     },
     flush,
   } satisfies CorpusStore & { flush: () => Promise<void> };
+}
+
+/**
+ * The entries of the build cache at `buildCache`, for a command that reads the cache without holding
+ * it. It has no `write`, so nothing that loads through it changes the cache. A folder written under
+ * another key than `key`, or with no manifest, reads as empty: the load then analyzes every page.
+ * `key` is asked for only once a manifest is found.
+ */
+export function readOnlyCorpusStore(
+  buildCache: string,
+  key: () => string,
+): Pick<CorpusStore, "read"> {
+  let current: Promise<boolean> | undefined;
+  return {
+    read: async (analysisKey) => {
+      // A key that cannot be computed reads as empty too: the load then analyzes every page.
+      current ??= writtenKey(buildCache).then((written) => {
+        try {
+          return written !== undefined && written === key();
+        } catch {
+          return false;
+        }
+      });
+      return (await current) === true ? readKept(buildCache, analysisKey) : new Map();
+    },
+  };
 }

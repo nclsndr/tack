@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { readerCodeDigest } from "../../packages/docs/src/corpus/cache-key.ts";
 import { checkout } from "../shared/checkout.ts";
 import { buildCliPackage, type BuildStamp } from "./cli-package.ts";
 import { buildCommit, commitsAhead } from "./commit.ts";
@@ -50,13 +51,14 @@ export const buildPackages = async (
     ),
     commit: buildCommit(checkout, environment),
     ahead: commitsAhead(checkout),
+    readerCacheKey: readerCodeDigest(checkout),
   };
   const lockfile = readLockfile(checkout);
   requireLockedInstall(lockfile);
 
   const folders = { cli: join(output, "cli"), docs: join(output, "docs") };
   const cli = await buildCliPackage(folders.cli, stamp, lockfile);
-  const docs = await buildDocsPackage(folders.docs, lockfile);
+  const docs = await buildDocsPackage(folders.docs, lockfile, stamp.readerCacheKey);
   writePackage(folders.cli, "cli", cli, stamp.version);
   writePackage(folders.docs, "docs", docs, stamp.version);
   return { ...stamp, output, folders };

@@ -21,10 +21,12 @@ export type BuildStamp = {
   readonly version: string;
   readonly commit: string;
   readonly ahead: number;
+  /** The reader code's digest, the key of a reader cache both packages read and write. */
+  readonly readerCacheKey: string;
 };
 
 /** Bundles the CLI's entry point and its script API. */
-const bundle = async (dist: string, { version, commit, ahead }: BuildStamp) => [
+const bundle = async (dist: string, { version, commit, ahead, readerCacheKey }: BuildStamp) => [
   await build({
     ...bundleOptions,
     // Code splitting keeps each extension's modules in chunks beside `main.js` that load on first use.
@@ -43,6 +45,7 @@ const bundle = async (dist: string, { version, commit, ahead }: BuildStamp) => [
       __TACK_READER_DIR__: JSON.stringify("./reader/"),
       __TACK_READER_PACKAGE__: JSON.stringify(extensionManifests.docs.payloadPackage),
       __TACK_SCRIPT_API__: JSON.stringify("./script.js"),
+      __TACK_READER_CACHE_KEY__: JSON.stringify(readerCacheKey),
     },
   }),
   await build({
@@ -79,17 +82,19 @@ export const buildCliPackage = async (
 ): Promise<Readonly<Record<string, unknown>>> => {
   const dist = join(folder, "dist");
   const metafiles = (await bundle(dist, stamp)).map(({ metafile }) => metafile);
+  const outputs: Readonly<Record<string, string>> = Object.fromEntries(
+    metafiles
+      .flatMap(({ outputs: written }) => Object.keys(written))
+      .map((file) => [file, readFileSync(join(checkout, file), "utf8")]),
+  );
   const faults = [
     ...metafiles.flatMap(externalPackagesOf).map((name) => `The CLI leaves ${name} external.`),
     ...effectFaults(metafiles),
-    ...testSwitchFaults(
-      Object.fromEntries(
-        metafiles
-          .flatMap(({ outputs }) => Object.keys(outputs))
-          .map((file) => [file, readFileSync(join(checkout, file), "utf8")]),
-      ),
-      [fixtureRemotesVariable, crashAtVariable],
-    ),
+    ...testSwitchFaults(outputs, [fixtureRemotesVariable, crashAtVariable]),
+    // Without it, search could not read the facts the payload's reader keeps.
+    ...(Object.values(outputs).some((text) => text.includes(stamp.readerCacheKey)) === true
+      ? []
+      : ["The CLI does not carry the reader cache key."]),
   ];
   if (faults.length > 0) throw new Error(faults.join("\n"));
 

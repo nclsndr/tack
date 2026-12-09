@@ -237,7 +237,7 @@ function startSite(
   // One loader for the session: start, each refresh and each API load reuse what is unchanged. Its
   // store keeps each page's facts in the build cache, so the next session starts from them; the
   // first load reads it, after `start` has claimed the build cache.
-  const store = fileCorpusStore(join(options.buildCache, "corpus"));
+  const store = fileCorpusStore(options.buildCache);
   const loader = createCorpusLoader({
     store,
     ...(process.env["TACK_READER_VERIFY"] === "1" ? { verify: (message) => log(message) } : {}),

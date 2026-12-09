@@ -17,7 +17,8 @@ import { loadProjectCorpus } from "../project-corpus.ts";
 import type { ReaderDocument, ReaderProjectInput } from "../types.ts";
 import { factsOf } from "./facts.ts";
 import { createCorpusLoader, type Analyze, type CorpusLoader, type Rebuild } from "./loader.ts";
-import { fileCorpusStore } from "./store.ts";
+import { readOnlyCorpusStore, claimBuildCache, fileCorpusStore } from "./store.ts";
+import { folderBytes } from "./store.test-support.ts";
 
 /** A rebuild a session that keeps its documents in memory never needs. */
 const inMemory: Rebuild = () => {
@@ -196,8 +197,9 @@ const mutations: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ["broken reader settings", () => put("tack.yaml", "docs: [\n")],
 ];
 
-/** The folder a file store keeps the corpus in, beside the docs. */
-const storeFolder = () => join(root, ".store");
+/** The build cache a file store keeps the corpus in, beside the docs, and its corpus folder. */
+const buildFolder = () => join(root, ".build");
+const storeFolder = () => join(buildFolder(), "corpus");
 
 /**
  * Where a session finds what an earlier load kept: the same loader, in memory, or a new session's
@@ -211,17 +213,30 @@ const sessions = {
     return loads(loader);
   },
   file: async (mutate: () => Promise<unknown>) => {
-    const first = fileCorpusStore(storeFolder());
+    const first = fileCorpusStore(buildFolder());
     await loads(createCorpusLoader({ store: first }));
     await first.flush();
     await mutate();
-    return loads(createCorpusLoader({ store: fileCorpusStore(storeFolder()) }));
+    return loads(createCorpusLoader({ store: fileCorpusStore(buildFolder()) }));
+  },
+  "read-only": async (mutate: () => Promise<unknown>) => {
+    await claimBuildCache(buildFolder(), "key");
+    const first = fileCorpusStore(buildFolder());
+    await loads(createCorpusLoader({ store: first }));
+    await first.flush();
+    await mutate();
+    const kept = await folderBytes(buildFolder());
+    const after = await loads(
+      createCorpusLoader({ store: readOnlyCorpusStore(buildFolder(), () => "key") }),
+    );
+    expect(await folderBytes(buildFolder())).toEqual(kept);
+    return after;
   },
 };
 
 describe("a session's corpus loader", () => {
   it.each(
-    (["memory", "file"] as const).flatMap((mode) =>
+    (["memory", "file", "read-only"] as const).flatMap((mode) =>
       mutations.map(([change, mutate]) => [mode, change, mutate] as const),
     ),
   )("serves what a fresh load serves (%s) after %s", async (mode, _, mutate) => {
@@ -266,7 +281,7 @@ describe("a session's corpus loader", () => {
   });
 
   it("tells verify mode about stored facts that do not rebuild", async () => {
-    const first = fileCorpusStore(storeFolder());
+    const first = fileCorpusStore(buildFolder());
     await loads(createCorpusLoader({ store: first }));
     await first.flush();
     await damage((text) =>
@@ -279,7 +294,7 @@ describe("a session's corpus loader", () => {
 
     await loads(
       createCorpusLoader({
-        store: fileCorpusStore(storeFolder()),
+        store: fileCorpusStore(buildFolder()),
         verify: (message) => reported.push(message),
       }),
     );
@@ -290,7 +305,7 @@ describe("a session's corpus loader", () => {
   });
 
   it("drops the file of a resource whose settings changed", async () => {
-    const store = fileCorpusStore(storeFolder(), { delay: 0 });
+    const store = fileCorpusStore(buildFolder(), { delay: 0 });
     const loader = createCorpusLoader({ store });
     await loads(loader);
     await store.flush();

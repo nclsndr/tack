@@ -32,6 +32,7 @@ import {
   resolveDocsResource,
 } from "./docs-resource.ts";
 import { docsMountRequests } from "./docs-links.ts";
+import { readerCacheDirectory } from "./docs-reader-cache.ts";
 import { ReaderCorpus } from "./services/reader-corpus.ts";
 export { resolveProjectDocs } from "./docs-selection.ts";
 
@@ -211,7 +212,11 @@ export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
   const catalog = yield* reader.catalog;
   const { input, setup } = yield* resolveProjectDocsContextFrom(reader, catalog, selector);
   const { destination, defaultWritingResource } = settingsFor(reader, input.project.name);
-  const corpus = yield* (yield* ReaderCorpus).loadProject(input);
+  // The project's reader cache, which a reader session wrote: list only reads it.
+  const corpus = yield* (yield* ReaderCorpus).loadProject(
+    input,
+    readerCacheDirectory(yield* (yield* DocsHost).stateDirectory(state), input.project),
+  );
   const mounts = yield* reader.mountStatus(input.project.name, docsMountRequests);
   const fromProfiles = docsFromProfiles(reader, input.project.name);
   const docs: DocsList = {

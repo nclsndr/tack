@@ -1,4 +1,5 @@
 import { stringify } from "yaml";
+import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +7,10 @@ import { join } from "node:path";
 import { unified } from "unified";
 import { readerBoot } from "./boot.ts";
 import { createCorpusLoader, type CorpusLoader } from "./corpus/loader.ts";
-import { fileCorpusStore } from "./corpus/store.ts";
+import { readerCacheKey } from "./corpus/cache-key.ts";
+import { buildCacheOf, claimBuildCache, fileCorpusStore } from "./corpus/store.ts";
+import { folderBytes } from "./corpus/store.test-support.ts";
+import { loadProjectForSearch } from "./corpus-effects.ts";
 import { writeStamps } from "./engine-stamps.ts";
 import { corpusIconNames } from "./icons/collect.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
@@ -772,6 +776,27 @@ describe("parsing a project corpus", () => {
     expect(corpus.documents).toHaveLength(3);
     expect(names).toEqual(["house", "rocket"]);
     expect(parses()).toEqual({ "guide.md": 0, "icons.mdx": 0, "shared.mdx": 0 });
+  });
+
+  it("searches from the facts a session kept, without parsing or writing", async () => {
+    const { docs, input, parse, parses } = await parsedCorpus();
+    const cacheDirectory = join(docs.sourcePath, ".cache");
+    const buildCache = buildCacheOf(cacheDirectory);
+    await claimBuildCache(buildCache, readerCacheKey());
+    const session = fileCorpusStore(buildCache);
+    const served = await loadProjectCorpus(input, {
+      loader: createCorpusLoader({ store: session }),
+      renderModules: "skip",
+    });
+    await session.flush();
+    const kept = await folderBytes(cacheDirectory);
+    parse.mockClear();
+
+    const searched = await Effect.runPromise(loadProjectForSearch(input, cacheDirectory));
+
+    expect(searched).toStrictEqual(served);
+    expect(parses()).toEqual({ "guide.md": 0, "icons.mdx": 0, "shared.mdx": 0 });
+    expect(await folderBytes(cacheDirectory)).toEqual(kept);
   });
 
   it("parses every document on each load without a loader", async () => {

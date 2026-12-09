@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { build } from "esbuild";
 import { publishedPackageName } from "../../packages/definitions/src/shared/published-name.ts";
 import { isShippedFile } from "../../packages/definitions/src/shared/shipped-file.ts";
-import { readerCodeDigest } from "../../packages/docs/src/corpus/cache-key.ts";
 import { checkout } from "../shared/checkout.ts";
 import { bundleOptions, externalPackages } from "./bundling.ts";
 import { pinnedDependencies, readManifest } from "./installed.ts";
@@ -21,13 +20,15 @@ const inlined = ["effect"];
  * - `dist/`, the reader files Rspack compiles at serve time;
  * - the reader's npm dependencies, Rspress and Rspack among them, pinned to `bun.lock`.
  *
- * The engine takes the reader cache's key from the build: the payload has no checkout to digest.
+ * The engine takes the reader cache's key from the build, the one the CLI reads the cache with: the
+ * payload has no checkout to digest.
  *
  * @returns The package's own manifest fields.
  */
 export const buildDocsPackage = async (
   folder: string,
   lockfile: Lockfile,
+  readerCacheKey: string,
 ): Promise<Readonly<Record<string, unknown>>> => {
   const dist = join(folder, "dist");
   const { name, dependencies = {} } = readManifest("packages/docs");
@@ -42,7 +43,7 @@ export const buildDocsPackage = async (
       __TACK_READER_DIR__: JSON.stringify("./"),
       __TACK_READER_ENTRY_EXTENSION__: JSON.stringify(".js"),
       __TACK_READER_EFFECT__: JSON.stringify("./vendor/effect.js"),
-      __TACK_READER_CACHE_KEY__: JSON.stringify(readerCodeDigest(checkout)),
+      __TACK_READER_CACHE_KEY__: JSON.stringify(readerCacheKey),
     },
   });
   // Rspack compiles the reader's runtime, components and styles from these sources at serve time.
