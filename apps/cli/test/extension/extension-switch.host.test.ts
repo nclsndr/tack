@@ -17,7 +17,13 @@ import { Schema } from "effect";
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 
 const decodeDoctor = Schema.decodeUnknownSync(DoctorReportSchema);
-const docsSkills = ["use-tack-docs", "write-reader-figures"];
+/** The docs extension's built-in skills. */
+const docsBuiltinSkills = ["use-tack-docs", "write-reader-figures"];
+/**
+ * The skills switching docs links: its built-in skills and the guidance skill of its source. Under
+ * a fixed user profile, the switch links its built-in skills alone.
+ */
+const docsSkills = ["tack-docs-guidance", ...docsBuiltinSkills];
 
 /** Folders a test made read-only, which its cleanup must write again. */
 const locked: Array<string> = [];
@@ -99,7 +105,8 @@ it("reports a skill it cannot link, and links it when run again", async () => {
   expect(failed).toMatchObject({
     classification: "partial",
     applied: { enabledExtensions: ["docs"], changed: ["docs"] },
-    diagnostics: docsSkills.map((name) => ({
+    // The source's skills come first, then the guidance skill Tack generates for it.
+    diagnostics: ["use-tack-docs", "write-reader-figures", "tack-docs-guidance"].map((name) => ({
       code: "extension-skill-not-linked",
       details: { path: link(name, ".claude") },
     })),
@@ -152,7 +159,7 @@ it("switches several extensions together, or none when one cannot be", async () 
     changed: ["docs", "scripts"],
     enabledExtensions: [],
   });
-  for (const name of [...docsSkills, "author-tack-scripts"])
+  for (const name of [...docsSkills, "author-tack-scripts", "tack-scripts-guidance"])
     expect(existsSync(link(name, ".cursor")), name).toBe(false);
   expect((await run(["extension", "enable"], 2)).diagnostics).toMatchObject([
     { code: "missing-argument" },
@@ -227,7 +234,7 @@ const profiledHome = async (
 };
 
 const switched = [
-  { id: "docs", skills: docsSkills },
+  { id: "docs", skills: docsBuiltinSkills },
   { id: "scripts", skills: ["author-tack-scripts"] },
 ];
 
@@ -274,7 +281,7 @@ it("leaves the links of another home under a fixed user profile", async () => {
   const elsewhere = dirname(dirname(dirname(dirname(link("review")))));
   const disabled = await runIn(elsewhere, ["extension", "disable", "docs"]);
   expect(disabled.applied).not.toHaveProperty("unlinked");
-  for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(true);
+  for (const name of docsBuiltinSkills) expect(existsSync(link(name)), name).toBe(true);
 });
 
 it.each(switched)(

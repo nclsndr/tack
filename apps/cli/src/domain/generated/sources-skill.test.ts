@@ -297,7 +297,7 @@ it("keeps the body under its limit, showing less of the largest sources first", 
 const guidedHandbook: GuidedSkillSource = { ...handbook, guidance: handbook.guidance ?? [] };
 
 it("names a guidance skill after a source with guidance whose label names it alone", () => {
-  const guidance = handbook.guidance;
+  const { guidance } = guidedHandbook;
   expect(guidanceSkillNameOf({ label: "team-handbook", guidance })).toBe("team-handbook-guidance");
   // No guidance, no label, a label two sources share, or a name past 64 characters: no skill.
   expect(guidanceSkillNameOf({ label: "vendor-kit" })).toBeUndefined();
@@ -314,7 +314,7 @@ it("names a guidance skill after a source with guidance whose label names it alo
 it("reserves the sources skills' names and each guidance skill's name, with what each is for", () => {
   expect([
     ...reservedSkillNames([
-      { label: "team-handbook", guidance: handbook.guidance },
+      { label: "team-handbook", guidance: guidedHandbook.guidance },
       { label: "vendor-kit" },
     ]),
   ]).toEqual([

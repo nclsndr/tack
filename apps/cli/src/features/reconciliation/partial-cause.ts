@@ -172,7 +172,11 @@ export type PartialCause =
     }
   | {
       readonly code: "sources-skill-stale";
-      readonly subject: { readonly namespace: Namespace; readonly path: string };
+      readonly subject: {
+        readonly namespace: Namespace;
+        readonly name: string;
+        readonly path: string;
+      };
     }
   | {
       readonly code: "removal-blocked" | "removal-failed" | "removal-skipped";

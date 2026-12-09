@@ -612,7 +612,7 @@ export const statusPartialCauses = (report: StatusReport): ReadonlyArray<Partial
       : [
           {
             code: "sources-skill-stale",
-            subject: { namespace: skill.namespace, path: skill.path },
+            subject: { namespace: skill.namespace, name: skill.name, path: skill.path },
           },
         ],
   ),

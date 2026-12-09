@@ -31,7 +31,8 @@ import {
   preparedBatchOfPlan,
 } from "../reconciliation/reconciliation-application.ts";
 import { planReconciliation } from "../reconciliation/reconciliation.ts";
-import { writeSourcesSkills } from "../reconciliation/sources-skill.ts";
+import { writeSourcesSkills, type SourcesSkill } from "../reconciliation/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import type { PreparedReconciliation } from "../reconciliation/reconcile-command.ts";
 import { planSync, type SyncPlan } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -67,14 +68,48 @@ const planAll = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnaps
     ),
   });
 
+/** Whether a generated skill is the guidance skill of one of some built-in sources. */
+const guidesOneOf = (sources: BuiltinSources) => (skill: SourcesSkill) =>
+  skill.guidanceOf !== undefined && sources.has(skill.guidanceOf);
+
+/** The names of the guidance skills of some built-in sources, which a switch links or unlinks. */
+const guidanceNamesOf = (plans: TargetPlans, sources: BuiltinSources): ReadonlySet<string> =>
+  new Set(
+    [plans.user, ...plans.projects]
+      .flatMap(linksOf)
+      .flatMap((links) => links.sourcesSkills.skills)
+      .filter(guidesOneOf(sources))
+      .map((skill) => skill.entry.address.name),
+  );
+
+/** Writes the guidance skills of some switched-on built-in sources, before a switch links them. */
+const writeGuidanceSkills = Effect.fnUntraced(function* (
+  plans: TargetPlans,
+  sources: BuiltinSources,
+) {
+  for (const { skills, ...folders } of [plans.user, ...plans.projects]
+    .flatMap(linksOf)
+    .map((links) => links.sourcesSkills)) {
+    const guidance = skills.filter(guidesOneOf(sources));
+    if (guidance.length > 0) yield* writeSourcesSkills({ ...folders, skills: guidance }, []);
+  }
+});
+
 /**
- * Only what a plan does to the links of some built-in sources, so a switch applies no other pending
- * change: each link it creates, adopts, removes or forgets, another link it replaces, and the
- * folders its new links need.
+ * Only what a plan does to the links of some built-in sources and of their guidance skills, named in
+ * `guidance`, so a switch applies no other pending change: each link it creates, adopts, removes or
+ * forgets, another link it replaces, and the folders its new links need.
  */
-const onlySources = (plan: ReconciliationPlan, sources: BuiltinSources): ReconciliationPlan => {
+const onlySources = (
+  plan: ReconciliationPlan,
+  sources: BuiltinSources,
+  guidance: ReadonlySet<string>,
+): ReconciliationPlan => {
   const isOwn = (action: ReconciliationAction) =>
-    action._tag !== "directory-create" && sources.has(action.evidence.address.sourceRegistrationId);
+    action._tag !== "directory-create" &&
+    (sources.has(action.evidence.address.sourceRegistrationId) ||
+      (action.evidence.address.sourceRegistrationId === generatedSkillRegistrationId &&
+        guidance.has(action.evidence.address.name)));
   const created = plan.units
     .flatMap((unit) => unit.actions)
     .flatMap((action) =>
@@ -206,15 +241,16 @@ const addressesOf = (
 };
 
 /**
- * Applies only what some plans do to the links of some built-in sources, and reports each link it
- * made, each it removed and each it could not change.
+ * Applies only what some plans do to the links of some built-in sources and of their guidance
+ * skills, and reports each link it made, each it removed and each it could not change.
  */
 const applySources = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
   planned: ReadonlyArray<ReconciliationPlan>,
   sources: BuiltinSources,
+  guidance: ReadonlySet<string>,
 ) {
-  const plans = planned.map((plan) => onlySources(plan, sources));
+  const plans = planned.map((plan) => onlySources(plan, sources, guidance));
   const units = yield* runPreparedBatch(writer, plans.flatMap(preparedBatchOfPlan), (ledger) =>
     Effect.forEach(plans, (plan) => applyReconciliationUnits(ledger, plan)),
   );
@@ -301,8 +337,14 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         const onSnapshot = yield* makeCommandSnapshot(writer.current(), snapshot);
         const after = yield* planAll(stateOptions, cwd, onSnapshot);
         const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
+        yield* writeGuidanceSkills(after, sources);
         const plans = yield* planSwitch(stateOptions, cwd, onSnapshot, after.user, sources);
-        const { linked, failures } = yield* applySources(writer, plans, sources);
+        const { linked, failures } = yield* applySources(
+          writer,
+          plans,
+          sources,
+          guidanceNamesOf(after, sources),
+        );
         const missing = [...plans.flatMap((plan) => obstaclesOf(plan, sources)), ...failures];
         return {
           ...change,
@@ -338,6 +380,7 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
           writer,
           yield* planSwitch(stateOptions, cwd, offSnapshot, after.user, sources),
           sources,
+          guidanceNamesOf(before, sources),
         );
         const kept = managedMountsOf(writer.current().data.links)
           .flatMap((mount) =>
