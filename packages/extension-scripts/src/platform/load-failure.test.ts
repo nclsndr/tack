@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { errorReportLimits } from "@tackup/definitions";
 import { describeLoadFailure } from "./load-failure.ts";
 
 // Written before the tables below are built, as they name files under it.
@@ -14,7 +15,9 @@ writeFileSync(
     'import { defineScript } from "@tackup/cli";',
     'import { helper } from "./lib/missing-helper";',
     "import pad from 'left-pad-not-installed';",
+    '// "@scope/tool" is named in this comment first, and imported below.',
     'import "@scope/tool/sub";',
+    'import "#lib/missing.ts";',
   ].join("\n"),
 );
 writeFileSync(join(root, "scripts/syntax.ts"), "export const a = 1;\nconst value = { name: ; };\n");
@@ -87,20 +90,61 @@ describe("describing why a script module could not load", () => {
       "3:17",
     ],
     ["on Node", nodeMissing("left-pad-not-installed", "package"), "left-pad-not-installed", "3:17"],
-    ["by its scope", resolveMessage("@scope/tool/sub", "module"), "@scope/tool", "4:8"],
-    [
-      "inside node_modules on Node",
-      nodeMissing(file("node_modules/@scope/tool/sub"), "module"),
-      "@scope/tool",
-      undefined,
-    ],
+    ["by its scope on Bun", resolveMessage("@scope/tool/sub", "package"), "@scope/tool", "5:8"],
+    // Node names the package alone; the line that imports a path inside it is still found.
+    ["by its scope on Node", nodeMissing("@scope/tool", "package"), "@scope/tool", "5:8"],
   ])("names a package that is not installed %s", (_case, error, named, place) => {
     const failure = describeLoadFailure(error, context());
 
     expect(failure.code).toBe("dependency_unavailable");
     expect(failure.message).toBe(
-      `scripts/bad-import.ts${place === undefined ? "" : `:${place}`}: The package '${named}' is not installed in the source. Install the source's dependencies before running it.`,
+      `scripts/bad-import.ts:${place}: The package '${named}' is not installed in the source. Install the source's dependencies before running it.`,
     );
+  });
+
+  it.each([
+    ["on Bun", resolveMessage("@scope/tool/sub", "module")],
+    ["on Node", nodeMissing(file("node_modules/@scope/tool/sub"), "module")],
+  ])("names a missing path inside an installed package %s", (_runtime, error) => {
+    expect(describeLoadFailure(error, context())).toMatchObject({
+      code: "module_load_failed",
+      message:
+        "scripts/bad-import.ts:5:8: Cannot find '@scope/tool/sub', which this file imports, in its package. Check the path inside the package.",
+    });
+  });
+
+  it.each([
+    // Bun names the import as written, so it finds its line.
+    [
+      "on Bun",
+      resolveMessage("#lib/missing.ts", "package"),
+      "scripts/bad-import.ts:6:8: Cannot find '#lib/missing.ts', which this file imports. Check the path, or add the file.",
+    ],
+    // Node names the file it resolved to, which the script did not write.
+    [
+      "on Node",
+      nodeMissing(file("scripts/lib/missing.ts"), "module"),
+      "scripts/bad-import.ts: Cannot find 'scripts/lib/missing.ts', which this file imports. Check the path, or add the file.",
+    ],
+  ])("names a missing file a subpath import maps to %s", (_runtime, error, message) => {
+    expect(describeLoadFailure(error, context())).toMatchObject({
+      code: "module_load_failed",
+      message,
+    });
+  });
+
+  it.each([
+    ["a missing import", new Error("Cannot find module 'x' imported from elsewhere")],
+    ["a transform error", new SyntaxError("Error transforming data: bad row (3:4)")],
+    [
+      "a build message",
+      Object.assign(new Error("odd"), { position: { file: "x.ts", line: 1, column: 1 } }),
+    ],
+  ])("reports an error a script threw in the words of %s as thrown", (_case, error) => {
+    expect(describeLoadFailure(error, context())).toMatchObject({
+      code: "module_load_failed",
+      report: { name: error.name, message: error.message },
+    });
   });
 
   it("names the importing file when it cannot be read", () => {
@@ -153,6 +197,21 @@ describe("describing why a script module could not load", () => {
         location: expect.objectContaining({ column: 26 }),
       }),
     ]);
+  });
+
+  it("keeps an aggregate's syntax errors and source lines within the report's limits", () => {
+    const failure = describeLoadFailure(
+      new AggregateError(
+        Array.from({ length: 30 }, (_, index) =>
+          buildMessage("Unexpected ;", index + 1, 1, "x".repeat(3000)),
+        ),
+        "30 errors building",
+      ),
+      context(),
+    );
+
+    expect(failure.report.source).toHaveLength(errorReportLimits.sourceLength);
+    expect(failure.report.errors).toHaveLength(errorReportLimits.errors);
   });
 
   it.each([
