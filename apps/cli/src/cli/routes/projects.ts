@@ -164,7 +164,7 @@ export const projectCommands = [
         });
         yield* afterSync(stateOptions, addition._tag === "registered");
         const delivery = addition._tag === "preview" ? addition.delivery : addition.delivery.plan;
-        // The project's sync reports what `sync --project` would; the root source is add's own.
+        // The project's sync reports what `sync --project` would; the root-source warning is add's own.
         return withSetupWarnings(projectAddOutcome(outcome, addition, invocation), [
           ...addition.warnings,
           ...(delivery.resources?.warnings ?? []),

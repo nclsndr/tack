@@ -156,6 +156,22 @@ tack project add app-review
 tack project add app-review --apply
 ```
 
+## A repository that is also a source
+
+A repository whose root holds a `tack.yaml`, such as one that declares its own skills, is both a
+source and a project, and each takes its own registration: `tack source add` for the source,
+`tack project add` for the project. Neither registers the other. Register the source once, from
+the main clone:
+
+```sh
+tack source add ~/code/app --apply
+```
+
+Every worktree holds the same `tack.yaml`, so a worktree needs no source of its own: a refresh and a
+sync link it. Never register a worktree as the source, since it breaks when the worktree goes.
+`tack project add` and `tack doctor` warn with `root-source-unregistered` while no source reads the
+project's `tack.yaml`, and name the main clone to register.
+
 ## Let agents do it
 
 An agent that starts in a fresh worktree can run these steps itself. `tack guide agent-instructions`

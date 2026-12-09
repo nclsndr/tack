@@ -251,7 +251,10 @@ registered project, of which there is none yet:
 />
 
 From the project's root, register the repository as a source, then as a project, under the name
-its `AGENTS.md` gives:
+its `AGENTS.md` gives. These are two registrations, and neither makes the other: `tack project add`
+links what the project selects, and warns with `root-source-unregistered` while no source reads
+its `tack.yaml`. Register the source from this clone, never from a worktree: every worktree holds
+the same `tack.yaml`, and a source registered there breaks when the worktree goes.
 
 <Terminal commands={["tack source add . --apply"]} output={repoSourceOutput} />
 

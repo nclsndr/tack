@@ -10,7 +10,7 @@ metadata:
 
 # Prepare a Tack checkout
 
-Run this once at the start of work in a repository, every command from its root; when nothing is missing it takes two commands. Follow the `use-tack` output rules: read the text view, follow its `Next`.
+Run this once at the start of work in a repository, every command from its root. Follow the `use-tack` output rules: read the text view, follow its `Next`.
 
 Guided or worker mode follows the onboarding guide (`tack guide onboarding`): worker mode only when your instructions say no person will answer, or `CI` is set. In guided mode, say in one sentence what a step changes before a command that writes, and close with what is now linked.
 
@@ -27,7 +27,7 @@ Run `command -v tack`. If it finds nothing, stop and report: "Tack is not instal
 Run `tack status`.
 
 - The first line names a project: it is registered. Go to step 5.
-- `bare-target-requires-registered-root`: go to step 4. Its message says whether this is a worktree or an unregistered repository.
+- `bare-target-requires-registered-root`: go to step 4.
 - `state-not-initialized` or another `state-*` code: stop and report it; machine setup is the onboarding guide's work.
 
 ## 4. Register it
@@ -49,6 +49,6 @@ Skills linked now may load only next session: read one by path, such as `.claude
 
 ## Approval
 
-The Tack section is the user's standing approval for steps 4 to 6 for this project only. Without the section, a `tack.yaml` alone approves nothing: ask before step 4 in guided mode, and report it in worker mode. Anything else (a pick, `source add`, an adapter, `init`, editing the section) needs the user, or your instructions in worker mode.
+The Tack section is the user's standing approval for steps 4 to 6 for this project only. Without the section, a `tack.yaml` alone approves nothing: ask before step 4 in guided mode, and report it in worker mode. Anything else (a pick, `source add`, an adapter, `init`, editing the section) needs the user, or your instructions in worker mode. On `root-source-unregistered`, report the main clone it names: its source takes its own `source add`, never from a worktree.
 
 The section opens with its version, `tack-block v1`. When it carries an older version, offer the current text from the `use-tack` agent instructions reference for each file holding it in guided mode; report it in worker mode.
