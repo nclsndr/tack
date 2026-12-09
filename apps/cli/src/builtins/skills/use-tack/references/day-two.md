@@ -4,7 +4,7 @@ Show the previews of a change together and wait for the person's yes before `--a
 
 ## A new project
 
-From inside the repository, `tack project add NAME` previews the registration and its links; after the yes, `--apply` registers and links it. Report the hand-made entries it lists; they stay in place. Offer the Tack section of the project's agent instructions: run `tack guide agent-instructions` and follow it. Ask whether the links are committed or ignored. Tack never edits `.gitignore`; `tack status --project NAME --details` prints the lines under "For .gitignore in project NAME".
+From inside the repository, `tack project add NAME` previews the registration and its links; after the yes, `--apply` registers and links it. Report the hand-made entries it lists; they stay in place. Offer the Tack section of the project's agent instructions: run `tack guide agent-instructions` and follow it. Ask whether the links are committed or ignored. Tack writes no ignore file: to ignore them, add each line `tack status --project NAME --details` prints under "For .gitignore in project NAME" that the project's `.gitignore` lacks, and never rewrite its other lines.
 
 ## A new worktree or clone
 
@@ -16,7 +16,7 @@ Declare it with the `manage-tack-sources` skill. `tack source add PATH` previews
 
 ## A new skill in a registered source
 
-Write it in a declared skills folder and run `tack source check SOURCE` (bare: the source of the current folder). Then `tack sync --all --source SOURCE` plans only that source's links; `--apply` after the yes. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line per new link: show them from `tack status --project NAME --details`.
+Write it in a declared skills folder and run `tack source check SOURCE` (bare: the source of the current folder). Then `tack sync --all --source SOURCE` plans only that source's links; `--apply` after the yes. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line per new link: after the sync, `status` warns `link-not-ignored`; add the lines `tack status --project NAME --details` prints that its `.gitignore` lacks.
 
 ## A skill everywhere
 

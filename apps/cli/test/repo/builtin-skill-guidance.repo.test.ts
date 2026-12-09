@@ -186,8 +186,9 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
   expect(flat).toContain("One yes per step that changes something");
   expect(flat).toContain('"yes except X"');
   expect(flat).toContain("Never apply or run anything that was not shown in that step.");
-  // The person may still ask for the ignore lines of step 6, which status prints.
-  expect(flat).toContain("Never edit `.gitignore` unless the person asks you to in step 6.");
+  // Tack writes no ignore file: the agent adds the lines status prints, and only those.
+  expect(flat).toContain("Edit `.gitignore` only to add the lines of step 6.");
+  expect(flat).toContain("never rewrite or reorder its other lines");
   expect(flat).toContain("`tack status --project NAME --details`");
   expect(flat).toContain("its line never ends with `/`");
   // The docs mount folder's ignore line is the docs extension's section of that step.

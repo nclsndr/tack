@@ -39,13 +39,13 @@ Leave foreign files and drifted links in place: Tack's ownership evidence decide
 
 ## Setup warnings
 
-These warnings keep `✓ success` and exit 0; each names its fix. Report them to the operator, and run the fix only with their approval.
+These warnings keep `✓ success` and exit 0; each names its fix. Report them to the operator, and run the fix only with their approval, except the `.gitignore` lines of `link-not-ignored`.
 
 - `resource-shadowed` (`sync`, `status`, `project add`, `doctor`): a user resource and a different project resource of one kind and name reach one harness. The message says what each harness does by its documentation, or that it is not documented. The fix it names, `tack pick exclude SOURCE:KIND:NAME --project NAME`, keeps the user's; `--user` on the other one keeps the project's. In a project with a fixed profile it names that `--user` exclude, since the project refuses picks.
 - `resource-name-clash` (`doctor`): two registered sources hold a resource of one kind and name. Name each by its `SOURCE:KIND:NAME` reference.
 - `projects-unmatched` (`sync`, `status`, `project add`, `doctor`): a resource's `projects` metadata names no registered project. A command about the user alone does not report it. Register it with the `tack project add NAME` it names, or fix the name in the source.
 - `root-source-unregistered` (`project add`, `doctor`): the project's root has a `tack.yaml` no registered source reads, so its resources are not linked. `tack source add .` from that root registers it; it needs the operator.
-- `link-not-ignored` (`status`, `doctor`): Git neither ignores nor tracks some of the paths Tack keeps in a project, links and docs mounts alike. A committed link is the project's choice and is not reported. `tack status --project NAME --details`, the fix it names, prints every `.gitignore` line; Tack never edits `.gitignore`.
+- `link-not-ignored` (`status`, `doctor`): Git neither ignores nor tracks some of the paths Tack keeps in a project, links and docs mounts alike. A committed link is the project's choice and is not reported. Tack writes no ignore file: after a sync, run `tack status --project NAME --details`, the fix it names, and add each line under "For .gitignore in project NAME" that the project's `.gitignore` lacks, such as `/.tack/` and each harness link. Create the file if there is none; never rewrite or reorder its other lines. Skip a project that commits its links on purpose: Git tracks some of them, or its agent instructions say so. Search tools that honour `.gitignore` then skip the docs mounts: search them with `tack docs search`, or `rg --no-ignore --hidden -L PATTERN`.
 
 `source check` has a warning of its own in its report, `nested-source-not-read`: a folder below the source has its own `tack.yaml`, which the check skips. The check it names reads both. A skill folder's `tack.yaml` and a built-in source are not reported; a vendored source keeps the warning.
 

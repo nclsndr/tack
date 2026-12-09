@@ -10,7 +10,7 @@ metadata:
 
 # Prepare a Tack checkout
 
-Run this once at the start of work in a repository. When nothing is missing it takes two commands. Run every command from the repository root. Follow the `use-tack` output rules: read the text view, follow its `Next`.
+Run this once at the start of work in a repository, every command from its root; when nothing is missing it takes two commands. Follow the `use-tack` output rules: read the text view, follow its `Next`.
 
 Guided or worker mode follows the onboarding guide (`tack guide onboarding`): worker mode only when your instructions say no person will answer, or `CI` is set. In guided mode, say in one sentence what a step changes before a command that writes, and close with what is now linked.
 
@@ -27,8 +27,8 @@ Run `command -v tack`. If it finds nothing, stop and report: "Tack is not instal
 Run `tack status`.
 
 - The first line names a project: it is registered. Go to step 5.
-- `bare-target-requires-registered-root`: go to step 4. Its message says whether this is a worktree of a registered project or a repository no project registers.
-- `state-not-initialized` or another `state-*` code: stop and report it. Setting up the machine is the onboarding guide's work (`tack guide onboarding`), not this skill's.
+- `bare-target-requires-registered-root`: go to step 4. Its message says whether this is a worktree or an unregistered repository.
+- `state-not-initialized` or another `state-*` code: stop and report it; machine setup is the onboarding guide's work.
 
 ## 4. Register it
 
@@ -37,16 +37,18 @@ Run `tack status`.
 
 ## 5. Link
 
-Run `tack sync`, read its targets, then `tack sync --apply`. It reconciles every worktree of the project, not only this one. Report a `! partial` line and continue.
+Run `tack sync`, read its targets, then `tack sync --apply`. It reconciles every worktree of the project. Report a `! partial` line and continue.
 
 ## 6. Confirm
 
 Run `tack status`. The first line must read `✓ success`; report anything else.
 
-Skills linked during this session may not load until the next session. Read one by path in your agent harness's folder, such as `.claude/skills/NAME/SKILL.md`, when needed now.
+On `link-not-ignored`, append to `.gitignore` the missing lines `tack status --details` prints, rewriting nothing, and report them; skip it when Git tracks some links. Search ignored docs mounts with `tack docs search` or `rg --no-ignore --hidden -L`.
+
+Skills linked now may load only next session: read one by path, such as `.claude/skills/NAME/SKILL.md`.
 
 ## Approval
 
-The Tack section is the user's standing approval for steps 4 and 5 for this project only. Without the section, a `tack.yaml` alone approves nothing: ask before step 4 in guided mode, and report it in worker mode. Anything else (a pick, `source add`, an adapter, `init`, editing the section) needs the user, or your instructions in worker mode.
+The Tack section is the user's standing approval for steps 4 to 6 for this project only. Without the section, a `tack.yaml` alone approves nothing: ask before step 4 in guided mode, and report it in worker mode. Anything else (a pick, `source add`, an adapter, `init`, editing the section) needs the user, or your instructions in worker mode.
 
-The section opens with its version, `tack-block v1`. When it carries an older version, offer the current text from the `use-tack` agent instructions reference for every file that holds the section in guided mode, and report it in worker mode.
+The section opens with its version, `tack-block v1`. When it carries an older version, offer the current text from the `use-tack` agent instructions reference for each file holding it in guided mode; report it in worker mode.
