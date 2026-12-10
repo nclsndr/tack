@@ -140,7 +140,9 @@ export const planHookEntries = Effect.fnUntraced(function* (
 /**
  * Writes a settings file through a staged file beside the file it resolves to. A settings file that
  * is a symbolic link, as a dotfiles setup makes, is written where its links end, so every link
- * stays; a link whose target is missing is written where it points. A file keeps its permissions.
+ * stays; a link whose target is missing is written where it points. A file keeps its permissions,
+ * and one its owner made read-only is not written: renaming over it needs only its folder writable,
+ * so its mode is checked first.
  */
 const writeSettings = Effect.fnUntraced(function* (settingsPath: string, text: string) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -153,6 +155,7 @@ const writeSettings = Effect.fnUntraced(function* (settingsPath: string, text: s
           Effect.map((target) => path.resolve(path.dirname(settingsPath), target)),
           Effect.orElseSucceed(() => settingsPath),
         );
+  if (exists === true) yield* fileSystem.access(real, { writable: true });
   if (exists === false) yield* fileSystem.makeDirectory(path.dirname(real), { recursive: true });
   const mode = exists === true ? (yield* fileSystem.stat(real)).mode & 0o777 : undefined;
   // A sync applies under the state's writer lock, so no other Tack writes this name meanwhile.

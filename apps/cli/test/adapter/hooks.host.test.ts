@@ -467,6 +467,37 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
     ),
   );
 
+  hookIt.effect("writes nothing into a settings file its owner made read-only", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        const settings = yield* write(
+          path.join(world.homeDirectory, ".claude", "settings.json"),
+          '{ "model": "opus" }\n',
+        );
+        yield* fs.chmod(settings, 0o444);
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+        );
+        const sync = expectPartial(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        expect(sync.diagnostics).toMatchObject([
+          {
+            code: "settings-file-unwritable",
+            message: `Tack wrote nothing to ${settings}: it cannot be written.`,
+          },
+        ]);
+        expect(yield* fs.readFileString(settings)).toBe('{ "model": "opus" }\n');
+        expect((yield* fs.stat(settings)).mode & 0o777).toBe(0o444);
+        expect(
+          yield* fs.readFileString(path.join(world.stateDirectory, "state.json")),
+        ).not.toContain('"entries"');
+      }),
+    ),
+  );
+
   hookIt.effect("writes nothing into a settings file Claude Code could not read either", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {

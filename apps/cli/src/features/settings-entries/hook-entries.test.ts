@@ -98,6 +98,23 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
     }),
   );
 
+  test.effect("writes nothing and records nothing into a settings file that is read-only", () =>
+    Effect.gen(function* () {
+      const { fs, path, settingsPath, plan } = yield* settingsPlan;
+      yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+      yield* fs.writeFileString(settingsPath, '{ "model": "opus" }\n');
+      // Someone makes the file read-only to keep tools from rewriting it; its folder stays writable.
+      yield* fs.chmod(settingsPath, 0o444);
+      const { writer, checkpoints } = countingWriter();
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([
+        { settingsPath, _tag: "failed", issue: "cannot-write" },
+      ]);
+      expect(yield* fs.readFileString(settingsPath)).toBe('{ "model": "opus" }\n');
+      expect((yield* fs.stat(settingsPath)).mode & 0o777).toBe(0o444);
+      expect(checkpoints).toEqual([]);
+    }),
+  );
+
   test.effect("writes through a settings link whose target does not exist yet", () =>
     Effect.gen(function* () {
       const { fs, path, settingsPath, plan } = yield* settingsPlan;
