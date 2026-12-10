@@ -158,6 +158,42 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
       ),
   );
 
+  hookIt.effect("a profile's preview names the hooks it would write, and writes nothing", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world, {
+          "tack.yaml": declare(
+            "team",
+            "hooks: [{path: hooks}]",
+            "profiles: [{name: ci, path: ci.yaml}]",
+          ),
+          "ci.yaml": "version: 1\nname: ci\nmembers: [team:hook:review-batches]\n",
+        });
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        const settings = path.join(world.primaryRoot, ".claude", "settings.local.json");
+        const target = ["--project", "workspace", "--target-root", world.primaryRoot, "--force"];
+        const writes = `Hook entries ${settings} · claude write review-batches`;
+        // A hook is opt-in, so a profile is how a configuration carries it. A fixed application
+        // previews the hook it would write, and so does the sync that follows enabling the layer.
+        expect(flat(yield* humanTack(world, ["profile", "apply", "team:ci", ...target]))).toContain(
+          writes,
+        );
+        const enabled = expectSuccess(
+          yield* hostTack(world, ["profile", "enable", "team:ci", "--project", "workspace"]),
+        );
+        expect(enabled.next).toEqual(["tack sync --project workspace"]);
+        expect(flat(yield* humanTack(world, ["sync", "--project", "workspace"]))).toContain(writes);
+        expect(yield* fs.exists(settings)).toBe(false);
+        expectSuccess(yield* hostTack(world, ["sync", "--project", "workspace", "--apply"]));
+        expect(JSON.parse(yield* fs.readFileString(settings))).toEqual({
+          hooks: { UserPromptSubmit: [reviewGroup] },
+        });
+      }),
+    ),
+  );
+
   hookIt.effect("a profile applies a hook member and warns as a sync does", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {

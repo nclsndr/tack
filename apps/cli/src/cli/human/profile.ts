@@ -12,11 +12,13 @@ import {
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { MountPlanSchema } from "../../domain/links/mount-schema.ts";
+import { SettingsFilePlanSchema } from "../../domain/entries/entry-plan-schema.ts";
 import {
   ReconciliationPlanSchema,
   ReconciliationSelectionSchema,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import { unitSections } from "./plan.ts";
+import { hookEntriesSection } from "./sync.ts";
 import { docsRows } from "./removal-rows.ts";
 import { addressText, diagnosticLines, headerLines, issueLines, sections } from "./view.ts";
 import { pathFrom } from "./text.ts";
@@ -84,6 +86,7 @@ const decodeDelivery = Schema.decodeUnknownOption(
           selection: ReconciliationSelectionSchema,
         }),
         mounts: Schema.Array(MountPlanSchema),
+        settingsEntries: Schema.optionalKey(Schema.Array(SettingsFilePlanSchema)),
       }),
     }),
     applied: Schema.optionalKey(ProfileDeliveryApplicationSchema),
@@ -92,7 +95,8 @@ const decodeDelivery = Schema.decodeUnknownOption(
 
 /**
  * The delivery a profile application plans or made, with the rows `sync` shows: one block per
- * adapter and target with each destination relative to that target, then the docs links.
+ * adapter and target with each destination relative to that target, then the docs links and the
+ * hook entries it writes into harness settings files.
  */
 const deliverySections = (
   envelope: PublicEnvelope,
@@ -121,6 +125,7 @@ const deliverySections = (
           ),
         )
     ).flatMap((rows) => (rows.length === 0 ? [] : [[style.bold("Docs links"), ...rows]])),
+    ...hookEntriesSection(plan.sync.settingsEntries ?? [], applied?.settingsEntries, style),
   ];
 };
 
