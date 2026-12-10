@@ -1,33 +1,25 @@
-import { afterAll, expect, it } from "vitest";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, it } from "vitest";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
-
-let scratch: string | undefined;
-afterAll(async () => {
-  if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
-});
+import { declare, skillText } from "#test/support/source-tree.ts";
+import { testFolder } from "@tackup/test-kit/folders";
 
 it("checks the source of the current folder when source check names no target, exactly as source check .", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-check-default-cwd-")));
-  scratch = root;
+  const root = await testFolder({
+    "source/tack.yaml": declare("source", "skills:", "  - path: skills"),
+    "source/skills/alpha/SKILL.md": skillText("alpha", {
+      description: "Use when checking the default folder.",
+      body: "\n# Alpha\n",
+    }),
+  });
   const home = join(root, "home");
   const source = join(root, "source");
   const plain = join(root, "plain");
   await mkdir(home);
-  await mkdir(join(source, "skills", "alpha"), { recursive: true });
   await mkdir(plain);
-  await writeFile(
-    join(source, "tack.yaml"),
-    "version: 1\nname: source\nskills:\n  - path: skills\n",
-  );
-  await writeFile(
-    join(source, "skills", "alpha", "SKILL.md"),
-    "---\nname: alpha\ndescription: Use when checking the default folder.\n---\n\n# Alpha\n",
-  );
 
   const run = (cwd: string, args: ReadonlyArray<string>) =>
     Effect.runPromise(runTackInProcess(args, { cwd, home }));

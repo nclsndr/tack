@@ -1,17 +1,15 @@
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import {
   type BuiltInFolders,
   builtInsRoot,
@@ -20,8 +18,6 @@ import {
   materializeBuiltIns,
   pruneBuiltIns,
 } from "./release.ts";
-
-const scratch = () => realpathSync(mkdtempSync(join(tmpdir(), "tack-builtins-copy-")));
 
 /** Built-ins as a checkout ships them: the core's folder, and each extension's elsewhere. */
 const shippedIn = (root: string): BuiltInFolders => {
@@ -46,8 +42,8 @@ it("keeps built-ins under TACK_BUILTINS_DIR in any run, else in a package's home
   expect(builtInsRoot({}, true)).toBeUndefined();
 });
 
-it("reads the shipped built-ins without a root, and one version's copy of all of them with one", () => {
-  const scratchRoot = scratch();
+it("reads the shipped built-ins without a root, and one version's copy of all of them with one", async () => {
+  const scratchRoot = await testFolder();
   const shipped = shippedIn(scratchRoot);
 
   expect(locateBuiltIns(shipped, undefined, "1.2.3")).toBe(shipped);
@@ -58,8 +54,8 @@ it("reads the shipped built-ins without a root, and one version's copy of all of
     expect(readFileSync(join(folder, "tack.yaml"), "utf8")).toBe("version: 1\n");
 });
 
-it("copies a version's built-ins once, marks the copy complete and keeps an edit of it", () => {
-  const root = scratch();
+it("copies a version's built-ins once, marks the copy complete and keeps an edit of it", async () => {
+  const root = await testFolder();
   const shipped = shippedIn(root);
 
   const target = materializeBuiltIns(shipped, join(root, "builtins"), "1.2.3");
@@ -72,8 +68,8 @@ it("copies a version's built-ins once, marks the copy complete and keeps an edit
   expect(readFileSync(join(target, "skills/use-tack.md"), "utf8")).toBe("edited\n");
 });
 
-it("replaces an incomplete copy that an interrupted first run left behind", () => {
-  const root = scratch();
+it("replaces an incomplete copy that an interrupted first run left behind", async () => {
+  const root = await testFolder();
   mkdirSync(join(root, "builtins/1.2.3"), { recursive: true });
   writeFileSync(join(root, "builtins/1.2.3/partial"), "");
 
@@ -83,8 +79,8 @@ it("replaces an incomplete copy that an interrupted first run left behind", () =
   expect(readFileSync(join(target, "tack.yaml"), "utf8")).toBe("version: 1\n");
 });
 
-it("finds the built-ins versions that links point into, through relative and absolute links", () => {
-  const root = scratch();
+it("finds the built-ins versions that links point into, through relative and absolute links", async () => {
+  const root = await testFolder();
   const builtins = join(root, "builtins");
   const skills = join(root, "home/.claude/skills");
   mkdirSync(join(builtins, "1.0.0/skills/use-tack"), { recursive: true });
@@ -103,8 +99,8 @@ it("finds the built-ins versions that links point into, through relative and abs
   expect(linkedBuiltIns(join(root, "absent"), [skills])).toEqual(new Set());
 });
 
-it("finds a linked version whether the link or the configured root goes through another link", () => {
-  const root = scratch();
+it("finds a linked version whether the link or the configured root goes through another link", async () => {
+  const root = await testFolder();
   const skills = join(root, "home/.claude/skills");
   mkdirSync(join(root, "real/1.0.0/skills/use-tack"), { recursive: true });
   mkdirSync(join(root, "real/2.0.0/skills/use-tack"), { recursive: true });
@@ -119,8 +115,8 @@ it("finds a linked version whether the link or the configured root goes through 
   expect(linkedBuiltIns(join(root, "real"), [skills])).toEqual(linked);
 });
 
-it("prunes copies that are neither running, the newest other, nor linked", () => {
-  const root = join(scratch(), "builtins");
+it("prunes copies that are neither running, the newest other, nor linked", async () => {
+  const root = join(await testFolder(), "builtins");
   const copy = (version: string, at: number) => {
     mkdirSync(join(root, version), { recursive: true });
     writeFileSync(join(root, version, ".tack-complete"), "");

@@ -1,13 +1,13 @@
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { runTack } from "#test/support/tack-process.ts";
 
 it("exits with one actionable reader failure when the requested port is occupied", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-startup-")));
+  const root = await testFolder();
   const listener = createServer();
   try {
     await writeFile(
@@ -68,6 +68,5 @@ it("exits with one actionable reader failure when the requested port is occupied
         listener.close((error) => (error === undefined ? resolve() : reject(error))),
       );
     }
-    await rm(root, { recursive: true, force: true });
   }
 });

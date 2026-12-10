@@ -1,11 +1,12 @@
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
-import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { runTack } from "#test/support/tack-process.ts";
+import { withScratchFolder } from "@tackup/test-kit/folders";
+import { scriptText } from "@tackup/test-kit/texts";
 
 /** Runs the built CLI. Stdin is closed: any prompt or read in human output would fail the run. */
 const spawnCli = async (
@@ -19,21 +20,13 @@ const spawnCli = async (
   return { code: exitCode, stdout, stderr };
 };
 
-/** A script on the script API; `body` is its async run function's body. */
-const definition = (body: string) =>
-  `import { defineScript } from "@tackup/cli"; export default defineScript({ run: async () => { ${body} } });`;
-
-const withRoot = async (use: (root: string, home: string, state: string) => Promise<void>) => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-human-formats-")));
-  const home = join(root, "home");
-  const state = join(root, "state");
-  try {
+const withRoot = (use: (root: string, home: string, state: string) => Promise<void>) =>
+  withScratchFolder(async (root) => {
+    const home = join(root, "home");
+    const state = join(root, "state");
     await Promise.all([mkdir(home), mkdir(state)]);
     await use(root, home, state);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-};
+  });
 
 it(
   "keeps script log mirroring on stderr identical across formats and prints a script view",
@@ -48,7 +41,7 @@ it(
       await writeFile(join(source, "package.json"), "{}");
       await writeFile(
         join(source, "scripts/run.ts"),
-        definition(
+        scriptText(
           'console.log("captured stdout"); console.error("captured stderr"); return "done";',
         ),
       );

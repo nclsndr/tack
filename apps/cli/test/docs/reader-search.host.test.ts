@@ -1,8 +1,8 @@
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
-import { mkdtemp, mkdir, readdir, writeFile, rm, realpath } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
+import { scratchFolder, testFolder } from "@tackup/test-kit/folders";
 import { Effect, Exit } from "effect";
 import { exitCodeForEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import {
@@ -28,10 +28,10 @@ const runSearch = Effect.fnUntraced(function* (args: string[], corpus: ReaderCor
   const root =
     args.includes("--cwd") && suppliedRoot !== undefined && suppliedRoot !== "/tmp/selected"
       ? suppliedRoot
-      : yield* Effect.acquireRelease(
-          Effect.promise(async () => realpath(await mkdtemp(join(tmpdir(), "tack-search-host-")))),
-          (directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
-        );
+      : (yield* Effect.acquireRelease(
+          Effect.promise(() => scratchFolder()),
+          (folder) => Effect.promise(folder.remove),
+        )).root;
   yield* Effect.promise(async () => {
     await mkdir(join(root, "docs"), { recursive: true });
     await writeFile(
@@ -225,10 +225,8 @@ it.effect(
 
 it.effect("searches only configured saved documents and reloads imported contributor edits", () =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(async () =>
-      realpath(await mkdtemp(join(tmpdir(), "tack-search-"))),
-    );
-    try {
+    const root = yield* Effect.promise(() => testFolder());
+    {
       yield* Effect.promise(async () => {
         await mkdir(join(root, "docs"));
         await writeFile(
@@ -306,8 +304,6 @@ it.effect("searches only configured saved documents and reloads imported contrib
       expect(revised.envelope).toMatchObject({ result: { total: 1 } });
       // Search only reads the reader cache: a project never served gets none.
       expect(yield* Effect.promise(() => readdir(root))).not.toContain("cache");
-    } finally {
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
     }
   }).pipe(Effect.provide(ReaderCorpusLive)),
 );

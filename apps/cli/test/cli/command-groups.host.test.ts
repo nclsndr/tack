@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { scratchFolder, seedFiles } from "@tackup/test-kit/folders";
+import { cp, mkdir, readdir, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
@@ -55,18 +55,18 @@ const json = async (args: ReadonlyArray<string>, options: { readonly stateDir?: 
   return { exitCode: run.exitCode, envelope: decodeEnvelope(run.stdout) };
 };
 
+const lab = await scratchFolder();
+afterAll(lab.remove);
+
 beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), "tack-command-groups-")));
+  root = lab.root;
   work = join(root, "work");
   home = join(root, "home");
   state = join(root, "state");
   tools = join(work, "sources/long-folder/team-tools");
   helpers = join(work, "sources/helpers");
   await mkdir(home, { recursive: true });
-  for (const [file, text] of Object.entries(files)) {
-    await mkdir(dirname(join(work, file)), { recursive: true });
-    await writeFile(join(work, file), text);
-  }
+  await seedFiles(work, files);
   expect((await json(["state", "init"])).exitCode).toBe(0);
   for (const folder of [tools, helpers]) {
     const added = await json(["source", "add", folder, "--apply"]);
@@ -75,10 +75,6 @@ beforeAll(async () => {
   const listed = await json(["source"]);
   const { sources } = Schema.decodeUnknownSync(ListedSources)(listed.envelope.result);
   toolsId = sources.find((source) => source.label === "tools")?.registration.id ?? "";
-});
-
-afterAll(async () => {
-  if (root !== "") await rm(root, { recursive: true, force: true });
 });
 
 describe("source check", () => {

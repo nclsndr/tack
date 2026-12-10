@@ -1,19 +1,13 @@
-import { afterAll, expect, it } from "vitest";
-import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
+import { lstat, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 
-let scratch: string | undefined;
-afterAll(async () => {
-  if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
-});
-
 it("initializes default state once after a valid mutation and guards explicit state paths", async () => {
-  const root = await mkdtemp(join(tmpdir(), "tack-implicit-init-"));
-  scratch = root;
+  const root = await testFolder();
   const home = join(root, "home");
   const source = join(root, "source");
   const explicit = join(root, "mistyped-state");

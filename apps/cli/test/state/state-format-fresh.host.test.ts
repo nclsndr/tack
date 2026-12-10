@@ -1,8 +1,8 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { git } from "#test/support/git.ts";
-import { afterAll, expect, it } from "vitest";
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
+import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
@@ -10,14 +10,8 @@ import { enableAdapters } from "../../src/features/reconciliation/adapter.test-s
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
-let scratch: string | undefined;
-afterAll(async () => {
-  if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
-});
-
 it("starts from an empty directory and writes one format 1 file that status reads back", async () => {
-  const root = await mkdtemp(join(tmpdir(), "tack-format-fresh-"));
-  scratch = root;
+  const root = await testFolder();
   const home = join(root, "home");
   const state = join(root, "state");
   const source = join(root, "source");
