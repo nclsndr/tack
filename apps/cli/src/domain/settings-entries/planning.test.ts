@@ -42,6 +42,11 @@ const plan = (input: Partial<SettingsFileInput>) =>
   });
 
 const review = { resource: hook("review"), entries: [entry("review")] };
+/** A record of two groups, the second of which someone changed to `review --mine`. */
+const partlyChanged = {
+  ...record("review", "review"),
+  entries: [entry("review"), entry("review --all")],
+};
 
 describe("planning one settings file", () => {
   it.each([
@@ -161,23 +166,9 @@ describe("planning one settings file", () => {
       conflicts: [],
     },
     {
-      case: "releases a deselected hook whose groups someone changed in part",
-      input: {
-        records: [
-          { ...record("review", "review"), entries: [entry("review"), entry("review --all")] },
-        ],
-        observation: holding("review"),
-      },
-      actions: [
-        {
-          _tag: "entry-retire",
-          record: {
-            ...record("review", "review"),
-            entries: [entry("review"), entry("review --all")],
-          },
-          reason: "released",
-        },
-      ],
+      case: "removes what a deselected hook still holds as recorded when someone changed the rest",
+      input: { records: [partlyChanged], observation: holding("review", "review --mine") },
+      actions: [{ _tag: "entry-remove", record: partlyChanged }],
       conflicts: [],
     },
     {
@@ -348,6 +339,17 @@ describe("applying one settings file's plan", () => {
     expect(codex.skipped).toEqual([{ resource: hook("notify"), events: ["Notification"] }]);
     expect(codex.actions.map((action) => action._tag)).toEqual(["entry-add", "entry-remove"]);
     expect(plan({ selected: [notify] }).skipped).toEqual([]);
+  });
+
+  it("removes a deselected hook's handlers it still holds, and leaves a changed one", () => {
+    const removal = plan({ records: [partlyChanged], observation: holding("review", "mine") });
+    const document = {
+      hooks: { UserPromptSubmit: [group("review"), group("mine"), group("review --mine")] },
+    };
+    expect(documentAfter(document, removal.actions)).toEqual({
+      hooks: { UserPromptSubmit: [group("mine"), group("review --mine")] },
+    });
+    expect(recordsAfter([partlyChanged], removal)).toEqual([]);
   });
 
   it("records an adopted hook and writes nothing for it", () => {

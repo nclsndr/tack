@@ -12,13 +12,13 @@ import { HookEntriesSchema, SettingsIssueSchema } from "./settings-document.ts";
  * - `entry-add` writes a selected hook's matcher groups, which the file does not hold yet.
  * - `entry-adopt` records as Tack's a selected hook's groups that the file already holds exactly,
  *   and writes nothing; only `sync --force` adopts.
- * - `entry-remove` removes the groups of a hook no longer selected, which the file holds as recorded.
+ * - `entry-remove` removes the handlers of a hook no longer selected that the file still holds as
+ *   recorded, and forgets its record. A changed handler is no longer Tack's, so it stays.
  * - `entry-replace` removes the recorded groups the file still holds and writes the hook's current
  *   ones: its source changed them, or `sync --force` writes again the groups someone changed. A
  *   changed group is no longer Tack's, so it stays.
- * - `entry-retire` forgets the record of a hook no longer selected whose groups the file no longer
- *   holds as recorded: `absent` when none is left, `released` when someone changed them. The file
- *   is left as it is.
+ * - `entry-retire` forgets the record of a hook no longer selected when the file holds none of its
+ *   handlers as recorded any more: they are `absent`. The file is left as it is.
  */
 const SettingsEntryActionSchema = Schema.Union([
   Schema.TaggedStruct("entry-add", { resource: HookAddressSchema, entries: HookEntriesSchema }),
@@ -30,7 +30,7 @@ const SettingsEntryActionSchema = Schema.Union([
   }),
   Schema.TaggedStruct("entry-retire", {
     record: SettingsEntryRecordSchema,
-    reason: Schema.Literals(["absent", "released"]),
+    reason: Schema.Literal("absent"),
   }),
 ]);
 export type SettingsEntryAction = typeof SettingsEntryActionSchema.Type;
