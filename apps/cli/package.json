@@ -39,6 +39,7 @@
   },
   "devDependencies": {
     "@effect/platform-bun": "catalog:",
+    "@tackup/test-kit": "workspace:*",
     "@types/picomatch": "4.0.2"
   }
 }

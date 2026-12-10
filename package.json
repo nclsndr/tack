@@ -9,7 +9,8 @@
       "apps/*",
       "packages/*",
       "scripts",
-      "evals"
+      "evals",
+      "test"
     ],
     "catalog": {
       "@babel/parser": "7.29.9",
@@ -46,16 +47,13 @@
     "test:coverage": "bun run test:unit --coverage",
     "test:repo": "bun --bun vitest run .repo.test.ts",
     "tack": "bun run ./apps/cli/src/main.ts",
-    "typecheck": "bun run --filter '*' typecheck && tsc --project test/tsconfig.json",
+    "typecheck": "bun run --filter '*' typecheck",
     "version:set": "bun scripts/version/set.command.ts",
     "evals": "bun evals/src/main.ts",
     "test:eval": "bun test evals/container"
   },
   "devDependencies": {
-    "@babel/parser": "catalog:",
     "@effect/vitest": "catalog:",
-    "@tackup/definitions": "workspace:*",
-    "@tackup/docs": "workspace:*",
     "@types/bun": "1.4.2",
     "@vitest/coverage-v8": "catalog:",
     "ajv": "8.17.1",

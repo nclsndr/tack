@@ -181,6 +181,18 @@ const packages: Readonly<Record<string, PackageLayers>> = {
     },
     baseline: [],
   },
+  // Small, but listed so that its one layer holds it to Node and Vitest, as its charter row says.
+  "test-kit": {
+    layers: {
+      /** Test folders and text builders for tests with no Effect. */
+      kit: {
+        members: ["folders.ts", "texts.ts"],
+        imports: [],
+        packages: allowing("node:", "vitest"),
+      },
+    },
+    baseline: [],
+  },
 };
 
 /** Packages that keep their own layer test, at `src/architecture.test.ts`. */

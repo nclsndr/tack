@@ -107,9 +107,16 @@ Each rule is asserted once per test level. A second test of the same rule at the
 
 ### Test support
 
-Shared test code lives only in `apps/cli/test/support/`, in the root `test/` folder, and in `*.test-support.ts` files beside one module. Extend the module that owns a helper instead of copying it. Tests in `src` and `test` import the CLI kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`) at any depth, never a relative `../../test/` path; production code never imports it. Each module has one job; `ls` the folder before writing a helper.
+Shared test code lives only in `apps/cli/test/support/`, in the root `test/` folder, in `@tackup/test-kit` (`packages/test-kit`), and in `*.test-support.ts` files beside one module. Extend the module that owns a helper instead of copying it. Tests in `src` and `test` import the CLI kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`) at any depth, never a relative `../../test/` path; production code never imports it. Each module has one job; `ls` the folder before writing a helper.
 
-The root `test/` folder holds what is not the CLI's: `setup/`, which Vitest runs before any test of any workspace (`build-cli.ts` builds `apps/cli/dist` once; `git-isolation.ts` drops inherited `GIT_*` variables), and `repo/`, the checks of the whole repository with the scan kit in `support/`: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index). Its files import one another by relative path.
+`@tackup/test-kit` holds what the tests of several workspaces share, with no Effect: `folders` (`testFolder`, removed when its test finishes; `scratchFolder`, which returns its `remove` for `beforeAll` or `afterAll`; `withScratchFolder`; `seedFiles`; the `FileTree` record that the CLI kit's `seedSource` takes too) and `texts` (`scriptText`). A workspace lists it in `devDependencies`, and only its tests import it. A test in `apps/` or `packages/` makes a temporary folder through the kit, never with its own `mkdtemp`, and builds a script's text with `scriptText`: two rows of `test/repo/banned-patterns.repo.test.ts` count the sites left. An Effect test takes `fs.makeTempDirectoryScoped`, which its scope removes.
+
+- Seed files as one record keyed by relative path: `testFolder`, `scratchFolder` or `seedFiles`, or `seedSource` in an Effect test.
+- Write a file whose assertions name its lines or columns as a joined array of lines, next to those assertions.
+- Write a short YAML or Markdown file as one string.
+- Build skills, declarations and scripts with their text builders: `skillText`, `declare`, `scriptText`.
+
+The root `test/` folder, the private workspace `@tackup/test`, holds what is not the CLI's: `setup/`, which Vitest runs before any test of any workspace (`build-cli.ts` builds `apps/cli/dist` once; `git-isolation.ts` drops inherited `GIT_*` variables), and `repo/`, the checks of the whole repository with the scan kit in `support/`: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index). Its files import one another by relative path; no other workspace's tests import them.
 
 The main modules of the CLI kit:
 

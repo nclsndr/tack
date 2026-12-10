@@ -1,27 +1,24 @@
-import { writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { errorReportLimits } from "@tackup/definitions";
+import { scratchFolder, seedFiles } from "@tackup/test-kit/folders";
 import { describeError } from "./error-report.ts";
 import { compiledModule } from "./script-api-loader.ts";
 
 let root = "";
 beforeAll(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), "tack-error-report-")));
-  await mkdir(join(root, "scripts/lib"), { recursive: true });
-  await writeFile(
-    join(root, "scripts/lib/manifest.ts"),
-    [
+  const folder = await scratchFolder({
+    "scripts/lib/manifest.ts": [
       "export const ownerTeams = (manifest: Manifest) =>",
       "  manifest.owners!.map((owner) => owner.team.toUpperCase());",
       "",
       "export const summarize = (manifest: Manifest) => ownerTeams(manifest);",
       `export const token = "s3cret"; ${"x".repeat(300)}`,
     ].join("\n"),
-  );
+  });
+  root = folder.root;
+  return folder.remove;
 });
 
 const scrub = (text: string) => text.replaceAll("s3cret", "<redacted>");
@@ -70,11 +67,11 @@ describe("describing what a script threw", () => {
     });
   });
 
-  it("places a frame of a module compiled on Node at its TypeScript column", () => {
+  it("places a frame of a module compiled on Node at its TypeScript column", async () => {
     const path = join(root, "scripts/typed.ts");
     const line =
       "export const teams = (manifest: Manifest): string[] => manifest.owners!.map(team);";
-    writeFileSync(path, `${line}\n`);
+    await seedFiles(root, { "scripts/typed.ts": `${line}\n` });
     const generated = compiledModule(pathToFileURL(path).href).source.split("\n")[0] ?? "";
     const error = thrown("x", [
       `teams (${pathToFileURL(path).href}:1:${generated.indexOf(".map") + 1})`,

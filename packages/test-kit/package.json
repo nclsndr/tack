@@ -1,0 +1,14 @@
+{
+  "name": "@tackup/test-kit",
+  "private": true,
+  "description": "Test helpers that the tests of several Tack workspaces share: temporary folders, file seeds and script texts.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./folders": "./src/folders.ts",
+    "./texts": "./src/texts.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  }
+}

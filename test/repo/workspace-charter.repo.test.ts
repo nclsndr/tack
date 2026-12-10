@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { importsOf, sourceFilesUnder } from "../support/imports.ts";
+import { importsOf, isTestCode, sourceFilesUnder } from "../support/imports.ts";
 import { repositoryRoot } from "../support/paths.ts";
 
 /** The charter: one row per workspace, read from the architecture skill's reference. */
@@ -25,6 +25,12 @@ const allowedPaths: ReadonlyArray<string> = [
   // can reach it: the build reads the two rules by path.
   "scripts/package/packages.ts -> packages/docs/src/corpus/cache-key.ts",
   "scripts/package/docs-package.ts -> packages/definitions/src/shared/shipped-file.ts",
+  // The repository checks hold a script's or the CLI's rule against the files it governs, and
+  // neither `scripts` nor the CLI exports that rule.
+  "test/repo/readme-badges.repo.test.ts -> scripts/package/manifest.ts",
+  "test/repo/version-lockstep.repo.test.ts -> apps/cli/src/domain/state/state-format.ts",
+  "test/repo/version-lockstep.repo.test.ts -> scripts/version/lockstep.ts",
+  "test/repo/version-lockstep.repo.test.ts -> scripts/version/state-format.ts",
 ];
 
 /**
@@ -90,6 +96,7 @@ const workspaces = workspaceFolders.map((folder) => {
   return {
     folder,
     name: manifest.name,
+    runtime: Object.keys(manifest.dependencies ?? {}),
     declared: [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.devDependencies ?? {}),
@@ -232,27 +239,23 @@ describe("the workspace charter", () => {
       ),
       ...aliasTargets,
     ].flatMap(({ path, workspace, target }) => {
-      // The root test folder is no workspace, but a workspace reaching into it still reaches out.
-      const owner =
-        workspaceOf(target) ?? (target.startsWith("test/") === true ? "test" : undefined);
+      const owner = workspaceOf(target);
       return owner === undefined || owner === workspace ? [] : [`${path} -> ${target}`];
     });
 
     expect([...new Set(reaches)].toSorted()).toEqual([...allowedPaths, ...pathBaseline].toSorted());
   });
 
-  it("keeps the root test folder off every workspace's test folder", () => {
-    // The root test folder serves every workspace, so it takes nothing from one workspace's tests.
-    expect(
-      sourceFilesUnder(join(repositoryRoot, "test")).flatMap((path) =>
-        importsOf(path)
-          .filter((specifier) => specifier.startsWith(".") === true)
-          .map((specifier) => fromRoot(resolve(dirname(path), specifier)))
-          .filter((target) =>
-            workspaceFolders.some((folder) => target.startsWith(`${folder}/test/`) === true),
-          )
-          .map((target) => `${fromRoot(path)} -> ${target}`),
-      ),
-    ).toEqual([]);
+  it("keeps the test kit a dev dependency that only tests import", () => {
+    const testKit = "@tackup/test-kit";
+    expect([
+      ...workspaces
+        .filter(({ runtime }) => runtime.includes(testKit) === true)
+        .map(({ folder }) => `${folder}/package.json lists ${testKit} in dependencies`),
+      ...files
+        .filter(({ path }) => isTestCode(path) === false)
+        .filter(({ specifiers }) => specifiers.some((s) => packageOf(s) === testKit) === true)
+        .map(({ path }) => `${path} imports ${testKit}`),
+    ]).toEqual([]);
   });
 });

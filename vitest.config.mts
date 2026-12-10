@@ -31,10 +31,11 @@ export default defineConfig({
         "packages/*/src/**/*.{ts,tsx}",
         "evals/src/**/*.ts",
       ],
-      // Tests and the test helpers that live beside production source.
+      // Tests, the test helpers that live beside production source, and the shared test kit.
       exclude: [
         "**/*.test.{ts,tsx}",
         "**/*.test-support.ts",
+        "packages/test-kit/**",
         "packages/docs/src/figures/*-fixtures.ts",
       ],
       reporter: ["text-summary"],

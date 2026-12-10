@@ -26,6 +26,7 @@
     "sucrase": "3.35.1"
   },
   "devDependencies": {
+    "@tackup/test-kit": "workspace:*",
     "@types/picomatch": "4.0.2"
   }
 }

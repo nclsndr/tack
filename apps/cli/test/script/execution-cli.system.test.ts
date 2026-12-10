@@ -29,15 +29,13 @@ import {
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { runTack, tackEnvironment } from "#test/support/tack-process.ts";
+import { scriptText } from "@tackup/test-kit/texts";
 
 const decodeRun = Schema.decodeUnknownSync(RunResultSchema);
 /** `--timeout` argument for tests that need the deadline to fire only after the script is running. */
 const runTimeoutSeconds = "4";
 const decodeHistory = Schema.decodeUnknownSync(HistoryListPayloadSchema);
 const decodeRecord = Schema.decodeUnknownSync(HistoryRecordSchema);
-/** A script on the script API; `body` is its async run function's body, with `context` in scope. */
-const definition = (body: string, declarations = "") =>
-  `import { defineScript } from "@tackup/cli"; export default defineScript({ ${declarations} run: async (context) => { ${body} } });`;
 /** Script code that waits until the run is cancelled, then rethrows the abort. */
 const untilCancelled =
   "await new Promise((_, reject) => context.signal.addEventListener('abort', () => reject(context.signal.reason)));";
@@ -73,7 +71,7 @@ const fixture = async (use: (f: Fixture) => Promise<void>) => {
       "version: 1\nname: source\nscripts:\n  - name: run\n    path: scripts/run.ts\n    description: Run fixture\n",
     );
     await writeFile(join(source, "package.json"), "{}");
-    await writeFile(join(source, "scripts/run.ts"), definition('return "done";'));
+    await writeFile(join(source, "scripts/run.ts"), scriptText('return "done";'));
     await writeFile(
       join(state, "state.json"),
       encodeStateFixture({
@@ -248,7 +246,7 @@ describe("operator CLI execution", () => {
       fixture(async (f) => {
         await writeFile(
           join(f.source, "scripts/run.ts"),
-          definition(
+          scriptText(
             'console.log("captured stdout"); console.error("captured stderr"); context.log("captured effect"); return "done";',
           ),
         );
@@ -301,7 +299,7 @@ it.each([false, true])(
       let cleaning: ReturnType<typeof fileReady> | undefined;
       await writeFile(
         join(f.source, "scripts/run.ts"),
-        definition(
+        scriptText(
           `try { await Bun.write(${JSON.stringify(readyPath)}, String(process.pid)); ${untilCancelled} } finally { await Bun.write(${JSON.stringify(cleanupPath)}, "cleanup"); ${forced ? "await new Promise(() => {});" : `await Bun.write(${JSON.stringify(finishedPath)}, "finished");`} }`,
         ),
       );
@@ -370,7 +368,7 @@ it(
       const finished = join(f.root, "finished");
       await writeFile(
         join(f.source, "scripts/run.ts"),
-        definition(
+        scriptText(
           `try { ${untilCancelled} } finally { await Bun.write(${JSON.stringify(finished)}, "finished"); }`,
         ),
       );
@@ -417,7 +415,7 @@ it(
         { name: "demo", gitCommonDirectory: anchor, roots: [first, second], removingRoots: [] },
       ];
       await writeFile(statePath, JSON.stringify(state));
-      await writeFile(join(f.source, "scripts/run.ts"), definition("return process.cwd();"));
+      await writeFile(join(f.source, "scripts/run.ts"), scriptText("return process.cwd();"));
       const broad = await f.run(["script", "run", "run", "--project", "demo"]);
       expect(broad.code).toBe(2);
       expect(decodeRun(broad.envelope.result).outcome).toMatchObject({
@@ -486,7 +484,7 @@ it(
         { name: "home", gitCommonDirectory: anchor, roots: [f.home], removingRoots: [] },
       ];
       await writeFile(statePath, JSON.stringify(state));
-      await writeFile(join(f.source, "scripts/run.ts"), definition("return process.cwd();"));
+      await writeFile(join(f.source, "scripts/run.ts"), scriptText("return process.cwd();"));
       const bare = await f.run(["script", "run", "run", "--cwd", f.home]);
       expect(bare.code, bare.stdout).toBe(0);
       expect(decodeRun(bare.envelope.result).core).toMatchObject({
@@ -500,13 +498,13 @@ it(
   "preserves expected failures, thrown messages and initial history failure exit classes",
   () =>
     fixture(async (f) => {
-      await writeFile(join(f.source, "scripts/run.ts"), definition('context.fail("expected");'));
+      await writeFile(join(f.source, "scripts/run.ts"), scriptText('context.fail("expected");'));
       const expected = await f.run(["script", "run", "run", "--user"]);
       expect(expected.code).toBe(1);
       expect(decodeRun(expected.envelope.result).outcome.code).toBe("expected_failure");
       await writeFile(
         join(f.source, "scripts/run.ts"),
-        definition('throw new Error("private defect message");'),
+        scriptText('throw new Error("private defect message");'),
       );
       const defect = await f.run(["script", "run", "run", "--user"]);
       // The script's own defect is the author's to fix: a domain failure, not Tack's.
@@ -538,7 +536,7 @@ it(
     fixture(async (f) => {
       await writeFile(
         join(f.source, "scripts/run.ts"),
-        definition('return "accepted";', 'args: { name: { type: "string" } },'),
+        scriptText('return "accepted";', { declarations: 'args: { name: { type: "string" } },' }),
       );
       const input = { name: "Ada" };
       const json = JSON.stringify(input);
@@ -632,7 +630,7 @@ it("keeps cleanup failure above timeout in the built public outcome and process 
   fixture(async (f) => {
     await writeFile(
       join(f.source, "scripts/run.ts"),
-      definition(`try { ${untilCancelled} } finally { throw new Error("cleanup canary"); }`),
+      scriptText(`try { ${untilCancelled} } finally { throw new Error("cleanup canary"); }`),
     );
     const execution = await f.run([
       "script",
@@ -661,7 +659,7 @@ it.each([false, true])(
       const ready = fileReady(readyPath);
       await writeFile(
         join(f.source, "scripts/run.ts"),
-        definition(
+        scriptText(
           `try { await Bun.write(${JSON.stringify(readyPath)}, String(process.pid)); ${untilCancelled} } finally { await Bun.write(${JSON.stringify(finalizedPath)}, "finalized"); ${failed === true ? 'throw new Error("cleanup canary");' : ""} }`,
         ),
       );

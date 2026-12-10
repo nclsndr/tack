@@ -71,8 +71,10 @@ Write the test first, watch it fail, then make it pass. The `repo-code-quality` 
 - Shared test helpers live in `apps/cli/test/support/`, or in a `*.test-support.ts` file beside the
   module they serve. A test imports them through the `#test/*` alias, as
   `#test/support/live-test-layer.ts`, from any folder. Production code never imports `#test/`.
-- The root `test/` folder, which is not a workspace, holds the checks of the whole repository, the
-  scan kit they share and the Vitest setup of every workspace.
+- Helpers that the tests of several workspaces share, such as temporary folders, live in the private
+  package `@tackup/test-kit`, a dev dependency that only tests import.
+- The root `test/` folder, the private workspace `@tackup/test`, holds the checks of the whole
+  repository, the scan kit they share and the Vitest setup of every workspace.
 - Keep `bun run test` free of warnings.
 
 Coverage is an uncovered-items budget: `maxUncovered` in [vitest.config.mts](vitest.config.mts) caps

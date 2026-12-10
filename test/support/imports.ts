@@ -85,11 +85,21 @@ export const sourceFilesUnder = (directory: string): ReadonlyArray<string> =>
     return /\.(?:ts|tsx|mts|mjs)$/.test(entry.name) === true ? [path] : [];
   });
 
+/** Whether a path names a test or the test support beside a module. */
+const isTestFile = (path: string) => /\.test(?:-support)?\.tsx?$/.test(path) === true;
+
 /** Whether a path is a production module: TypeScript, and no declaration file, test or test support. */
-const isProductionModule = (path: string) =>
-  /\.tsx?$/.test(path) === true &&
-  path.endsWith(".d.ts") === false &&
-  /\.test(?:-support)?\.tsx?$/.test(path) === false;
+export const isProductionModule = (path: string) =>
+  /\.tsx?$/.test(path) === true && path.endsWith(".d.ts") === false && isTestFile(path) === false;
+
+/**
+ * Whether a file is test code: a test, test support beside a module, or any file under a `test/`
+ * folder, such as the CLI kit or the root `test/` workspace.
+ *
+ * @param path A path from the repository root, with `/` separators.
+ */
+export const isTestCode = (path: string) =>
+  isTestFile(path) === true || /(?:^|\/)test\//.test(path) === true;
 
 /** The production modules under a folder, at any depth: tests and test support left out. */
 export const productionModulesUnder = (directory: string) =>

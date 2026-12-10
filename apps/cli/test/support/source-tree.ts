@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
+import type { FileTree } from "@tackup/test-kit/folders";
 
 /** How a {@link skillText} differs from the default: `<name> skill`, no metadata, a heading body. */
 export type SkillTextOptions = {
@@ -59,11 +60,11 @@ export const writeUnder = (root: string) => (relative: string, content: string) 
     return yield* write(path.join(root, relative), content);
   });
 
-/** Writes every file of `files`, keyed by its path relative to `root`, and returns `root`. */
-export const seedSource = Effect.fnUntraced(function* (
-  root: string,
-  files: Readonly<Record<string, string>>,
-) {
+/**
+ * Writes every file of `files`, keyed by its path relative to `root`, through the `FileSystem`
+ * service, and returns `root`. A test with no Effect seeds with `seedFiles` of `@tackup/test-kit`.
+ */
+export const seedSource = Effect.fnUntraced(function* (root: string, files: FileTree) {
   const writeFile = writeUnder(root);
   for (const [relative, content] of Object.entries(files)) yield* writeFile(relative, content);
   return root;
@@ -73,9 +74,7 @@ export const seedSource = Effect.fnUntraced(function* (
  * The files of the standard profile source `tools`: skills under `skills`, the skill `review`, and
  * the profile `ci` at `ci.yaml` whose one member is `review`. Entries of `overrides` replace or add.
  */
-export const profileSourceFiles = (
-  overrides: Readonly<Record<string, string>> = {},
-): Readonly<Record<string, string>> => ({
+export const profileSourceFiles = (overrides: FileTree = {}): FileTree => ({
   "tack.yaml":
     "version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
   "ci.yaml": "version: 1\nname: ci\nmembers: [tools:skill:review]\n",

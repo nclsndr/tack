@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { defineScript, recognizeScript, type ArgSpec } from "@tackup/core/script-api";
+import { testFolder } from "@tackup/test-kit/folders";
 import {
   adaptScript,
   jsonProblem,
@@ -17,16 +17,6 @@ import {
 } from "./script-api-adapter.ts";
 import { runProgram } from "./script-run.ts";
 import type { ShellCommand } from "./shell.ts";
-
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
-});
-const scratch = async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-script-api-")));
-  roots.push(root);
-  return root;
-};
 
 describe("argument parsing", () => {
   const specs: Record<string, ArgSpec> = {
@@ -115,7 +105,7 @@ describe("result and message checks", () => {
 
 describe("file tools", () => {
   it("writes with parent directories, reads back, lists by glob and removes", async () => {
-    const cwd = await scratch();
+    const cwd = await testFolder();
     const files = makeFiles(cwd, new AbortController().signal);
 
     await files.writeJson("reports/one.json", { one: 1 });
@@ -136,7 +126,7 @@ describe("file tools", () => {
 
   it("refuses every call once the run is cancelled", async () => {
     const controller = new AbortController();
-    const files = makeFiles(await scratch(), controller.signal);
+    const files = makeFiles(await testFolder(), controller.signal);
     controller.abort();
 
     await expect(files.read("any")).rejects.toThrow();
@@ -370,7 +360,7 @@ describe("the adapted script's program", () => {
   });
 
   it("writes files relative to the run's directory", async () => {
-    const cwd = await scratch();
+    const cwd = await testFolder();
     await run(adapted({ run: ({ fs }) => fs.write("note.txt", "kept") }, {}, cwd));
 
     expect(await readFile(join(cwd, "note.txt"), "utf8")).toBe("kept");

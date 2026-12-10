@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { withScratchFolder } from "@tackup/test-kit/folders";
 import type { HistoryRecord } from "@tackup/definitions";
 import {
   clearHistory,
@@ -42,15 +42,6 @@ afterEach(() => {
 
 const deviceError = (code: string) => Object.assign(new Error(code), { code });
 
-const fixture = async (run: (directory: string) => Promise<void>) => {
-  const directory = await mkdtemp(join(tmpdir(), "tack-history-durability-"));
-  try {
-    await run(await realpath(directory));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-};
-
 const pending = (): HistoryRecord => ({
   version: 1,
   runId: crypto.randomUUID(),
@@ -78,7 +69,7 @@ const complete = (record: HistoryRecord): HistoryRecord => ({
 
 describe("terminal history durability", () => {
   it("restores the pending record when the directory barrier after the commit fails", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const record = pending();
       await createPendingHistory(directory, record);
       let barriers = 0;
@@ -96,7 +87,7 @@ describe("terminal history durability", () => {
     }));
 
   it("still reports the failure when the device also refuses the recovery", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const record = pending();
       await createPendingHistory(directory, record);
       let barrierFailed = false;
@@ -117,7 +108,7 @@ describe("terminal history durability", () => {
     }));
 
   it("completes a finish whose temporary-file cleanup fails", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const record = pending();
       await createPendingHistory(directory, record);
       faults.rm = (path) => (path.includes(".pending-") ? deviceError("EBUSY") : undefined);
@@ -185,7 +176,7 @@ describe("records an earlier Tack saved", () => {
   ];
 
   it("reads every run outcome they recorded, as they recorded it", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       await mkdir(historyDirectory(directory), { recursive: true });
       for (const record of records)
         await writeFile(
@@ -210,7 +201,7 @@ describe("records an earlier Tack saved", () => {
 
 describe("history clearing", () => {
   it("does not count a record that disappeared before its removal", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const vanished = pending();
       const kept = pending();
       await createPendingHistory(directory, vanished);
@@ -222,7 +213,7 @@ describe("history clearing", () => {
     }));
 
   it("fails when a record cannot be removed", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const record = pending();
       await createPendingHistory(directory, record);
       faults.rm = (path) =>

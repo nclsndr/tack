@@ -5,10 +5,7 @@
     "": {
       "name": "tack",
       "devDependencies": {
-        "@babel/parser": "catalog:",
         "@effect/vitest": "catalog:",
-        "@tackup/definitions": "workspace:*",
-        "@tackup/docs": "workspace:*",
         "@types/bun": "1.4.2",
         "@vitest/coverage-v8": "catalog:",
         "ajv": "8.17.1",
@@ -45,6 +42,7 @@
       },
       "devDependencies": {
         "@effect/platform-bun": "catalog:",
+        "@tackup/test-kit": "workspace:*",
         "@types/picomatch": "4.0.2",
       },
     },
@@ -151,13 +149,26 @@
         "sucrase": "3.35.1",
       },
       "devDependencies": {
+        "@tackup/test-kit": "workspace:*",
         "@types/picomatch": "4.0.2",
       },
+    },
+    "packages/test-kit": {
+      "name": "@tackup/test-kit",
     },
     "scripts": {
       "name": "@tackup/scripts",
       "devDependencies": {
         "esbuild": "0.25.12",
+      },
+    },
+    "test": {
+      "name": "@tackup/test",
+      "devDependencies": {
+        "@babel/parser": "catalog:",
+        "@tackup/definitions": "workspace:*",
+        "@tackup/docs": "workspace:*",
+        "effect": "catalog:",
       },
     },
   },
@@ -582,6 +593,10 @@
     "@tackup/extension-scripts": ["@tackup/extension-scripts@workspace:packages/extension-scripts"],
 
     "@tackup/scripts": ["@tackup/scripts@workspace:scripts"],
+
+    "@tackup/test": ["@tackup/test@workspace:test"],
+
+    "@tackup/test-kit": ["@tackup/test-kit@workspace:packages/test-kit"],
 
     "@tackup/website": ["@tackup/website@workspace:apps/website"],
 
