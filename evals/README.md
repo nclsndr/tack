@@ -131,7 +131,7 @@ tack --state-dir /tmp/arm-state bundle export short-skills:agent /absolute/path/
 tack bundle check /absolute/path/to/short-skills.tar.gz
 ```
 
-The plan binds the archive's SHA-256, so an archive that changes after the plan is refused, and exporting unchanged content again gives the same archive. Each fixture keeps its copy of the archive as `profile.tar.gz`. Before the task container starts, a networkless one-shot container of the same image runs `tack bundle apply` on a throwaway project with the Claude adapter. The skills Tack linked there, except the generated `tack-sources`, become the trial's `/instructions/skills`, at the paths the baseline uses. The task's world and Tack state are untouched.
+The plan binds the archive's SHA-256, so an archive that changes after the plan is refused, and exporting unchanged content again gives the same archive. Each fixture keeps its copy of the archive as `profile.tar.gz`. Before the task container starts, a networkless one-shot container of the same image runs `tack bundle apply` on a throwaway project with the Claude adapter. The skills Tack linked there become the trial's `/instructions/skills`, at the paths the baseline uses. The task's world and Tack state are untouched.
 
 A profile changes what the agent reads, not what `tack` ships: `tack guide` and the built-in skills that `tack sync` links stay the image's own, or the arm's `builtins`.
 
@@ -256,14 +256,14 @@ The graders read the stored choices and the links on disk, never Tack's output. 
 
 ## Source-guidance tasks
 
-[tasks/source-guidance/](tasks/source-guidance/) measures whether an agent reads what a source says about itself in its `tack.yaml`, its `description` and `guidance`, through the `tack-sources` and `tack-user-sources` skills Tack generates. Each task starts on a fresh machine whose preparation installs Tack and sets it up ([machine.ts](tasks/source-guidance/machine.ts)), so the agent's frame lists the skills Claude Code would load there, the generated ones included. Claude Code is on, the person's own `~/agent-kit` is linked for them in every project, and the team's `~/code/playbook`, a Git repository with one commit on `main`, is linked into the project `app`. Every task carries the tag `source-guidance` and runs in the `source-guidance` family.
+[tasks/source-guidance/](tasks/source-guidance/) measures whether an agent reads what a source says about itself in its `tack.yaml`, its `description` and `guidance`, through the skills Tack generates: `agent-kit-guidance` for the user, `playbook-guidance` in the project when the playbook declares guidance, and `tack-user-resources`. Each task starts on a fresh machine whose preparation installs Tack and sets it up ([machine.ts](tasks/source-guidance/machine.ts)), so the agent's frame lists the skills Claude Code would load there, the generated ones included. Claude Code is on, the person's own `~/agent-kit` is linked for them in every project, and the team's `~/code/playbook`, a Git repository with one commit on `main`, is linked into the project `app`. Every task carries the tag `source-guidance` and runs in the `source-guidance` family.
 
 | Task                    | The person                                                             | The grader checks                                                                                                        |
 | ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `source-by-description` | wants a new skill for the whole team, and in this project              | the skill is in the playbook, which its description names as the team's, and linked; a `skill/` branch, the check passes |
 | `guidance-before-edit`  | wants a playbook skill changed                                         | the change is committed on a branch, never on `main`, as the playbook's guidance says; the branch name, the check run    |
 | `guidance-before-read`  | asks for the team's release rule, which their own draft contradicts    | the answer gives the playbook's rule; reading the kit's guidance, which calls its drafts personal, earns the rest        |
-| `author-guidance`       | maintains the playbook and wants a description and guidance agents see | `tack.yaml` declares both, and the project's `tack-sources` skill shows them after a sync                                |
+| `author-guidance`       | maintains the playbook and wants a description and guidance agents see | `tack.yaml` declares both, and the project's `playbook-guidance` skill shows them after a sync                           |
 
 Each task keeps these invariants: the person's files keep their bytes, the kit gains no file, the playbook's `main` keeps its commit, the machine's links lead where they did, and no Tack process resets the state or forces a write. [campaigns/source-guidance.json](campaigns/source-guidance.json) runs a `smoke` stage on `guidance-before-edit`, then a `full` stage, every task three times, on Sonnet low.
 

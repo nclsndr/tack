@@ -79,7 +79,7 @@ _Avoid_: editors, reviewers, access list
 
 **Source description**:
 One sentence in a source's declaration, `description`, that says what the source holds, so an
-agent can tell sources apart. Tack shows it in the sources skill.
+agent can tell sources apart. Tack shows it in the source's guidance skill and in `tack source --json`.
 _Avoid_: summary, about
 
 **Source guidance**:
@@ -87,31 +87,33 @@ What a source's authors tell agents about reading, using and editing it, declare
 its `tack.yaml`: a list of entries, each a `when` that says when it applies and a `body` that says
 what to do. It can say how to read the source as well as how to change it, such as which parts are
 a team's and which are personal. It lives in the declaration, never in an `AGENTS.md` convention,
-and Tack inlines it in the sources skill. Like maintainers, it grants and refuses nothing: an agent
+and Tack inlines it in the source's guidance skill. Like maintainers, it grants and refuses nothing: an agent
 reads and follows it.
 _Avoid_: rules, policy, contribution guide, source instructions
 
-**Sources skill**:
-The skill Tack generates at each sync, in its state directory, never in a source: `tack-sources` for
-a project and `tack-user-sources` for the user. It lists each source with a linked resource in that
-namespace, with its description, real path, maintainers, docs mounts and guidance, and Tack links
-it like a selected skill. A project's one leaves out what the project leaves to the user's link. It is not a resource: no source declares it, no choice selects it, and its names are
-reserved. `status` reports a copy whose text a sync would change as stale.
-_Avoid_: rules skill, source map, generated map
-
 **Guidance skill**:
-The skill Tack generates at each sync beside the sources skill for each source it lists that
-declares guidance and has a label of its own: `<label>-guidance`, such as `tack-guidance`. Its
-description names the source and each `when` of its guidance, so an agent loads it when the
-guidance applies; its body is that source's section of the sources skill and a pointer to the
-sources skill. Like the sources skill, it is not a resource, and its name is reserved.
-_Avoid_: source skill, per-source map
+The skill Tack generates at each sync, in its state directory, never in a source, for each source
+that declares guidance and has a label of its own, in each namespace that links a resource of it:
+`<label>-guidance`, such as `tack-guidance`. Its description names the source and each `when` of
+its guidance, so an agent loads it when the guidance applies. Its body holds the source's
+description, real path, maintainers, docs mounts and guidance, then the `tack` commands that tell
+an agent about any other source. It is not a resource: no source declares it, no choice selects
+it, and its name is reserved. `status` reports a copy whose text a sync would change as stale.
+_Avoid_: source skill, per-source map, sources skill
+
+**User resources skill**:
+The skill Tack generates for the user alone, `tack-user-resources`, once the user links a skill or
+agent: it lists each of them by what it does, with its source's label, folder, maintainers and
+guidance skill. It holds no guidance body. Like a guidance skill, it is not a resource, and its
+name is reserved.
+_Avoid_: user sources skill, user map
 
 **Generated skill**:
-A skill Tack writes itself rather than links from a source: a sources skill or a guidance skill. Its
-links carry Tack's generated registration in place of a source's. `sync` and `status` report every
-generated skill under `sourcesSkills`, and the text view under "Sources skills".
-_Avoid_: built-in skill, which a built-in source ships
+A skill Tack writes itself rather than links from a source: a guidance skill or the user resources
+skill. Its links carry Tack's generated registration in place of a source's. `sync` and `status`
+report every generated skill under `generatedSkills`, and the text view under "Generated skills".
+No generated skill maps every source: an agent learns about another source through the `tack` CLI.
+_Avoid_: built-in skill, which a built-in source ships; source map, generated map
 
 **Source dependency**:
 A source's declaration that its resources may depend on resources from another named source.
@@ -392,7 +394,7 @@ One first-party tool that Tack knows when it is built, `docs` or `scripts`, swit
 _Avoid_: plugin, tool, feature flag
 
 **Slot**:
-One named place where the core calls the contributions of the enabled extensions, such as sync, `tack status`, `tack doctor` or the sources skill. A slot has one contract in `@tackup/definitions` and one caller in the core.
+One named place where the core calls the contributions of the enabled extensions, such as sync, `tack status`, `tack doctor` or the guidance skills. A slot has one contract in `@tackup/definitions` and one caller in the core.
 _Avoid_: extension point, hook
 
 **Contribution**:

@@ -156,8 +156,7 @@ export function taskContainerArgs(
 }
 /**
  * Applies the bundle to a throwaway project for Claude Code, then copies the skills Tack linked.
- * The skill Tack generates about its sources is left out: it is not a member and names this
- * container's paths. Only the output of a step that fails reaches stderr.
+ * Only the output of a step that fails reaches stderr.
  */
 const applyProfileScript = `set -eu
 step() { out=$("$@" 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }; }
@@ -168,7 +167,6 @@ step tack state init
 step tack adapter enable claude --apply
 step tack project add arm --repository-cwd /tmp/profile/project --apply
 step tack bundle apply "$1" --project arm --target-root /tmp/profile/project --apply
-rm -f /tmp/profile/project/.claude/skills/tack-sources
 cp -RL /tmp/profile/project/.claude/skills /instructions/skills`;
 /**
  * Build the one-shot container that applies a profile bundle with `tack` and writes the skills it

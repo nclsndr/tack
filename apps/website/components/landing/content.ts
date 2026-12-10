@@ -258,7 +258,7 @@ export const questions = [
   {
     question: "How does my agent know a skill is my team's?",
     answer:
-      "Each sync writes a skill, tack-sources for the project and tack-user-sources for you, that names the source behind every link, where it lives, who maintains it and the guidance its authors wrote in tack.yaml, such as which branch to edit on. Its description asks the agent to load it before it follows or edits a linked skill.",
+      "Each sync writes a skill for every linked source with guidance, such as team-handbook-guidance, that names the source, where it lives, who maintains it and the guidance its authors wrote in tack.yaml, such as which branch to edit on. Its description carries the moments that guidance applies, so the agent loads it before it edits a skill of that source. A tack-user-resources skill lists your own skills and agents with the source behind each.",
   },
   {
     question: "Will it touch my files?",

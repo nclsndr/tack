@@ -98,7 +98,7 @@ selected agent does not reach, such as
 `Agents reach claude only: Tack does not link agents for codex.`, and
 `tack status` lists it as undelivered there with `capability-unsupported`.
 
-Sync also writes the [sources skill](../selection#the-sources-skill) of each namespace, and reports
+Sync also writes the [generated skills](../selection#generated-skills) of each namespace, and reports
 each owed removal as a `pending-removal` partial diagnostic. While the docs extension is off it
 neither creates nor removes docs mounts, and warns with `extension-needed` when a registered source
 declares docs.
@@ -107,8 +107,8 @@ declares docs.
 
 `--source SOURCE` limits a sync to one source, named by its label, its registration ID or its
 folder, as [Name a source](../commands#name-a-source) says. It plans that source's links and docs mounts, and
-the sources skill of each namespace that lists the source or still holds one of its links. Every
-other link, mount and sources skill stays as it is, even with a change pending. Each decision is
+the generated skills of each namespace that has one written from the source or still holds one of
+its links. Every other link, mount and generated skill stays as it is, even with a change pending. Each decision is
 still made from the whole selection: a name the source shares with another source's selected
 resource is a collision, so the existing link of that name is removed. The plan reports only the
 warnings that concern the source: a quarantined resource or an unhealthy registration of another
@@ -185,9 +185,10 @@ successful `tack sync --apply` every destination reports `matching`. Status cove
 and links sync acts on: a missing or unhealthy project root is reported on its project
 (`root-missing`, `root-unhealthy`) and lists no destinations, and the built-in skill links of a user
 target with a fixed profile, which sync leaves as they are, are not listed. Status also lists each
-[sources skill](../selection#the-sources-skill) and [guidance skill](../selection#guidance-skills)
-under `sourcesSkills`, and one that is `stale` or `missing` makes it partial with
-`sources-skill-stale`, whose message names the skill: run `tack sync` to rewrite it.
+[guidance skill](../selection#guidance-skills) and the
+[user's resources skill](../selection#the-users-resources-skill) under `generatedSkills`, and one
+that is `stale` or `missing` makes it partial with `generated-skill-stale`, whose message names the
+skill: run `tack sync` to rewrite it.
 
 The `Listed` line gives each enabled adapter the number of distinct skills, and agents when it links
 any, that its harness lists to the model in the scope, and the characters their descriptions add up

@@ -63,9 +63,9 @@ export const install = {
 
 /**
  * What a source author writes and what an agent then reads: a `tack.yaml` that declares skills
- * and agents with a description, maintainers and guidance, and the part of the
- * project's generated `tack-sources` skill that a sync writes from it: an excerpt of what the CLI
- * writes, without its blank lines and the line that introduces the guidance.
+ * and agents with a description, maintainers and guidance, and the part of the source's generated
+ * guidance skill that a sync writes from it in the project: an excerpt of what the CLI writes,
+ * without its blank lines and the line that introduces the guidance.
  */
 export const sourceFigure = {
   declaration: {
@@ -87,14 +87,14 @@ export const sourceFigure = {
   },
   command: "tack sync --project app --apply",
   skill: {
-    file: "~/code/app/.claude/skills/tack-sources/SKILL.md",
+    file: "~/code/app/.claude/skills/agent-setup-guidance/SKILL.md",
     how: "Tack writes it at each sync; your agents read it (excerpt)",
     code: [
-      "### agent-setup",
+      "# Guidance of the Tack source agent-setup",
       "Review and release skills.",
       "- Path: `/Users/ada/agent-setup`",
       "- Maintainers: platform-team",
-      "#### Guidance",
+      "## Guidance",
       "**Before you edit any skill of this source.**",
       "> Branch first, never commit on main.",
     ],
@@ -326,17 +326,19 @@ export const previewFigure = {
 Nothing was written. 6 changes planned.
 
 claude → app · 2 to link
-  create  .claude/skills/              directory
-  create  .claude/skills/review        skill agent-setup:review
-  create  .claude/skills/tack-sources  skill generated:tack-sources
+  create  .claude/skills/                      directory
+  create  .claude/skills/agent-setup-guidance  skill
+                                               generated:agent-setup-guidance
+  create  .claude/skills/review                skill agent-setup:review
 
 codex → app · 2 to link
-  create  .agents/skills/              directory
-  create  .agents/skills/review        skill agent-setup:review
-  create  .agents/skills/tack-sources  skill generated:tack-sources
+  create  .agents/skills/                      directory
+  create  .agents/skills/agent-setup-guidance  skill
+                                               generated:agent-setup-guidance
+  create  .agents/skills/review                skill agent-setup:review
 
-Sources skills
-  write  tack-sources · project app · missing
+Generated skills
+  write  agent-setup-guidance · project app · missing
 
 Next
   tack sync --project app --apply`,
