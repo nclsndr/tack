@@ -127,7 +127,8 @@ Its description names the source, the kinds linked from it, its `description` an
 of its guidance, so an agent loads it at the moment the guidance applies. It names docs only where
 the source has docs mounts. It keeps to the 1,024 characters of the Agent Skills format: past them,
 the source's description is cut first, and left out when fewer than 20 characters of it would
-stay, so every `when` line stays. Its body holds:
+stay, so the `when` lines stay; only a `when` line too long on its own loses its end. Its body
+holds:
 
 - the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;

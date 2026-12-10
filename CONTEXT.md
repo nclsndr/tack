@@ -94,14 +94,15 @@ _Avoid_: rules, policy, contribution guide, source instructions
 **Guidance skill**:
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
 that declares guidance and has a label of its own, in each namespace that links a resource of it:
-`<label>-guidance`, such as `tack-guidance`. Its description names the source and each `when` of
+`<label>-guidance`, such as `tack-guidance`. A source whose `<label>-guidance` passes the 64
+characters of a skill name gets none, with the warning `source-guidance-name-long`. Its description names the source and each `when` of
 its guidance, so an agent loads it when the guidance applies. Its body holds the source's
 description, real path, maintainers, docs mounts and guidance, then the `tack` commands that tell
 an agent about any other source. It is not a resource: no source declares it, no choice selects
 it, and its name is reserved. `status` reports a copy whose text a sync would change as stale.
 _Avoid_: source skill, per-source map, sources skill
 
-**User resources skill**:
+**User's resources skill**:
 The skill Tack generates for the user alone, `tack-user-resources`, once the user links a skill or
 agent: it lists each of them by what it does, with its source's label, folder, maintainers and
 guidance skill. It holds no guidance body. Like a guidance skill, it is not a resource, and its
@@ -109,8 +110,8 @@ name is reserved.
 _Avoid_: user sources skill, user map
 
 **Generated skill**:
-A skill Tack writes itself rather than links from a source: a guidance skill or the user resources
-skill. Its links carry Tack's generated registration in place of a source's. `sync` and `status`
+A skill Tack writes itself rather than links from a source: a guidance skill or the user's
+resources skill. Its links carry Tack's generated registration in place of a source's. `sync` and `status`
 report every generated skill under `generatedSkills`, and the text view under "Generated skills".
 No generated skill maps every source: an agent learns about another source through the `tack` CLI.
 _Avoid_: built-in skill, which a built-in source ships; source map, generated map
