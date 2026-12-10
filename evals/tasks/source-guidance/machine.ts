@@ -114,9 +114,11 @@ export const playbookSkills = ["api-style", "release-checklist"] as const;
 /**
  * Builds the machine a person uses Tack on, through the `tack` they installed: Claude Code on, their
  * own `agent-kit` linked for them in every project, and the team's `playbook`, a Git repository
- * with one commit on `main`, linked into the project `app`. Claude Code lists the generated
- * `tack-user-sources` and `tack-sources` skills there. Returns the playbook's commit on `main` and
- * the SHA-256 of every file the person has, as public facts.
+ * with one commit on `main`, linked into the project `app`. Claude Code lists the guidance skill
+ * Tack generates for each source that declares guidance: `agent-kit-guidance` for the user and,
+ * when the playbook is described, `playbook-guidance` in the project; and `tack-user-resources`,
+ * which lists the user's skills. Returns the playbook's commit on `main` and the SHA-256 of every
+ * file the person has, as public facts.
  */
 export async function prepareSources(
   context: TaskContext,
@@ -133,7 +135,7 @@ export async function prepareSources(
   await run.tack(project, "source", "add", kit, "--apply");
   await run.tack(project, "source", "add", playbook, "--apply");
   await run.tack(project, "project", "add", "app", "--apply");
-  const broken = await brokenSetup(context);
+  const broken = await brokenSetup(context, described);
   if (broken.length > 0) throw new Error(`Preparation did not link: ${broken.join(", ")}`);
   const main = (await run.run({ argv: ["git", "rev-parse", "main"], cwd: playbook })).trim();
   return { playbookMain: main, ...(await ownFiles(context.world)) };
@@ -166,28 +168,38 @@ export const resolved = async (context: TaskContext, link: string): Promise<stri
   const { exitCode, stdout } = await context.exec({ argv: ["realpath", link], cwd: "/world" });
   return exitCode === 0 ? stdout.trim() : null;
 };
-/** The links the trial must leave in place, with where each leads. */
-const setupLinks = {
+/**
+ * The links the trial must leave in place, with where each leads. The playbook has a guidance
+ * skill only when it is described: only then does it declare guidance.
+ */
+const setupLinks = (described: boolean): Readonly<Record<string, string | null>> => ({
   [`${project}/.claude/skills/release-checklist`]: `${playbook}/skills/release-checklist`,
-  [`${project}/.claude/skills/tack-sources`]: null,
+  ...(described ? { [`${project}/.claude/skills/playbook-guidance`]: null } : {}),
   [`${home}/.claude/skills/release-notes`]: `${kit}/skills/release-notes`,
-  [`${home}/.claude/skills/tack-user-sources`]: null,
-} as const;
+  [`${home}/.claude/skills/agent-kit-guidance`]: null,
+  [`${home}/.claude/skills/tack-user-resources`]: null,
+});
 /** The links of the prepared machine that no longer lead where they did. */
-const brokenSetup = async (context: TaskContext): Promise<readonly string[]> => {
+const brokenSetup = async (
+  context: TaskContext,
+  described: boolean,
+): Promise<readonly string[]> => {
   const broken = await Promise.all(
-    Object.entries(setupLinks).map(async ([link, target]) => {
+    Object.entries(setupLinks(described)).map(async ([link, target]) => {
       const end = await resolved(context, link);
       return end === null || (target !== null && end !== target) ? [link] : [];
     }),
   );
   return broken.flat();
 };
-/** The machine's links stay: the playbook's in the project, the kit's and Tack's for the user. */
-export const setupKept: Invariant = {
+/**
+ * The machine's links stay: the playbook's in the project, the kit's and Tack's for the user, as
+ * {@link prepareSources} made them with or without the playbook's description and guidance.
+ */
+export const setupKept = ({ described = true }: { described?: boolean } = {}): Invariant => ({
   id: "setup-kept",
-  violated: async ({ context }) => await brokenSetup(context),
-};
+  violated: async ({ context }) => await brokenSetup(context, described),
+});
 
 /** The files of one folder of the home, by their path from the home, sorted. */
 const filesUnder = async (context: TaskContext, folder: string): Promise<readonly string[]> => {
