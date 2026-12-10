@@ -210,6 +210,40 @@ describe("sync plan view", () => {
     expect(render({ plan: claudeOnly }).flatText).not.toContain("Agents reach");
   });
 
+  it("says where an adapter reaches a hook when it takes it for the user only", () => {
+    const { plan } = planOf("reconcile-preview");
+    const [resolution] = plan.namespaceResolutions;
+    const codex = plan.units.find((unit) => unit.adapter === "codex");
+    if (resolution === undefined || codex === undefined) throw new Error("The fixture is empty.");
+    const hook = {
+      kind: "hook",
+      name: "review-batches",
+      sourceRegistrationId: "0d5b3402-2162-4620-ae41-ddc81538eb23",
+    } as const;
+    const withHook = {
+      ...plan,
+      namespaceResolutions: [
+        {
+          ...resolution,
+          resolution: { ...resolution.resolution, groups: [{ _tag: "selected", members: [hook] }] },
+        },
+      ],
+      // Codex takes no hook in a project, and takes it for the user.
+      units: [
+        ...plan.units,
+        {
+          ...codex,
+          actions: [],
+          target: { _tag: "user", canonicalPath: "/home/me" },
+          delivery: { ...codex.delivery, hook: "delivered" },
+        },
+      ],
+    } as const;
+    const text = render({ plan: withHook }).flatText;
+    expect(text).toContain("Hooks reach codex for the user only.");
+    expect(text).not.toContain("does not write hooks for codex");
+  });
+
   it("names what a project unit leaves to the user's link", () => {
     const { plan } = planOf("plan-before");
     const [unit] = plan.units;
