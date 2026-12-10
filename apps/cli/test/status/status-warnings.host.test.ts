@@ -24,7 +24,7 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
         expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
         // Git refuses the question as a whole, as for a path beyond a folder link, and then
-        // answers `valid` alone, ignoring nothing, and refuses `tack-sources` again.
+        // answers `valid` alone, ignoring nothing, and refuses `source-guidance` again.
         const git = {
           ...fakeGit(`${fixture.primaryRoot}/.git`, [{ path: fixture.primaryRoot }]),
           ignoredOrTracked: (cwd: string, paths: ReadonlyArray<string>) =>
@@ -112,12 +112,12 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
         const linesOf = Effect.map(statusWarnings(fixture), ([unignored]) => unignored?.details);
         expect(yield* linesOf).toMatchObject({
-          subject: { lines: ["/.claude/skills/tack-sources", "/.claude/skills/valid"] },
+          subject: { lines: ["/.claude/skills/source-guidance", "/.claude/skills/valid"] },
         });
         yield* runGit(fixture.primaryRoot, ["add", ".claude/skills/valid"]);
         yield* runGit(fixture.primaryRoot, ["commit", "-q", "-m", "Commit a link"]);
         expect(yield* linesOf).toMatchObject({
-          subject: { lines: ["/.claude/skills/tack-sources"] },
+          subject: { lines: ["/.claude/skills/source-guidance"] },
         });
       }),
     ),

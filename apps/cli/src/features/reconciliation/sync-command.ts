@@ -18,8 +18,13 @@ import {
   reconciliationResultOf,
 } from "./reconciliation-application.ts";
 import { runPreparedBatch } from "../links/link-engine.ts";
-import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
-import { observeSourcesSkill, writeSourcesSkills } from "./sources-skill.ts";
+import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
+import {
+  observeGeneratedSkill,
+  pruneGeneratedSkills,
+  writeGeneratedSkills,
+} from "./generated-skills.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { ReconciliationApplyResult } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import {
   prepareReconciliation,
@@ -39,8 +44,8 @@ export type SyncPlan = {
   readonly resources?: PreparedReconciliation;
   /** The enabled profiles that do not fully resolve, when only mounts are planned. */
   readonly layerCauses?: ReadonlyArray<PartialCause>;
-  /** Each planned sources skill and whether its copy is current; none when no links are planned. */
-  readonly sourcesSkills: ReadonlyArray<SourcesSkillReport>;
+  /** Each planned guidance skill and whether its copy is current; none when no links are planned. */
+  readonly generatedSkills: ReadonlyArray<GeneratedSkillReport>;
   /** The mount plan of each owner per synced project. */
   readonly mounts: ReadonlyArray<MountPlan>;
   /** The mounts of the synced projects whose removal is owed when the plan was made. */
@@ -130,8 +135,8 @@ export const planSync = Effect.fnUntraced(function* (
       : {
           layerCauses: prepared.causes.filter(({ code }) => code === "profile-layer-unresolved"),
         }),
-    sourcesSkills: linksPlanned
-      ? yield* Effect.forEach(prepared.sourcesSkills.skills, observeSourcesSkill)
+    generatedSkills: linksPlanned
+      ? yield* Effect.forEach(prepared.generatedSkills.skills, observeGeneratedSkill)
       : [],
     mounts,
     pendingRemovals: mountsPendingOf(
@@ -164,41 +169,53 @@ export const runSyncCommand = Effect.fn("reconciliation.runSyncCommand")(functio
 });
 
 /**
- * Applies a sync plan: writes the sources skills first, so a link created next never points at
- * nothing, then links through the shared prepared-batch writer, then writes hook entries into
- * harness settings files.
+ * Applies a sync plan: writes the guidance skills first, so a link created next never points at
+ * nothing, then links through the shared prepared-batch writer, then removes the folders of the
+ * guidance skills no link points at any more, then writes hook entries into harness settings files.
  */
 export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
   Effect.andThen(
     plan.resources === undefined
       ? Effect.void
-      : writeSourcesSkills(plan.resources.sourcesSkills, plan.sourcesSkills),
-    Effect.flatMap(
-      runPreparedBatch(
-        writer,
-        [
-          ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
-          ...mountPreparedBatchOf(plan.mounts),
-        ],
-        (ledger) =>
-          Effect.gen(function* () {
-            const resources =
-              plan.resources === undefined
-                ? undefined
-                : reconciliationResultOf(
-                    plan.resources.plan,
-                    yield* applyReconciliationUnits(ledger, plan.resources.plan),
-                  );
-            const mounts: MountApplication[] = [];
-            for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
-            // A sync never owes or settles a removal, so what it reports is what the plan found.
-            return { resources, mounts, pendingRemovals: plan.pendingRemovals };
-          }),
+      : writeGeneratedSkills(plan.resources.generatedSkills, plan.generatedSkills),
+    applyLinks(writer, plan).pipe(
+      Effect.tap(() =>
+        plan.resources === undefined
+          ? Effect.void
+          : pruneGeneratedSkills(
+              plan.resources.generatedSkills,
+              managedLinksOf(writer.current().data.links),
+            ),
       ),
-      (linked) =>
+      Effect.flatMap((linked) =>
         Effect.map(
           applyHookEntries(writer, plan.settingsEntries),
           (settingsEntries) => ({ ...linked, settingsEntries }) satisfies SyncApplication,
         ),
+      ),
     ),
+  );
+
+/** Links and mounts what a sync plan holds, through the shared prepared-batch writer. */
+const applyLinks = (writer: StateCheckpointWriter, plan: SyncPlan) =>
+  runPreparedBatch(
+    writer,
+    [
+      ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
+      ...mountPreparedBatchOf(plan.mounts),
+    ],
+    (ledger) =>
+      Effect.gen(function* () {
+        const resources =
+          plan.resources === undefined
+            ? undefined
+            : reconciliationResultOf(
+                plan.resources.plan,
+                yield* applyReconciliationUnits(ledger, plan.resources.plan),
+              );
+        const mounts: MountApplication[] = [];
+        for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
+        // A sync never owes or settles a removal, so what it reports is what the plan found.
+        return { resources, mounts, pendingRemovals: plan.pendingRemovals };
+      }),
   );

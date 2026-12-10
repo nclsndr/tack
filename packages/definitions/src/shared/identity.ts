@@ -1,11 +1,17 @@
 import { Schema } from "effect";
 
 /**
+ * The characters a portable name holds at most: the limit the Agent Skills format sets on a skill's
+ * `name`, which every portable name keeps so any of them can name a skill.
+ */
+export const portableNameMaxLength = 64;
+
+/**
  * A portable lowercase name used by skills, agents, docs and source labels. The pattern carries
  * the `u` flag, which matches the same ASCII names, so a JSON Schema built from it keeps the pattern.
  */
 export const PortableNameSchema = Schema.String.check(Schema.isMinLength(1))
-  .check(Schema.isMaxLength(64))
+  .check(Schema.isMaxLength(portableNameMaxLength))
   .check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u));
 
 /** A label safe to use as a structured Tack identity component. */

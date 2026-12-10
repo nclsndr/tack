@@ -177,7 +177,7 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
    */
   mountRequests?(this: void, input: MountRequestInput<Id>): MountRequests;
   /**
-   * The sources skill: the folders a project mounts, which its section of each source lists. A
+   * The guidance skills: the folders a project mounts, which the guidance skill of each source lists. A
    * folder whose path the labels cannot settle is left out, as no mount of it is planned.
    */
   sourceMounts?(

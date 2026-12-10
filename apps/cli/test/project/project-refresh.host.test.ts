@@ -1,4 +1,3 @@
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
 import { skillText } from "#test/support/source-tree.ts";
 import { pendingRemovalsOf } from "../../src/domain/links/link-record-schema.ts";
 import { projectRecords } from "#test/support/state-fixture.ts";
@@ -9,7 +8,7 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { SyncPlanSchema } from "../../src/domain/reconciliation/sync-schema.ts";
 import { readState } from "../../src/services/state-store.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld, worldGuidanceSkillName } from "#test/support/tack-world.ts";
 import {
   decodeEnvelope,
   expectPartial,
@@ -371,14 +370,14 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             removals: [
               {
                 actions: [
-                  // The sources skill's link went with the worktree, so only its record is left.
+                  // The guidance skill's link went with the worktree, so only its record is left.
                   {
                     _tag: "retire",
                     destinationPath: path.join(
                       canonicalFinalRoot,
                       ".agents",
                       "skills",
-                      projectSourcesSkillName,
+                      worldGuidanceSkillName,
                     ),
                   },
                   {

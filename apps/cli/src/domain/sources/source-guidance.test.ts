@@ -50,6 +50,6 @@ it("names the limit, each entry's size and what Tack does past it", () => {
   expect(guidance).toEqual({
     code: "source-guidance-long",
     field: "guidance",
-    message: `The guidance bodies have 2049 bytes in all (guidance[0]: 2000, guidance[1]: 49), over the ${guidanceBodyLimit} that the tack-sources skill inlines. The skill keeps each when line and points agents to this tack.yaml for the bodies: shorten them to inline them.`,
+    message: `The guidance bodies have 2049 bytes in all (guidance[0]: 2000, guidance[1]: 49), over the ${guidanceBodyLimit} that a guidance skill inlines. The skill keeps each when line and points agents to this tack.yaml for the bodies: shorten them to inline them.`,
   });
 });

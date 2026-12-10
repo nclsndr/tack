@@ -1,11 +1,20 @@
 import { expect, it } from "vitest";
 import { Effect, Schema } from "effect";
+import { portableNameMaxLength } from "@tackup/definitions";
 import {
   declarationIssues,
   decodeSourceDeclaration,
   DeclarationSchema,
   missingSourceNameMessage,
+  suggestedSourceName,
 } from "./source-schema.ts";
+
+it("cuts the name a long folder suggests to the length of a portable name", () => {
+  expect(suggestedSourceName(`My ${"Team ".repeat(30)}Skills`)).toBe(
+    "my-team-team-team-team-team-team-team-team-team-team-team-team-t",
+  );
+  expect(suggestedSourceName("x".repeat(100))).toHaveLength(portableNameMaxLength);
+});
 
 it.each([
   ["profiles", { profiles: [] }],

@@ -86,11 +86,11 @@ import {
 } from "../reconciliation/linked-for-user.ts";
 import { Source } from "../sources/source.ts";
 import {
-  observeSourcesSkill,
-  sourcesSkillsFor,
+  observeGeneratedSkill,
+  generatedSkillsFor,
   withGeneratedSkills,
-  type SourcesSkill,
-} from "../reconciliation/sources-skill.ts";
+  type GeneratedSkill,
+} from "../reconciliation/generated-skills.ts";
 import { type SourceInspection } from "../../domain/sources/source-inspection.ts";
 import {
   resolveStateDirectory,
@@ -393,7 +393,7 @@ const statusDestinations = Effect.fnUntraced(function* (
   targets: ReadonlyArray<ManagedLinkTarget>,
   userTarget: string | undefined,
   userLinks: ReadonlyArray<UserLink>,
-  sourcesSkills: ReadonlyArray<SourcesSkill>,
+  generatedSkills: ReadonlyArray<GeneratedSkill>,
 ): Effect.fn.Return<
   {
     readonly plan: ReconciliationPlan;
@@ -413,7 +413,7 @@ const statusDestinations = Effect.fnUntraced(function* (
       enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(
         namespaces.map(({ namespace, resolution }) => ({ namespace, resolution })),
-        sourcesSkills,
+        generatedSkills,
       ),
       targets,
       hookProjects: state.data.projects,
@@ -624,12 +624,12 @@ export const statusPartialCauses = (report: StatusReport): ReadonlyArray<Partial
     subject: { cause: pending.cause, destinationPath: pending.destinationPath },
   })),
   ...destinationCauses(report.destinations, report.namespaces),
-  ...(report.sourcesSkills ?? []).flatMap((skill): ReadonlyArray<PartialCause> =>
+  ...(report.generatedSkills ?? []).flatMap((skill): ReadonlyArray<PartialCause> =>
     skill.state === "current"
       ? []
       : [
           {
-            code: "sources-skill-stale",
+            code: "generated-skill-stale",
             subject: { namespace: skill.namespace, name: skill.name, path: skill.path },
           },
         ],
@@ -742,9 +742,10 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     scopeIncludesTarget(scope, pending.evidence.target),
   );
   const stateDirectory = yield* resolveStateDirectory(stateOptions);
-  // A sync writes and links the sources skill of each namespace it plans, as status reports them.
-  const sourcesSkills = yield* sourcesSkillsFor({
+  // A sync writes and links the generated skills of each namespace it plans, as status reports them.
+  const generatedSkills = yield* generatedSkillsFor({
     adapters: state.data.enabledAdapters,
+    catalog,
     state,
     layers,
     userLinks,
@@ -760,14 +761,17 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     linkTargetsOf(selected),
     userTarget,
     userLinks,
-    sourcesSkills.skills,
+    generatedSkills.skills,
+  );
+  const generatedSkillReports = yield* Effect.forEach(
+    generatedSkills.skills,
+    observeGeneratedSkill,
   );
   // The hook entries a sync of the same targets would write, planned without writing.
   const settingsEntries = yield* planHookEntries(state, catalog, plan, { force: false });
   const unsyncedHookEntries = yield* observeUnsyncedHookEntries(state, (target) =>
     scopeIncludesTarget(scope, target),
   );
-  const sourcesSkillReports = yield* Effect.forEach(sourcesSkills.skills, observeSourcesSkill);
   const excludes = userLinkedExcludes(
     userLinks,
     namespaces.flatMap((namespace) => namespace.choices),
@@ -813,12 +817,12 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
       includeSources: false,
       imported: importsDisplay.byDirectory,
     }),
-    // The sources skills are linked like catalog skills, so their descriptions count too.
+    // The guidance skills are linked like catalog skills, so their descriptions count too.
     descriptions: descriptionsOf(state.data.enabledAdapters, destinations, [
       ...catalog.entries.filter(
         (entry) => isEntryOfKind(entry, "skill") || isEntryOfKind(entry, "agent"),
       ),
-      ...sourcesSkills.skills.map(({ entry }) => entry),
+      ...generatedSkills.skills.map(({ entry }) => entry),
     ]),
     destinations,
     enabledAdapters: state.data.enabledAdapters,
@@ -832,7 +836,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     ),
     ...(excludes.length === 0 ? {} : { userLinkedExcludes: excludes }),
     projects,
-    ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),
+    ...(generatedSkillReports.length === 0 ? {} : { generatedSkills: generatedSkillReports }),
     selection: selectionEcho(selected),
     scope,
     ...(settingsEntries.length === 0 ? {} : { settingsEntries }),

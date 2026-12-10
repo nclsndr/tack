@@ -171,7 +171,7 @@ export type PartialCause =
       readonly subject: { readonly destinationPaths: ReadonlyArray<string> };
     }
   | {
-      readonly code: "sources-skill-stale";
+      readonly code: "generated-skill-stale";
       readonly subject: {
         readonly namespace: Namespace;
         readonly name: string;

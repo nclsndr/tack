@@ -189,9 +189,8 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
       {
         kind: "assistant",
         text: [
-          "**Preview:** `--apply` registers each project, then makes 10 links in it, no conflicts:",
+          "**Preview:** `--apply` registers each project, then makes 7 links in it, no conflicts:",
           "- `commit` and `review` for Claude Code, Codex and Cursor.",
-          "- `tack-sources` for each agent: Tack writes it to list the sources behind the links and their guidance.",
           "- The `release` agent for Claude Code only: Codex and Cursor take no agents.",
           "",
           "The links point to paths on this machine, so committed links break for teammates. Apply, and what about Git?",

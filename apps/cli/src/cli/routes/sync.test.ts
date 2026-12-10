@@ -4,7 +4,6 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { routes } from "#test/support/views.ts";
 import { outcomeOf } from "./route.test-support.ts";
-import { projectSourcesSkillName } from "../../domain/generated/sources-skill.ts";
 
 it.layer(LiveTestLayer)("sync routes", (test) => {
   test.effect("classifies a sync whose link action fails as partial", () =>
@@ -31,9 +30,9 @@ it.layer(LiveTestLayer)("sync routes", (test) => {
       );
       expect(outcome).toMatchObject({
         classification: "partial",
-        // The sources skill fails beside the skills of the source.
+        // Each skill of the source fails.
         diagnostics: [
-          ...["notes", "style", projectSourcesSkillName].map((name) => ({
+          ...["notes", "style"].map((name) => ({
             code: "link-action-failed",
             details: { subject: { path: world.path.join(skills, name) } },
           })),

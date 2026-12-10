@@ -303,7 +303,7 @@ describe("hook entries of a sync", () => {
   const plan = {
     mounts: [],
     pendingRemovals: [],
-    sourcesSkills: [],
+    generatedSkills: [],
     settingsEntries: [filePlan],
   };
   const sync = (issue: "cannot-write" | "event-not-a-list") =>

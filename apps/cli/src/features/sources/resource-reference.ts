@@ -13,7 +13,7 @@ import {
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import {
   generatedLabel,
   isRegistrationId,

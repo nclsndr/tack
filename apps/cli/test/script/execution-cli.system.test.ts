@@ -1,4 +1,4 @@
-import { generatedSkillRegistrationId } from "../../src/domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../src/domain/generated/generated-skill.ts";
 import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { spawn } from "node:child_process";
@@ -776,15 +776,15 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
           link.delivery._tag === "harness" &&
           link.resource.sourceRegistrationId !== generatedSkillRegistrationId,
       );
-    const sourcesSkillLinks = (links: typeof installed.data.links) =>
+    const generatedSkillLinks = (links: typeof installed.data.links) =>
       links.filter((link) => link.resource.sourceRegistrationId === generatedSkillRegistrationId);
     const docsLinks = (links: typeof installed.data.links) =>
       links.filter((link) => link.delivery._tag === "mount");
-    // One ledger holds the four harness links, the four links of the project's sources skill and the
-    // two docs mounts.
-    expect(installed.data.links).toHaveLength(10);
+    // One ledger holds the four harness links and the two docs mounts. The source declares no
+    // guidance, so the project gets no guidance skill.
+    expect(installed.data.links).toHaveLength(6);
     expect(harnessLinks(installed.data.links)).toHaveLength(4);
-    expect(sourcesSkillLinks(installed.data.links)).toHaveLength(4);
+    expect(generatedSkillLinks(installed.data.links)).toEqual([]);
     expect(harnessLinks(installed.data.links)).toMatchObject(
       roots.flatMap((root) =>
         ["codex", "cursor"].map((adapter) => ({

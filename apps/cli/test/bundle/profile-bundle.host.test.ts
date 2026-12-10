@@ -1,4 +1,3 @@
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
 import { agentText, skillText } from "#test/support/source-tree.ts";
 import { packBundle, buildBundleManifest } from "../../src/domain/bundles/bundle-codec.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
@@ -387,7 +386,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         );
         expect(
           (yield* fs.readDirectory(path.join(request.targetRoots[0], ".agents/skills"))).sort(),
-        ).toEqual(["review", "style", projectSourcesSkillName]);
+        ).toEqual(["review", "style"]);
       }),
   );
 });

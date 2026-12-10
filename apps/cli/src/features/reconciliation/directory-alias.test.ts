@@ -13,7 +13,7 @@ import { planReconciliation, reconciliationNamespaces } from "./reconciliation.t
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import type { SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 
 /** Whether a link, an action or a destination is about the `valid` skill, not the sources skill. */
 const ofSource = (item: {
