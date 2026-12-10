@@ -317,6 +317,10 @@ it.effect.each([
   ],
   [{ Stop: [{ hooks: [{ type: "prompt", prompt: "x", command: "y" }] }] }, "has the key command"],
   [{ Stop: [{ hooks: ["say done"] }] }, "handler 1 of group 1 of Stop is not one of the types"],
+  // A type named like a member every object inherits is no handler type either.
+  [{ Stop: [{ hooks: [{ type: "constructor" }] }] }, "handler 1 of group 1 of Stop is not one"],
+  [{ Stop: [{ hooks: [{ type: "toString" }] }] }, "handler 1 of group 1 of Stop is not one"],
+  [{ Stop: [{ hooks: [{ type: "__proto__" }] }] }, "handler 1 of group 1 of Stop is not one"],
 ] as const)("refuses a group Claude Code would rewrite: %j", ([hooks, part]) =>
   Effect.gen(function* () {
     expect(yield* Effect.flip(parseHookDocument(hookFile({ hooks })))).toMatchObject({
