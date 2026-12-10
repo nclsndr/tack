@@ -157,6 +157,47 @@ describe("init view", () => {
     );
   });
 
+  it("counts and lists the hook entries setting up the user wrote, and a file it could not write", () => {
+    const fresh = humanFixture("init-apply");
+    const plan = Schema.decodeUnknownSync(InitPlanSchema)(fresh.plan);
+    const done = Schema.decodeUnknownSync(InitApplicationSchema)(fresh.applied);
+    const settingsPath = "/fx/home/.codex/hooks.json";
+    const hookFile = {
+      settingsPath,
+      adapter: "codex",
+      target: { _tag: "user", canonicalPath: "/fx/home" },
+      actions: [
+        {
+          _tag: "entry-add",
+          resource: {
+            kind: "hook",
+            name: "review",
+            sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+          },
+          entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: "review" }] } }],
+        },
+      ],
+      conflicts: [],
+      skipped: [],
+    };
+    const rendered = (file: Record<string, string>) =>
+      render({
+        ...fresh,
+        plan: { ...plan, user: { ...plan.user, settingsEntries: [hookFile] } },
+        applied: {
+          ...done,
+          user: { ...done.user, settingsEntries: [{ settingsPath, ...file }] },
+        },
+      }).flatText;
+    const written = rendered({ _tag: "applied" });
+    expect(written).toContain("at user scope. Applied 1 hook entry change.");
+    expect(written).toContain("Hook entries ~/.codex/hooks.json · codex wrote review");
+    const failed = rendered({ _tag: "failed", issue: "cannot-write" });
+    expect(failed).not.toContain("hook entry change");
+    expect(failed).toContain("1 item needs attention.");
+    expect(failed).toContain("~/.codex/hooks.json · codex · not written write review");
+  });
+
   it("leaves an envelope it cannot read to the generic view", () => {
     expect(
       renderDedicated(envelopeOf({ command: "init", plan: { kind: "something-else" } }), style),
