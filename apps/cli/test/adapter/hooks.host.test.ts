@@ -140,6 +140,37 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
   );
 
   hookIt.effect(
+    "enabling an adapter after the pick previews its hook entries, then writes them",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
+          const preview = flat(yield* humanTack(world, ["adapter", "enable", "codex"]));
+          expect(preview).toContain(
+            "Hook entries ~/.codex/hooks.json · codex write review-batches",
+          );
+          expect(preview).toContain("tack adapter enable codex --apply");
+          expect(yield* fs.exists(codex)).toBe(false);
+          const applied = flat(yield* humanTack(world, ["adapter", "enable", "codex", "--apply"]));
+          expect(applied).toContain(
+            "Hook entries ~/.codex/hooks.json · codex wrote review-batches",
+          );
+          expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
+        }),
+      ),
+  );
+
+  hookIt.effect(
     "writes a project's hooks into each root's personal settings, never the committed ones",
     () =>
       withTackWorld((world) =>

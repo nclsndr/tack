@@ -34,7 +34,9 @@ const stateLine = (edited: boolean, name: string, state: string, note = "", widt
   `${edited ? "›" : " "} ${name.padEnd(11)}  ${note === "" ? state : `${state.padEnd(width)}  ${note}`}`;
 
 /** A registered source with one skill and one docs folder, a project and the claude adapter. */
-const workspace = Effect.fnUntraced(function* (adapters: ReadonlyArray<"claude"> = ["claude"]) {
+const workspace = Effect.fnUntraced(function* (
+  adapters: ReadonlyArray<"claude" | "codex"> = ["claude"],
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "tack-editor-" }));
@@ -79,7 +81,7 @@ const workspace = Effect.fnUntraced(function* (adapters: ReadonlyArray<"claude">
         cwd: root,
         context: yield* Effect.context<RouteServices>(),
       });
-      return { editor, review, handbook };
+      return { editor, review, handbook, entries: loaded.entries };
     });
   return { fs, path, root, source, project, options, style, editorFor };
 });
@@ -529,6 +531,47 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       ]);
       expect(applied.lines.some((line) => line.startsWith("saved"))).toBe(false);
       expect((yield* readState(options)).data.projects).toEqual(before.data.projects);
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
+  test.effect("previews and applies the hook entries a pick writes into the settings", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, source, editorFor } = yield* workspace(["claude", "codex"]);
+      // Notification is Claude Code's alone, so Codex skips the hook.
+      const group = { hooks: [{ type: "command", command: "say done" }] };
+      yield* fs.writeFileString(
+        path.join(source, "tack.yaml"),
+        "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: knowledge\nhooks:\n  - path: hooks\n",
+      );
+      yield* write(
+        path.join(source, "hooks", "done.json"),
+        JSON.stringify({ description: "Says the agent waits.", hooks: { Notification: [group] } }),
+      );
+      const { editor, entries } = yield* editorFor({ _tag: "user" });
+      const done = entries.find((entry) => entry.title === "done")?.address;
+      if (done?.kind !== "hook") throw new Error("Missing the fixture hook.");
+      const include: PendingChange = { kind: "choice", address: done, decision: "include" };
+      // The operator already wrote the same group by hand: the preview names the conflict.
+      const settings = yield* write(
+        path.join(root, ".claude", "settings.json"),
+        JSON.stringify({ hooks: { Notification: [group] } }),
+      );
+      const conflicted = yield* editor.preview([include]);
+      expect(conflicted).toContain(
+        "  conflict    .claude/settings.json  settings-entry-foreign (left untouched)",
+      );
+      expect(conflicted).toContain(
+        "  skip        .codex/hooks.json  hook source:done (codex runs no Notification hook)",
+      );
+      yield* fs.remove(settings);
+      const preview = yield* editor.preview([include]);
+      expect(preview).toContain("Hook entries:");
+      expect(preview).toContain("  write       .claude/settings.json  hook source:done");
+      const applied = yield* editor.apply([include]);
+      expect(applied.lines).toContain("hooks   1 applied, 0 not applied");
+      expect(JSON.parse(yield* fs.readFileString(settings))).toEqual({
+        hooks: { Notification: [group] },
+      });
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 

@@ -20,7 +20,7 @@ import { profileLayersOf } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { referencesOf } from "../human/catalog.ts";
 import { withReferences, withoutColor, type Style } from "../human/style.ts";
-import { pathFrom } from "../human/text.ts";
+import { padEnd, pathFrom } from "../human/text.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
@@ -38,6 +38,8 @@ import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
 import { keptByText } from "../human/view.ts";
+import { entryActionWords, settingsEntryCounts, skipReason } from "../human/sync.ts";
+import { actionResource } from "../../domain/settings-entries/planning.ts";
 import { issueLines, namespaceText, plural } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
@@ -305,6 +307,23 @@ export const makeExplorerEditor = (options: {
         );
         for (const cause of prepared?.causes ?? [])
           if (!conflictTags.has(cause.code)) lines.push(`  note        ${cause.code}`);
+        const entryLines = plan.settingsEntries.flatMap((file) => {
+          const at = pathFrom(file.target.canonicalPath, file.settingsPath, style);
+          return [
+            ...file.actions.map(
+              (action) =>
+                `  ${padEnd(entryActionWords[action._tag][0], 11)} ${at}  ${labelled(actionResource(action), style)}`,
+            ),
+            ...file.skipped.map(
+              (skipped) =>
+                `  skip        ${at}  ${labelled(skipped.resource, style)} (${skipReason(file.adapter, skipped)})`,
+            ),
+            ...file.conflicts.map(
+              (conflict) => `  conflict    ${at}  ${conflict._tag} (left untouched)`,
+            ),
+          ];
+        });
+        if (entryLines.length > 0) lines.push("", "Hook entries:", ...entryLines);
         for (const id of extensionIds) {
           const mounts = plan.mounts.filter(({ owner }) => owner === id);
           const mountLines = [
@@ -401,6 +420,17 @@ export const makeExplorerEditor = (options: {
                 withoutColor(style),
               ),
             );
+        const entryActions = result.plan.settingsEntries.reduce(
+          (total, file) => total + file.actions.length,
+          0,
+        );
+        // The actions of the files the sync wrote; a file it could not write applied none of its.
+        const written = settingsEntryCounts(
+          result.plan.settingsEntries,
+          result.applied?.settingsEntries,
+        ).pending;
+        if (entryActions > 0)
+          lines.push(`hooks   ${written} applied, ${entryActions - written} not applied`);
         for (const id of extensionIds) {
           const mounted = (result.applied?.mounts ?? []).flatMap((entry) =>
             entry.owner === id ? entry.actions : [],

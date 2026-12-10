@@ -76,7 +76,7 @@ const sourcesSkillsSection = (
 };
 
 /** How each entry action reads in a preview, and once applied. */
-const entryActionWords = {
+export const entryActionWords = {
   "entry-add": ["write", "wrote"],
   "entry-adopt": ["adopt", "adopted"],
   "entry-remove": ["remove", "removed"],
@@ -97,7 +97,7 @@ const fileApplied = (
  * The settings entries of a sync: the changes it plans, or once applied, the changes of the files
  * it wrote. Its conflicts and the files it could not write are what needs attention.
  */
-const settingsEntryCounts = (
+export const settingsEntryCounts = (
   plans: ReadonlyArray<SettingsFilePlan>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
 ) => ({
@@ -110,7 +110,7 @@ const settingsEntryCounts = (
 });
 
 /** Why a harness does not get a hook: what of it the harness does not run. */
-const skipReason = (adapter: string, skipped: SkippedHook) =>
+export const skipReason = (adapter: string, skipped: SkippedHook) =>
   [
     ...(skipped.events.length === 0 ? [] : [`runs no ${orList(skipped.events)} hook`]),
     ...(skipped.handlerTypes.length === 0
