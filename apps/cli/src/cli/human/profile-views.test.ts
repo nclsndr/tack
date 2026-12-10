@@ -210,6 +210,60 @@ describe("profile apply view", () => {
     );
   });
 
+  it("previews the hook entries a profile writes before it is applied, and what it wrote after", () => {
+    const hook = { kind: "hook", name: "review-batches", sourceRegistrationId: sourceId };
+    const settingsPath = `${projectRoot}/.claude/settings.local.json`;
+    const plan = applyPlan({
+      direct: [hook],
+      required: [],
+      sync: {
+        ...syncOf([]),
+        settingsEntries: [
+          {
+            settingsPath,
+            adapter: "claude",
+            target: projectTarget,
+            actions: [
+              {
+                _tag: "entry-add",
+                resource: hook,
+                entries: [
+                  {
+                    event: "UserPromptSubmit",
+                    group: { hooks: [{ type: "command", command: "tack-review" }] },
+                  },
+                ],
+              },
+            ],
+            conflicts: [],
+          },
+        ],
+      },
+    });
+    const rendered = (applied?: Record<string, unknown>) =>
+      flat(
+        renderDedicated(
+          envelopeOf({
+            command: "profile apply",
+            plan,
+            ...(applied === undefined ? {} : { applied }),
+          }),
+          labelled,
+        ) ?? "",
+      );
+    expect(rendered()).toContain(
+      "Hook entries ~/project/.claude/settings.local.json · claude write review-batches",
+    );
+    expect(
+      rendered({
+        kind: "profile-apply-application",
+        resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+        mounts: [],
+        settingsEntries: [{ _tag: "applied", settingsPath }],
+      }),
+    ).toContain("Hook entries ~/project/.claude/settings.local.json · claude wrote review-batches");
+  });
+
   it("lists each member an enabled adapter cannot take under that adapter, with the reason", () => {
     const skip = (adapter: string) => ({
       member: `agent ${sourceId}:ship`,

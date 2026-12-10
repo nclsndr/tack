@@ -112,7 +112,7 @@ const settingsEntryCounts = (
  * it each hook it writes, rewrites, adopts or removes. A file applying left unwritten says so, and
  * keeps its actions in the words of a preview. Conflicts are the sync's warnings.
  */
-const hookEntriesSection = (
+export const hookEntriesSection = (
   plans: ReadonlyArray<SettingsFilePlan>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
   style: Style,
