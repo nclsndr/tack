@@ -27,42 +27,46 @@ export const hookEntriesOf = (hooks: HookEvents): ReadonlyArray<HookEntry> =>
  * next time it writes the file, so a hook carrying one would no longer be as Tack wrote it.
  */
 const groupKeys = new Set(["matcher", "hooks"]);
-const handlerKeys: Readonly<Record<string, ReadonlySet<string>>> = {
-  command: new Set([
-    "type",
+// A map, not an object: a handler's type such as `constructor` must not find an inherited member.
+const handlerKeys: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  [
     "command",
-    "timeout",
-    "onFailure",
-    "async",
-    "asyncRewake",
-    "shell",
-    "if",
-    "statusMessage",
-    "args",
-  ]),
-  prompt: new Set(["type", "prompt", "model", "timeout", "if", "statusMessage", "continueOnBlock"]),
-  agent: new Set(["type", "prompt", "model", "timeout", "if", "statusMessage"]),
-  http: new Set([
-    "type",
-    "url",
-    "headers",
-    "allowedEnvVars",
-    "timeout",
-    "onFailure",
-    "if",
-    "statusMessage",
-  ]),
-  mcp_tool: new Set([
-    "type",
-    "server",
-    "tool",
-    "input",
-    "timeout",
-    "onFailure",
-    "if",
-    "statusMessage",
-  ]),
-};
+    new Set([
+      "type",
+      "command",
+      "timeout",
+      "onFailure",
+      "async",
+      "asyncRewake",
+      "shell",
+      "if",
+      "statusMessage",
+      "args",
+    ]),
+  ],
+  [
+    "prompt",
+    new Set(["type", "prompt", "model", "timeout", "if", "statusMessage", "continueOnBlock"]),
+  ],
+  ["agent", new Set(["type", "prompt", "model", "timeout", "if", "statusMessage"])],
+  [
+    "http",
+    new Set([
+      "type",
+      "url",
+      "headers",
+      "allowedEnvVars",
+      "timeout",
+      "onFailure",
+      "if",
+      "statusMessage",
+    ]),
+  ],
+  [
+    "mcp_tool",
+    new Set(["type", "server", "tool", "input", "timeout", "onFailure", "if", "statusMessage"]),
+  ],
+]);
 
 /**
  * The first part of a hook's events a harness would not keep as written: a group without a list of
@@ -81,7 +85,9 @@ export const unkeptHookPart = (events: HookEvents): string | undefined =>
           return [`${where} has no list of handlers under hooks`];
         return hooks.flatMap((handler, index) => {
           const at = `handler ${index + 1} of ${where}`;
-          const keys = isPlainObject(handler) ? handlerKeys[String(handler["type"])] : undefined;
+          const keys = isPlainObject(handler)
+            ? handlerKeys.get(String(handler["type"]))
+            : undefined;
           if (keys === undefined || isPlainObject(handler) === false)
             return [`${at} is not one of the types command, prompt, agent, http or mcp_tool`];
           const key = Object.keys(handler).find((each) => keys.has(each) === false);
