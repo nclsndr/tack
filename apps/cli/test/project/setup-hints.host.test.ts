@@ -298,25 +298,16 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       const review = { kind: "skill", name: "review" };
 
       // Every project sync and the sync of all projects leave it to the user's link, with no note.
-      // The project then links no source of its own, so its sources skill goes too.
       const all = yield* json(["sync", "--all"]);
       expect(all).toMatchObject({ classification: "success", diagnostics: [] });
       expect(unitOf(all.plan, "project-root")).toMatchObject({
-        actions: [
-          { _tag: "link-remove", reason: "linked-for-user" },
-          {
-            _tag: "link-remove",
-            evidence: { address: { name: "tack-sources" } },
-            reason: "deselected",
-          },
-        ],
+        actions: [{ _tag: "link-remove", reason: "linked-for-user" }],
         linkedForUser: [review],
       });
       expect(unitOf(all.plan, "user")).not.toHaveProperty("linkedForUser");
       expect(yield* text(["sync", "--project", "app"])).toContain(
-        "  remove  .claude/skills/review        skill source:review · linked-for-user\n" +
-          "  remove  .claude/skills/tack-sources  skill generated:tack-sources · deselected\n" +
-          "  skip    skill review                 linked for the user\n",
+        "  remove  .claude/skills/review  skill source:review · linked-for-user\n" +
+          "  skip    skill review           linked for the user\n",
       );
       yield* json(["sync", "--all", "--apply"]);
       const converged = yield* text(["sync", "--project", "app"]);

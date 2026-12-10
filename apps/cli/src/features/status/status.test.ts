@@ -1,4 +1,4 @@
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import { bareSkillText } from "#test/support/source-tree.ts";
 import { mutateStateFixture, withStateFixture, relativeLink } from "#test/support/state-fixture.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
@@ -55,6 +55,20 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
             "foreign",
             "gamma",
           ]);
+          // The shared source declares guidance, so each project that links it gets its guidance skill.
+          yield* fileSystem.writeFileString(
+            path.join(sharedSource, "tack.yaml"),
+            [
+              "version: 1",
+              "name: shared-source",
+              "guidance:",
+              "  - when: Before you edit any skill of this source.",
+              "    body: Keep each skill short.",
+              "skills:",
+              "  - path: skills",
+              "",
+            ].join("\n"),
+          );
           const privateSource = yield* createSource(root, "private-source", ["alpha"]);
           const missingSource = yield* createSource(root, "missing-source", []);
           const invalidDirectory = path.join(sharedSource, "skills", "invalid");
@@ -228,11 +242,11 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
                 ) === generated,
             ),
           );
-          // Status plans the sources skill a sync would write and link, and reports it unwritten.
+          // Status plans the guidance skill a sync would write and link, and reports it unwritten.
           expect(generatedDestinations?.map((destination) => destination._tag)).toEqual([
             "expected-absent",
           ]);
-          expect(report.sourcesSkills?.map((skill) => [skill.namespace, skill.state])).toEqual([
+          expect(report.generatedSkills?.map((skill) => [skill.namespace, skill.state])).toEqual([
             [{ _tag: "project", projectName: "project-a" }, "missing"],
             [{ _tag: "project", projectName: "project-b" }, "missing"],
           ]);

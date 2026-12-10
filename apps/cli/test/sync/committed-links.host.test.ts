@@ -6,7 +6,6 @@ import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, skillText, write } from "#test/support/source-tree.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -31,7 +30,17 @@ const clones = Effect.fnUntraced(function* () {
   const clone = Effect.fnUntraced(function* (name: string) {
     yield* fileSystem.makeDirectory(at(name, ".git"), { recursive: true });
     yield* fileSystem.makeDirectory(at(`${name}-home`), { recursive: true });
-    yield* write(at(name, "tack.yaml"), declare("app", "skills:", "  - path: .ai/skills"));
+    yield* write(
+      at(name, "tack.yaml"),
+      declare(
+        "app",
+        "guidance:",
+        "  - when: Before you edit any skill.",
+        "    body: Branch first.",
+        "skills:",
+        "  - path: .ai/skills",
+      ),
+    );
     yield* write(at(name, ".ai", "skills", "review", "SKILL.md"), skillText("review"));
     const git = fakeGit(at(name, ".git"), [{ path: at(name) }]);
     const run = (arguments_: ReadonlyArray<string>, terminal?: TerminalContextShape) =>
@@ -76,8 +85,8 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
         const { at, checkOut, committed, fileSystem, second } = yield* clones();
         yield* checkOut(committed);
         const destinationPath = at("second", ".claude", "skills", "review");
-        // The project's sources skill lives in each machine's state, so no clone commits its link.
-        const sourcesSkill = at("second", ".claude", "skills", projectSourcesSkillName);
+        // The guidance skill of app lives in each machine's state, so no clone commits its link.
+        const guidanceSkill = at("second", ".claude", "skills", "app-guidance");
 
         const preview = yield* second.json(["sync", "--project", "app"]);
         expect(preview).toMatchObject({
@@ -89,7 +98,7 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
                   adapter: "claude",
                   actions: [
                     { _tag: "link-adopt", destinationPath, relativeTarget: committed },
-                    { _tag: "link-create", destinationPath: sourcesSkill },
+                    { _tag: "link-create", destinationPath: guidanceSkill },
                   ],
                   conflicts: [],
                   summary: { adopt: 1, conflict: 0, create: 1 },
@@ -127,14 +136,14 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
           status: "success",
           result: {
             destinations: [
+              { _tag: "matching", destinationPath: guidanceSkill },
               { _tag: "matching", destinationPath },
-              { _tag: "matching", destinationPath: sourcesSkill },
             ],
           },
         });
 
         // The adopted link is Tack's own: deselecting its skill removes it like any other. The
-        // project then links nothing of a source, so its sources skill goes too.
+        // project then links nothing of app, so its guidance skill goes too.
         expect(
           (yield* second.json(["pick", "exclude", "app:skill:review", "--project", "app"])).status,
         ).toBe("success");
@@ -145,11 +154,11 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
               units: [
                 {
                   actions: [
-                    { _tag: "applied", action: { _tag: "link-remove", destinationPath } },
                     {
                       _tag: "applied",
-                      action: { _tag: "link-remove", destinationPath: sourcesSkill },
+                      action: { _tag: "link-remove", destinationPath: guidanceSkill },
                     },
+                    { _tag: "applied", action: { _tag: "link-remove", destinationPath } },
                   ],
                 },
               ],
@@ -168,7 +177,7 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
         yield* fileSystem.makeDirectory(at("second", "elsewhere"), { recursive: true });
         yield* checkOut("../../elsewhere");
         const destinationPath = at("second", ".claude", "skills", "review");
-        const sourcesSkill = at("second", ".claude", "skills", projectSourcesSkillName);
+        const guidanceSkill = at("second", ".claude", "skills", "app-guidance");
 
         const preview = yield* second.json(["sync", "--project", "app"]);
         expect(preview).toMatchObject({
@@ -177,7 +186,7 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
             resources: {
               units: [
                 {
-                  actions: [{ _tag: "link-create", destinationPath: sourcesSkill }],
+                  actions: [{ _tag: "link-create", destinationPath: guidanceSkill }],
                   conflicts: [
                     {
                       _tag: "foreign-destination",

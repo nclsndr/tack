@@ -18,7 +18,7 @@ import {
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { reservedSkillNames } from "../../domain/generated/sources-skill.ts";
+import { reservedSkillNames } from "../../domain/generated/generated-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 

@@ -42,14 +42,14 @@ it("names what an unresolved include lacks in its message", () => {
 });
 
 it("names the generated skill that is stale in its message", () => {
-  for (const name of ["tack-user-sources", "team-handbook-guidance"])
+  for (const name of ["tack-guidance", "team-handbook-guidance"])
     expect(
       partialCauseDiagnostic({
-        code: "sources-skill-stale",
+        code: "generated-skill-stale",
         subject: { namespace: { _tag: "user" }, name, path: `/state/generated/user/${name}` },
       }).message,
     ).toBe(
-      `The ${name} skill Tack generated is missing or no longer matches its sources. Run \`tack sync\` to rewrite it.`,
+      `The ${name} skill Tack generated is missing or no longer matches what it is written from. Run \`tack sync\` to rewrite it.`,
     );
 });
 

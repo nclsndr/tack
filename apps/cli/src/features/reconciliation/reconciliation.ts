@@ -63,7 +63,7 @@ import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 
 export { ReconciliationPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
@@ -71,7 +71,7 @@ export type { NamespaceDependencyResolution } from "../../domain/reconciliation/
 
 /**
  * One namespace's dependency resolution, with the skills Tack generates for it: they are linked
- * into every target of the namespace whatever its selection, as the sources skill is.
+ * into every target of the namespace whatever its selection, as a guidance skill is.
  */
 export type NamespacePlanInput = NamespaceDependencyResolution & {
   readonly generated?: ReadonlyArray<LinkableCatalogEntry>;

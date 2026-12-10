@@ -8,7 +8,7 @@ import {
 } from "../links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "./reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "./reconciliation-schema.ts";
-import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
+import { GeneratedSkillReportSchema } from "../generated/generated-skill-schema.ts";
 
 /**
  * The flags that narrow or widen what a sync plans, as the request made them; each key is present
@@ -38,10 +38,10 @@ export const SyncPlanSchema = Schema.Struct({
   /** The mounts of the synced projects whose removal is owed; absent when none is. */
   pendingRemovals: Schema.optionalKey(OwedRemovalsSchema),
   /**
-   * The sources skill of each synced namespace that links a source, and whether its copy is
+   * Each guidance skill of the synced namespaces, and whether its copy is
    * current; applying writes each one that is not, before it links it. Absent when there is none.
    */
-  sourcesSkills: Schema.optionalKey(Schema.Array(SourcesSkillReportSchema)),
+  generatedSkills: Schema.optionalKey(Schema.Array(GeneratedSkillReportSchema)),
   /** The narrowing flags of the request; absent when it gave none. */
   options: Schema.optionalKey(SyncOptionsSchema),
 });

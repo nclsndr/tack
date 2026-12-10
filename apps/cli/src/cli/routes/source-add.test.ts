@@ -6,7 +6,7 @@ import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
-import { userSourcesSkillName } from "../../domain/generated/sources-skill.ts";
+import { userResourcesSkillName } from "../../domain/generated/user-resources-skill.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { Git } from "../../services/git.ts";
 import { outcomeOf, routeOutcome } from "./route.test-support.ts";
@@ -213,9 +213,9 @@ it.layer(LiveTestLayer)("source add route", (test) => {
                   : [],
               ),
           );
-        // The project leaves the skill to the user's link, so its sources skill, which lists only the
-        // earlier source, is not the new source's to write.
-        const expected = [`user added-skill`, `user ${userSourcesSkillName}`];
+        // The project leaves the skill to the user's link, and the new source declares no guidance,
+        // so the user gets its skill and the resources skill that lists it, and no guidance skill.
+        const expected = [`user added-skill`, `user ${userResourcesSkillName}`];
 
         const preview = yield* run(false);
         expect(preview.classification).toBe("success");

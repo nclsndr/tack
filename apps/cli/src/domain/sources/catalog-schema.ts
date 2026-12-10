@@ -115,9 +115,16 @@ export const TackMetadataSchema = Schema.Struct({
   version: Schema.Literal(resourceMetadataVersion),
 });
 
+/**
+ * The characters the Agent Skills format allows in a skill's `description` and `compatibility`. A
+ * skill's `name` keeps to `portableNameMaxLength`, through {@link SkillNameSchema}. Tack checks
+ * authored skills against them and keeps the skills it generates within them.
+ */
+export const agentSkillLimits = { description: 1024, compatibility: 500 } as const;
+
 /** Standard metadata keys retain their documented string constraints. */
 const SkillCompatibilitySchema = Schema.String.check(Schema.isMinLength(1)).check(
-  Schema.isMaxLength(500),
+  Schema.isMaxLength(agentSkillLimits.compatibility),
 );
 
 /**
@@ -128,7 +135,9 @@ export const SkillFrontmatterSchema = Schema.StructWithRest(
   Schema.Struct({
     "allowed-tools": Schema.optionalKey(Schema.String),
     compatibility: Schema.optionalKey(SkillCompatibilitySchema),
-    description: Schema.String.check(Schema.isMinLength(1)).check(Schema.isMaxLength(1024)),
+    description: Schema.String.check(Schema.isMinLength(1)).check(
+      Schema.isMaxLength(agentSkillLimits.description),
+    ),
     license: Schema.optionalKey(Schema.String),
     metadata: Schema.optionalKey(Schema.Unknown),
     name: SkillNameSchema,

@@ -14,10 +14,8 @@ import { makeSourceService, registerSource, Source } from "../sources/source.ts"
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { resourceAddressIdentity } from "../../domain/sources/catalog-schema.ts";
 import { runStatus, statusPartialCauses } from "./status.ts";
-import {
-  generatedSkillRegistrationId,
-  userSourcesSkillName,
-} from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
+import { userResourcesSkillName } from "../../domain/generated/user-resources-skill.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 
 /**
@@ -185,12 +183,12 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
         expect(preview.partial).toBe(false);
         const byPath = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
           compareCodeUnits(left[1] ?? "", right[1] ?? "");
-        // With lead excluded the user links nothing of the source, so its sources skill goes too.
+        // With lead excluded the user links no resource, so the user's resources skill goes too.
         const removed = preview.plan.units
           .flatMap((unit) => unit.actions)
           .filter((action) => action._tag === "link-remove");
         expect(removed.map((action) => [action.evidence.address.name, action.reason])).toEqual(
-          lead.map(() => [userSourcesSkillName, "deselected"]),
+          lead.map(() => [userResourcesSkillName, "deselected"]),
         );
         expect(nonMatching(report).sort(byPath)).toEqual(
           [

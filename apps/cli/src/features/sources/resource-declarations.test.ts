@@ -923,26 +923,20 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect.each([
-    ["tack-sources", "each project"],
-    ["tack-user-sources", "the user"],
-  ] as const)(
-    "quarantines a skill named %s, which Tack reserves for the skill it generates",
-    ([name, owner]) =>
+  test.effect(
+    "keeps a skill named tack-sources or tack-user-sources, which Tack no longer generates",
+    () =>
       withSource(
         declare("source", "skills: [{ path: skills }]"),
         {
-          [`skills/${name}/SKILL.md`]: bareSkillText(name),
-          "skills/review/SKILL.md": bareSkillText("review"),
+          "skills/tack-sources/SKILL.md": bareSkillText("tack-sources"),
+          "skills/tack-user-sources/SKILL.md": bareSkillText("tack-user-sources"),
         },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["skill/review"]);
-            expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
-            expect(catalog.quarantined[0]?.message).toBe(
-              `Tack reserves the skill name ${name} for the skill it generates for ${owner}. Rename this skill.`,
-            );
+            expect(resources(catalog)).toEqual(["skill/tack-sources", "skill/tack-user-sources"]);
+            expect(quarantines(catalog)).toEqual([]);
           }),
       ),
   );
@@ -967,6 +961,24 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
             expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
             expect(catalog.quarantined[0]?.message).toBe(
               "Tack reserves the skill name source-guidance for the skill it generates for the guidance of the source source. Rename this skill.",
+            );
+          }),
+      ),
+  );
+
+  test.effect(
+    "reserves tack-user-resources, the name of the user's resources skill, in any source",
+    () =>
+      withSource(
+        declare("source", "skills: [{ path: skills }]"),
+        { "skills/tack-user-resources/SKILL.md": bareSkillText("tack-user-resources") },
+        (fixture) =>
+          Effect.gen(function* () {
+            const catalog = yield* catalogOf(fixture);
+            expect(resources(catalog)).toEqual([]);
+            expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
+            expect(catalog.quarantined[0]?.message).toBe(
+              "Tack reserves the skill name tack-user-resources for the skill it generates for the skills and agents linked for the user. Rename this skill.",
             );
           }),
       ),

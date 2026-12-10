@@ -31,8 +31,8 @@ import {
   preparedBatchOfPlan,
 } from "../reconciliation/reconciliation-application.ts";
 import { planReconciliation } from "../reconciliation/reconciliation.ts";
-import { writeSourcesSkills, type SourcesSkill } from "../reconciliation/sources-skill.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { writeGeneratedSkills, type GeneratedSkill } from "../reconciliation/generated-skills.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import type { PreparedReconciliation } from "../reconciliation/reconcile-command.ts";
 import { planSync, type SyncPlan } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -70,10 +70,10 @@ const planAll = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnaps
 
 /** The skills each of some targets' syncs generates, with the folders they are written to. */
 const generatedOf = (plans: ReadonlyArray<SyncPlan>) =>
-  plans.flatMap(linksOf).map((links) => links.sourcesSkills);
+  plans.flatMap(linksOf).map((links) => links.generatedSkills);
 
 /** Whether a generated skill is the guidance skill of one of some built-in sources. */
-const guidesOneOf = (sources: BuiltinSources) => (skill: SourcesSkill) =>
+const guidesOneOf = (sources: BuiltinSources) => (skill: GeneratedSkill) =>
   skill.guidanceOf !== undefined && sources.has(skill.guidanceOf);
 
 /** The names of the guidance skills of some built-in sources, which a switch links or unlinks. */
@@ -86,13 +86,13 @@ const guidanceNamesOf = (plans: TargetPlans, sources: BuiltinSources): ReadonlyS
   );
 
 /** Writes the guidance skills of some switched-on built-in sources, before a switch links them. */
-const writeGuidanceSkills = Effect.fnUntraced(function* (
+const writeSwitchedGuidance = Effect.fnUntraced(function* (
   plans: TargetPlans,
   sources: BuiltinSources,
 ) {
   for (const { skills, ...folders } of generatedOf([plans.user, ...plans.projects])) {
     const guidance = skills.filter(guidesOneOf(sources));
-    if (guidance.length > 0) yield* writeSourcesSkills({ ...folders, skills: guidance }, []);
+    if (guidance.length > 0) yield* writeGeneratedSkills({ ...folders, skills: guidance }, []);
   }
 });
 
@@ -142,8 +142,8 @@ const onlySources = (
 /**
  * The plan of exactly some built-in sources' skills for the user, whatever a fixed user profile
  * holds. Only their own links are evidence, so any other link at their place is left and reported.
- * It targets the home as their links spell it, because a profile applied since then targets the real
- * path of the home, or else as this run spells it.
+ * It targets the home as their links spell it, because a profile applied since then targets the
+ * real path of the home, or else as this run spells it.
  */
 const planBuiltinSkills = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -187,19 +187,28 @@ const planBuiltinSkills = Effect.fnUntraced(function* (
 });
 
 /**
- * What a switch does to the user's links of some built-in sources: what the user sync plans for
- * them, or under a fixed user profile, whose inventory never holds them, their own plan.
+ * What a switch does to the user's links of some built-in sources and their guidance skills: what
+ * the user sync plans for them. A fixed user profile's inventory never holds the sources' own
+ * skills, so under one they get their own plan, and the user sync's plan gives only their guidance
+ * skills, at the home the profile targets.
  */
 const planSwitch = (
   stateOptions: StateOptions,
   cwd: string,
   snapshot: CommandSnapshot,
   user: SyncPlan,
-  sources: BuiltinSources,
-) =>
-  profileApplicationFor(snapshot.state, { _tag: "user" }) === undefined
-    ? Effect.succeed(linksOf(user).map(({ plan }) => plan))
-    : planBuiltinSkills(stateOptions, cwd, snapshot, sources).pipe(Effect.map((plan) => [plan]));
+  {
+    sources,
+    guidance,
+  }: { readonly sources: BuiltinSources; readonly guidance: ReadonlySet<string> },
+) => {
+  const synced = linksOf(user).map(({ plan }) => plan);
+  return profileApplicationFor(snapshot.state, { _tag: "user" }) === undefined
+    ? Effect.succeed(synced)
+    : planBuiltinSkills(stateOptions, cwd, snapshot, sources).pipe(
+        Effect.map((plan) => [plan, ...synced.map((own) => onlySources(own, new Set(), guidance))]),
+      );
+};
 
 /** Why one planned action did not happen; nothing for one that did. */
 const failureOf = (outcome: ReconciliationActionOutcome) => {
@@ -286,7 +295,7 @@ const applySources = Effect.fnUntraced(function* (
 });
 
 /**
- * Brings the sources skills of some targets in line with a switch: rewrites each one that was
+ * Brings the guidance skills of some targets in line with a switch: rewrites each one that was
  * current before it, so the switch alone leaves none stale, and leaves one that another change
  * already outdated to the sync that owes it. It returns the projects a sync still has to bring in
  * line.
@@ -299,13 +308,13 @@ const settleTargets = Effect.fnUntraced(function* (
   const after = [plansAfter.user, ...plansAfter.projects];
   const current = new Set(
     before
-      .flatMap((plan) => plan.sourcesSkills)
+      .flatMap((plan) => plan.generatedSkills)
       .flatMap((report) => (report.state === "current" ? [report.path] : [])),
   );
   const planned = generatedOf(after);
   for (const { skills, ...folders } of planned) {
     const refreshed = skills.filter((skill) => current.has(skill.entry.skillFilePath));
-    if (refreshed.length > 0) yield* writeSourcesSkills({ ...folders, skills: refreshed }, []);
+    if (refreshed.length > 0) yield* writeGeneratedSkills({ ...folders, skills: refreshed }, []);
   }
   const listed = new Set(
     planned.flatMap(({ skills }) => skills.map((skill) => skill.entry.skillFilePath)),
@@ -350,9 +359,12 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         const onSnapshot = yield* makeCommandSnapshot(writer.current(), snapshot);
         const after = yield* planAll(stateOptions, cwd, onSnapshot);
         const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
-        yield* writeGuidanceSkills(after, sources);
-        const plans = yield* planSwitch(stateOptions, cwd, onSnapshot, after.user, sources);
+        yield* writeSwitchedGuidance(after, sources);
         const guidance = guidanceNamesOf(after, sources);
+        const plans = yield* planSwitch(stateOptions, cwd, onSnapshot, after.user, {
+          sources,
+          guidance,
+        });
         const { linked, failures } = yield* applySources(writer, plans, sources, guidance);
         const missing = [
           ...plans.flatMap((plan) => obstaclesOf(plan, sources, guidance)),
@@ -388,11 +400,12 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
         const before = yield* planAll(stateOptions, cwd, snapshot);
         const after = yield* planAll(stateOptions, cwd, offSnapshot);
         const sources = builtinSourcesOf(extensions);
+        const guidance = guidanceNamesOf(before, sources);
         const { unlinked, failures } = yield* applySources(
           writer,
-          yield* planSwitch(stateOptions, cwd, offSnapshot, after.user, sources),
+          yield* planSwitch(stateOptions, cwd, offSnapshot, after.user, { sources, guidance }),
           sources,
-          guidanceNamesOf(before, sources),
+          guidance,
         );
         const kept = managedMountsOf(writer.current().data.links)
           .flatMap((mount) =>

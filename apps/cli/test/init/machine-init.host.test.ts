@@ -28,8 +28,8 @@ const builtIns = [
 ];
 
 /**
- * What `init` links for each adapter: the built-in skills, the user's sources skill and the
- * guidance skill of the built-in source, `tack-guidance`.
+ * What `init` links for each adapter: the built-in skills, the guidance skill of the built-in
+ * source, `tack-guidance`, and the user's resources skill, `tack-user-resources`.
  */
 const linkedPerAdapter = builtIns.length + 2;
 

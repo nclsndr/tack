@@ -3,7 +3,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -17,13 +16,8 @@ import { Schema } from "effect";
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 
 const decodeDoctor = Schema.decodeUnknownSync(DoctorReportSchema);
-/** The docs extension's built-in skills. */
-const docsBuiltinSkills = ["use-tack-docs", "write-reader-figures"];
-/**
- * The skills switching docs links: its built-in skills and the guidance skill of its source. Under
- * a fixed user profile, the switch links its built-in skills alone.
- */
-const docsSkills = ["tack-docs-guidance", ...docsBuiltinSkills];
+/** The skills switching docs links: its built-in skills and the guidance skill of its source. */
+const docsSkills = ["tack-docs-guidance", "use-tack-docs", "write-reader-figures"];
 
 /** Folders a test made read-only, which its cleanup must write again. */
 const locked: Array<string> = [];
@@ -66,7 +60,7 @@ it("unlinks only the extension's skills, and applies no other pending change", a
   expect(existsSync(link("review"))).toBe(false);
   // The user's sources skill was outdated by the pick already, so the user sync still owes it.
   expect((await run(["status", "--user"], 1)).diagnostics).toContainEqual(
-    expect.objectContaining({ code: "sources-skill-stale" }),
+    expect.objectContaining({ code: "generated-skill-stale" }),
   );
 });
 
@@ -233,23 +227,32 @@ const profiledHome = async (
     runIn: (elsewhere: string, args: ReadonlyArray<string>) =>
       runIn({ home: elsewhere, state: join(home, "state") }, args),
     link: (name: string) => join(home, ".claude", "skills", name),
+    // The user sync links a guidance skill at the home the profile targets: its real path.
+    profileLink: (name: string) => join(real, ".claude", "skills", name),
   };
 };
 
+/** Each extension, its built-in skills, and the guidance skill of its source. */
 const switched = [
-  { id: "docs", skills: docsBuiltinSkills },
-  { id: "scripts", skills: ["author-tack-scripts"] },
+  {
+    id: "docs",
+    builtins: ["use-tack-docs", "write-reader-figures"],
+    guidance: "tack-docs-guidance",
+  },
+  { id: "scripts", builtins: ["author-tack-scripts"], guidance: "tack-scripts-guidance" },
 ];
 
 it.each(
-  switched.flatMap(({ id, skills }) =>
-    [false, true].map((linked) => ({ id, skills, linked, home: linked ? "linked" : "real" })),
+  switched.flatMap((extension) =>
+    [false, true].map((linked) => ({ ...extension, linked, home: linked ? "linked" : "real" })),
   ),
 )(
   "links and unlinks the skills of $id under a fixed user profile in a $home home",
-  async ({ id, skills, linked }) => {
-    const { run, link } = await profiledHome(linked, "review", [["extension", "enable", id]]);
-    const paths = skills.map(link);
+  async ({ id, builtins, guidance, linked }) => {
+    const { run, link, profileLink } = await profiledHome(linked, "review", [
+      ["extension", "enable", id],
+    ]);
+    const paths = [...builtins.map(link), profileLink(guidance)].sort();
     // A core skill stays the profile's rule: no switch brings a removed one back.
     rmSync(link("use-tack"));
     const disable = ["extension", "disable", id];
@@ -271,10 +274,10 @@ it.each(
 
 it.each(switched)(
   "links the skills of $id first switched on under a fixed user profile",
-  async ({ id, skills }) => {
+  async ({ id, builtins, guidance }) => {
     const { run, link } = await profiledHome(false, "review", []);
     expect((await run(["extension", "enable", id])).applied).toMatchObject({
-      linked: skills.map(link),
+      linked: [...builtins, guidance].sort().map(link),
     });
   },
 );
@@ -284,12 +287,12 @@ it("leaves the links of another home under a fixed user profile", async () => {
   const elsewhere = dirname(dirname(dirname(dirname(link("review")))));
   const disabled = await runIn(elsewhere, ["extension", "disable", "docs"]);
   expect(disabled.applied).not.toHaveProperty("unlinked");
-  for (const name of docsBuiltinSkills) expect(existsSync(link(name)), name).toBe(true);
+  for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(true);
 });
 
 it.each(switched)(
   "leaves a fixed user profile's link where a skill of $id belongs",
-  async ({ id, skills: [name = ""] }) => {
+  async ({ id, builtins: [name = ""] }) => {
     const { run, link } = await profiledHome(false, name, []);
     const target = realpathSync(link(name));
     expect(await run(["extension", "enable", id], 1)).toMatchObject({
@@ -331,14 +334,9 @@ it("stays on when a skill cannot be unlinked, and unlinks it when run again", as
 });
 
 it("names the mounts it keeps, and leaves the project's status as it was, off and on again", async () => {
-  const { root, run, text, mount } = await mountedWorld();
+  const { run, text, mount } = await mountedWorld();
   await run(["status", "--project", "app"]);
-  const skills = ["projects/app/tack-sources", "user/tack-user-sources"].map((skill) =>
-    join(root, "state", "generated", skill, "SKILL.md"),
-  );
   const disabled = await run(["extension", "disable", "docs"]);
-  for (const skill of skills)
-    expect(readFileSync(skill, "utf8"), skill).not.toMatch(/\b(docs|mounts?)\b/i);
   expect(disabled.applied).toMatchObject({ kept: [mount] });
   expect(disabled.applied).not.toHaveProperty("projects");
   expect(existsSync(mount)).toBe(true);
@@ -417,7 +415,10 @@ it("names the project sync when switching docs on leaves a mount to make", async
 });
 
 it("names the project sync when a project links nothing of its sources but docs", async () => {
-  const { run } = await mountedWorld("skills: []\n");
+  // The project links the source only through its docs mount, so its guidance skill goes with docs.
+  const { run } = await mountedWorld(
+    "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",
+  );
   const disabled = await run(["extension", "disable", "docs"]);
   expect(disabled.applied).toMatchObject({ projects: ["app"] });
   expect(disabled.next).toContain("tack sync --project app");

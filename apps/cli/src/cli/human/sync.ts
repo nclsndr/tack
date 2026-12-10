@@ -10,7 +10,7 @@ import type {
   SyncApplicationSchema,
   SyncPlanSchema,
 } from "../../domain/reconciliation/sync-schema.ts";
-import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
+import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
 
 /**
  * The docs sections of a sync. A lone part stands as it is; among several parts, or beside the
@@ -38,11 +38,11 @@ const docsSections = (
 };
 
 /**
- * The sources skills a sync writes: each that is stale or missing, which a preview will write and an
+ * The guidance skills a sync writes: each that is stale or missing, which a preview will write and an
  * application wrote. A current one needs no line.
  */
-const sourcesSkillsSection = (
-  reports: ReadonlyArray<SourcesSkillReport>,
+const generatedSkillsSection = (
+  reports: ReadonlyArray<GeneratedSkillReport>,
   applied: boolean,
   style: Style,
 ): ReadonlyArray<ReadonlyArray<string>> => {
@@ -51,7 +51,7 @@ const sourcesSkillsSection = (
     ? []
     : [
         [
-          style.bold("Sources skills"),
+          style.bold("Generated skills"),
           ...written.map((report) => {
             const place =
               report.namespace._tag === "project"
@@ -83,7 +83,7 @@ const deliveryWords = {
 
 /**
  * The delivery that `source add` or `project add` previews or applied, under one heading: each adapter
- * and target with a change or something that needs attention, the sources skills it writes and the
+ * and target with a change or something that needs attention, the guidance skills it writes and the
  * docs mounts it changes. A delivery with none of them says that it links nothing.
  */
 export const deliverySections = (
@@ -110,7 +110,7 @@ export const deliverySections = (
     .filter((part) => part.empty === false);
   const body = [
     ...units,
-    ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+    ...generatedSkillsSection(plan.generatedSkills ?? [], applied !== undefined, style),
     ...docsSections(parts, true, style),
   ];
   const heading = style.bold("Delivery");
@@ -163,7 +163,7 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
       flags,
       {
         body: [
-          ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+          ...generatedSkillsSection(plan.generatedSkills ?? [], applied !== undefined, style),
           ...docsSections(parts, true, style),
         ],
         hints,

@@ -6,6 +6,7 @@ export {
   PortableNameSchema,
   ProjectNameSchema,
   SourceRegistrationIdSchema,
+  portableNameMaxLength,
 } from "./identity.ts";
 export { compareCodeUnits } from "./ordering.ts";
 export { publishedPackageName } from "./published-name.ts";

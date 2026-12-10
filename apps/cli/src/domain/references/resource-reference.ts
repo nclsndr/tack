@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
-import { generatedSkillRegistrationId } from "../generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../generated/generated-skill.ts";
 import { usableLabelOf } from "../sources/source-inspection.ts";
 
 const registrationIdShape = Schema.is(SourceRegistrationIdSchema);

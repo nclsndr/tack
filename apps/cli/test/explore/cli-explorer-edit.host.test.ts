@@ -601,7 +601,8 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
       const frames = yield* framesOf(confirmed.displayed);
       expect(frames).toContain("saved   include skill source:review");
       expect(frames).toContain("saved   attach docs handbook");
-      expect(frames).toContain("skills  3 applied, 0 failed");
+      // The skills folder and the review link: the source declares no guidance, so no guidance skill.
+      expect(frames).toContain("skills  2 applied, 0 failed");
       expect(frames).toContain("docs    1 applied, 0 not applied");
       const state = yield* readState(options);
       expect(state.data.projects[0]?.choices).toMatchObject([

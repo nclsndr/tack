@@ -1,6 +1,9 @@
 import { Effect } from "effect";
 import type { Choice, Namespace } from "../../domain/choices/choice-schema.ts";
-import { sourcesSkillAddress } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillAddress } from "../../domain/generated/generated-skill.ts";
+import { guidanceSkillOf } from "../../domain/generated/guidance-skill.ts";
+import { userResourcesSkillName } from "../../domain/generated/user-resources-skill.ts";
+import type { Guidance } from "../../domain/sources/source-guidance.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import {
@@ -76,13 +79,17 @@ type PickCatalog = {
     readonly origin?: string;
     readonly address: Pick<ResourceAddress, "kind" | "name" | "sourceRegistrationId">;
   }>;
-  readonly sources?: ReadonlyArray<ReferenceSource & NamedSource>;
+  readonly sources?: ReadonlyArray<
+    ReferenceSource & NamedSource & { readonly guidance?: Guidance }
+  >;
 };
 
 /**
- * The resources a new pick may name in one namespace: the catalog's, and for an exclude the sources
- * skill Tack generates for that namespace, as `generated:skill:tack-sources`. Its exclude turns
- * the skill off there, which keeps a hand-made folder of that name in its place.
+ * The resources a new pick may name in one namespace: the catalog's, and for an exclude each skill
+ * Tack generates there: the guidance skill of each source that gets one, as
+ * `generated:skill:team-handbook-guidance`, and for the user `generated:skill:tack-user-resources`.
+ * Its exclude turns that skill off in the namespace, which keeps a hand-made folder of its name in
+ * its place.
  */
 export const pickableCatalog = <Index extends PickCatalog>(
   catalog: Index,
@@ -90,7 +97,19 @@ export const pickableCatalog = <Index extends PickCatalog>(
   namespace: Namespace,
 ): Index =>
   decision === "exclude"
-    ? { ...catalog, entries: [...catalog.entries, { address: sourcesSkillAddress(namespace) }] }
+    ? {
+        ...catalog,
+        entries: [
+          ...catalog.entries,
+          ...(namespace._tag === "user"
+            ? [{ address: generatedSkillAddress(userResourcesSkillName) }]
+            : []),
+          ...(catalog.sources ?? []).flatMap((source) => {
+            const skill = guidanceSkillOf(source);
+            return skill === undefined ? [] : [{ address: generatedSkillAddress(skill.name) }];
+          }),
+        ],
+      }
     : catalog;
 
 /**

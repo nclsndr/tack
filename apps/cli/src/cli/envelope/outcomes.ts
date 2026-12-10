@@ -306,7 +306,7 @@ export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined
         : validCommandPlan({ ...plan.resources.plan, selection: plan.resources.selection }),
     mounts: plan.mounts.map((mounts) => validMountPlan(mounts)),
     ...pendingField(plan),
-    ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
+    ...(plan.generatedSkills.length === 0 ? {} : { generatedSkills: plan.generatedSkills }),
     ...(options === undefined ? {} : { options }),
   }) satisfies typeof SyncPlanSchema.Type;
 

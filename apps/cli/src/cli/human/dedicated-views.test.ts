@@ -431,7 +431,7 @@ describe("sync view", () => {
 
   it("names each sources skill a sync writes, and leaves out a current one", () => {
     const resources = humanFixture("reconcile-apply").plan;
-    const skill = (state: string, projectName: string, name = "tack-sources") => ({
+    const skill = (state: string, projectName: string, name = "team-guidance") => ({
       namespace: { _tag: "project", projectName },
       name,
       path: `/state/generated/projects/${projectName}/${name}/SKILL.md`,
@@ -442,7 +442,7 @@ describe("sync view", () => {
       kind: "sync-plan",
       resources,
       mounts: [],
-      sourcesSkills: [
+      generatedSkills: [
         skill("stale", "shop"),
         skill("stale", "shop", "handbook-guidance"),
         skill("current", "blog"),
@@ -451,7 +451,7 @@ describe("sync view", () => {
     };
     const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
     expect(preview).toContain(
-      "Sources skills write tack-sources · project shop · stale write handbook-guidance · project shop · stale write tack-sources · project wiki · missing",
+      "Generated skills write team-guidance · project shop · stale write handbook-guidance · project shop · stale write team-guidance · project wiki · missing",
     );
     expect(preview).not.toContain("project blog");
     const applied = flat(
@@ -469,7 +469,7 @@ describe("sync view", () => {
       ) ?? "",
     );
     expect(applied).toContain(
-      "Sources skills wrote tack-sources · project shop wrote handbook-guidance · project shop wrote tack-sources · project wiki",
+      "Generated skills wrote team-guidance · project shop wrote handbook-guidance · project shop wrote team-guidance · project wiki",
     );
   });
 });
