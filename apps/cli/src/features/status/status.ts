@@ -23,7 +23,7 @@ import {
   type PartialCause,
 } from "../reconciliation/partial-cause.ts";
 import {
-  planDestinations,
+  planReconciliationWithDestinations,
   plannedManagedLinks,
   plannerInputCore,
   planRetainedDestination,
@@ -32,7 +32,9 @@ import {
 import type {
   ReconciliationAction,
   ReconciliationConflict,
+  ReconciliationPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
+import { planHookEntries } from "../settings-entries/hook-entries.ts";
 import { collisionReasons } from "../../domain/choices/selection.ts";
 import {
   managedLinkEvidenceEqual,
@@ -382,7 +384,10 @@ const statusDestinations = Effect.fnUntraced(function* (
   userLinks: ReadonlyArray<UserLink>,
   sourcesSkills: ReadonlyArray<SourcesSkill>,
 ): Effect.fn.Return<
-  ReadonlyArray<StatusDestination>,
+  {
+    readonly plan: ReconciliationPlan;
+    readonly destinations: ReadonlyArray<StatusDestination>;
+  },
   never,
   Destination | FileSystem.FileSystem | Path.Path
 > {
@@ -390,7 +395,7 @@ const statusDestinations = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   // The links and targets sync plans, so status reports only decisions a sync acts on.
   const managedLinks = plannedManagedLinks(state, catalog);
-  const planned = yield* planDestinations({
+  const { plan, destinations: planned } = yield* planReconciliationWithDestinations({
     ...plannerInputCore({
       adapters: state.data.enabledAdapters,
       catalog,
@@ -437,7 +442,7 @@ const statusDestinations = Effect.fnUntraced(function* (
     }
   }
 
-  return yield* Effect.forEach(
+  const destinations = yield* Effect.forEach(
     [...decisions.values()].sort((left, right) =>
       compareCodeUnits(left.destinationPath, right.destinationPath),
     ),
@@ -477,6 +482,7 @@ const statusDestinations = Effect.fnUntraced(function* (
         }),
       ),
   );
+  return { plan, destinations };
 });
 
 const projectCauses = (project: StatusProject): ReadonlyArray<PartialCause> => [
@@ -734,7 +740,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     selections: namespaces.filter((namespace) => namespace.lifecycle === "active"),
     stateDirectory,
   });
-  const destinations = yield* statusDestinations(
+  const { plan, destinations } = yield* statusDestinations(
     state,
     catalog,
     namespaces,
@@ -744,6 +750,8 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     userLinks,
     sourcesSkills.skills,
   );
+  // The hook entries a sync of the same targets would write, planned without writing.
+  const settingsEntries = yield* planHookEntries(state, catalog, plan, { force: false });
   const sourcesSkillReports = yield* Effect.forEach(sourcesSkills.skills, observeSourcesSkill);
   const excludes = userLinkedExcludes(
     userLinks,
@@ -812,6 +820,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),
     selection: selectionEcho(selected),
     scope,
+    ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     sources: sourceStatuses(sourceInspections),
     stateDirectory,
     version: statusReportVersion,

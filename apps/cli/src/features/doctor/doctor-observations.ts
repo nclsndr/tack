@@ -425,6 +425,56 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
   };
 };
 
+/**
+ * The hook entries of every target: `ok` when a sync would change none and meets no conflict,
+ * otherwise failed, as the links check fails on a link a sync would create or on drift. It names
+ * each conflict by its code, hook and settings file, and counts the files with entries to change;
+ * `tack sync --all` previews both, each conflict worded with its fix. A hook a harness skips is no
+ * problem.
+ */
+export const settingsEntriesCheck = (status: StatusReport, next: NextCommand): DoctorCheck => {
+  const files = status.settingsEntries ?? [];
+  const conflicts = files.flatMap((file) =>
+    file.conflicts.map((conflict) => {
+      const hook =
+        conflict._tag === "settings-entry-drift"
+          ? conflict.record.resource.name
+          : conflict._tag === "settings-entry-foreign"
+            ? conflict.resource.name
+            : undefined;
+      return `${conflict._tag} in ${file.settingsPath}${hook === undefined ? "" : ` for the hook ${hook}`}`;
+    }),
+  );
+  const pending = files.filter((file) => file.actions.length > 0);
+  if (conflicts.length === 0 && pending.length === 0)
+    return {
+      id: "settings-entries",
+      outcome: "ok",
+      message: "Every settings file holds the hook entries Tack recorded, and none is pending.",
+    };
+  const parts = [
+    ...(conflicts.length === 0
+      ? []
+      : [`${plural(conflicts.length, "hook entry conflict")}: ${conflicts.join("; ")}`]),
+    ...(pending.length === 0
+      ? []
+      : [`${plural(pending.length, "settings file")} with hook entries a sync would change`]),
+  ];
+  return {
+    id: "settings-entries",
+    outcome: "failed",
+    message: `${parts.join(". ")}. tack sync --all previews each one with its fix.`,
+    subjects: sorted([
+      ...new Set(
+        files.flatMap((file) =>
+          file.conflicts.length + file.actions.length === 0 ? [] : [file.settingsPath],
+        ),
+      ),
+    ]),
+    next: next(["tack", "sync", "--all"]),
+  };
+};
+
 /** What probing `git` found: its version, or why imports cannot fetch. */
 export type GitProbe =
   | { readonly available: true; readonly version: string }

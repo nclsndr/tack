@@ -17,8 +17,10 @@ import {
   identityChecks,
   linksCheck,
   projectsCheck,
+  settingsEntriesCheck,
   sourcesCheck,
 } from "./doctor-observations.ts";
+import type { SettingsFilePlan } from "../../domain/settings-entries/plan-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 import { declarationResourceKeys } from "../../domain/sources/source-schema.ts";
 
@@ -504,6 +506,69 @@ it("names the project to register, or the worktree to add, from where doctor run
     message: `This directory is in /fx/app-wt, a worktree of project ${firstProject.name} that Tack has not registered yet, so it has no links.`,
     subjects: [firstProject.name],
     next: ["tack", "project", "refresh", "--project", firstProject.name],
+  });
+});
+
+it("fails the settings entries on a conflict or a pending change, and never on a skipped hook", () => {
+  const hook = { kind: "hook", name: "fmt", sourceRegistrationId: sourceId } as const;
+  const entries = [{ event: "Stop", group: { hooks: [{ type: "command", command: "fmt" }] } }];
+  const file = (settingsPath: string, parts: Partial<SettingsFilePlan>): SettingsFilePlan => ({
+    settingsPath,
+    adapter: "claude",
+    target: userTarget,
+    actions: [],
+    conflicts: [],
+    skipped: [],
+    ...parts,
+  });
+  const claude = "/home/operator/.claude/settings.json";
+  const skipped = file(claude, {
+    skipped: [{ resource: hook, events: ["Notification"], handlerTypes: [], handlerKeys: [] }],
+  });
+  expect(settingsEntriesCheck(report({ settingsEntries: [skipped] }), next)).toEqual({
+    id: "settings-entries",
+    outcome: "ok",
+    message: "Every settings file holds the hook entries Tack recorded, and none is pending.",
+  });
+  expect(settingsEntriesCheck(report({}), next).outcome).toBe("ok");
+  const record = {
+    settingsPath: claude,
+    adapter: "claude",
+    target: userTarget,
+    resource: hook,
+    entries,
+  } as const;
+  expect(
+    settingsEntriesCheck(
+      report({
+        settingsEntries: [
+          file(claude, {
+            actions: [{ _tag: "entry-add", resource: hook, entries }],
+            conflicts: [
+              {
+                _tag: "settings-entry-drift",
+                record,
+                entries,
+                missing: [
+                  { event: "Stop", scope: {}, handler: { type: "command", command: "fmt" } },
+                ],
+              },
+              { _tag: "settings-entry-foreign", resource: hook },
+            ],
+          }),
+          file("/home/operator/.codex/hooks.json", {
+            conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json" }],
+          }),
+        ],
+      }),
+      next,
+    ),
+  ).toEqual({
+    id: "settings-entries",
+    outcome: "failed",
+    message: `3 hook entry conflicts: settings-entry-drift in ${claude} for the hook fmt; settings-entry-foreign in ${claude} for the hook fmt; settings-file-unreadable in /home/operator/.codex/hooks.json. 1 settings file with hook entries a sync would change. tack sync --all previews each one with its fix.`,
+    subjects: ["/home/operator/.claude/settings.json", "/home/operator/.codex/hooks.json"],
+    next: ["tack", "sync", "--all"],
   });
 });
 

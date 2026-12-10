@@ -19,6 +19,7 @@ import { DependencyResolutionSchema } from "../choices/dependency-resolution.ts"
 import { DestinationObservationSchema } from "../reconciliation/destination-observation-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { OwedRemovalsSchema } from "../links/mount-schema.ts";
+import { SettingsFilePlanSchema } from "../settings-entries/plan-schema.ts";
 import {
   DestinationSharingSchema,
   ReconciliationSelectionSchema,
@@ -341,6 +342,11 @@ export const StatusReportSchema = Schema.Struct({
   projects: Schema.Array(StatusProjectSchema),
   selection: ReconciliationSelectionSchema,
   scope: StatusScopeSchema,
+  /**
+   * The hook entries a sync of the reported targets would plan, per settings file with a change, a
+   * conflict or a skipped hook, planned without writing; absent when there is none.
+   */
+  settingsEntries: Schema.optionalKey(Schema.Array(SettingsFilePlanSchema)),
   sources: Schema.Array(StatusSourceSchema),
   /**
    * The sources skill of each reported namespace that links a source, and whether its copy is the

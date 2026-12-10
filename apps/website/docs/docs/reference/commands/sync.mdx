@@ -232,8 +232,8 @@ tack --json doctor
 `tack doctor` is the one read-only health report. It is machine-wide, works before `tack init`,
 never prompts, fetches or repairs, and changes no file. It runs one check per area: `release`,
 `state`, `adapters`, `sources`, `imports`, `profiles`, `profile-definitions`,
-`unregistered-dependency-source`, `projects`, `links`, `docs`, `scripts` and `extensions`, and one
-per [setup warning](#setup-warnings) it reports: `resource-shadowed`, `resource-name-clash`,
+`unregistered-dependency-source`, `projects`, `links`, `settings-entries`, `docs`, `scripts` and
+`extensions`, and one per [setup warning](#setup-warnings) it reports: `resource-shadowed`, `resource-name-clash`,
 `projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The `docs` and `scripts`
 checks run only while their extension is on.
 
@@ -257,6 +257,10 @@ checks run only while their extension is on.
   tags `hand-made` (`destination-hand-made`). Tack keeps it and links everything else. The warning
   names `tack pick exclude SOURCE:KIND:NAME --project NAME` to keep yours on purpose, which
   unlinks Tack's resource for every agent harness of that project.
+- **`settings-entries`** fails when a sync of every target would meet a hook entry conflict
+  (`settings-entry-drift`, `settings-entry-foreign` or `settings-file-unreadable`) or would change
+  a hook's entries in a settings file, and names `tack sync --all`, whose preview words each
+  conflict with its fix. A hook a harness skips is no problem.
 
 Each check has an outcome of `ok`, `warning`, `failed` or `skipped`, a message and, when a cause is
 known, the exact command that addresses it, as a preview unless the operation is immediate. It never

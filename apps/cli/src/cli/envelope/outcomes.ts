@@ -39,6 +39,7 @@ import {
   type PlacedHandler,
 } from "../../domain/settings-entries/settings-document.ts";
 import { andList } from "../../domain/word-lists.ts";
+import { actionResource } from "../../domain/settings-entries/planning.ts";
 import type {
   ProfileApplyExecution,
   ProfileApplyPlan,
@@ -289,17 +290,17 @@ const settingsIssueWords = {
 
 type SettingsFileIssue = Extract<SettingsFileApplication, { _tag: "failed" }>["issue"];
 
-/** The command that runs the same sync again with `--force`, on the targets and source it covered. */
-const forceCommand = (plan: SyncPlan) =>
-  commandLine(
-    "sync",
-    ...(plan.resources === undefined ? [] : selectorFlags(plan.resources.selection.selector)),
-    ...(plan.resources?.sourceRegistrationId === undefined
-      ? []
-      : ["--source", plan.resources.sourceRegistrationId]),
-    "--force",
-    "--apply",
-  );
+/** The flags of a sync's targets and source, which a command that repeats it names again. */
+const syncFlagsOf = (plan: SyncPlan) => [
+  ...(plan.resources === undefined ? [] : selectorFlags(plan.resources.selection.selector)),
+  ...(plan.resources?.sourceRegistrationId === undefined
+    ? []
+    : ["--source", plan.resources.sourceRegistrationId]),
+];
+
+/** The command that runs a sync of the targets and source of `syncFlags` again with `--force`. */
+const forceCommand = (syncFlags: ReadonlyArray<string>) =>
+  commandLine("sync", ...syncFlags, "--force", "--apply");
 
 /** Placed handlers as one phrase, such as `` `lint` under Stop and `fmt` under PostToolUse `Edit` ``. */
 const handlersText = (handlers: ReadonlyArray<PlacedHandler>) =>
@@ -311,19 +312,22 @@ const handlerWords = (handlers: ReadonlyArray<PlacedHandler>) =>
     ? { noun: "handler", verb: "is", pronoun: "it" }
     : { noun: "handlers", verb: "are", pronoun: "them" };
 
-/** What a conflict over settings entries tells the operator, with the command that resolves it. */
+/**
+ * What a conflict over settings entries tells the operator, with the command that resolves it: a
+ * sync of the targets and source of `syncFlags`.
+ */
 const entryConflictMessage = (
-  sync: SyncPlan,
+  syncFlags: ReadonlyArray<string>,
   file: SettingsFilePlan,
   conflict: SettingsEntryConflict,
 ) => {
   switch (conflict._tag) {
     case "settings-entry-drift": {
       const { noun, verb, pronoun } = handlerWords(conflict.missing);
-      return `The hook ${conflict.record.resource.name} in ${file.settingsPath} was changed outside Tack: its ${noun} ${handlersText(conflict.missing)} ${verb} no longer as Tack wrote ${pronoun}, so Tack keeps the file as it is. Run \`${forceCommand(sync)}\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`;
+      return `The hook ${conflict.record.resource.name} in ${file.settingsPath} was changed outside Tack: its ${noun} ${handlersText(conflict.missing)} ${verb} no longer as Tack wrote ${pronoun}, so Tack keeps the file as it is. Run \`${forceCommand(syncFlags)}\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`;
     }
     case "settings-entry-foreign":
-      return `${file.settingsPath} already holds an entry of the hook ${conflict.resource.name} that Tack has no record of, so Tack leaves it to whoever wrote it. When it is exactly the hook's, \`${forceCommand(sync)}\` records it as Tack's.`;
+      return `${file.settingsPath} already holds an entry of the hook ${conflict.resource.name} that Tack has no record of, so Tack leaves it to whoever wrote it. When it is exactly the hook's, \`${forceCommand(syncFlags)}\` records it as Tack's.`;
     case "settings-file-unreadable":
       return `Tack writes no hook into ${file.settingsPath}: ${settingsIssueWords[conflict.issue]}. Fix the file, then sync again.`;
     // Coverage skip: the exhaustive never guard cannot run for a well-typed conflict.
@@ -358,21 +362,23 @@ const entryConflictDetails = (file: SettingsFilePlan, conflict: SettingsEntryCon
 };
 
 /**
- * The warnings of settings entries: one per conflict a plan meets, one per hook whose record it
- * forgets while an edited copy of its handlers keeps running, and one per file left unwritten.
+ * The warnings of settings entries planned for a sync of the targets and source of `syncFlags`:
+ * one per conflict a plan meets, one per hook whose record it forgets while an edited copy of its
+ * handlers keeps running, and one per file left unwritten.
  */
-const entryWarnings = (
-  sync: SyncPlan,
+const settingsEntryWarnings = (
+  files: ReadonlyArray<SettingsFilePlan>,
+  syncFlags: ReadonlyArray<string>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
 ) => [
-  ...sync.settingsEntries.flatMap((file) =>
+  ...files.flatMap((file) =>
     file.conflicts.map((conflict) => ({
       code: conflict._tag,
-      message: entryConflictMessage(sync, file, conflict),
+      message: entryConflictMessage(syncFlags, file, conflict),
       details: entryConflictDetails(file, conflict),
     })),
   ),
-  ...sync.settingsEntries.flatMap((file) =>
+  ...files.flatMap((file) =>
     file.actions.flatMap((action) =>
       action._tag === "entry-retire" && action.left.length > 0
         ? [
@@ -404,6 +410,39 @@ const entryWarnings = (
         ],
   ),
 ];
+
+/** The warnings of a sync's settings entries, with the commands that repeat its targets and source. */
+const entryWarnings = (
+  sync: SyncPlan,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) => settingsEntryWarnings(sync.settingsEntries, syncFlagsOf(sync), applied);
+
+/**
+ * What `status` reports of the settings entries a sync of its targets would plan: the warnings a
+ * sync gives, and one `settings-entry-pending` per file with entries to write, rewrite, adopt,
+ * remove or forget, as a link a sync would create is pending work.
+ */
+const statusEntryWarnings = (report: StatusReport) => {
+  const syncFlags = selectorFlags(report.selection.selector);
+  const files = report.settingsEntries ?? [];
+  return [
+    ...settingsEntryWarnings(files, syncFlags, undefined),
+    ...files.flatMap((file) => {
+      const hooks = andList([
+        ...new Set(file.actions.map((action) => actionResource(action).name)),
+      ]);
+      return file.actions.length === 0
+        ? []
+        : [
+            {
+              code: "settings-entry-pending",
+              message: `The hook entries of ${hooks} in ${file.settingsPath} are not as selected yet. \`${commandLine("sync", ...syncFlags, "--apply")}\` writes or removes them.`,
+              details: { settingsPath: file.settingsPath, hooks },
+            },
+          ];
+    }),
+  ];
+};
 
 /**
  * The warnings of a sync preview or application: one per harness-link cause, docs issue or conflict,
@@ -650,11 +689,17 @@ export const projectsOutcome = (
     { warnings: projects.flatMap(projectInspectionCauses).map(partialCauseDiagnostic) },
   );
 
-/** Presents status, partial with one warning per unhealthy, unresolved or unreconciled cause. */
+/**
+ * Presents status, partial with one warning per unhealthy, unresolved or unreconciled cause, and
+ * per settings entry conflict or pending change, worded as a sync words them.
+ */
 export const statusOutcome = (report: StatusReport): PublicOutcome =>
   withLayerOverrides(
     {
-      ...partialWhen(statusPartialCauses(report).map(partialCauseDiagnostic)),
+      ...partialWhen([
+        ...statusPartialCauses(report).map(partialCauseDiagnostic),
+        ...statusEntryWarnings(report),
+      ]),
       result: toJson(statusPayload(report)),
     },
     report.namespaces.flatMap(({ selection }) => layerOverrides(selection)),

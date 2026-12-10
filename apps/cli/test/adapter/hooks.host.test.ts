@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
-import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, write } from "#test/support/source-tree.ts";
 import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
@@ -384,6 +385,79 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(JSON.parse(yield* fs.readFileString(settings))).toEqual(document);
           // The record is gone, so the next sync has nothing to say.
           expect(expectSuccess(yield* hostTack(world, ["sync", "--user"])).diagnostics).toEqual([]);
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "status and doctor report a pending, foreign, drifted or unreadable settings file as sync does",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+          const settings = path.join(world.homeDirectory, ".claude", "settings.json");
+          /** The settings-entries check of a doctor run, which reads the same plan. */
+          const doctorCheck = Effect.fnUntraced(function* () {
+            const run = yield* hostTack(world, ["doctor"]);
+            const envelope = decodeEnvelope(run.stdout);
+            const report = Schema.decodeUnknownSync(DoctorReportSchema)(envelope.result);
+            return report.checks.find((check) => check.id === "settings-entries");
+          });
+          /** The warnings status gives for the user target, and those a sync preview gives. */
+          const warnings = Effect.fnUntraced(function* (code: string) {
+            const status = expectPartial(yield* hostTack(world, ["status", "--user"]));
+            expect(status.diagnostics.map((diagnostic) => diagnostic.code)).toContain(code);
+            const sync = decodeEnvelope((yield* hostTack(world, ["sync", "--user"])).stdout);
+            const doctor = yield* doctorCheck();
+            expect(doctor?.outcome).toBe("failed");
+            expect(doctor?.next?.slice(0, 3)).toEqual(["tack", "sync", "--all"]);
+            expect(doctor?.message).toContain(
+              code === "settings-entry-pending" ? "settings file" : code,
+            );
+            return {
+              status: status.diagnostics.find((diagnostic) => diagnostic.code === code),
+              sync: sync.diagnostics.find((diagnostic) => diagnostic.code === code),
+            };
+          });
+
+          // A picked hook not yet written is pending work, as a link not yet created is.
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+          );
+          const pending = yield* warnings("settings-entry-pending");
+          expect(pending.status?.message).toBe(
+            `The hook entries of review-batches in ${settings} are not as selected yet. \`tack sync --user --apply\` writes or removes them.`,
+          );
+
+          // Someone wrote the hook's group by hand first: it is foreign, worded as sync words it.
+          yield* write(settings, JSON.stringify({ hooks: { UserPromptSubmit: [reviewGroup] } }));
+          const foreign = yield* warnings("settings-entry-foreign");
+          expect(foreign.status).toEqual(foreign.sync);
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
+          expect(expectSuccess(yield* hostTack(world, ["status", "--user"])).diagnostics).toEqual(
+            [],
+          );
+          expect(yield* doctorCheck()).toMatchObject({ outcome: "ok" });
+
+          // A hand edit is drift.
+          yield* fs.writeFileString(
+            settings,
+            JSON.stringify({
+              hooks: {
+                UserPromptSubmit: [{ hooks: [{ type: "command", command: "tack-review --all" }] }],
+              },
+            }),
+          );
+          const drift = yield* warnings("settings-entry-drift");
+          expect(drift.status).toEqual(drift.sync);
+
+          // A file that is no JSON is unreadable.
+          yield* fs.writeFileString(settings, "{ broken");
+          const unreadable = yield* warnings("settings-file-unreadable");
+          expect(unreadable.status).toEqual(unreadable.sync);
         }),
       ),
   );
