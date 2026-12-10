@@ -19,6 +19,7 @@ import {
   readSettingsDocument,
   settingsText,
 } from "../../domain/settings-entries/settings-document.ts";
+import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
 import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
 import type { ReconciliationPlan } from "../../domain/reconciliation/reconciliation-schema.ts";
@@ -156,7 +157,8 @@ const writeSettings = Effect.fnUntraced(function* (settingsPath: string, text: s
  * Applies one settings file's plan: reads the file again, makes every removal then every
  * addition, writes it once, then records what it now owns. The file is written before the record,
  * so a crash between the two leaves entries that a later sync reports as foreign, never a record of
- * entries that are not there.
+ * entries that are not there. A plan that only adopts or forgets changes nothing in the file, so it
+ * is not written, and an absent file is not created.
  */
 const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan) =>
   Effect.gen(function* () {
@@ -168,10 +170,12 @@ const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan
         issue: observation.issue,
       } satisfies SettingsFileApplication;
     const document = observation._tag === "document" ? observation.document : {};
-    yield* writeSettings(
-      plan.settingsPath,
-      settingsText(documentAfter(document, plan.actions), text),
-    );
+    const after = documentAfter(document, plan.actions);
+    const unchanged =
+      observation._tag === "absent"
+        ? Object.keys(after).length === 0
+        : deepStrictEqual(document, after);
+    if (unchanged === false) yield* writeSettings(plan.settingsPath, settingsText(after, text));
     yield* writer.checkpoint((state) =>
       Effect.succeed({
         state: {
