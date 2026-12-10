@@ -1,7 +1,7 @@
 import { stringify } from "yaml";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, writeFile, readFile, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, it, vi } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
+import { writeFile, readFile, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { request } from "node:http";
 import { createServer } from "node:net";
@@ -17,18 +17,10 @@ function declare(root: string, reader: unknown) {
     stringify({ version: 1, docs: [{ name: "docs", path: ".", reader }] }),
   );
 }
-const fixtures: string[] = [];
-afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "tack-reader-server-"));
-  fixtures.push(root);
-  await mkdir(join(root, "pages"));
-  await writeFile(
-    join(root, "pages", "index.mdx"),
-    "---\ntitle: Local reader\n---\n# Local reader\n\nSaved content.\n",
-  );
+  const root = await testFolder({
+    "pages/index.mdx": "---\ntitle: Local reader\n---\n# Local reader\n\nSaved content.\n",
+  });
   await declare(root, configuration);
   return root;
 }
@@ -733,7 +725,7 @@ describe("foreground reader server", () => {
   }, 30000);
   it("ends the engine and removes its generated folder when the start is interrupted", async () => {
     const root = await fixture();
-    const cache = await mkdtemp(join(tmpdir(), "tack-reader-cache-"));
+    const cache = await testFolder();
     const fiber = Effect.runFork(
       Effect.scoped(
         startScopedReader({
@@ -745,21 +737,17 @@ describe("foreground reader server", () => {
         }),
       ),
     );
-    try {
-      await vi.waitFor(
-        async () => expect(await readFile(join(cache, "generated", "index.tsx"))).toBeDefined(),
-        {
-          timeout: 20000,
-          interval: 50,
-        },
-      );
-      await Effect.runPromise(Fiber.interrupt(fiber));
-      await expect(readFile(join(cache, "generated", "index.tsx"))).rejects.toMatchObject({
-        code: "ENOENT",
-      });
-    } finally {
-      await rm(cache, { recursive: true, force: true });
-    }
+    await vi.waitFor(
+      async () => expect(await readFile(join(cache, "generated", "index.tsx"))).toBeDefined(),
+      {
+        timeout: 20000,
+        interval: 50,
+      },
+    );
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    await expect(readFile(join(cache, "generated", "index.tsx"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   }, 30000);
   it("waits for complete shutdown on every concurrent close call", async () => {
     const root = await fixture();
@@ -783,8 +771,7 @@ describe("foreground reader server", () => {
     }
   }, 30000);
   it("reports a missing source configuration without rejecting healthy server startup", async () => {
-    const root = await mkdtemp(join(tmpdir(), "tack-reader-missing-"));
-    fixtures.push(root);
+    const root = await testFolder();
     const server = await startReader({ projectRoot: root, port: 0, open: false });
     try {
       expect((await (await fetch(server.url + "/__tack/corpus")).json()).error).toContain(

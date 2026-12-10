@@ -1,8 +1,8 @@
 import { checksOf } from "./source.test-support.ts";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { scratchFolder, testFolder } from "@tackup/test-kit/folders";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { slimBoot } from "./protocol/slim.ts";
@@ -15,8 +15,10 @@ let input: ReaderProjectInput;
 let corpus: ReaderProjectCorpus;
 
 beforeAll(async () => {
-  input = await generatedCorpus(6);
+  const folder = await scratchFolder();
+  input = await generatedCorpus(folder.root, 6);
   corpus = await loadProjectCorpus(input);
+  return folder.remove;
 });
 
 function session(
@@ -97,7 +99,7 @@ describe("reader status route", () => {
   });
 
   it("leaves the issues of a published generation to its boot payload", async () => {
-    const broken = await generatedCorpus(2);
+    const broken = await generatedCorpus(await testFolder(), 2);
     await writeFile(join(broken.project.root, "docs", "bad.mdx"), "# Bad\n\n<Broken\n");
     const unhealthy = await loadProjectCorpus({
       ...broken,
@@ -361,7 +363,7 @@ describe("reader review route", () => {
     });
 
   it("saves a review in the session's review folder and reports it", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const directory = await testFolder();
     const saved = vi.fn();
     const routes = readerRoutes({
       token: "session",
@@ -377,11 +379,10 @@ describe("reader review route", () => {
       expect.objectContaining({ id: body.batch, note: "Looks good." }),
     );
     expect(await readdir(join(directory, "pending"))).toEqual([`${body.batch}.json`]);
-    await rm(directory, { recursive: true, force: true });
   });
 
   it("keeps a page's drafts until its review is sent", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const directory = await testFolder();
     const routes = readerRoutes({
       token: "session",
       load: async () => corpus,
@@ -401,11 +402,10 @@ describe("reader review route", () => {
     expect(await send(saved.revision)).toMatchObject({ batch: expect.any(String) });
     expect(await ask({ page })).toEqual({ drafts: empty, revision: "", saved: false });
     expect(await readdir(join(directory, "pending"))).toHaveLength(1);
-    await rm(directory, { recursive: true, force: true });
   });
 
   it("saves one review when two readers of the project are sent it at once", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const directory = await testFolder();
     const reader = () =>
       readerRoutes({ token: "session", load: async () => corpus, reviews: { directory, project } });
     const drafts = { comments: [], answers: [], note: "Looks good." };
@@ -421,7 +421,6 @@ describe("reader review route", () => {
     );
     expect(answers.filter(({ batch }) => batch !== undefined)).toHaveLength(1);
     expect(await readdir(join(directory, "pending"))).toHaveLength(1);
-    await rm(directory, { recursive: true, force: true });
   });
 
   it("refuses a review in a session that takes none, and one too large to read", async () => {

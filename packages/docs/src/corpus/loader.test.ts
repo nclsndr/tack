@@ -1,18 +1,8 @@
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { stringify } from "yaml";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { seedFiles, testFolder } from "@tackup/test-kit/folders";
 import { loadProjectCorpus } from "../project-corpus.ts";
 import type { ReaderPage, ReaderProjectInput } from "../types.ts";
 import { factsOf } from "./facts.ts";
@@ -28,10 +18,7 @@ const inMemory: Rebuild = () => {
 let root: string;
 
 /** Writes a file of the source, its folders included. */
-const put = async (name: string, text: string) => {
-  await mkdir(dirname(join(root, name)), { recursive: true });
-  await writeFile(join(root, name), text);
-};
+const put = (name: string, text: string) => seedFiles(root, { [name]: text });
 
 /** The source's reader settings, with `changes` over the defaults this matrix starts from. */
 const readerSettings = (changes: Record<string, unknown> = {}) =>
@@ -76,7 +63,7 @@ const page = [
 
 beforeEach(async () => {
   registration = "source-a";
-  root = await realpath(await mkdtemp(join(tmpdir(), "tack-corpus-loader-")));
+  root = await testFolder();
   await put("tack.yaml", readerSettings());
   await put("docs/page.mdx", page);
   await put("docs/other.mdx", other);
@@ -102,10 +89,6 @@ beforeEach(async () => {
   await put("docs/parts/a.ts", 'export const rows = [{ label: "Same" }];\n');
   await put("docs/parts/b.ts", 'export const rows = [{ label: "Same" }];\n');
   await symlink(join(root, "docs/parts/a.ts"), join(root, "docs/parts/link.ts"));
-});
-
-afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
 });
 
 /** The registration the source is loaded under; a mutation may register it again. */

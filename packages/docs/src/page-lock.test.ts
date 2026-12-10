@@ -1,19 +1,15 @@
-import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { withLock } from "./page-lock.ts";
 
 let directory: string;
 let path: string;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "tack-page-lock-"));
+  directory = await testFolder();
   path = join(directory, "drafts", "page.json");
 });
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
-});
-
 it("runs one action at a time, and leaves no lock", async () => {
   let running = 0;
   const most = await Promise.all(

@@ -1,20 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { searchPages } from "@tackup/docs/search";
 import { loadPages, readerSettingsFor } from "./source.test-support.ts";
 
-const temporary: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
-
 describe("reader search corpus entry", () => {
   it("searches included pages and imported data with saved physical citations on every load", async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-search-")));
-    temporary.push(root);
+    const root = await testFolder();
     await mkdir(join(root, "reader"));
     const page = join(root, "reader/page.mdx");
     const fragment = join(root, "reader/fragment.mdx");

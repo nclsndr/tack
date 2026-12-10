@@ -1,9 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { vi } from "vitest";
+import { scratchFolder } from "@tackup/test-kit/folders";
 import { readerEngine } from "@tackup/docs/server";
 import { Effect } from "effect";
 import { Reader } from "../services/reader.ts";
@@ -12,9 +10,9 @@ import { ReaderCorpusLive, readerLayer } from "./reader-layers.ts";
 
 it.effect("starts the reader through its engine contract, and ends it with the scope", () =>
   Effect.gen(function* () {
-    const root = yield* Effect.acquireRelease(
-      Effect.promise(() => mkdtemp(join(tmpdir(), "tack-reader-layer-"))),
-      (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
+    const { root } = yield* Effect.acquireRelease(
+      Effect.promise(() => scratchFolder()),
+      (folder) => Effect.promise(folder.remove),
     );
     const entry = readerEngine.entry;
     yield* Effect.acquireRelease(

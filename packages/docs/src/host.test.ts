@@ -1,7 +1,6 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import {
   checkBrowserBuild,
   globMatcher,
@@ -11,21 +10,6 @@ import {
   transpile,
 } from "./host.ts";
 
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
-});
-const fixture = async (files: Readonly<Record<string, string>>) => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-host-")));
-  roots.push(root);
-  await Promise.all(
-    Object.entries(files).map(async ([path, content]) => {
-      await mkdir(join(root, path, ".."), { recursive: true });
-      await writeFile(join(root, path), content);
-    }),
-  );
-  return root;
-};
 const text = (stream: ReadableStream<Uint8Array>) => new Response(stream).text();
 
 describe("reader processes", () => {
@@ -95,7 +79,7 @@ describe("module tools", () => {
   });
 
   it("resolves a package for the browser from the importing file, and names one it cannot find", async () => {
-    const root = await fixture({
+    const root = await testFolder({
       "node_modules/widget/package.json": JSON.stringify({
         name: "widget",
         exports: { browser: "./browser.js", default: "./node.js" },
@@ -111,7 +95,7 @@ describe("module tools", () => {
   });
 
   it("compiles a browser entry with its stylesheets and assets, and reports what fails to resolve", async () => {
-    const root = await fixture({
+    const root = await testFolder({
       "card.tsx":
         'import "./style.css";\nimport { label } from "./label.ts";\nexport default () => <b>{label}</b>;\n',
       "label.ts": 'export const label = "Card";\n',

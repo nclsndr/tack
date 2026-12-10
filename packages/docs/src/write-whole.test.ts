@@ -1,17 +1,13 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { writeWhole } from "./write-whole.ts";
 
 let directory: string;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "tack-write-whole-"));
-});
-
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
+  directory = await testFolder();
 });
 
 it("replaces a file instead of writing into it, private to this user", async () => {

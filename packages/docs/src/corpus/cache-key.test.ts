@@ -1,19 +1,16 @@
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { rename } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { seedFiles, testFolder } from "@tackup/test-kit/folders";
 import { readerCacheKey, readerCodeDigest } from "./cache-key.ts";
 
 let checkout: string;
 
-const put = async (path: string, text: string) => {
-  await mkdir(dirname(join(checkout, path)), { recursive: true });
-  await writeFile(join(checkout, path), text);
-};
+const put = (path: string, text: string) => seedFiles(checkout, { [path]: text });
 
 beforeEach(async () => {
-  checkout = await mkdtemp(join(tmpdir(), "tack-reader-cache-key-"));
+  checkout = await testFolder();
   await put("packages/docs/src/source.ts", "export const analyse = 1;\n");
   await put("packages/docs/src/figures/tree.ts", "export const tree = 1;\n");
   await put("packages/definitions/src/sources/edges.ts", "export const edges = 1;\n");
@@ -23,10 +20,6 @@ beforeEach(async () => {
 
 const manifest = (dependencies: Readonly<Record<string, string>>) =>
   `${JSON.stringify({ name: "@tackup/docs", dependencies: { yaml: "2.8.0", ...dependencies } })}\n`;
-
-afterEach(async () => {
-  await rm(checkout, { recursive: true, force: true });
-});
 
 describe("readerCodeDigest", () => {
   it.each([

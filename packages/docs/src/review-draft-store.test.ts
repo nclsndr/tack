@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { draftsRequest, sendDrafts } from "./review-draft-store.ts";
 import { emptyDrafts, type ReviewDrafts } from "./review-drafts.ts";
 
@@ -23,12 +23,8 @@ const drafts: ReviewDrafts = {
 
 let directory: string;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "tack-drafts-"));
+  directory = await testFolder();
 });
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
-});
-
 const load = async (of = page) => (await draftsRequest(directory, { page: of })).drafts;
 /** Saves `next` on top of what is saved now, as the one tab of a page does. */
 const save = async (next: ReviewDrafts, of = page) => {

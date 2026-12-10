@@ -1,7 +1,7 @@
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { analyzePage } from "./source.ts";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
 import type { ReaderPage, ReaderResourceIssue } from "./types.ts";
@@ -115,34 +115,30 @@ describe("copy API", () => {
 });
 
 it("includes saved imported data and optional implementation context in raw copy", async () => {
-  const root = await mkdtemp(join(tmpdir(), "tack-reader-copy-"));
-  try {
-    const path = join(root, "data.ts");
-    await writeFile(path, "export const points = [91, 79];\n");
-    const implementation = join(root, "visual.tsx");
-    await writeFile(implementation, "export const Visual = () => null;\n");
-    const block = page.blocks[0]!;
-    const enriched = {
-      ...page,
-      blocks: [
-        {
-          ...block,
-          contributors: [{ path, startLine: 1, endLine: 1, kind: "data" as const }],
-          implementations: [
-            { path: implementation, startLine: 1, endLine: 1, kind: "implementation" as const },
-          ],
-        },
-      ],
-    };
-    const output = await copyFromCorpus([enriched], {
-      blocks: [{ id: block.id, version: block.version }],
-      mode: "raw",
-      includeImplementations: true,
-    });
-    expect(output).toContain("export const points = [91, 79]");
-    expect(output).toContain("export const Visual = () => null;");
-    expect(editorUrl([enriched], block.source.path, 0)).toBe("vscode://file/repo/page.mdx:1");
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  const root = await testFolder();
+  const path = join(root, "data.ts");
+  await writeFile(path, "export const points = [91, 79];\n");
+  const implementation = join(root, "visual.tsx");
+  await writeFile(implementation, "export const Visual = () => null;\n");
+  const block = page.blocks[0]!;
+  const enriched = {
+    ...page,
+    blocks: [
+      {
+        ...block,
+        contributors: [{ path, startLine: 1, endLine: 1, kind: "data" as const }],
+        implementations: [
+          { path: implementation, startLine: 1, endLine: 1, kind: "implementation" as const },
+        ],
+      },
+    ],
+  };
+  const output = await copyFromCorpus([enriched], {
+    blocks: [{ id: block.id, version: block.version }],
+    mode: "raw",
+    includeImplementations: true,
+  });
+  expect(output).toContain("export const points = [91, 79]");
+  expect(output).toContain("export const Visual = () => null;");
+  expect(editorUrl([enriched], block.source.path, 0)).toBe("vscode://file/repo/page.mdx:1");
 });

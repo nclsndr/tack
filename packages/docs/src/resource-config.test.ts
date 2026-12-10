@@ -1,19 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import type { ReaderProjectInput } from "./types.ts";
 
-const temporary: string[] = [];
-afterEach(async () => {
-  await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
-
 async function fixture(reader: unknown) {
-  const sourcePath = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-yaml-")));
-  temporary.push(sourcePath);
+  const sourcePath = await testFolder();
   const directoryPath = join(sourcePath, "docs");
   await mkdir(directoryPath);
   await writeFile(join(directoryPath, "guide.md"), "# Guide\n");

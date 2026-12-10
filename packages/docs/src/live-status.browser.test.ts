@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { scratchFolder } from "@tackup/test-kit/folders";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerRoutes } from "./routes.ts";
@@ -31,7 +32,9 @@ let corpus: ReaderProjectCorpus;
 const ui = testRoot();
 
 beforeAll(async () => {
-  corpus = await loadProjectCorpus(await generatedCorpus());
+  const folder = await scratchFolder();
+  corpus = await loadProjectCorpus(await generatedCorpus(folder.root));
+  return folder.remove;
 });
 
 beforeEach(() => {

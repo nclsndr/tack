@@ -27,5 +27,8 @@
     "@tackup/definitions": "workspace:*",
     "@tackup/docs": "workspace:*",
     "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@tackup/test-kit": "workspace:*"
   }
 }

@@ -1,8 +1,8 @@
 import { stringify } from "yaml";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { testFolder } from "@tackup/test-kit/folders";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { unified } from "unified";
 import { readerBoot } from "./boot.ts";
@@ -16,15 +16,8 @@ import { corpusIconNames } from "./icons/collect.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import type { ReaderPage, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
-const temporary: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
-
-async function resource(name: string) {
-  const sourcePath = await realpath(await mkdtemp(join(tmpdir(), `tack-reader-${name}-`)));
-  temporary.push(sourcePath);
+async function resource() {
+  const sourcePath = await testFolder();
   const directoryPath = join(sourcePath, "docs");
   await mkdir(directoryPath);
   return { sourcePath, directoryPath };
@@ -32,8 +25,8 @@ async function resource(name: string) {
 
 describe("project reader corpus", () => {
   it("loads healthy optional Markdown resources while reporting another resource's failure", async () => {
-    const healthy = await resource("healthy");
-    const broken = await resource("broken");
+    const healthy = await resource();
+    const broken = await resource();
     await Promise.all([
       writeFile(join(healthy.directoryPath, "guide.md"), "# Shared guide\n\nSaved prose.\n"),
       writeFile(
@@ -97,7 +90,7 @@ describe("project reader corpus", () => {
   });
 
   it("reports every malformed page once and keeps valid siblings available", async () => {
-    const entry = await resource("mixed");
+    const entry = await resource();
     await Promise.all([
       writeFile(join(entry.directoryPath, "one.md"), "# One\n"),
       writeFile(join(entry.directoryPath, "two.md"), "# Two\n"),
@@ -129,8 +122,8 @@ describe("project reader corpus", () => {
   });
 
   it("leaves one resource unavailable for broken reader settings without hiding another resource", async () => {
-    const broken = await resource("broken-config");
-    const healthy = await resource("healthy-config");
+    const broken = await resource();
+    const healthy = await resource();
     const configPath = join(broken.sourcePath, "reader.yaml");
     await Promise.all([
       writeFile(configPath, "version: 1\ncontent: [unterminated\n"),
@@ -165,7 +158,7 @@ describe("project reader corpus", () => {
   });
 
   it("skips render-module compilation for search while serving still checks it", async () => {
-    const entry = await resource("render");
+    const entry = await resource();
     await Promise.all([
       writeFile(join(entry.directoryPath, "plain.md"), "# Plain\n\nneedle prose\n"),
       writeFile(join(entry.sourcePath, "components.tsx"), "export const components = {{{ broken\n"),
@@ -210,7 +203,7 @@ describe("project reader corpus", () => {
   });
 
   it("keeps the content of explicit reader settings inside its docs resource", async () => {
-    const entry = await resource("bounded");
+    const entry = await resource();
     await mkdir(join(entry.sourcePath, "outside"));
     const configPath = join(entry.sourcePath, "tack.yaml");
     const reader = { content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }] };
@@ -240,7 +233,7 @@ describe("project reader corpus", () => {
   });
 
   it("loads a resource whose configured content roots and archive folders are absent", async () => {
-    const entry = await resource("optional-directories");
+    const entry = await resource();
     const configPath = join(entry.sourcePath, "tack.yaml");
     const reader = {
       content: [{ root: "docs" }, { root: "docs/decisions" }, { root: "docs/research" }],
@@ -283,7 +276,7 @@ describe("project reader corpus", () => {
   });
 
   it("merges a partial source configuration with ordinary Markdown defaults", async () => {
-    const entry = await resource("partial");
+    const entry = await resource();
     const configPath = join(entry.sourcePath, "tack.yaml");
     const reader = {
       content: [{ root: "docs" }],
@@ -321,8 +314,8 @@ describe("project reader corpus", () => {
   });
 
   it("isolates a broken source component and includes it after a saved repair", async () => {
-    const healthy = await resource("component-healthy");
-    const broken = await resource("component-broken");
+    const healthy = await resource();
+    const broken = await resource();
     await Promise.all([
       writeFile(join(healthy.directoryPath, "guide.md"), "# Healthy\n"),
       writeFile(
@@ -367,8 +360,8 @@ describe("project reader corpus", () => {
   });
 
   it("isolates an MDX page with a missing bare package import", async () => {
-    const healthy = await resource("bare-import-healthy");
-    const broken = await resource("bare-import-broken");
+    const healthy = await resource();
+    const broken = await resource();
     await Promise.all([
       writeFile(join(healthy.directoryPath, "guide.md"), "# Healthy\n"),
       writeFile(
@@ -391,7 +384,7 @@ describe("project reader corpus", () => {
   });
 
   it("provides React DOM to a source component module, so it can use a portal", async () => {
-    const source = await resource("portal");
+    const source = await resource();
     await Promise.all([
       writeFile(
         join(source.directoryPath, "portal.tsx"),
@@ -412,7 +405,7 @@ describe("project reader corpus", () => {
   });
 
   it("provides its own components to a page as @tackup/docs", async () => {
-    const source = await resource("components");
+    const source = await resource();
     await writeFile(
       join(source.directoryPath, "page.mdx"),
       'import { Icon } from "@tackup/docs"\n\n# Components page\n\n<Icon name="house" />\n',
@@ -427,8 +420,8 @@ describe("project reader corpus", () => {
   });
 
   it("rejects an absolute MDX import without losing a healthy resource", async () => {
-    const healthy = await resource("absolute-import-healthy");
-    const broken = await resource("absolute-import-broken");
+    const healthy = await resource();
+    const broken = await resource();
     await Promise.all([
       writeFile(join(healthy.directoryPath, "guide.md"), "# Healthy\n"),
       writeFile(
@@ -448,7 +441,7 @@ describe("project reader corpus", () => {
     expect(corpus.issues[0]?.message).toContain("must stay relative");
   });
   it("compiles extensionless, cyclic and package imports of source components", async () => {
-    const source = await resource("imports");
+    const source = await resource();
     const fixturePackage = join(source.directoryPath, "node_modules", "tack-fixture-widget");
     await mkdir(fixturePackage, { recursive: true });
     await Promise.all([
@@ -490,7 +483,7 @@ describe("project reader corpus", () => {
   });
 
   it("loads a .jsx source component that contains JSX", async () => {
-    const source = await resource("jsx-component");
+    const source = await resource();
     await Promise.all([
       writeFile(
         join(source.directoryPath, "card.jsx"),
@@ -514,7 +507,7 @@ describe("project reader corpus", () => {
   });
 
   it("names the file and line of a source component that does not parse", async () => {
-    const source = await resource("parse-failure");
+    const source = await resource();
     const card = join(source.directoryPath, "card.tsx");
     await Promise.all([
       writeFile(card, "export default () => <strong>Card</strong>;\n}\n"),
@@ -536,7 +529,7 @@ describe("project reader corpus", () => {
   });
 
   it("reports the compiler's message when a source component fails to bundle", async () => {
-    const source = await resource("bundle-failure");
+    const source = await resource();
     await Promise.all([
       writeFile(
         join(source.directoryPath, "card.tsx"),
@@ -564,8 +557,8 @@ describe("project reader corpus", () => {
   });
 
   it("rejects a component import that a link resolves outside the registered source", async () => {
-    const source = await resource("linked-import");
-    const outside = await resource("linked-import-target");
+    const source = await resource();
+    const outside = await resource();
     await writeFile(join(outside.directoryPath, "helper.ts"), "export const helper = 1;\n");
     await Promise.all([
       symlink(join(outside.directoryPath, "helper.ts"), join(source.directoryPath, "helper.ts")),
@@ -604,7 +597,7 @@ describe("project reader corpus", () => {
       ending: "imported package tack-missing-package cannot be resolved from its source.",
     },
   ])("rejects a page import of $specifier", async ({ specifier, ending }) => {
-    const source = await resource(`import-${specifier.length}`);
+    const source = await resource();
     const page = join(source.directoryPath, "guide.mdx");
     await writeFile(page, `import { helper } from "${specifier}"\n\n# Guide\n\n{helper}\n`);
 
@@ -618,8 +611,8 @@ describe("project reader corpus", () => {
   });
 
   it("rejects a docs directory that a link resolves outside the registered source", async () => {
-    const source = await resource("linked-docs");
-    const outside = await resource("linked-docs-target");
+    const source = await resource();
+    const outside = await resource();
     const linked = join(source.sourcePath, "linked-docs");
     await symlink(outside.directoryPath, linked);
 
@@ -645,7 +638,7 @@ describe("project reader corpus", () => {
   });
 
   it("keeps the archive folders of reader settings inside the docs resource", async () => {
-    const entry = await resource("archive-bounds");
+    const entry = await resource();
     await mkdir(join(entry.sourcePath, "outside"));
     const configPath = join(entry.sourcePath, "tack.yaml");
     const reader = { content: [{ root: "docs" }], navigation: { archive: ["outside"] } };
@@ -683,7 +676,7 @@ describe("parsing a project corpus", () => {
   };
 
   async function parsedCorpus() {
-    const docs = await resource("parsed");
+    const docs = await resource();
     await Promise.all(
       Object.entries(texts).map(([name, text]) => writeFile(join(docs.directoryPath, name), text)),
     );
@@ -724,8 +717,7 @@ describe("parsing a project corpus", () => {
       token: "session",
       checkout: null,
     });
-    const cache = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-stamps-")));
-    temporary.push(cache);
+    const cache = await testFolder();
     await writeStamps(cache, corpus.pages, new Map(), (page) => facts(page).links);
     return { names, boot };
   }

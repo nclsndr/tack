@@ -30,7 +30,8 @@ export const scratchFolder = async (files: FileTree = {}) => {
 
 /**
  * A {@link scratchFolder} that is removed when the current test finishes; returns its path. Call it
- * inside a test: in `beforeAll` or at the top of a file, take a `scratchFolder`.
+ * inside a test or a `beforeEach` hook: in `beforeAll` or at the top of a file, take a
+ * `scratchFolder`.
  */
 export const testFolder = async (files: FileTree = {}) => {
   const { root, remove } = await scratchFolder(files);

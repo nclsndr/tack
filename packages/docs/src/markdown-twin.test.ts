@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { scratchFolder } from "@tackup/test-kit/folders";
 
 const reader = fileURLToPath(new URL("..", import.meta.url));
 const rspress = join(reader, "node_modules", ".bin", "rspress");
@@ -18,18 +18,16 @@ const built = (name: string) => readFile(join(output, name), "utf8");
 
 // One Rspress build with Markdown twins of a page that uses the reader's figures.
 beforeAll(async () => {
-  output = await mkdtemp(join(tmpdir(), "tack-markdown-twin-"));
+  const folder = await scratchFolder();
+  output = folder.root;
   const result = await promisify(execFile)(
     process.execPath,
     [rspress, "build", "--config", config],
     { cwd: reader, env: { ...process.env, TACK_MARKDOWN_TWIN_OUT: output } },
   );
   log = `${result.stdout}${result.stderr}`;
+  return folder.remove;
 }, 120_000);
-
-afterAll(async () => {
-  await rm(output, { recursive: true, force: true });
-});
 
 describe("the Markdown twin of a page with reader figures", () => {
   it("carries each figure's text where the figure stands", async () => {

@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, extname, join, relative } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readdir } from "node:fs/promises";
+import { extname, join, relative } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { scratchFolder, seedFiles } from "@tackup/test-kit/folders";
 import { exampleRoot } from "../../examples/example.ts";
 import { analyzeCorpusPage, type CorpusLoadOptions } from "../source.ts";
 import { readerSettingsFor, testResource } from "../source.test-support.ts";
@@ -61,17 +61,10 @@ const fixturePages = Object.keys(files).filter((name) => name.startsWith("parts/
 let directory: string;
 
 beforeAll(async () => {
-  directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-facts-")));
-  await Promise.all(
-    Object.entries(files).map(async ([name, text]) => {
-      await mkdir(dirname(join(directory, "docs", name)), { recursive: true });
-      await writeFile(join(directory, "docs", name), text);
-    }),
-  );
-});
-
-afterAll(async () => {
-  await rm(directory, { recursive: true, force: true });
+  const folder = await scratchFolder();
+  directory = folder.root;
+  await seedFiles(join(directory, "docs"), files);
+  return folder.remove;
 });
 
 /** The Markdown pages under `root`'s `folders`, by their path from `root`. */
