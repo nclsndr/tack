@@ -1,15 +1,15 @@
 import { Schema } from "effect";
 import { expect, it } from "vitest";
-import { parseDocument } from "yaml";
 import { portableNameMaxLength } from "@tackup/definitions";
 import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
 import { guidanceBodyLimit } from "../sources/source-guidance.ts";
 import {
-  guidanceSkillDescription,
   guidanceSkillOf,
+  guidanceSkillWarnings,
   renderGuidanceSkill,
   type GuidanceSkillSource,
 } from "./guidance-skill.ts";
+import { partsOf } from "./skill-text.test-support.ts";
 
 const docs = [
   { name: "runbooks", path: ".tack/docs/0b7e4c1a/runbooks" },
@@ -30,11 +30,9 @@ const handbook: GuidanceSkillSource = {
   ],
 };
 
-/** The frontmatter and the body of a rendered skill. */
-const partsOf = (text: string) => {
-  const [, frontmatter = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
-  return { frontmatter: parseDocument(frontmatter).toJS() as unknown, body };
-};
+/** The description of the guidance skill of `source`. */
+const descriptionOf = (source: GuidanceSkillSource) =>
+  renderGuidanceSkill({ name: "team-handbook-guidance", source }).description;
 
 it("names a guidance skill after a source with guidance whose label names it alone", () => {
   const { guidance } = handbook;
@@ -54,19 +52,33 @@ it("names a guidance skill after a source with guidance whose label names it alo
   expect(guidanceSkillOf({ label: longest, guidance })?.name).toBe(`${longest}-guidance`);
 });
 
+it("warns about guidance that gets no guidance skill because the name it would take is too long", () => {
+  const { guidance } = handbook;
+  const longest = "a".repeat(portableNameMaxLength - "-guidance".length);
+  expect(guidanceSkillWarnings({ name: longest, guidance })).toEqual([]);
+  expect(guidanceSkillWarnings({ name: `${longest}a` })).toEqual([]);
+  expect(guidanceSkillWarnings({ name: `${longest}a`, guidance })).toEqual([
+    {
+      code: "source-guidance-name-long",
+      field: "name",
+      message: `The guidance skill of this source would be named ${longest}a-guidance, 65 characters, over the 64 a skill name takes, so Tack generates none and agents never see this guidance. Shorten the name.`,
+    },
+  ]);
+});
+
 it("describes a guidance skill by its source and each when line, within the description limit", () => {
-  expect(guidanceSkillDescription(handbook)).toBe(
+  expect(descriptionOf(handbook)).toBe(
     "Guidance of the Tack source team-handbook, behind the skills and agents linked from it: The team handbook: deploy and review skills, and the runbooks. Load it before you edit any skill or runbook of this source; before you read or use any runbook.",
   );
   // It names docs only where the source has docs mounts.
-  expect(guidanceSkillDescription({ ...handbook, docs })).toMatch(
+  expect(descriptionOf({ ...handbook, docs })).toMatch(
     /^Guidance of the Tack source team-handbook, behind the skills, agents and docs linked from it: /u,
   );
-  expect(guidanceSkillDescription({ ...handbook, docs: [] })).toContain("skills and agents");
+  expect(descriptionOf({ ...handbook, docs: [] })).toContain("skills and agents");
   // A when line that opens with an acronym keeps its case, and a source without a description
   // leaves it out.
   expect(
-    guidanceSkillDescription({
+    descriptionOf({
       label: "vendor-kit",
       path: "/Users/ada/lib/vendor-kit",
       maintainers: [],
@@ -76,37 +88,47 @@ it("describes a guidance skill by its source and each when line, within the desc
     "Guidance of the Tack source vendor-kit, behind the skills and agents linked from it: Load it API changes need a review.",
   );
   // Past the limit, the source's description is cut first, and every when line stays.
-  const long = guidanceSkillDescription({ ...handbook, description: "handbook-".repeat(130) });
+  const long = descriptionOf({ ...handbook, description: "handbook-".repeat(130) });
   expect(long).toHaveLength(agentSkillLimits.description);
   expect(long).toMatch(
     /^Guidance of the Tack source team-handbook, behind the skills and agents linked from it: handbook-handbook-.+… Load it before you edit any skill or runbook of this source; before you read or use any runbook\.$/u,
   );
   // When lines too long on their own leave no room for the description, and lose their end.
-  const whens = guidanceSkillDescription({
+  const whens = descriptionOf({
     ...handbook,
     guidance: [{ when: "Before-you-edit-a-file-".repeat(60), body: "Branch first." }],
   });
   expect(whens).toHaveLength(agentSkillLimits.description);
   expect(whens).not.toContain("The team handbook");
   expect(whens).toMatch(/…$/u);
+  // With room for only a few characters, a description that does not fit is left out, and one
+  // that fits stays whole.
+  const opening =
+    "Guidance of the Tack source team-handbook, behind the skills and agents linked from it:";
+  const room = 5;
+  const when = "x".repeat(
+    agentSkillLimits.description - opening.length - "Load it .".length - 2 - room,
+  );
+  const crowded = { ...handbook, guidance: [{ when, body: "Branch first." }] };
+  expect(descriptionOf(crowded)).toBe(`${opening} Load it ${when}.`);
+  expect(descriptionOf({ ...crowded, description: "Docs." })).toBe(
+    `${opening} Docs. Load it ${when}.`,
+  );
   // A cut never splits a character in two, wherever it falls.
   for (const description of ["🧭".repeat(600), `x${"🧭".repeat(600)}`]) {
-    const emoji = guidanceSkillDescription({ ...handbook, description });
+    const emoji = descriptionOf({ ...handbook, description });
     expect(emoji.length).toBeLessThanOrEqual(agentSkillLimits.description);
     expect(emoji).toMatch(/🧭… Load it before/u);
   }
 });
 
 it("renders a guidance skill as its source's facts and guidance, then how to reach every other source", () => {
-  const { text, inputs } = renderGuidanceSkill({
+  const { text, description, inputs } = renderGuidanceSkill({
     name: "team-handbook-guidance",
     source: handbook,
   });
   const { frontmatter, body } = partsOf(text);
-  expect(frontmatter).toEqual({
-    name: "team-handbook-guidance",
-    description: guidanceSkillDescription(handbook),
-  });
+  expect(frontmatter).toEqual({ name: "team-handbook-guidance", description });
   expect(body).toBe(
     [
       "",
@@ -141,7 +163,7 @@ it("renders a guidance skill as its source's facts and guidance, then how to rea
       "- `tack source` lists every registered source by label, folder and maintainers; `tack source --json` adds each one's `description` and `guidance`.",
       "- `tack catalog --details` lists every resource with its source and the declaration that found it.",
       "- A source with guidance has its own `LABEL-guidance` skill, such as this one.",
-      "- The `tack-user-resources` skill lists the skills and agents linked for the user, by what each does.",
+      "- The `tack-user-resources` skill, when it is linked, lists the skills and agents linked for the user, by what each does.",
       "",
       "Change a linked file in its source, never through a copy. The `manage-tack-sources` skill says how to add one.",
       "",

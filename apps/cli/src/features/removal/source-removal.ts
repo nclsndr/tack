@@ -33,6 +33,7 @@ import {
   KeptHookEntriesSchema,
   keptHookEntries,
 } from "../../domain/settings-entries/record-schema.ts";
+import { guidanceSkillOf } from "../../domain/generated/guidance-skill.ts";
 
 /** The registered source a removal names, as the operator knows it. */
 const RemovedSourceSchema = Schema.Struct({
@@ -203,9 +204,14 @@ const planFromSnapshot = Effect.fnUntraced(function* (
   const inspections = yield* snapshot.sourceInspections;
   const inspection = yield* resolveRemovedSource(inspections, reference);
   const id = inspection.registration.id;
+  const guidanceSkill = guidanceSkillOf(inspection);
   const removal = yield* planRemoval(state, {
     cause: "clean",
-    scope: { _tag: "source", sourceRegistrationId: id },
+    scope: {
+      _tag: "source",
+      sourceRegistrationId: id,
+      ...(guidanceSkill === undefined ? {} : { generatedSkills: [guidanceSkill.name] }),
+    },
   });
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
@@ -312,8 +318,9 @@ const applyPlan = Effect.fnUntraced(function* (
 
 /**
  * Plans or applies the removal of one registered source, named by its label, registration ID or folder:
- * every link and docs mount Tack made for its resources, in every project and at user level, and
- * then its registration and the intent that names it. The source directory is never touched.
+ * every link and docs mount Tack made for its resources and every link of its guidance skill, in
+ * every project and at user level, and then its registration and the intent that names it. The
+ * source directory is never touched.
  */
 export const removeSource = Effect.fn("removal.removeSource")(function* (
   stateOptions: StateOptions,

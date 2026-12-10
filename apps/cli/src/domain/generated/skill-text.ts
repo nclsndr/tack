@@ -30,6 +30,10 @@ export const skillFile = (name: string, description: string, body: ReadonlyArray
     .trimEnd()
     .concat("\n");
 
+/** The list line that names who maintains a source, the same in every generated skill. */
+export const maintainersLine = (maintainers: ReadonlyArray<string>) =>
+  `- Maintainers: ${maintainers.length === 0 ? "none listed" : maintainers.join(", ")}`;
+
 /**
  * What an agent does to change a file linked from a source, the same in every generated skill:
  * a linked file is the source's real file.

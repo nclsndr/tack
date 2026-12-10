@@ -89,7 +89,7 @@ import {
   observeGeneratedSkill,
   generatedSkillsFor,
   withGeneratedSkills,
-  type GeneratedSkill,
+  type PlannedGeneratedSkills,
 } from "../reconciliation/generated-skills.ts";
 import { type SourceInspection } from "../../domain/sources/source-inspection.ts";
 import {
@@ -393,7 +393,7 @@ const statusDestinations = Effect.fnUntraced(function* (
   targets: ReadonlyArray<ManagedLinkTarget>,
   userTarget: string | undefined,
   userLinks: ReadonlyArray<UserLink>,
-  generatedSkills: ReadonlyArray<GeneratedSkill>,
+  generatedSkills: PlannedGeneratedSkills,
 ): Effect.fn.Return<
   {
     readonly plan: ReconciliationPlan;
@@ -761,7 +761,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     linkTargetsOf(selected),
     userTarget,
     userLinks,
-    generatedSkills.skills,
+    generatedSkills,
   );
   const generatedSkillReports = yield* Effect.forEach(
     generatedSkills.skills,

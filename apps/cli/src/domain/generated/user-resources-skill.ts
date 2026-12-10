@@ -1,6 +1,14 @@
 import { compareCodeUnits } from "@tackup/definitions";
 import { agentSkillLimits } from "../sources/catalog-schema.ts";
-import { capped, inputsHash, linkEditRule, oneLine, skillFile, writtenLine } from "./skill-text.ts";
+import {
+  capped,
+  inputsHash,
+  linkEditRule,
+  maintainersLine,
+  oneLine,
+  skillFile,
+  writtenLine,
+} from "./skill-text.ts";
 
 /**
  * The name of the skill Tack generates for the user: the skills and agents linked for the user, by
@@ -47,7 +55,7 @@ const sourceSection = (source: UserResourcesSource): ReadonlyArray<string> => [
   `## ${source.label}`,
   "",
   `- Folder: \`${source.path}\``,
-  `- Maintainers: ${source.maintainers.length === 0 ? "none listed" : source.maintainers.join(", ")}`,
+  maintainersLine(source.maintainers),
   source.guidanceSkill === undefined
     ? "- Guidance: none declared."
     : `- Guidance: load the \`${source.guidanceSkill}\` skill before you edit or rely on one of these.`,

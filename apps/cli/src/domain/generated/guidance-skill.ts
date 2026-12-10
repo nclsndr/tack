@@ -1,8 +1,18 @@
 import { Schema } from "effect";
 import { SkillNameSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
 import { inlinesGuidance, type Guidance } from "../sources/source-guidance.ts";
-import { usableLabelOf } from "../sources/source-inspection.ts";
-import { capped, inputsHash, linkEditRule, oneLine, skillFile, writtenLine } from "./skill-text.ts";
+import { usableLabelOf, type SourceWarning } from "../sources/source-inspection.ts";
+import type { SourceDeclaration } from "../sources/source-schema.ts";
+import { portableNameMaxLength } from "@tackup/definitions";
+import {
+  capped,
+  inputsHash,
+  linkEditRule,
+  maintainersLine,
+  oneLine,
+  skillFile,
+  writtenLine,
+} from "./skill-text.ts";
 
 /** What decides whether a source gets a guidance skill, and its name. */
 export type GuidedSource = {
@@ -19,8 +29,34 @@ export type GuidedSource = {
 export const guidanceSkillOf = (source: GuidedSource) => {
   const label = usableLabelOf(source);
   if (source.guidance === undefined || label === undefined) return undefined;
-  const name = `${label}-guidance`;
+  const name = guidanceSkillName(label);
   return Schema.is(SkillNameSchema)(name) ? { name, label, guidance: source.guidance } : undefined;
+};
+
+/** The name of the guidance skill of the source labelled `label`, valid or not. */
+const guidanceSkillName = (label: string) => `${label}-guidance`;
+
+/**
+ * The heads-up about a declaration whose guidance gets no guidance skill, as its name with
+ * `-guidance` would be no valid skill name: past the length a skill name takes, since a source name
+ * holds only characters a skill name takes. It leaves the source healthy.
+ */
+export const guidanceSkillWarnings = (
+  declaration: Pick<SourceDeclaration, "name" | "guidance">,
+): ReadonlyArray<SourceWarning> => {
+  if (
+    declaration.guidance === undefined ||
+    guidanceSkillOf({ label: declaration.name, guidance: declaration.guidance }) !== undefined
+  )
+    return [];
+  const name = guidanceSkillName(declaration.name);
+  return [
+    {
+      code: "source-guidance-name-long",
+      field: "name",
+      message: `The guidance skill of this source would be named ${name}, ${name.length} characters, over the ${portableNameMaxLength} a skill name takes, so Tack generates none and agents never see this guidance. Shorten the name.`,
+    },
+  ];
 };
 
 /** What a guidance skill shows about its source. */
@@ -72,23 +108,23 @@ const guidanceSection = (source: GuidanceSkillSource): ReadonlyArray<string> => 
   ];
 };
 
+/** The source's docs mounts in a project; none for the user, or without the docs extension. */
+const docsMountsOf = (source: GuidanceSkillSource) => source.docs ?? [];
+
 /** The source's own facts: its description, path, maintainers and docs mounts. */
 const sourceFacts = (source: GuidanceSkillSource): ReadonlyArray<string> => {
-  const mounts =
-    source.docs === undefined || source.docs.length === 0
-      ? undefined
-      : source.docs.map((mount) => `\`${mount.name}\` at \`${mount.path}\``).join(", ");
+  const mounts = docsMountsOf(source);
   return [
     source.description === undefined
       ? "No description: read the files at its path to learn what it holds."
       : oneLine(source.description),
     "",
     `- Path: \`${source.path}\``,
-    `- Maintainers: ${source.maintainers.length === 0 ? "none listed" : source.maintainers.join(", ")}`,
-    ...(mounts === undefined
+    maintainersLine(source.maintainers),
+    ...(mounts.length === 0
       ? []
       : [
-          `- Docs mounts: ${mounts}`,
+          `- Docs mounts: ${mounts.map((mount) => `\`${mount.name}\` at \`${mount.path}\``).join(", ")}`,
           "",
           "Each docs mount is a symbolic link to a folder of this source: `find -type f`, `grep -r` and `git ls-files` do not enter it. List one with `find -L MOUNT -type f`, and search the real folder that `realpath MOUNT` prints.",
         ]),
@@ -109,7 +145,7 @@ const otherSources = [
   "- `tack source` lists every registered source by label, folder and maintainers; `tack source --json` adds each one's `description` and `guidance`.",
   "- `tack catalog --details` lists every resource with its source and the declaration that found it.",
   "- A source with guidance has its own `LABEL-guidance` skill, such as this one.",
-  "- The `tack-user-resources` skill lists the skills and agents linked for the user, by what each does.",
+  "- The `tack-user-resources` skill, when it is linked, lists the skills and agents linked for the user, by what each does.",
   "",
   linkEditRule,
 ];
@@ -121,40 +157,46 @@ const whenClause = (when: string) => {
   return line.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase());
 };
 
+/** The fewest characters of a source's description that a cut keeps; with less room, it is left out. */
+const shortestDescriptionCut = 20;
+
 /**
  * The description of a source's guidance skill: the source by label, the kinds linked from it, its
  * own description, then each `when` line of its guidance, so an agent loads the skill at the
  * moment the guidance applies. It names docs only where the source has docs mounts, which only the
  * docs extension makes. It keeps to the description limit of the Agent Skills format: past it, the
- * source's description is cut first, so the `when` lines stay, and only `when` lines too long on
- * their own lose their end.
+ * source's description is cut first, and left out when too little of it would stay, so the `when`
+ * lines stay, and only `when` lines too long on their own lose their end.
  */
-export const guidanceSkillDescription = (source: GuidanceSkillSource) => {
+const guidanceSkillDescription = (source: GuidanceSkillSource) => {
   const limit = agentSkillLimits.description;
   const linked =
-    source.docs === undefined || source.docs.length === 0
-      ? "skills and agents"
-      : "skills, agents and docs";
+    docsMountsOf(source).length === 0 ? "skills and agents" : "skills, agents and docs";
   const opening = `Guidance of the Tack source ${source.label}, behind the ${linked} linked from it:`;
   const load = `Load it ${source.guidance.map((entry) => whenClause(entry.when)).join("; ")}.`;
   // The characters left for the source's description, between two spaces.
   const room = limit - opening.length - load.length - 2;
+  const own = source.description === undefined ? undefined : oneLine(source.description);
   const description =
-    source.description === undefined || room < 1 ? [] : [capped(oneLine(source.description), room)];
+    own === undefined || (own.length > room && room < shortestDescriptionCut)
+      ? []
+      : [capped(own, room)];
   return capped([opening, ...description, load].join(" "), limit);
 };
 
 /**
- * The `SKILL.md` of a source's guidance skill, and the hash of its inputs: the source's facts and
- * guidance, then how to find out about every other source through the `tack` CLI. It records the
- * hash, so the same inputs always render the same text.
+ * The `SKILL.md` of a source's guidance skill, its description and the hash of its inputs: the
+ * source's facts and guidance, then how to find out about every other source through the `tack`
+ * CLI. It records the hash, so the same inputs always render the same text.
  */
 export const renderGuidanceSkill = (
   inputs: GuidanceSkillInputs,
-): { readonly text: string; readonly inputs: string } => {
+): { readonly text: string; readonly description: string; readonly inputs: string } => {
   const hash = inputsHash(inputs);
+  const description = guidanceSkillDescription(inputs.source);
   return {
-    text: skillFile(inputs.name, guidanceSkillDescription(inputs.source), [
+    description,
+    text: skillFile(inputs.name, description, [
       `# Guidance of the Tack source ${inputs.source.label}`,
       "",
       writtenLine("the `tack.yaml` of this source", hash),
