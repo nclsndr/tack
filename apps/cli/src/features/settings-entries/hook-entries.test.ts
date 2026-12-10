@@ -107,7 +107,9 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       const { writer } = countingWriter();
       expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
       expect(yield* fs.readLink(settingsPath)).toBe(target);
-      expect(JSON.parse(yield* fs.readFileString(target))).toMatchObject({ hooks: {} });
+      expect(JSON.parse(yield* fs.readFileString(target))).toEqual({
+        hooks: { Stop: [reviewGroup] },
+      });
     }),
   );
 
