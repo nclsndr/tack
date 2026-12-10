@@ -104,7 +104,6 @@
     "apps/cli/src/cli/human/catalog.ts#issueLines",
     "apps/cli/src/cli/human/import-views.ts#facts",
     "apps/cli/src/cli/human/import-views.ts#indented",
-    "apps/cli/src/domain/generated/sources-skill.ts#oneLine",
     "apps/cli/src/domain/identity/portable.ts#isRecord",
     "apps/cli/src/features/imports/import-candidates.ts#oneLine",
     "apps/cli/src/features/imports/import-reach.ts#namespaceText",
