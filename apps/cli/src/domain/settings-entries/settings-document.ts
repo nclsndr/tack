@@ -187,21 +187,21 @@ export const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
   handlersOf([entry]).every((placed) => countHandler(document, placed) > 0);
 
 /**
- * The document with its `hooks` replaced. An event left with no group goes, and so does a `hooks`
- * left with no event. Every other key keeps its place and its value.
+ * The document with its `hooks` replaced. A `hooks` that Tack's removal left with no event goes;
+ * the operator's own empty `hooks` stays, and none is added. Every other key keeps its place and
+ * its value.
  */
 const withHooks = (document: SettingsDocument, hooks: SettingsHooks): SettingsDocument => {
-  const events = Object.fromEntries(
-    Object.entries(hooks).filter(([, groups]) => groups.length > 0),
-  );
-  return Object.keys(events).length > 0
-    ? { ...document, hooks: events }
+  if (Object.keys(hooks).length > 0) return { ...document, hooks };
+  return Object.keys(document.hooks ?? {}).length === 0
+    ? document
     : Object.fromEntries(Object.entries(document).filter(([key]) => key !== "hooks"));
 };
 
 /**
  * The hooks without one handler: taken from the first group of its scope that holds it, and that
- * group goes when it is left with no handler. Every other group keeps its handlers and its place.
+ * group goes when it is left with no handler, and its event when it is left with no group. Every
+ * other group and event keeps its handlers and its place, an operator's own empty list included.
  */
 const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHooks => {
   const groups = hooks[placed.event] ?? [];
@@ -213,13 +213,13 @@ const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHo
   })[0];
   if (found === undefined) return hooks;
   const rest = found.parts.handlers.toSpliced(found.index, 1);
-  return {
-    ...hooks,
-    [placed.event]:
-      rest.length === 0
-        ? groups.toSpliced(found.at, 1)
-        : groups.with(found.at, { ...found.parts.group, hooks: rest }),
-  };
+  const left =
+    rest.length === 0
+      ? groups.toSpliced(found.at, 1)
+      : groups.with(found.at, { ...found.parts.group, hooks: rest });
+  return left.length === 0
+    ? Object.fromEntries(Object.entries(hooks).filter(([event]) => event !== placed.event))
+    : { ...hooks, [placed.event]: left };
 };
 
 /** The document without the entries' handlers, wherever the groups of their scope hold them now. */

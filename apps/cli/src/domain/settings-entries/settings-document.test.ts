@@ -147,6 +147,19 @@ describe("settings documents", () => {
     expect(withoutEntries(document, [{ event: "Stop", group: lint }])).toEqual(document);
   });
 
+  it("keeps the operator's own empty hooks and event lists, and drops only what it empties", () => {
+    const entry = { event: "PreToolUse", group: lint };
+    expect(
+      withoutEntries({ model: "opus", hooks: { Stop: [], PreToolUse: [lint] } }, [entry]),
+    ).toEqual({ model: "opus", hooks: { Stop: [] } });
+    expect(withEntries({ hooks: { Stop: [] } }, [entry])).toEqual({
+      hooks: { Stop: [], PreToolUse: [lint] },
+    });
+    expect(withoutEntries({ hooks: {} }, [entry])).toEqual({ hooks: {} });
+    expect(withEntries({ hooks: {} }, [])).toEqual({ hooks: {} });
+    expect(withEntries({ model: "opus" }, [])).toEqual({ model: "opus" });
+  });
+
   it("writes a document with the indentation of the text it was read from, and a final newline", () => {
     expect(settingsText({ a: 1 }, undefined)).toBe('{\n  "a": 1\n}\n');
     expect(settingsText({ a: 1 }, '{\n    "b": 2\n}')).toBe('{\n    "a": 1\n}\n');
