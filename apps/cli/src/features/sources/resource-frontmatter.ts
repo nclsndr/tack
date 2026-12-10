@@ -20,6 +20,7 @@ import {
 } from "../../domain/resources/kinds.ts";
 import { resourceReferenceParts } from "../../domain/references/resource-reference.ts";
 import { SourceLabelSchema } from "../../domain/sources/source-schema.ts";
+import { unkeptHookPart } from "../../domain/entries/settings-entries.ts";
 
 /** Whether a reference's source part is a label, never a registration ID. */
 const isSourceLabel = Schema.is(SourceLabelSchema);
@@ -476,6 +477,14 @@ export const parseHookDocument = Effect.fnUntraced(function* (encoded: string) {
       ),
     ),
   );
+  // A group the harness would rewrite would no longer be the one Tack wrote, so it is refused here.
+  const unkept = unkeptHookPart(file.hooks);
+  if (unkept !== undefined)
+    return yield* candidateError(
+      "hook-file-invalid",
+      `A hook's matcher groups must keep the shape Claude Code writes back: ${unkept}.`,
+      "hooks",
+    );
   const metadata = yield* parseResourceMetadata(file, "hook").pipe(
     Effect.mapError(recodedAs("hook-metadata-invalid")),
   );

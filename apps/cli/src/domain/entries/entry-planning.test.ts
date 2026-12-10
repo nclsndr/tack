@@ -190,6 +190,90 @@ describe("planning one settings file", () => {
       actions: [],
       conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json" }],
     },
+    // A harness, another tool or a person rewrites the file. What still runs as written is kept.
+    {
+      case: "keeps a hook the harness re-serialized, with its keys and events reordered",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: {
+          _tag: "document",
+          document: {
+            hooks: {
+              Stop: [group("say done")],
+              UserPromptSubmit: [{ hooks: [{ command: "review", type: "command" }] }],
+            },
+            model: "opus",
+          },
+        },
+      },
+      actions: [],
+      conflicts: [],
+    },
+    {
+      case: "keeps a hook whose handler someone merged into their own group",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: {
+          _tag: "document",
+          document: {
+            hooks: {
+              UserPromptSubmit: [
+                { hooks: [{ type: "command", command: "say" }, ...group("review").hooks] },
+              ],
+            },
+          },
+        },
+      },
+      actions: [],
+      conflicts: [],
+    },
+    {
+      case: "keeps a hook someone copied, and leaves the copy theirs",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: holding("review", "review"),
+      },
+      actions: [],
+      conflicts: [],
+    },
+    {
+      case: "reports a handler someone edited as drift",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: holding("review --all"),
+      },
+      actions: [],
+      conflicts: [
+        {
+          _tag: "settings-entry-drift",
+          record: record("review", "review"),
+          entries: [entry("review")],
+        },
+      ],
+    },
+    {
+      case: "reports a group moved under another matcher as drift",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: {
+          _tag: "document",
+          document: { hooks: { UserPromptSubmit: [{ ...group("review"), matcher: "x" }] } },
+        },
+      },
+      actions: [],
+      conflicts: [
+        {
+          _tag: "settings-entry-drift",
+          record: record("review", "review"),
+          entries: [entry("review")],
+        },
+      ],
+    },
   ] satisfies ReadonlyArray<{
     case: string;
     input: Partial<SettingsFileInput>;

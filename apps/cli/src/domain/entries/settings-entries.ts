@@ -22,6 +22,67 @@ export const hookEntriesOf = (hooks: HookEvents): ReadonlyArray<HookEntry> =>
   Object.entries(hooks).flatMap(([event, groups]) => groups.map((group) => ({ event, group })));
 
 /**
+ * The keys Claude Code keeps in a matcher group and in each type of handler, from its published
+ * settings schema (json.schemastore.org/claude-code-settings.json). It drops any other key there the
+ * next time it writes the file, so a hook carrying one would no longer be as Tack wrote it.
+ */
+const groupKeys = new Set(["matcher", "hooks"]);
+const handlerKeys: Readonly<Record<string, ReadonlySet<string>>> = {
+  command: new Set([
+    "type",
+    "command",
+    "timeout",
+    "onFailure",
+    "async",
+    "asyncRewake",
+    "shell",
+    "if",
+    "statusMessage",
+    "args",
+  ]),
+  prompt: new Set(["type", "prompt", "model", "timeout", "if", "statusMessage", "continueOnBlock"]),
+  agent: new Set(["type", "prompt", "model", "timeout", "if", "statusMessage"]),
+  http: new Set([
+    "type",
+    "url",
+    "headers",
+    "allowedEnvVars",
+    "timeout",
+    "onFailure",
+    "if",
+    "statusMessage",
+  ]),
+  mcp_tool: new Set(["type", "server", "tool", "input", "timeout", "onFailure", "if", "statusMessage"]),
+};
+
+/**
+ * The first part of a hook's events a harness would not keep as written: a group without a list of
+ * handlers, a handler of an unknown type, or a key Claude Code drops from a group or a handler. It
+ * reads as the end of a sentence, or is undefined when every group keeps its shape.
+ */
+export const unkeptHookPart = (events: HookEvents): string | undefined =>
+  Object.entries(events)
+    .flatMap(([event, groups]) =>
+      groups.flatMap((group, groupIndex) => {
+        const where = `group ${groupIndex + 1} of ${event}`;
+        const extra = Object.keys(group).find((key) => groupKeys.has(key) === false);
+        if (extra !== undefined) return [`${where} has the key ${extra}, which Claude Code drops`];
+        const { hooks } = group;
+        if (Array.isArray(hooks) === false || hooks.length === 0)
+          return [`${where} has no list of handlers under hooks`];
+        return hooks.flatMap((handler, index) => {
+          const at = `handler ${index + 1} of ${where}`;
+          const keys = isPlainObject(handler) ? handlerKeys[String(handler["type"])] : undefined;
+          if (keys === undefined || isPlainObject(handler) === false)
+            return [`${at} is not one of the types command, prompt, agent, http or mcp_tool`];
+          const key = Object.keys(handler).find((each) => keys.has(each) === false);
+          return key === undefined ? [] : [`${at} has the key ${key}, which Claude Code drops`];
+        });
+      }),
+    )
+    .at(0);
+
+/**
  * Why Tack cannot use a settings file: it `cannot-read` it, or it is `not-json`, `not-an-object`,
  * or its `hooks` is `hooks-not-an-object` or holds an `event-not-a-list`. The CLI words each.
  */
@@ -65,14 +126,50 @@ export const readSettingsDocument = (
     : { issue: "event-not-a-list" };
 };
 
-/** How many matcher groups equal to the entry the document holds under its event. */
-export const countEntry = (document: SettingsDocument, entry: HookEntry) =>
-  (document.hooks?.[entry.event] ?? []).filter((group) => deepStrictEqual(group, entry.group))
-    .length;
+/**
+ * One handler of an entry where the harness runs it: under its event, in a group whose other keys,
+ * such as its matcher, are `scope`. Two placed handlers that are equal run the same program on the
+ * same events, whichever group holds them, so Tack finds its entries again handler by handler: a
+ * harness or a person that merges or splits groups changes nothing Tack owns.
+ */
+export type PlacedHandler = {
+  readonly event: string;
+  readonly scope: Readonly<Record<string, unknown>>;
+  readonly handler: unknown;
+};
 
-/** Whether the document holds the entry: a matcher group equal to it under its event. */
+/** A matcher group's keys other than `hooks`, and its handlers, or nothing for a value no group is. */
+const groupParts = (group: unknown) => {
+  if (isPlainObject(group) === false) return undefined;
+  const { hooks, ...scope } = group;
+  return { group, scope, handlers: Array.isArray(hooks) ? hooks : [] };
+};
+
+/** The handlers of entries, each with its event and its group's other keys. */
+export const handlersOf = (entries: ReadonlyArray<HookEntry>): ReadonlyArray<PlacedHandler> =>
+  entries.flatMap(({ event, group }) => {
+    const { hooks, ...scope } = group;
+    return (Array.isArray(hooks) ? hooks : []).map((handler) => ({ event, scope, handler }));
+  });
+
+/** Whether two placed handlers are the same handler in the same place. */
+export const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
+  left.event === right.event &&
+  deepStrictEqual(left.scope, right.scope) &&
+  deepStrictEqual(left.handler, right.handler);
+
+/** How many times the document holds the handler: under its event, in a group of the same scope. */
+export const countHandler = (document: SettingsDocument, placed: PlacedHandler) =>
+  (document.hooks?.[placed.event] ?? []).reduce<number>((count, group) => {
+    const parts = groupParts(group);
+    return parts === undefined || deepStrictEqual(parts.scope, placed.scope) === false
+      ? count
+      : count + parts.handlers.filter((handler) => deepStrictEqual(handler, placed.handler)).length;
+  }, 0);
+
+/** Whether the document holds every handler of the entry, in whatever group of its scope. */
 export const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
-  countEntry(document, entry) > 0;
+  handlersOf([entry]).every((placed) => countHandler(document, placed) > 0);
 
 /**
  * The document with its `hooks` replaced. An event left with no group goes, and so does a `hooks`
@@ -87,19 +184,35 @@ const withHooks = (document: SettingsDocument, hooks: SettingsHooks): SettingsDo
     : Object.fromEntries(Object.entries(document).filter(([key]) => key !== "hooks"));
 };
 
-/** The document without the entries: the first matcher group equal to each one is removed. */
+/**
+ * The hooks without one handler: taken from the first group of its scope that holds it, and that
+ * group goes when it is left with no handler. Every other group keeps its handlers and its place.
+ */
+const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHooks => {
+  const groups = hooks[placed.event] ?? [];
+  const found = groups.flatMap((group, at) => {
+    const parts = groupParts(group);
+    if (parts === undefined || deepStrictEqual(parts.scope, placed.scope) === false) return [];
+    const index = parts.handlers.findIndex((handler) => deepStrictEqual(handler, placed.handler));
+    return index === -1 ? [] : [{ at, parts, index }];
+  })[0];
+  if (found === undefined) return hooks;
+  const rest = found.parts.handlers.toSpliced(found.index, 1);
+  return {
+    ...hooks,
+    [placed.event]:
+      rest.length === 0
+        ? groups.toSpliced(found.at, 1)
+        : groups.with(found.at, { ...found.parts.group, hooks: rest }),
+  };
+};
+
+/** The document without the entries' handlers, wherever the groups of their scope hold them now. */
 export const withoutEntries = (
   document: SettingsDocument,
   entries: ReadonlyArray<HookEntry>,
 ): SettingsDocument =>
-  withHooks(
-    document,
-    entries.reduce<SettingsHooks>((hooks, entry) => {
-      const groups = hooks[entry.event] ?? [];
-      const index = groups.findIndex((group) => deepStrictEqual(group, entry.group));
-      return index === -1 ? hooks : { ...hooks, [entry.event]: groups.toSpliced(index, 1) };
-    }, document.hooks ?? {}),
-  );
+  withHooks(document, handlersOf(entries).reduce(withoutHandler, document.hooks ?? {}));
 
 /**
  * The document with the entries added, each as its own matcher group at the end of its event, so

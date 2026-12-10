@@ -9,11 +9,14 @@ import type {
 import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./entry-record-schema.ts";
 import { deepStrictEqual } from "../identity/portable.ts";
 import {
-  countEntry,
+  countHandler,
+  handlersOf,
   holdsEntry,
+  samePlacedHandler,
   withEntries,
   withoutEntries,
   type HookEntry,
+  type PlacedHandler,
   type SettingsDocument,
   type SettingsIssue,
 } from "./settings-entries.ts";
@@ -50,27 +53,31 @@ const holdsAll = (document: SettingsDocument, entries: ReadonlyArray<HookEntry>)
   entries.every((entry) => holdsEntry(document, entry));
 
 /**
- * Whether the file holds the entry beyond the groups Tack's records account for: a group equal to
- * it that someone else wrote.
+ * Whether the file holds the handler beyond the copies Tack's records account for: one that
+ * someone else wrote.
  */
 const holdsUnowned = (
   document: SettingsDocument,
-  owned: ReadonlyArray<HookEntry>,
-  entry: HookEntry,
-) => countEntry(document, entry) > owned.filter((each) => deepStrictEqual(each, entry)).length;
+  owned: ReadonlyArray<PlacedHandler>,
+  placed: PlacedHandler,
+) => countHandler(document, placed) > owned.filter((each) => samePlacedHandler(each, placed)).length;
 
 type Decision = {
   readonly action?: SettingsEntryAction;
   readonly conflict?: SettingsEntryConflict;
 };
 
-/** What a selected hook Tack has no record of needs: its groups written, adopted, or a conflict. */
+/**
+ * What a selected hook Tack has no record of needs: its groups written when the file holds none of
+ * its handlers beyond Tack's own, adopted with --force when it holds them all, else a conflict.
+ */
 const decideUnrecorded = (
   hook: SelectedHook,
   document: SettingsDocument,
   input: SettingsFileInput,
 ): Decision => {
-  const unowned = hook.entries.map((entry) => holdsUnowned(document, input.ownedEntries, entry));
+  const owned = handlersOf(input.ownedEntries);
+  const unowned = handlersOf(hook.entries).map((placed) => holdsUnowned(document, owned, placed));
   if (unowned.every((held) => held === false))
     return { action: { _tag: "entry-add", resource: hook.resource, entries: hook.entries } };
   return input.force === true && unowned.every((held) => held === true)
