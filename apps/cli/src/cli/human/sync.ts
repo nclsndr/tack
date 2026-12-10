@@ -16,7 +16,9 @@ import type {
   SettingsEntryAction,
   SettingsFileApplication,
   SettingsFilePlan,
+  SkippedHook,
 } from "../../domain/settings-entries/plan-schema.ts";
+import { orList } from "../../domain/word-lists.ts";
 import { actionResource } from "../../domain/settings-entries/planning.ts";
 
 /**
@@ -107,10 +109,24 @@ const settingsEntryCounts = (
     (applied ?? []).filter((file) => file._tag === "failed").length,
 });
 
+/** Why a harness does not get a hook: what of it the harness does not run. */
+const skipReason = (adapter: string, skipped: SkippedHook) =>
+  [
+    ...(skipped.events.length === 0 ? [] : [`runs no ${orList(skipped.events)} hook`]),
+    ...(skipped.handlerTypes.length === 0
+      ? []
+      : [`runs no ${orList(skipped.handlerTypes)} handler`]),
+    ...(skipped.handlerKeys.length === 0
+      ? []
+      : [`runs no handler with ${orList(skipped.handlerKeys)}`]),
+  ]
+    .map((part) => `${adapter} ${part}`)
+    .join("; ");
+
 /**
  * The hook entries a sync writes into harness settings files: each file with an action, and under
  * it each hook it writes, rewrites, adopts or removes, then each selected hook the harness does not
- * get, with the events it never runs. A file applying left unwritten says so, and keeps its actions
+ * get, with what of it the harness does not run. A file applying left unwritten says so, and keeps its actions
  * in the words of a preview. Conflicts are the sync's warnings.
  */
 export const hookEntriesSection = (
@@ -133,8 +149,8 @@ export const hookEntriesSection = (
                 return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(retired)}`;
               }),
               ...plan.skipped.map(
-                ({ resource, events }) =>
-                  `    skip  ${resource.name}${style.dim(` · ${plan.adapter} runs no ${events.join(", ")} hook`)}`,
+                (skipped) =>
+                  `    skip  ${skipped.resource.name}${style.dim(` · ${skipReason(plan.adapter, skipped)}`)}`,
               ),
             ];
           }),

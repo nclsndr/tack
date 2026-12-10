@@ -59,6 +59,17 @@ const AdapterDestinationsSchema = Schema.Struct({
    * is Claude Code's. A hook that names another event is not written for this harness.
    */
   hookEvents: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
+  /**
+   * The handler types the harness runs, each with the handler keys it runs, when it runs less than
+   * Claude Code's format. A hook with a handler of another type, or a key outside its list, is not
+   * written for this harness.
+   */
+  hookHandlers: Schema.optionalKey(
+    Schema.Record(
+      Schema.String.check(Schema.isMinLength(1)),
+      Schema.Array(Schema.String.check(Schema.isMinLength(1))),
+    ),
+  ),
   /** How the harness handles a hook Tack writes differently from its author's intent, as a clause. */
   hookLimit: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
 });

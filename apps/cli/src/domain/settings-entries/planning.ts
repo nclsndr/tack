@@ -5,9 +5,10 @@ import type {
   SettingsEntryAction,
   SettingsEntryConflict,
   SettingsFilePlan,
+  SkippedHook,
 } from "./plan-schema.ts";
 import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./record-schema.ts";
-import { deepStrictEqual } from "../identity/portable.ts";
+import { deepStrictEqual, isPlainObject } from "../identity/portable.ts";
 import {
   countHandler,
   handlersOf,
@@ -46,10 +47,55 @@ export type SettingsFileInput = {
   readonly ownedEntries: ReadonlyArray<HookEntry>;
   /** The hook events the harness runs, or every event when undefined. */
   readonly events?: ReadonlyArray<string>;
+  /**
+   * The handler types the harness runs, each with the keys it runs, or Claude Code's whole format
+   * when undefined.
+   */
+  readonly handlers?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly observation: SettingsObservation;
   /** Write again a selected hook's groups that were changed, and adopt identical ones. */
   readonly force: boolean;
 };
+
+/** The distinct values, in the order they first come. */
+const distinct = (values: ReadonlyArray<string>) => [...new Set(values)];
+
+/**
+ * What of a hook the harness would not run as written: the events it never runs, the handler types
+ * it does not run, and the keys of a handler it runs that it does not take. Each is empty for a
+ * harness that runs all of Claude Code's format.
+ */
+const unrunParts = (
+  hook: SelectedHook,
+  input: SettingsFileInput,
+): Omit<SkippedHook, "resource"> => {
+  // A map, not the record: a handler's type such as `constructor` must not find an inherited member.
+  const runs = input.handlers === undefined ? undefined : new Map(Object.entries(input.handlers));
+  const handlers = handlersOf(hook.entries).map(({ handler }) =>
+    isPlainObject(handler)
+      ? { type: String(handler["type"]), keys: Object.keys(handler) }
+      : { type: String(undefined), keys: [] },
+  );
+  return {
+    events: distinct(hook.entries.map(({ event }) => event)).filter(
+      (event) => input.events !== undefined && input.events.includes(event) === false,
+    ),
+    handlerTypes:
+      runs === undefined
+        ? []
+        : distinct(handlers.map(({ type }) => type)).filter((type) => runs.has(type) === false),
+    handlerKeys: distinct(
+      handlers.flatMap(({ type, keys }) => {
+        const kept = runs?.get(type);
+        return kept === undefined ? [] : keys.filter((key) => kept.includes(key) === false);
+      }),
+    ),
+  };
+};
+
+/** Whether the harness runs every part of a hook as written. */
+const runsWhole = (parts: Omit<SkippedHook, "resource">) =>
+  parts.events.length + parts.handlerTypes.length + parts.handlerKeys.length === 0;
 
 const holdsAll = (document: SettingsDocument, entries: ReadonlyArray<HookEntry>) =>
   entries.every((entry) => holdsEntry(document, entry));
@@ -132,16 +178,11 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     };
   const document = input.observation._tag === "document" ? input.observation.document : {};
   // A hook goes to a harness whole or not at all: part of it would run another hook than written.
-  const checked = input.selected.map((hook) => ({
-    hook,
-    events: [...new Set(hook.entries.map(({ event }) => event))].filter(
-      (event) => input.events !== undefined && input.events.includes(event) === false,
-    ),
-  }));
-  const skipped = checked.flatMap(({ hook, events }) =>
-    events.length === 0 ? [] : [{ resource: hook.resource, events }],
+  const checked = input.selected.map((hook) => ({ hook, unrun: unrunParts(hook, input) }));
+  const skipped = checked.flatMap(({ hook, unrun }) =>
+    runsWhole(unrun) ? [] : [{ resource: hook.resource, ...unrun }],
   );
-  const runnable = checked.flatMap(({ hook, events }) => (events.length === 0 ? [hook] : []));
+  const runnable = checked.flatMap(({ hook, unrun }) => (runsWhole(unrun) ? [hook] : []));
   const recordOf = new Map(
     input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
   );

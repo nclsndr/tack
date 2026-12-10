@@ -97,9 +97,10 @@ export const planHookEntries = Effect.fnUntraced(function* (
     const resolution = plan.namespaceResolutions.find(
       (each) => choiceNamespaceIdentity(each.namespace) === namespace,
     )?.resolution;
+    const { hookEvents, hookHandlers } = adapterDescriptor(unit.adapter);
     return settingsPath === undefined || resolution === undefined
       ? []
-      : [{ ...unit, settingsPath, resolution, events: adapterDescriptor(unit.adapter).hookEvents }];
+      : [{ ...unit, settingsPath, resolution, events: hookEvents, handlers: hookHandlers }];
   });
   const plans = yield* Effect.forEach(units, (unit) =>
     Effect.gen(function* () {
@@ -126,6 +127,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
         ownedEntries: fileRecords.flatMap((record) => record.entries),
         observation,
         ...(unit.events === undefined ? {} : { events: unit.events }),
+        ...(unit.handlers === undefined ? {} : { handlers: unit.handlers }),
         force: options.force,
       });
     }),

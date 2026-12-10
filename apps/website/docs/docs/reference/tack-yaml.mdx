@@ -320,8 +320,10 @@ each harness that reads hooks, and records what it wrote:
 | `codex`  | `~/.codex/hooks.json`     | none: Codex reads only `.codex/hooks.json` there, a file a team may commit |
 
 Tack never writes a file a team commits, such as `.claude/settings.json`. Codex gets a hook only when
-it runs every event the hook names; the preview lists a hook it skips, with the events Codex never
-runs. Codex also runs a new or changed hook only once you trust it in its `/hooks` view. No other
+it runs all of it: every event the hook names, and every handler, which must be a `command` handler
+with no key but `type`, `command`, `timeout`, `statusMessage` and `async`. The preview lists a hook
+it skips, with the events, handler types or keys Codex does not run. Codex also runs a new or
+changed hook only once you trust it in its `/hooks` view. No other
 adapter reads hooks from a settings file: OpenCode runs hooks only as JavaScript plugins.
 
 A command finds its program by name, on `PATH` or as `tack script run`, since the settings hold no
