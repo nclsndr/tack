@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 import { expect, it } from "vitest";
-import { parseDocument } from "yaml";
 import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
 import { reservedSkillNames } from "./generated-skill.ts";
+import { partsOf } from "./skill-text.test-support.ts";
 import {
   renderUserResourcesSkill,
   userResourcesSkillDescription,
@@ -31,12 +31,6 @@ const personal: UserResourcesSource = {
   path: "/Users/ada/src/ada-skills",
   maintainers: [],
   resources: [{ kind: "skill", name: "standup", description: "Write the daily standup." }],
-};
-
-/** The frontmatter and the body of a rendered skill. */
-const partsOf = (text: string) => {
-  const [, frontmatter = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
-  return { frontmatter: parseDocument(frontmatter).toJS() as unknown, body };
 };
 
 it("reserves the user's resources skill and each guidance skill, with what Tack generates each for", () => {

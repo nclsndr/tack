@@ -3,6 +3,7 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -58,7 +59,7 @@ it("unlinks only the extension's skills, and applies no other pending change", a
   expect(disabled.applied).toMatchObject({ changed: ["docs"] });
   for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(false);
   expect(existsSync(link("review"))).toBe(false);
-  // The user's sources skill was outdated by the pick already, so the user sync still owes it.
+  // The user's resources skill was outdated by the pick already, so the user sync still owes it.
   expect((await run(["status", "--user"], 1)).diagnostics).toContainEqual(
     expect.objectContaining({ code: "generated-skill-stale" }),
   );
@@ -193,7 +194,8 @@ it("removes its skills and nothing else on a machine that never synced", async (
     changed: ["scripts"],
   });
   expect(existsSync(link("use-tack"))).toBe(false);
-  expect(existsSync(link("tack-user-sources"))).toBe(false);
+  for (const name of ["tack-guidance", "tack-user-resources"])
+    expect(existsSync(link(name)), name).toBe(false);
 });
 
 /**
@@ -281,6 +283,19 @@ it.each(switched)(
     });
   },
 );
+
+it("lists the built-in skills a fixed user profile leaves linked in the user's resources skill", async () => {
+  const { run, link } = await profiledHome(false, "review", []);
+  await run(["sync", "--user", "--apply"]);
+  const resources = () => readFileSync(join(link("tack-user-resources"), "SKILL.md"), "utf8");
+  expect(resources()).toContain("## tack\n");
+  expect(resources()).toContain("- Guidance: load the `tack-guidance` skill");
+  expect(resources()).toContain("- `use-tack` (skill)");
+  expect(resources()).toContain("- `review` (skill)");
+
+  await run(["extension", "enable", "docs"]);
+  expect(resources()).toContain("- `use-tack-docs` (skill)");
+});
 
 it("leaves the links of another home under a fixed user profile", async () => {
   const { runIn, link } = await profiledHome(false, "review", [["extension", "enable", "docs"]]);

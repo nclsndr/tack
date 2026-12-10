@@ -294,6 +294,7 @@ export const SourceWarningSchema = Schema.Struct({
     "source-declares-no-resources",
     "source-description-long",
     "source-guidance-long",
+    "source-guidance-name-long",
   ]),
   /** The declaration field the warning concerns, when it concerns one. */
   field: Schema.optionalKey(Schema.String),

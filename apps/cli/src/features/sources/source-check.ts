@@ -4,7 +4,7 @@ import type { SourceCheckReport, SourceFinding } from "../../domain/sources/sour
 import { compareCodeUnits } from "@tackup/definitions";
 import { resolveCatalog } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
-import { Source } from "./source.ts";
+import { resolveSourceLabels, Source } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
 import { declarationFileName } from "./declaration-file.ts";
 
@@ -76,7 +76,10 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
 ) {
   const path = yield* Path.Path;
   const registration = { id: "00000000-0000-4000-8000-000000000000", canonicalPath };
-  const catalog = yield* resolveCatalog([{ status: "healthy", registration, declaration }]);
+  // With its label and guidance, the catalog reserves the name of the source's guidance skill.
+  const catalog = yield* resolveCatalog(
+    resolveSourceLabels([{ status: "healthy", registration, declaration }]),
+  );
   const declarationFile = path.join(canonicalPath, declarationFileName);
   const rows = catalog.declarations?.[registration.id] ?? [];
   return rows.map((row, position) => {

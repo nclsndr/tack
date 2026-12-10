@@ -15,6 +15,7 @@ import { exitCodeForEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import { readState } from "../../src/services/state-store.ts";
 import { managedLinksOf } from "../../src/domain/links/link-record-schema.ts";
 import { managedMountsOf } from "../../src/domain/links/mount-schema.ts";
+import { generatedSkillAddress } from "../../src/domain/generated/generated-skill.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
@@ -32,8 +33,9 @@ const makeTack =
 type Tack = ReturnType<typeof makeTack>;
 
 /**
- * A machine with two sources, `brain` (the skill `review` and the docs `guide`) and `tools` (the
- * skill `lint`, which declares `depends-on: [brain]`), and the project `demo` with codex enabled.
+ * A machine with two sources, `brain` (the skill `review`, the docs `guide` and guidance, so each
+ * namespace that links it gets the skill `brain-guidance`) and `tools` (the skill `lint`, which
+ * declares `depends-on: [brain]`), and the project `demo` with codex enabled.
  */
 const withRemovalWorld = <A, E, R>(
   use: (world: {
@@ -65,7 +67,7 @@ const withRemovalWorld = <A, E, R>(
     yield* fs.makeDirectory(path.join(repository, ".git"), { recursive: true });
     yield* write(
       path.join(brain, "tack.yaml"),
-      "version: 1\nname: brain\nskills:\n  - path: skills\ndocs:\n  - name: guide\n    path: guide\n",
+      "version: 1\nname: brain\nguidance:\n  - when: Always.\n    body: Branch first.\nskills:\n  - path: skills\ndocs:\n  - name: guide\n    path: guide\n",
     );
     yield* write(
       path.join(brain, "skills", "review", "SKILL.md"),
@@ -182,13 +184,29 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
               dependants: [{ sourceRegistrationId: toolsId, label: "tools", reason: "depends-on" }],
               removal: {
                 cause: "clean",
-                scope: { _tag: "source", sourceRegistrationId: brainId },
+                scope: {
+                  _tag: "source",
+                  sourceRegistrationId: brainId,
+                  generatedSkills: ["brain-guidance"],
+                },
                 mountActions: [{ action: "remove", evidence: { projectName: "demo" } }],
               },
             },
           });
           const plan = sourcePlanOf(preview.envelope.plan);
-          expect(plan.removal.actions.map((action) => action._tag)).toEqual(["remove", "remove"]);
+          // The source's guidance skill goes with it, at user level and from the project.
+          expect(
+            plan.removal.actions.map(({ _tag, evidence }) => [
+              _tag,
+              evidence.target._tag,
+              evidence.address,
+            ]),
+          ).toEqual([
+            ["remove", "user", generatedSkillAddress("brain-guidance")],
+            ["remove", "user", review(brainId)],
+            ["remove", "project-root", generatedSkillAddress("brain-guidance")],
+            ["remove", "project-root", review(brainId)],
+          ]);
           expect(yield* readState(options)).toEqual(before);
 
           const applied = yield* run(tack, ["source", "remove", "brain", "--apply"]);
@@ -461,9 +479,18 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
             },
           });
           const plan = projectPlanOf(preview.envelope.plan);
-          // `tools:lint` is on by default, so the project holds its link beside `brain:review`. Neither
-          // source declares guidance, so the project holds no generated skill.
-          expect(plan.removal.actions.map((action) => action._tag)).toEqual(["remove", "remove"]);
+          // `tools:lint` is on by default, so the project holds its link beside `brain:review`, and
+          // the link of the guidance skill of `brain`.
+          expect(
+            plan.removal.actions.map(({ _tag, evidence }) => [_tag, evidence.address.name]),
+          ).toEqual([
+            ["remove", "brain-guidance"],
+            ["remove", "lint"],
+            ["remove", "review"],
+          ]);
+          expect(plan.removal.actions[0]?.evidence.address).toEqual(
+            generatedSkillAddress("brain-guidance"),
+          );
           expect(yield* readState(options)).toEqual(before);
 
           const applied = yield* run(tack, ["project", "remove", "demo", "--apply"]);

@@ -5,6 +5,7 @@ import {
   compareCodeUnits,
 } from "@tackup/definitions";
 import { declarationWarnings } from "../../domain/sources/source-guidance.ts";
+import { guidanceSkillWarnings } from "../../domain/generated/guidance-skill.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { bundleIntegrityIssue } from "./bundle-integrity.ts";
@@ -440,6 +441,7 @@ export const validateDeclaration = Effect.fnUntraced(function* (
   const warnings = [
     ...(declaresNothing && kindFolders.length === 0 ? [noResourcesWarning] : []),
     ...declarationWarnings(declaration),
+    ...guidanceSkillWarnings(declaration),
   ];
   return { canonicalPath, declaration, ...(warnings.length === 0 ? {} : { warnings }) };
 });

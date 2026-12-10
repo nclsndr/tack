@@ -1478,6 +1478,19 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
               yield* planReconciliation({ ...withoutSkill, sourceRegistrationId: registrationId }),
             ),
           ).toBe(false);
+          // A namespace whose generated skills are planned, none of them, loses the one it links.
+          expect(
+            retired(
+              yield* planReconciliation({
+                ...withoutSkill,
+                namespaces: withoutSkill.namespaces.map((namespace) => ({
+                  ...namespace,
+                  generated: [],
+                })),
+                sourceRegistrationId: registrationId,
+              }),
+            ),
+          ).toBe(true);
         }),
       ),
   );

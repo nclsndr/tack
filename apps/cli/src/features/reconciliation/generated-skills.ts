@@ -17,11 +17,11 @@ import {
   generatedSkillRegistrationId,
 } from "../../domain/generated/generated-skill.ts";
 import {
-  guidanceSkillDescription,
   guidanceSkillOf,
   renderGuidanceSkill,
   type GuidanceSkillSource,
 } from "../../domain/generated/guidance-skill.ts";
+import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import {
   renderUserResourcesSkill,
   userResourcesSkillDescription,
@@ -77,49 +77,68 @@ const namespaceFolder = (path: Path.Path, stateDirectory: string, namespace: Nam
     ? path.join(projectsFolder(path, stateDirectory), namespace.projectName)
     : path.join(stateDirectory, generatedFolder, "user");
 
-/** What decides which sources one namespace links. */
+/** What decides which resources and sources one namespace links. */
 type LinkedSourcesInput = {
   readonly adapters: ReadonlyArray<AdapterId>;
   readonly state: State;
   readonly userLinks: ReadonlyArray<UserLink>;
   readonly sources: ReadonlyArray<SourceInspection>;
+  readonly entries: ReadonlyArray<LinkableCatalogEntry>;
   /** Each enabled extension's folders of one project, by the project's name. */
   readonly sourceMounts: ReadonlyArray<
     (state: State, projectName: string) => ReadonlyArray<SourceMount>
   >;
 };
 
+/** What one namespace links and excludes, which its generated skills are written from. */
+type NamespaceLinks = {
+  readonly namespace: Namespace;
+  /** The identities of the skills and agents the namespace links. */
+  readonly linked: ReadonlySet<string>;
+  /** The registration IDs of the sources the namespace links a resource or a folder of. */
+  readonly sourceIds: ReadonlySet<string>;
+  /** The identities of the generated skills the namespace excludes. */
+  readonly excluded: ReadonlySet<string>;
+};
+
 /**
- * The registration IDs of the sources one namespace links: the source of each selected skill
- * and agent, and for a project the source of each folder it mounts. A project leaves out a
- * resource that every adapter leaves to the user's link, as the planner does, so a source linked
- * only for the user is the user's alone. The user always links the built-in sources, whose skills
- * a fixed user profile leaves linked too, so their guidance skills follow them.
+ * What one namespace links: each selected skill and agent, and for a project the source of each
+ * folder it mounts. A project leaves out a resource that every adapter leaves to the user's link,
+ * as the planner does, so a source linked only for the user is the user's alone. A fixed user
+ * profile's inventory never holds the built-in sources' resources, which stay linked for the user
+ * under it, so the user links them too.
  */
-const linkedSourceIds = (
+const namespaceLinksOf = (
   input: LinkedSourcesInput,
   { namespace, resolution }: NamespaceDependencyResolution,
-) => {
+): NamespaceLinks => {
   const selected = selectedDependencyAddresses(resolution).filter(isLinkableAddress);
   const leftToUser = input.adapters.map(
     (adapter) =>
       new Set(linkedForUser(selected, input.userLinks, [adapter]).map(resourceAddressIdentity)),
   );
   const linked =
-    namespace._tag === "user"
-      ? selected
-      : selected.filter((address) =>
+    namespace._tag === "project"
+      ? selected.filter((address) =>
           leftToUser.some((forUser) => forUser.has(resourceAddressIdentity(address)) === false),
-        );
-  return new Set([
-    ...linked.map((address) => address.sourceRegistrationId),
-    ...mountsOf(input, namespace).map((mount) => mount.sourceRegistrationId),
-    ...(namespace._tag === "user"
-      ? input.sources.flatMap((source) =>
-          source.origin === "builtin" ? [source.registration.id] : [],
         )
-      : []),
-  ]);
+      : profileApplicationFor(input.state, namespace) === undefined
+        ? selected
+        : [
+            ...selected,
+            ...input.entries.flatMap((entry) =>
+              entry.origin === "builtin" ? [entry.address] : [],
+            ),
+          ];
+  return {
+    namespace,
+    linked: new Set(linked.map(resourceAddressIdentity)),
+    sourceIds: new Set([
+      ...linked.map((address) => address.sourceRegistrationId),
+      ...mountsOf(input, namespace).map((mount) => mount.sourceRegistrationId),
+    ]),
+    excluded: excludedIn(input.state, namespace),
+  };
 };
 
 /** The folders a project mounts, each with its path from the project root; none for the user. */
@@ -168,14 +187,12 @@ type GeneratedFolders = { readonly path: Path.Path; readonly stateDirectory: str
  */
 const namespaceGuidanceSkills = (
   input: LinkedSourcesInput & GeneratedFolders,
-  selection: NamespaceDependencyResolution,
+  { namespace, sourceIds, excluded }: NamespaceLinks,
 ): ReadonlyArray<GeneratedSkill> => {
-  const { namespace } = selection;
-  const ids = linkedSourceIds(input, selection);
   const mounts = mountsOf(input, namespace);
-  const excluded = excludedIn(input.state, namespace);
   return input.sources.flatMap((inspection): ReadonlyArray<GeneratedSkill> => {
-    if (inspection.status !== "healthy" || ids.has(inspection.registration.id) === false) return [];
+    if (inspection.status !== "healthy" || sourceIds.has(inspection.registration.id) === false)
+      return [];
     const skill = guidanceSkillOf(inspection);
     if (skill === undefined) return [];
     const { name, label, guidance } = skill;
@@ -191,13 +208,14 @@ const namespaceGuidanceSkills = (
           : [],
       ),
     );
+    const { description, ...rendered } = renderGuidanceSkill({ name, source });
     return [
       {
         namespace,
         sources: [inspection.registration.id],
         guidanceOf: inspection.registration.id,
-        ...renderGuidanceSkill({ name, source }),
-        entry: generatedEntry(input, namespace, name, guidanceSkillDescription(source)),
+        ...rendered,
+        entry: generatedEntry(input, namespace, name, description),
       },
     ];
   });
@@ -231,26 +249,17 @@ const generatedEntry = (
  * of a healthy source, and none when the user excludes it.
  */
 const userResourcesSkill = (
-  input: LinkedSourcesInput &
-    GeneratedFolders & { readonly entries: ReadonlyArray<LinkableCatalogEntry> },
-  selection: NamespaceDependencyResolution,
+  input: LinkedSourcesInput & GeneratedFolders,
+  { namespace, linked: identities, excluded }: NamespaceLinks,
   guidanceSkills: ReadonlyArray<GeneratedSkill>,
 ): ReadonlyArray<GeneratedSkill> => {
-  const { namespace } = selection;
   if (
     namespace._tag !== "user" ||
-    excludedIn(input.state, namespace).has(
-      resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName)),
-    )
+    excluded.has(resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName)))
   )
     return [];
-  const selected = new Set(
-    selectedDependencyAddresses(selection.resolution)
-      .filter(isLinkableAddress)
-      .map(resourceAddressIdentity),
-  );
   const linked = input.entries.filter((entry) =>
-    selected.has(resourceAddressIdentity(entry.address)),
+    identities.has(resourceAddressIdentity(entry.address)),
   );
   const listed = input.sources.flatMap(
     (inspection): ReadonlyArray<{ readonly id: string; readonly source: UserResourcesSource }> => {
@@ -362,8 +371,9 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
       folder: namespaceFolder(path, stateDirectory, namespace),
     })),
     skills: selections.flatMap((selection) => {
-      const guidance = namespaceGuidanceSkills(planning, selection);
-      return [...userResourcesSkill(planning, selection, guidance), ...guidance];
+      const links = namespaceLinksOf(planning, selection);
+      const guidance = namespaceGuidanceSkills(planning, links);
+      return [...userResourcesSkill(planning, links, guidance), ...guidance];
     }),
   } satisfies PlannedGeneratedSkills;
 });
@@ -472,18 +482,21 @@ const pruneAll = Effect.fnUntraced(function* (
   }
 });
 
-/** Gives each selection the guidance skills of its namespace, which the planner links beside it. */
+/**
+ * Gives each selection of a planned namespace the generated skills of its namespace, none
+ * included, which the planner links beside it. A selection of a namespace `planned` leaves out
+ * gets none, so a plan of one source leaves its generated links as they are.
+ */
 export const withGeneratedSkills = (
   selections: ReadonlyArray<NamespaceDependencyResolution>,
-  skills: ReadonlyArray<GeneratedSkill>,
+  { namespaces, skills }: PlannedGeneratedSkills,
 ): ReadonlyArray<NamespacePlanInput> =>
   selections.map((selection) => {
+    const place = choiceNamespaceIdentity(selection.namespace);
+    if (namespaces.some(({ namespace }) => choiceNamespaceIdentity(namespace) === place) === false)
+      return selection;
     const generated = skills
-      .filter(
-        (candidate) =>
-          choiceNamespaceIdentity(candidate.namespace) ===
-          choiceNamespaceIdentity(selection.namespace),
-      )
+      .filter((candidate) => choiceNamespaceIdentity(candidate.namespace) === place)
       .map((skill) => skill.entry);
-    return generated.length === 0 ? selection : { ...selection, generated };
+    return { ...selection, generated };
   });

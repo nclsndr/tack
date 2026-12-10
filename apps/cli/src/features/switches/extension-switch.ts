@@ -384,7 +384,9 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
 /**
  * Switches extensions off: removes the links of their built-in skills, and nothing else a sync would
  * change, then clears the switches. A link it cannot remove leaves every switch on, so the same
- * command tries again. It keeps the extensions' mounts, which the change names, and their data.
+ * command tries again. It keeps the extensions' mounts, which the change names, and their data. The
+ * folder of each unlinked guidance skill stays in Tack's state until the next sync of its namespace
+ * removes it; no link points at it meanwhile.
  */
 export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(function* (
   stateOptions: StateOptions,

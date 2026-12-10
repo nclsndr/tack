@@ -1,4 +1,4 @@
-import { extensionIds, type ExtensionId } from "@tackup/definitions";
+import { extensionIds, portableNameMaxLength, type ExtensionId } from "@tackup/definitions";
 import { Predicate, Schema } from "effect";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
@@ -19,7 +19,7 @@ type Described<F extends Fields> = { readonly [K in keyof F]: string };
 const declarationKeys = {
   version:
     "`1`, the one version Tack reads. JSON for `source add --config` may leave it out: Tack writes it into the `tack.yaml`.",
-  name: "The source label: lowercase letters, digits and single hyphens, at most 64 characters. `depends-on` and `source:kind:name` references name the source by it on every machine.",
+  name: `The source label: lowercase letters, digits and single hyphens, at most ${portableNameMaxLength} characters. \`depends-on\` and \`source:kind:name\` references name the source by it on every machine.`,
   description:
     "One sentence, about 200 characters, that says what the source holds, such as its skills or runbooks. `tack source --json` shows it, and so does the source's `LABEL-guidance` skill when it declares guidance.",
   maintainers:

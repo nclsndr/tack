@@ -237,16 +237,21 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
     }).pipe(Effect.scoped),
   );
 
-  test.effect(
-    "removes the link and the folder of a source's skill once it drops its guidance",
-    () =>
+  // The handbook's skill is the project's only generated skill, so a sync of the handbook alone
+  // plans a namespace without any.
+  test.effect.each([
+    { scope: "a sync of every source", source: undefined },
+    { scope: "a sync of that source", source: "team-handbook" },
+  ])(
+    "removes the link and the folder of a source's skill once it drops its guidance, through $scope",
+    ({ source }) =>
       Effect.gen(function* () {
         const f = yield* fixture;
         yield* f.sync(true);
         expect(yield* f.fs.exists(f.skillFile)).toBe(true);
 
         yield* f.fs.writeFileString(f.path.join(f.handbook, "tack.yaml"), handbookYaml());
-        const applied = yield* f.sync(true);
+        const applied = yield* f.sync(true, source);
         expect(applied.plan.generatedSkills).toEqual([]);
         expect(yield* f.fs.exists(f.link)).toBe(false);
         expect(yield* f.fs.exists(f.path.dirname(f.skillFile))).toBe(false);

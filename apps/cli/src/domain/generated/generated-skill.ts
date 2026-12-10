@@ -12,9 +12,8 @@ export const generatedSkillAddress = (name: string) =>
   ({ kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId }) as const;
 
 /**
- * The names Tack reserves for the skills it generates beside `sources`, each with what Tack
- * generates it for: the user's linked resources, and the guidance of each source that gets a
- * guidance skill.
+ * The names Tack reserves for the skills it generates, each with what Tack generates it for: the
+ * user's linked resources, and the guidance of each of `sources` that gets a guidance skill.
  */
 export const reservedSkillNames = (
   sources: ReadonlyArray<GuidedSource>,
