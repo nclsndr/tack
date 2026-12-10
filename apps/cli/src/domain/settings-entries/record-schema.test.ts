@@ -1,6 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import { Result, Schema } from "effect";
-import { SettingsEntryRecordsSchema, SettingsEntryRecordSchema } from "./record-schema.ts";
+import {
+  keptHookEntries,
+  SettingsEntryRecordsSchema,
+  SettingsEntryRecordSchema,
+} from "./record-schema.ts";
 
 const home = "/Users/ada";
 const record = {
@@ -52,6 +56,22 @@ it.each([
 
 it("refuses a record without an entry", () => {
   expect(failure(SettingsEntryRecordSchema, { ...record, entries: [] })).toBeDefined();
+});
+
+it("lists the hooks a removal leaves per settings file, in code-unit order", () => {
+  const codex = `${home}/.codex/hooks.json`;
+  const named = (name: string, settingsPath: string = record.settingsPath) => ({
+    ...record,
+    settingsPath,
+    adapter: settingsPath === codex ? ("codex" as const) : ("claude" as const),
+    resource: { ...record.resource, name },
+  });
+  const records = [named("guard"), named("fmt", codex), named("fmt"), named("other")];
+  expect(keptHookEntries(records, ({ resource }) => resource.name !== "other")).toEqual([
+    { settingsPath: record.settingsPath, adapter: "claude", hooks: ["fmt", "guard"] },
+    { settingsPath: codex, adapter: "codex", hooks: ["fmt"] },
+  ]);
+  expect(keptHookEntries(records, () => false)).toEqual([]);
 });
 
 it("keeps one record per settings file and hook", () => {

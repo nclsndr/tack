@@ -29,6 +29,10 @@ import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
 import { SourceRegistrationIdSchema } from "@tackup/definitions";
+import {
+  KeptHookEntriesSchema,
+  keptHookEntries,
+} from "../../domain/settings-entries/record-schema.ts";
 
 /** The registered source a removal names, as the operator knows it. */
 const RemovedSourceSchema = Schema.Struct({
@@ -81,6 +85,11 @@ export const SourceRemovalPlanSchema = Schema.Struct({
     ),
   ),
   dependants: Schema.Array(DependantSourceSchema),
+  /**
+   * The source's hooks whose settings entries stay in each settings file, running, until the next
+   * sync of every target removes them; absent when there is none.
+   */
+  hookEntriesKept: Schema.optionalKey(KeptHookEntriesSchema),
 });
 
 /** The outcome of applying one source removal plan. */
@@ -198,6 +207,10 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     cause: "clean",
     scope: { _tag: "source", sourceRegistrationId: id },
   });
+  const hookEntriesKept = keptHookEntries(
+    state.data.settingsEntries ?? [],
+    (record) => record.resource.sourceRegistrationId === id,
+  );
   const incompleteLayers = (yield* snapshot.profileLayers).flatMap(
     ({ namespace, sourceRegistrationId, profileName, members }) => {
       const lost = members.filter(fromSource(id));
@@ -219,6 +232,7 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     profileLayers: allProfileLayers(state).filter(fromSource(id)),
     ...(incompleteLayers.length === 0 ? {} : { incompleteLayers }),
     dependants: dependantsOf(inspections, inspection),
+    ...(hookEntriesKept.length === 0 ? {} : { hookEntriesKept }),
   } satisfies SourceRemovalPlan;
 });
 

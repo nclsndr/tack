@@ -388,6 +388,76 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
       ),
   );
 
+  hookIt.effect("adapter disable says which hook entries stay running in its files", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]));
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+        );
+        expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        const kept =
+          "Hook entries stay in ~/.codex/hooks.json and keep running: review-batches. They stay until codex is enabled again and synced, or until you remove them by hand.";
+        expect(flat(yield* humanTack(world, ["adapter", "disable", "codex"]))).toContain(kept);
+        expect(flat(yield* humanTack(world, ["adapter", "disable", "codex", "--apply"]))).toContain(
+          kept,
+        );
+      }),
+    ),
+  );
+
+  hookIt.effect("project remove says which hook entries stay running in its roots", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        const namespace = ["--project", "workspace"];
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", ...namespace]),
+        );
+        expectSuccess(yield* hostTack(world, ["sync", ...namespace, "--apply"]));
+        const removal = expectSuccess(yield* hostTack(world, ["project", "remove", "workspace"]));
+        const settings = path.join(world.primaryRoot, ".claude", "settings.local.json");
+        expect(removal.plan).toMatchObject({
+          hookEntriesKept: [
+            { settingsPath: settings, adapter: "claude", hooks: ["review-batches"] },
+          ],
+        });
+        expect(flat(yield* humanTack(world, ["project", "remove", "workspace"]))).toContain(
+          "and keep running: review-batches. They stay until project workspace is registered again, or until you remove them by hand.",
+        );
+      }),
+    ),
+  );
+
+  hookIt.effect("source remove says which hook entries stay until a sync removes them", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+        );
+        expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        const removed = flat(yield* humanTack(world, ["source", "remove", "team", "--apply"]));
+        expect(removed).toContain(
+          "Hook entries stay in ~/.claude/settings.json and keep running: review-batches. The next `tack sync --all --apply` removes them.",
+        );
+        expect(removed).toContain("Next tack sync --all --apply");
+        expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));
+        expect(
+          JSON.parse(
+            yield* fs.readFileString(path.join(world.homeDirectory, ".claude", "settings.json")),
+          ),
+        ).toEqual({});
+      }),
+    ),
+  );
+
   hookIt.effect("a profile's preview names the hooks it would write, and writes nothing", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {

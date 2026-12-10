@@ -660,6 +660,10 @@ describe("reset", () => {
 
 // adapter disable
 
+/** The hooks `fmt` and `guard`, whose settings entries a removal leaves in one file. */
+const keptHooks = (settingsPath: string) =>
+  ({ settingsPath, adapter: "claude", hooks: ["fmt", "guard"] }) as const;
+
 const adapterPlan = (
   removal: RemovalPlan,
   enabled: AdapterDisablementPlan["expectedEnabledAdapters"] = ["claude", "codex", "cursor"],
@@ -756,6 +760,27 @@ describe("adapter disable", () => {
 
   it("keeps the view contract", () => {
     expectViewContract(adapterEnvelope(adapterPlan(removal)), { views });
+  });
+
+  it("names the hooks whose settings entries stay running, and what removes them", () => {
+    const plan = Schema.decodeUnknownSync(AdapterDisablementPlanSchema)({
+      ...adapterPlan(removal),
+      hookEntriesKept: [keptHooks("/home/me/.cursor/hooks.json")],
+    });
+    for (const output of [
+      render(adapterEnvelope(plan)),
+      render(
+        adapterEnvelope(
+          plan,
+          adapterResult(removalResult([appliedOutcomeOf(removeOf(cursorLink))])),
+        ),
+      ),
+    ]) {
+      expect(flat(output)).toContain(
+        "Hook entries stay in /home/me/.cursor/hooks.json and keep running: fmt, guard. They stay until cursor is enabled again and synced, or until you remove them by hand.",
+      );
+    }
+    expectViewContract(adapterEnvelope(plan), { views });
   });
 
   // The user target and project demo through two roots: 2 + 6 + 6 = 14 actions, over the cap.
@@ -1025,6 +1050,26 @@ describe("source remove", () => {
     expectViewContract(registrationEnvelope("source remove", sourcePlan([removeOf(review)])));
   });
 
+  it("names the hooks whose settings entries stay until a sync of every target", () => {
+    const plan = sourcePlan([], { hookEntriesKept: [keptHooks("/home/me/.claude/settings.json")] });
+    const preview = render(registrationEnvelope("source remove", plan));
+    expect(flat(preview)).toContain(
+      "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes them, once the source is removed.",
+    );
+    expect(hintsIn(preview)).toEqual(["tack source remove brain --apply"]);
+    const applied = Schema.decodeUnknownSync(SourceRemovalResultSchema)({
+      kind: "source-removal-application",
+      version: 1,
+      source: plan.source,
+      removal: removalResult([]),
+    });
+    const output = render(registrationEnvelope("source remove", plan, applied));
+    expect(flat(output)).toContain(
+      "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes them.",
+    );
+    expect(hintsIn(output)).toEqual(["tack sync --all --apply"]);
+  });
+
   it("states the scope, sums each target and caps the actions unless --details", () => {
     const names = Array.from({ length: 11 }, (_, index) => `s${index}`);
     const plan = sourcePlan([
@@ -1128,6 +1173,15 @@ describe("project remove", () => {
 
   it("keeps the view contract", () => {
     expectViewContract(registrationEnvelope("project remove", projectPlan([removeOf(review)])));
+  });
+
+  it("names the hooks whose settings entries stay until the project is registered again", () => {
+    const plan = projectPlan([], {
+      hookEntriesKept: [keptHooks("/home/me/demo/.claude/settings.local.json")],
+    });
+    expect(flat(render(registrationEnvelope("project remove", plan)))).toContain(
+      "Hook entries stay in /home/me/demo/.claude/settings.local.json and keep running: fmt, guard. They stay until project demo is registered again, or until you remove them by hand.",
+    );
   });
 });
 
