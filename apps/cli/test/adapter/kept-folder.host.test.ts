@@ -5,7 +5,7 @@ import { SyncPlanSchema } from "../../src/domain/reconciliation/sync-schema.ts";
 import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { expectSuccess } from "#test/support/envelope.ts";
 import { seedSource, skillText } from "#test/support/source-tree.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld, worldGuidanceSkillName } from "#test/support/tack-world.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
@@ -57,7 +57,7 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
               .map((destination) => [destination._tag, path.basename(destination.destinationPath)]),
           ).toEqual([
             ["matching", "second"],
-            ["matching", "tack-sources"],
+            ["matching", worldGuidanceSkillName],
           ]);
 
           // The user target holds no Codex link, so Cursor's sync opens no `.agents/skills` there.
