@@ -141,7 +141,7 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       const { writer, checkpoints } = countingWriter();
       const retire: SettingsFilePlan = {
         ...plan,
-        actions: [{ _tag: "entry-retire", record, reason: "absent" }],
+        actions: [{ _tag: "entry-retire", record, reason: "absent", left: [] }],
       };
       expect(yield* applyHookEntries(writer, [retire])).toEqual([
         { _tag: "applied", settingsPath },

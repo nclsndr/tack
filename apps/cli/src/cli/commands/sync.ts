@@ -28,7 +28,7 @@ const planningFlags = {
   source: optionalStringFlag("source", "Plan only the links of this source"),
   force: booleanFlag(
     "force",
-    "Write again hook entries changed outside Tack, and adopt identical ones Tack has no record of",
+    "Write again hook entries changed outside Tack, in place of each edited handler, and adopt identical ones Tack has no record of",
   ),
   projectName: projectFlag,
   user: userFlag,

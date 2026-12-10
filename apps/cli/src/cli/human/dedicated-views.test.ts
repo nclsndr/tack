@@ -494,7 +494,7 @@ describe("sync view", () => {
               resource: record("review").resource,
               entries: record("review").entries,
             },
-            { _tag: "entry-retire", record: record("lint"), reason: "absent" },
+            { _tag: "entry-retire", record: record("lint"), reason: "absent", left: [] },
           ],
           conflicts: [],
           skipped: [],
@@ -543,6 +543,102 @@ describe("sync view", () => {
     expect(withLinks).toContain(
       "Applied 2 units: 14 actions applied, 0 failed, 0 skipped. 2 other changes applied.",
     );
+  });
+
+  it("names each edited handler a forced rewrite replaces, or writes beside", () => {
+    const record = {
+      settingsPath: "/Users/ada/.claude/settings.json",
+      adapter: "claude",
+      target: { _tag: "user", canonicalPath: "/Users/ada" },
+      resource: {
+        kind: "hook",
+        name: "fmt",
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      entries: [
+        {
+          event: "PostToolUse",
+          group: {
+            matcher: "Edit|Write",
+            hooks: [
+              { type: "command", command: "lab-fmt --changed" },
+              { type: "command", command: "lab-lint" },
+            ],
+          },
+        },
+      ],
+    };
+    const placed = (command: string) => ({
+      event: "PostToolUse",
+      scope: { matcher: "Edit|Write" },
+      handler: { type: "command", command },
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      settingsEntries: [
+        {
+          ...record,
+          actions: [
+            {
+              _tag: "entry-replace",
+              record,
+              entries: record.entries,
+              replaces: [placed("lab-fmt --all")],
+              ambiguous: [placed("lab-lint")],
+            },
+          ],
+          conflicts: [],
+          skipped: [],
+        },
+      ],
+    };
+    const rendered = (applied?: unknown) =>
+      flat(
+        renderDedicated(
+          envelopeOf({ command: "sync", plan, ...(applied === undefined ? {} : { applied }) }),
+          plainStyle,
+        ) ?? "",
+      );
+    expect(rendered()).toContain(
+      "rewrite fmt · replaces `lab-fmt --all` under PostToolUse `Edit|Write` · writes beside: cannot tell which handler was `lab-lint` under PostToolUse `Edit|Write`",
+    );
+    expect(
+      rendered({
+        kind: "sync-application",
+        resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+        mounts: [],
+        settingsEntries: [{ _tag: "applied", settingsPath: record.settingsPath }],
+      }),
+    ).toContain(
+      "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write`",
+    );
+    // A drift warning's details are flat text: the view prints them as they are, not as JSON.
+    const drift = renderDedicated(
+      envelopeOf({
+        command: "sync",
+        classification: "partial",
+        plan,
+        diagnostics: [
+          {
+            code: "settings-entry-drift",
+            severity: "warning",
+            message: "The hook fmt was changed outside Tack.",
+            details: {
+              settingsPath: record.settingsPath,
+              hook: "fmt",
+              handlers: "`lab-fmt --changed` under PostToolUse `Edit|Write`",
+            },
+          },
+        ],
+      }),
+      plainStyle,
+    );
+    expect(flat(drift)).toContain(
+      "settingsPath /Users/ada/.claude/settings.json · hook fmt · handlers `lab-fmt --changed` under PostToolUse `Edit|Write`",
+    );
+    expect(drift).not.toContain("{");
   });
 
   it("says what of a skipped hook the harness does not run", () => {

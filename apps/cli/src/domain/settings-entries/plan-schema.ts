@@ -4,7 +4,11 @@ import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
 import { HookAddressSchema } from "../sources/catalog-schema.ts";
 import { SettingsEntryRecordSchema } from "./record-schema.ts";
-import { HookEntriesSchema, SettingsIssueSchema } from "./settings-document.ts";
+import {
+  HookEntriesSchema,
+  PlacedHandlerSchema,
+  SettingsIssueSchema,
+} from "./settings-document.ts";
 
 /**
  * One change to one hook's settings entries in one settings file:
@@ -14,11 +18,14 @@ import { HookEntriesSchema, SettingsIssueSchema } from "./settings-document.ts";
  *   and writes nothing; only `sync --force` adopts.
  * - `entry-remove` removes the handlers of a hook no longer selected that the file still holds as
  *   recorded, and forgets its record. A changed handler is no longer Tack's, so it stays.
- * - `entry-replace` removes the recorded groups the file still holds and writes the hook's current
- *   ones: its source changed them, or `sync --force` writes again the groups someone changed. A
- *   changed group is no longer Tack's, so it stays.
+ * - `entry-replace` removes the recorded handlers the file still holds and writes the hook's current
+ *   groups: its source changed them, or `sync --force` writes again the groups someone changed.
+ *   `replaces` lists the edited copy of each changed handler, which it removes too; `ambiguous`
+ *   lists each changed handler with several possible copies, which all stay, so its group is
+ *   written beside them.
  * - `entry-retire` forgets the record of a hook no longer selected when the file holds none of its
- *   handlers as recorded any more: they are `absent`. The file is left as it is.
+ *   handlers as recorded any more, and leaves the file as it is. They are `absent`, or `changed`
+ *   when the file holds an edited copy of one: `left` lists those, which keep running.
  */
 const SettingsEntryActionSchema = Schema.Union([
   Schema.TaggedStruct("entry-add", { resource: HookAddressSchema, entries: HookEntriesSchema }),
@@ -27,10 +34,13 @@ const SettingsEntryActionSchema = Schema.Union([
   Schema.TaggedStruct("entry-replace", {
     record: SettingsEntryRecordSchema,
     entries: HookEntriesSchema,
+    replaces: Schema.Array(PlacedHandlerSchema),
+    ambiguous: Schema.Array(PlacedHandlerSchema),
   }),
   Schema.TaggedStruct("entry-retire", {
     record: SettingsEntryRecordSchema,
-    reason: Schema.Literal("absent"),
+    reason: Schema.Literals(["absent", "changed"]),
+    left: Schema.Array(PlacedHandlerSchema),
   }),
 ]);
 export type SettingsEntryAction = typeof SettingsEntryActionSchema.Type;
@@ -39,7 +49,8 @@ export type SettingsEntryAction = typeof SettingsEntryActionSchema.Type;
  * What keeps Tack from changing one hook's settings entries, or a whole settings file:
  *
  * - `settings-entry-drift`: a selected hook whose recorded groups the file no longer holds exactly,
- *   so someone changed or removed them. Tack keeps them; `sync --force` writes the hook's again.
+ *   so someone changed or removed them: `missing` lists each recorded handler the file no longer
+ *   holds. Tack keeps them; `sync --force` writes the hook's again.
  * - `settings-entry-foreign`: a selected hook Tack has no record of, one of whose groups the file
  *   already holds beyond Tack's own records. It is delivered already, by hand, by another tool or
  *   by Tack on another machine, and stays theirs; `sync --force` adopts it when every group matches.
@@ -49,6 +60,7 @@ const SettingsEntryConflictSchema = Schema.Union([
   Schema.TaggedStruct("settings-entry-drift", {
     record: SettingsEntryRecordSchema,
     entries: HookEntriesSchema,
+    missing: Schema.Array(PlacedHandlerSchema).check(Schema.isMinLength(1)),
   }),
   Schema.TaggedStruct("settings-entry-foreign", { resource: HookAddressSchema }),
   Schema.TaggedStruct("settings-file-unreadable", { issue: SettingsIssueSchema }),

@@ -333,14 +333,31 @@ Harnesses and people rewrite these files: Claude Code re-serializes the whole fi
 permission or a model. Tack finds its entries handler by handler, under the same event and matcher,
 so it keeps a hook as its own through a new layout or key order, events or groups moved around,
 its handler merged into another group of the same matcher or a group split in two, and a copy
-someone added. It removes only its own handlers, and a group or event they leave empty, and keeps
-every other key and group. Three warnings leave a file's groups as they are:
+someone added. A group with no matcher, an empty `matcher` or `"*"` matches every occurrence of its
+event in Claude Code, so Tack counts the three as one matcher. It removes only its own handlers,
+and a group or event they leave empty, and keeps every other key and group. Three warnings leave a
+file's groups as they are:
 
-| Code                       | What Tack found                                                                                                                                                               |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings-file-unreadable` | The file is not valid JSON, or its `hooks` is not an object of lists. Tack writes nothing to it.                                                                              |
-| `settings-entry-drift`     | A handler Tack wrote was changed, moved to another event or matcher, or removed. It stays; `tack sync --force --apply` writes the hook's groups again beside the changed one. |
-| `settings-entry-foreign`   | A group of the hook is already there and Tack has no record of it. It stays theirs; when it is exactly the hook's, `--force` adopts it.                                       |
+| Code                       | What Tack found                                                                                                                                                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings-file-unreadable` | The file is not valid JSON, or its `hooks` is not an object of lists. Tack writes nothing to it.                                                                                                                                                         |
+| `settings-entry-drift`     | A handler Tack wrote was changed, moved to another event or matcher, or removed. The warning names each one. It stays; `tack sync --force --apply` writes the hook's groups again in place of each edited handler it can tell apart, as described below. |
+| `settings-entry-foreign`   | A group of the hook is already there and Tack has no record of it. It stays theirs; when it is exactly the hook's, `--force` adopts it.                                                                                                                  |
+
+`--force` takes out the edited copy of each recorded handler the file no longer holds: a handler
+that Tack's records do not hold, under the same event, that runs the same command, prompt, URL or
+MCP tool with another timeout, matcher or other field; or else the one handler of the same type
+under the same event and matcher, whose command or prompt was edited. Its preview names each
+handler it replaces, such as ``rewrite fmt · replaces `lab-fmt --all` under PostToolUse
+`Edit|Write` ``. When several handlers could be the edited one, it replaces none of them, writes the
+hook's group beside them and says it cannot tell which. A handler someone deleted has nothing to
+replace.
+
+When a hook is no longer selected and the file holds none of its handlers as Tack wrote them, Tack
+forgets its record. The sync lists it as `forget` with the reason `absent` when nothing of it is
+left, or `changed` when the file holds an edited copy of a handler, found as `--force` finds one.
+That copy keeps running: the warning `settings-entry-left` names it, and you remove it by hand if
+you do not want it.
 
 A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
 the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with

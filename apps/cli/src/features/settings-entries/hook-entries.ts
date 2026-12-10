@@ -33,7 +33,7 @@ import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { writeFileStaged } from "../file-access.ts";
 
-const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
 
 /** Reads a settings file: absent, a document Tack can write into, or the issue that stops it. */
 const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {

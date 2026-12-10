@@ -254,12 +254,47 @@ describe("hook entries of a sync", () => {
     sourceRegistrationId: registrationId,
   } as const;
   const entries = [{ event: "Stop", group: { hooks: [{ type: "command", command: "say done" }] } }];
+  const target = { _tag: "user", canonicalPath: "/Users/ada" } as const;
+  const record = (name: string) =>
+    ({
+      settingsPath,
+      adapter: "claude",
+      target,
+      resource: { ...resource, name },
+      entries,
+    }) as const;
+  const placed = (command: string, scope: Readonly<Record<string, string>>) => ({
+    event: "PostToolUse",
+    scope,
+    handler: { type: "command", command },
+  });
   const filePlan = {
     settingsPath,
     adapter: "claude",
-    target: { _tag: "user", canonicalPath: "/Users/ada" },
-    actions: [{ _tag: "entry-add", resource, entries }],
+    target,
+    actions: [
+      { _tag: "entry-add", resource, entries },
+      {
+        _tag: "entry-retire",
+        record: record("guard"),
+        reason: "changed",
+        left: [placed("lab-guard --all", {})],
+      },
+      { _tag: "entry-retire", record: record("gone"), reason: "absent", left: [] },
+    ],
     conflicts: [
+      {
+        _tag: "settings-entry-drift",
+        record: record("fmt"),
+        entries,
+        missing: [placed("lab-fmt --changed", { matcher: "Edit|Write" })],
+      },
+      {
+        _tag: "settings-entry-drift",
+        record: record("lint"),
+        entries,
+        missing: [placed("lab-lint", {}), placed("lab-lint --fix", { matcher: "*" })],
+      },
       { _tag: "settings-entry-foreign", resource },
       { _tag: "settings-file-unreadable", issue: "not-json" },
     ],
@@ -290,6 +325,14 @@ describe("hook entries of a sync", () => {
     expect(outcome.classification).toBe("partial");
     expect(outcome.diagnostics.map(({ code, message }) => [code, message])).toEqual([
       [
+        "settings-entry-drift",
+        `The hook fmt in ${settingsPath} was changed outside Tack: its handler \`lab-fmt --changed\` under PostToolUse \`Edit|Write\` is no longer as Tack wrote it, so Tack keeps the file as it is. Run \`tack sync --force --apply\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`,
+      ],
+      [
+        "settings-entry-drift",
+        `The hook lint in ${settingsPath} was changed outside Tack: its handlers \`lab-lint\` under PostToolUse and \`lab-lint --fix\` under PostToolUse are no longer as Tack wrote them, so Tack keeps the file as it is. Run \`tack sync --force --apply\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`,
+      ],
+      [
         "settings-entry-foreign",
         `${settingsPath} already holds an entry of the hook review-batches that Tack has no record of, so Tack leaves it to whoever wrote it. When it is exactly the hook's, \`tack sync --force --apply\` records it as Tack's.`,
       ],
@@ -297,10 +340,36 @@ describe("hook entries of a sync", () => {
         "settings-file-unreadable",
         `Tack writes no hook into ${settingsPath}: it is not valid JSON. Fix the file, then sync again.`,
       ],
+      [
+        "settings-entry-left",
+        `The hook guard is no longer selected, but ${settingsPath} holds a changed copy of its handler \`lab-guard --all\` under PostToolUse, which Tack no longer counts as its own: it keeps running. Remove it from the file by hand if you do not want it.`,
+      ],
       ["settings-file-unwritable", `Tack wrote nothing to ${settingsPath}: it cannot be written.`],
     ]);
+    // Each warning's details are flat text, which the human view prints as it is.
+    expect(outcome.diagnostics.map(({ details }) => details)).toEqual([
+      {
+        settingsPath,
+        hook: "fmt",
+        handlers: "`lab-fmt --changed` under PostToolUse `Edit|Write`",
+      },
+      {
+        settingsPath,
+        hook: "lint",
+        handlers: "`lab-lint` under PostToolUse and `lab-lint --fix` under PostToolUse",
+      },
+      { settingsPath, hook: "review-batches" },
+      { settingsPath, issue: "not-json" },
+      { settingsPath, hook: "guard", handlers: "`lab-guard --all` under PostToolUse" },
+      { settingsPath, issue: "cannot-write" },
+    ]);
     expect(outcome.plan).toMatchObject({
-      settingsEntries: [{ settingsPath, actions: [{ _tag: "entry-add" }] }],
+      settingsEntries: [
+        {
+          settingsPath,
+          actions: [{ _tag: "entry-add" }, { _tag: "entry-retire" }, { _tag: "entry-retire" }],
+        },
+      ],
     });
     expect(outcome.applied).toMatchObject({
       settingsEntries: [{ _tag: "failed", settingsPath }],

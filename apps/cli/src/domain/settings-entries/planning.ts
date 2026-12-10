@@ -11,11 +11,11 @@ import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./record-
 import { deepStrictEqual, isPlainObject } from "../identity/portable.ts";
 import {
   countHandler,
+  editedHandlers,
   handlersOf,
-  holdsEntry,
   samePlacedHandler,
   withEntries,
-  withoutEntries,
+  withoutHandlers,
   type HookEntry,
   type PlacedHandler,
   type SettingsDocument,
@@ -71,7 +71,7 @@ const unrunParts = (
 ): Omit<SkippedHook, "resource"> => {
   // A map, not the record: a handler's type such as `constructor` must not find an inherited member.
   const runs = input.handlers === undefined ? undefined : new Map(Object.entries(input.handlers));
-  const handlers = handlersOf(hook.entries).map(({ handler }) =>
+  const handlers = handlersOf(hook.entries).map(({ handler }: { readonly handler: unknown }) =>
     isPlainObject(handler)
       ? { type: String(handler["type"]), keys: Object.keys(handler) }
       : { type: String(undefined), keys: [] },
@@ -96,9 +96,6 @@ const unrunParts = (
 /** Whether the harness runs every part of a hook as written. */
 const runsWhole = (parts: Omit<SkippedHook, "resource">) =>
   parts.events.length + parts.handlerTypes.length + parts.handlerKeys.length === 0;
-
-const holdsAll = (document: SettingsDocument, entries: ReadonlyArray<HookEntry>) =>
-  entries.every((entry) => holdsEntry(document, entry));
 
 /**
  * Whether the file holds the handler beyond the copies Tack's records account for: one that
@@ -134,7 +131,11 @@ const decideUnrecorded = (
     : { conflict: { _tag: "settings-entry-foreign", resource: hook.resource } };
 };
 
-/** What one selected hook needs: nothing, its groups written, replaced, adopted, or a conflict. */
+/**
+ * What one selected hook needs: nothing, its groups written, replaced, adopted, or a conflict. A
+ * recorded handler the file no longer holds is drift; `--force` writes the hook's groups again in
+ * place of each edited copy it can tell apart, and beside the others.
+ */
 const decideSelected = (
   hook: SelectedHook,
   record: SettingsEntryRecord | undefined,
@@ -142,26 +143,49 @@ const decideSelected = (
   input: SettingsFileInput,
 ): Decision => {
   if (record === undefined) return decideUnrecorded(hook, document, input);
-  if (holdsAll(document, record.entries) === false)
+  const { missing, replaces, ambiguous } = editedHandlers(
+    document,
+    record.entries,
+    handlersOf(input.ownedEntries),
+  );
+  if (missing.length > 0)
     return input.force === true
-      ? { action: { _tag: "entry-replace", record, entries: hook.entries } }
-      : { conflict: { _tag: "settings-entry-drift", record, entries: hook.entries } };
+      ? { action: { _tag: "entry-replace", record, entries: hook.entries, replaces, ambiguous } }
+      : { conflict: { _tag: "settings-entry-drift", record, entries: hook.entries, missing } };
   return deepStrictEqual(record.entries, hook.entries)
     ? {}
-    : { action: { _tag: "entry-replace", record, entries: hook.entries } };
+    : {
+        action: {
+          _tag: "entry-replace",
+          record,
+          entries: hook.entries,
+          replaces: [],
+          ambiguous: [],
+        },
+      };
 };
 
 /**
  * What a record of a hook no longer selected needs: the handlers the file still holds as recorded
- * removed, a changed one left as the operator's, or only its record forgotten when none is left.
+ * removed, a changed one left as the operator's, or only its record forgotten when none is left. It
+ * is forgotten as `changed` when the file holds an edited copy of one, which keeps running, or as
+ * `absent` when nothing of it is left.
  */
 const decideDeselected = (
   record: SettingsEntryRecord,
   document: SettingsDocument,
-): SettingsEntryAction =>
-  handlersOf(record.entries).some((placed) => countHandler(document, placed) > 0)
-    ? { _tag: "entry-remove", record }
-    : { _tag: "entry-retire", record, reason: "absent" };
+  input: SettingsFileInput,
+): SettingsEntryAction => {
+  const { missing, replaces } = editedHandlers(
+    document,
+    record.entries,
+    handlersOf(input.ownedEntries),
+  );
+  if (missing.length < handlersOf(record.entries).length) return { _tag: "entry-remove", record };
+  return replaces.length === 0
+    ? { _tag: "entry-retire", record, reason: "absent", left: [] }
+    : { _tag: "entry-retire", record, reason: "changed", left: replaces };
+};
 
 /**
  * Plans one settings file: what each selected hook and each record of a hook no longer selected
@@ -193,7 +217,7 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     ),
     ...input.records
       .filter((record) => selected.has(resourceAddressIdentity(record.resource)) === false)
-      .map((record): Decision => ({ action: decideDeselected(record, document) })),
+      .map((record): Decision => ({ action: decideDeselected(record, document, input) })),
   ];
   return {
     ...base,
@@ -203,9 +227,25 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
   };
 };
 
-/** The entries an action takes out of the file. */
-const removedBy = (action: SettingsEntryAction): ReadonlyArray<HookEntry> =>
-  action._tag === "entry-remove" || action._tag === "entry-replace" ? action.record.entries : [];
+/** The handlers an action takes out of the file: its recorded ones, and the edited copies it replaces. */
+const removedBy = (action: SettingsEntryAction): ReadonlyArray<PlacedHandler> => {
+  switch (action._tag) {
+    case "entry-remove":
+      return handlersOf(action.record.entries);
+    case "entry-replace":
+      return [...handlersOf(action.record.entries), ...action.replaces];
+    case "entry-add":
+    case "entry-adopt":
+    case "entry-retire":
+      return [];
+    // Coverage skip: the exhaustive never guard cannot run for a well-typed action.
+    /* v8 ignore next -- @preserve */
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+};
 
 /** The entries an action writes into the file. */
 const addedBy = (action: SettingsEntryAction): ReadonlyArray<HookEntry> =>
@@ -216,7 +256,7 @@ export const documentAfter = (
   document: SettingsDocument,
   actions: ReadonlyArray<SettingsEntryAction>,
 ): SettingsDocument =>
-  withEntries(withoutEntries(document, actions.flatMap(removedBy)), actions.flatMap(addedBy));
+  withEntries(withoutHandlers(document, actions.flatMap(removedBy)), actions.flatMap(addedBy));
 
 /** The record an action leaves for its hook in its file, or none. */
 const recordAfter = (

@@ -399,8 +399,8 @@ _Avoid_: config, settings folder
 One part of a settings file that Tack wrote for a selected resource, such as one matcher group of a
 hook under one event. Tack writes it untranslated and adds no marker to it. It finds it again
 handler by handler: each handler under the same event, in a group of the same matcher, whatever the
-layout, the key order or the group that holds it now. Every other part of the file stays the
-operator's.
+layout, the key order or the group that holds it now. A missing matcher, `""` and `"*"` are one
+matcher, as Claude Code reads them. Every other part of the file stays the operator's.
 _Avoid_: entry alone (a `tack.yaml`, catalog or journal entry), managed entry, owned key
 
 **Extension**:
@@ -499,6 +499,15 @@ adapter and target that place the file. Tack removes an entry only while the fil
 handlers as recorded; a changed or moved handler is reported as drift and stays. State format 1 keeps these records in the
 optional `settingsEntries` collection.
 _Avoid_: link record (one per link destination), entry list
+
+**Edited handler**:
+A handler in a settings file that is the operator's edit of one Tack recorded and the file no longer
+holds: no record holds it, and under the same event it runs the same command, prompt, URL or MCP
+tool, or else it is the one handler of the same type under the same matcher. `sync --force` replaces
+it with the hook's own; a record of a hook no longer selected is retired as `changed` when one is
+left, and the warning `settings-entry-left` names it, as it keeps running. Several candidates are
+none: Tack cannot tell which.
+_Avoid_: counterpart, drifted entry
 
 **Link record**:
 The one record for a physical managed-link destination, of either delivery kind, with its stored destination, ownership evidence, its owner when an extension asked for it, and any pending removal.
