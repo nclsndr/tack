@@ -36,6 +36,20 @@ describe("hook entries", () => {
     expect(holdsEntry({}, { event: "Stop", group: review })).toBe(false);
   });
 
+  it("passes over what is no group or no handler list, and an event the file does not hold", () => {
+    const entry = { event: "Stop", group: review };
+    const [placed] = handlersOf([entry]);
+    const document = { hooks: { Stop: ["say", { hooks: "say" }, review] } };
+    expect(placed === undefined ? 0 : countHandler(document, placed)).toBe(1);
+    expect(withoutEntries(document, [entry])).toEqual({
+      hooks: { Stop: ["say", { hooks: "say" }] },
+    });
+    expect(withoutEntries({ hooks: { PreToolUse: [lint] } }, [entry])).toEqual({
+      hooks: { PreToolUse: [lint] },
+    });
+    expect(handlersOf([{ event: "Stop", group: {} }])).toEqual([]);
+  });
+
   it("finds a group's handlers in whatever group of the same matcher holds them now", () => {
     const pair = {
       matcher: "Edit",
