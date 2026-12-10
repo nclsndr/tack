@@ -6,7 +6,7 @@ Answers: Anything no component fits: a pipeline, a process tree, a one-off mecha
 
 | Prop | Required | Meaning |
 | --- | --- | --- |
-| `id` | Yes | Unique on the page. A short lowercase slug. |
+| `id` | Yes | Unique in the document. A short lowercase slug. |
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "Release layout". |
 | `kind` | No | What it depicts: `architecture`, `system` (the default), `schema` or `tree`. It picks the ground. |
 | `summary` | No | One or two sentences under the caption, in plain text: Markdown is not rendered there. |
@@ -40,7 +40,7 @@ Budget, checked by `tack source check`:
 
 ## Worked example
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: what happens between running the update and the new release being active?
 2. Claim: nothing outside staging/ changes until the gate passes.

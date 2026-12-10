@@ -22,6 +22,8 @@ type BannedPattern = {
   readonly pattern: RegExp;
   /** Repository-relative globs of the files the row covers; test code is left out unless `tests` is set. */
   readonly files: ReadonlyArray<string>;
+  /** Repository-relative globs of files under `files` that the row leaves out: the word is theirs. */
+  readonly except?: ReadonlyArray<string>;
   /** The row covers test code (`isTestCode`) instead of production code. */
   readonly tests?: true;
   /** The helper's own module, which may write the pattern. */
@@ -168,24 +170,56 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "`sessionGeneration`.",
   },
   {
-    writes: "`document` for a page of the reader in a name (`ReaderDocument`, `documentRoute`, …)",
-    // The DOM's and the `yaml` package's own names keep the word: they are theirs. A bare
-    // `document` counts only where it cannot be the DOM's: a binding, a parameter or a type.
+    writes: "`document` in a name of the reader's page code (`ReaderDocument`, `documentRoute`, …)",
+    // A page is what the reader renders: its record, route, navigation, protocol and views say
+    // page. The files of `except` read, check or cite the document a page is built from, or a YAML
+    // document, so the word is theirs. The DOM's own names keep it everywhere. A bare `document`
+    // counts only where it cannot be the DOM's: a binding, a parameter or a type.
     pattern:
       /\b(?!ownerDocument\b|compareDocumentPosition\b|documentElement\b|parseDocument\b)(?:\w+Documents?\b|\w+Document\w+|Document(?!s?\b)\w+|documents?[A-Z]\w*)|\bdocuments\s*[:=]|\.documents\b|\bdocuments\.\w|\(documents?\)\s*=>|\b(?:const|let) documents?\b|\bdocuments?\??: (?:readonly )?Reader|<Document\b/g,
     files: ["packages/docs/src/**/*.{ts,tsx}", "packages/extension-docs/src/**/*.ts"],
-    allowed: {
-      // The `documents` and `document` props a source's own Navigation and layouts receive.
-      "packages/docs/src/runtime.tsx": 3,
-      // A YAML document, in the `yaml` package's sense.
-      "packages/docs/src/yaml.ts": 1,
-      // The `documents` count of the `tack docs` JSON payload.
-      "packages/extension-docs/src/docs.ts": 1,
-      "packages/extension-docs/src/views/inspection-views.ts": 1,
-    },
+    except: [
+      "packages/docs/src/authoring/{check,questions}.ts",
+      "packages/docs/src/figures/{check,static-props}.ts",
+      "packages/docs/src/icons/usage.ts",
+      "packages/docs/src/{project-corpus,source,yaml}.ts",
+      "packages/extension-docs/src/{docs,docs-availability}.ts",
+      "packages/extension-docs/src/reader/document-rules.ts",
+      "packages/extension-docs/src/views/inspection-views.ts",
+    ],
+    allowed: {},
     useInstead:
-      "Say page, as `CONTEXT.md`'s Page does: `ReaderPage`, `pageRoute`, `pages`. Only a " +
-      "documented contract keeps the old word.",
+      "Say page, as `CONTEXT.md`'s Page does: `ReaderPage`, `pageRoute`, `pages`. Code that " +
+      "reads, checks or cites the file says document and goes in a file of `except`.",
+  },
+  {
+    writes: "`page` in a name of the code that checks documents (`checkPage`, `pagesUnder`, …)",
+    // `tack source check` reads each Markdown or MDX file without the reader: it checks documents.
+    // The reader's own record, `ReaderPage`, keeps its word.
+    pattern:
+      /\b(?!ReaderPage)(?:\w+Pages?\w*|Pages?\w*|pages?[A-Z]\w*)\b|\b(?:const|let)\s+pages?\b|\(pages?\)\s*=>|\bpages?\??:\s|\.pages?\b/g,
+    files: [
+      "packages/docs/src/authoring/check.ts",
+      "packages/docs/src/figures/{check,static-props}.ts",
+      "packages/docs/src/icons/usage.ts",
+      "packages/extension-docs/src/reader/{document-rules,figure-check}.ts",
+      "packages/definitions/src/extension/slots.ts",
+      "apps/cli/src/features/check/**/*.ts",
+      "apps/cli/src/cli/routes/check.ts",
+    ],
+    allowed: {},
+    useInstead:
+      "Say document, as `CONTEXT.md`'s Document does: `checkDocument`, `documentIconUses`, " +
+      "`DocumentRule`.",
+  },
+  {
+    writes: '"document" in the reader\'s own text (`"Search documents"`, `No documents match.`)',
+    // The reader shows pages. The DOM's `document` is followed by a property, a call or an operand.
+    pattern: /\b(?<!typeof )[Dd]ocuments?(?=[ "'`<]|\.[\s"'`<]|$)/gm,
+    files: ["packages/docs/src/**/*.tsx"],
+    allowed: {},
+    useInstead:
+      "Say page, as `CONTEXT.md`'s Page does: `Search pages`, `No pages match.`, `Choose a page`.",
   },
   {
     writes: "`theme` for the folder a reader session generates",
@@ -266,10 +300,13 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
 ];
 
 /** The line of each site where a row's pattern appears, by repository-relative file. */
-const sitesOf = (row: BannedPattern): ReadonlyMap<string, ReadonlyArray<number>> =>
-  new Map(
-    globSync([...row.files], { cwd: repositoryRoot })
-      .map((path) => path.replaceAll("\\", "/"))
+const sitesOf = (row: BannedPattern): ReadonlyMap<string, ReadonlyArray<number>> => {
+  const matching = (globs: ReadonlyArray<string>) =>
+    globSync([...globs], { cwd: repositoryRoot }).map((path) => path.replaceAll("\\", "/"));
+  const excepted = new Set(matching(row.except ?? []));
+  return new Map(
+    matching(row.files)
+      .filter((path) => excepted.has(path) === false)
       .filter((path) => (row.tests === true ? isTestCode(path) : isProductionModule(path)))
       .toSorted(compareCodeUnits)
       .flatMap((path) => {
@@ -280,6 +317,7 @@ const sitesOf = (row: BannedPattern): ReadonlyMap<string, ReadonlyArray<number>>
         return lines.length === 0 ? [] : [[path, lines] as const];
       }),
   );
+};
 
 describe.each(bannedPatterns)("a rule a helper owns: $writes", (row) => {
   const sites = sitesOf(row);

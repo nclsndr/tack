@@ -69,7 +69,7 @@ fill the filters. A metadata preset or an explicit type and status vocabulary re
 Plain Markdown stays Markdown: literal `{expressions}`, comparisons and code stay text, and HTML
 follows normal HTML rules. MDX is there when a document needs imports, expressions or components.
 
-The reader's route for a document is `/docs/SOURCE_ID/NAME/PATH`, with the extension removed, so two
+The route of a document's page is `/docs/SOURCE_ID/NAME/PATH`, with the extension removed, so two
 sources can both publish `architecture.md` without mixing navigation, search hits, citations or
 components.
 
@@ -153,7 +153,7 @@ with a unique `value` and its label as children, directly in the `Question`, wit
 between options and context. Start the context at the beginning of the line, with blank lines around
 it: a formatter moves Markdown indented inside a component. One `Option` may carry `recommended`, a
 small mark after its label; with `multiple` the reader picks any number and several may. Every
-question also takes a free comment. Write questions and options in the page itself: `tack source check`
+question also takes a free comment. Write questions and options in the document itself: `tack source check`
 refuses them in an expression, and those of an imported `.mdx` file get no number, are shown
 disabled with the note "This question is not part of the review", and take no answer.
 
@@ -189,7 +189,7 @@ how to write each of them.
 
 A resource can supply `Navigation`, named `layouts` and MDX `components` from modules in its source.
 The reader provides React, React DOM and `@tackup/docs` to those modules, and picks the
-exports of the current document's resource, so one source cannot affect another that uses the same
+exports of the current page's resource, so one source cannot affect another that uses the same
 docs name.
 
 ```tsx
@@ -219,7 +219,7 @@ the grounds and the figure tints. Any other class needs the source's own CSS.
 one view, with a separate root per source and one shared search.
 
 Saved edits in every source folder show in the open page in place, without reloading the window:
-an added, edited or deleted page shows within about half a second, and the text you were reading
+an added, edited or deleted document shows within about half a second, and the text you were reading
 stays where it was. This holds for resources that are broken too. Inline settings, linked YAML
 files and their edits apply without a restart. Changing the project, its attachments or the
 catalog needs a new `tack docs serve`. Each page compiles the first time you open it, so the
@@ -228,8 +228,8 @@ reader starts in about two seconds whatever the size of the docs.
 A page you have opened that stops compiling, for example because it shows an image that does not
 exist yet, pauses saved changes to every page until it compiles again. The page then says
 **Updates paused** with the file, the line and the cause, and a notice says when updates resume;
-nothing needs a reload. A page that does not parse, or a component module that does not build,
-does not pause anything: the page, or its source's docs, leave the reader until you fix it, and the
+nothing needs a reload. A document that does not parse, or a component module that does not build,
+does not pause anything: its page, or its source's docs, leave the reader until you fix it, and the
 issue list in the bottom-right corner names the file and the line.
 
 The reader listens on this machine only, and its live routes answer only to this machine's names:
@@ -251,7 +251,7 @@ source.
 ## Review a page
 
 Every page of `tack docs serve` can be reviewed, on the URL the command prints: [another host
-name](#the-reader) takes no review. The review goes to the agent that wrote the page.
+name](#the-reader) takes no review. The review goes to the agent that wrote its document.
 
 - Select text and press **Comment**, or use the comment control beside a block's line numbers. A
   figure inside a `Question`, `Callout`, `Tabs` or another container has its own **Comment**
@@ -269,7 +269,7 @@ the save is tried again, and the tab keeps your words through a reload. Two tabs
 the same review: neither drops what the other wrote, and a tab whose review changed elsewhere shows
 it before it sends. A comment half written is kept through a reload of its tab.
 
-A comment is about the page as you saw it. When the page or a file it imports changes after you
+A comment is about the page as you saw it. When its document or a file it imports changes after you
 commented, the tray marks the comment as on an older version of the page, and the review cannot be
 sent until you delete it. To move a comment, select the text again and comment again. Answers to
 questions stay: the agent is told of a question that changed after you answered it.
@@ -302,10 +302,10 @@ its `id`, `title`, `state` and the authored `source` of its block.
 
 ## Check docs
 
-Docs pages are checked through their source: `tack source check SOURCE` reads every page the
-source declares, without a browser and without running any page or component. `SOURCE` is the
+Documents are checked through their source: `tack source check SOURCE` reads every document the
+source declares, without a browser and without running any document or component. `SOURCE` is the
 source's label, its registration ID or a path inside it, so `tack source check docs/architecture.mdx`
-checks the whole source that holds that page. A folder of Markdown in no source is refused with
+checks the whole source that holds that document. A folder of Markdown in no source is refused with
 `check-not-a-source`. The rules:
 
 - Figures follow the reader's static rules, following literal data into local modules: `figure-issues`
@@ -316,7 +316,7 @@ checks the whole source that holds that page. A folder of Markdown in no source 
 - `Callout`, `Tabs`, `Tab`, `Term`, `Question` and `Option` misuse is a `component-issue` finding by
   line, and exits `1`: an unknown `kind`, a `Tab` without a label, outside `Tabs` or labelled twice,
   `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with
-  an `id` used twice on the page, without `title` or with one option, an `Option` without a `value`
+  an `id` used twice in the document, without `title` or with one option, an `Option` without a `value`
   or a label, a `value` used twice in one question, two recommended options in a single-choice
   question, an `Option` outside a `Question` or not directly in it, a `Question` inside another but
   not directly in it; and a `Question` or `Option` inside a sentence, in an expression, with spread
@@ -328,9 +328,9 @@ checks the whole source that holds that page. A folder of Markdown in no source 
   `Steps`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
-source. These rules come with the docs extension: while docs is off, `tack source check` lists the pages it
+source. These rules come with the docs extension: while docs is off, `tack source check` lists the documents it
 finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
-names the pages and `tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers
+names the documents and `tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers
 the rest of `tack source check`.
 
 ## Next

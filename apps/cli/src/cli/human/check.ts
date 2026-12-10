@@ -33,7 +33,7 @@ export const renderCheck: HumanView<"source-check" | "profile-check" | "bundle-c
     report.findings.every(({ code }) => code === "nested-source-not-read")
       ? []
       : [`Fix the files, run tack ${envelope.command} again, and repeat until clean.`],
-    // Such as the pages an off extension would check, or a word checked as a folder.
+    // Such as the documents an off extension would check, or a word checked as a folder.
     diagnosticLines(envelope.diagnostics, style),
     hintLines(envelope.next, style),
   );

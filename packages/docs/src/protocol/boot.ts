@@ -79,7 +79,7 @@ const PageResourceSchema = Schema.Struct({
   sourcePath: Schema.String,
 }) satisfies Schema.Codec<ReaderPageResource>;
 
-/** One page whole, as `/__tack/document` answers and a delta carries it. */
+/** One page whole, as `/__tack/page` answers and a delta carries it. */
 export const ReaderPageSchema = Schema.Struct({
   id: Schema.String,
   path: Schema.String,

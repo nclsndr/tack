@@ -226,7 +226,7 @@ export function PageIndex({
                 className="truncate px-1.5 text-xs font-semibold text-print"
                 title={resource === undefined ? identity : `${identity} · ${resource.sourcePath}`}
               >
-                {resource === undefined ? "Project documents" : resourceLabel(resource)}
+                {resource === undefined ? "Project pages" : resourceLabel(resource)}
               </p>
               <ul className="mt-1 space-y-px">
                 {renderNodes(
@@ -240,7 +240,7 @@ export function PageIndex({
         })}
       </ul>
       {visible.length === 0 ? (
-        <p className="tack-empty px-1.5 py-2.5 text-sm text-muted">No documents match.</p>
+        <p className="tack-empty px-1.5 py-2.5 text-sm text-muted">No pages match.</p>
       ) : null}
       {pointToArchive === true ? (
         <button

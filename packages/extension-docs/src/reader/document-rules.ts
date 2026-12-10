@@ -1,11 +1,11 @@
 import { Effect } from "effect";
-import type { PageRule, SlotFinding } from "@tackup/definitions";
+import type { DocumentRule, SlotFinding } from "@tackup/definitions";
 import type { FileSystem, Path } from "effect";
 import type { ReaderCorpus } from "../services/reader-corpus.ts";
 import { checkDocsFigures } from "./figure-check.ts";
 
 /** Uses the reader's static figure, icon and component validators without executing authored code. */
-export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Path.Path> = {
+export const figureDetector: DocumentRule<ReaderCorpus | FileSystem.FileSystem | Path.Path> = {
   name: "figures",
   inspect: (file) =>
     checkDocsFigures([file]).pipe(
@@ -15,14 +15,14 @@ export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Pat
           `Icons (${report.icons})`,
           `Author components (${report.components})`,
         ],
-        findings: report.pages.flatMap((page) => [
-          ...page.figures.flatMap((figure): ReadonlyArray<SlotFinding> =>
+        findings: report.documents.flatMap((document) => [
+          ...document.figures.flatMap((figure): ReadonlyArray<SlotFinding> =>
             figure.status === "issues"
               ? [
                   {
                     code: "figure-issues",
                     severity: "error",
-                    file: page.path,
+                    file: document.path,
                     line: Math.max(1, figure.line),
                     message: `${figure.id}: ${figure.issues.join("; ")}`,
                   },
@@ -32,7 +32,7 @@ export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Pat
                     {
                       code: "figure-not-checked",
                       severity: "warning",
-                      file: page.path,
+                      file: document.path,
                       line: Math.max(1, figure.line),
                       message: `${figure.id}: ${figure.reason}`,
                     },
@@ -40,22 +40,22 @@ export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Pat
                 : (figure.unchecked ?? []).map((message) => ({
                     code: "figure-partly-checked",
                     severity: "warning",
-                    file: page.path,
+                    file: document.path,
                     line: Math.max(1, figure.line),
                     message: `${figure.id}: ${message}`,
                   })),
           ),
-          ...page.iconIssues.map((issue): SlotFinding => ({
+          ...document.iconIssues.map((issue): SlotFinding => ({
             code: "icon-unknown",
             severity: "error",
-            file: page.path,
+            file: document.path,
             line: Math.max(1, issue.line),
             message: issue.message,
           })),
-          ...page.componentIssues.map((issue): SlotFinding => ({
+          ...document.componentIssues.map((issue): SlotFinding => ({
             code: "component-issue",
             severity: "error",
-            file: page.path,
+            file: document.path,
             line: Math.max(1, issue.line),
             message: issue.message,
           })),

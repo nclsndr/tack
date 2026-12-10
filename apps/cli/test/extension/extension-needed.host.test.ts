@@ -126,7 +126,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
     }),
   );
 
-  test.effect("runs no page rule of source check while docs is off, and says so once", () =>
+  test.effect("runs no document rule of source check while docs is off, and says so once", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const { team, tack } = yield* fixture;
@@ -148,14 +148,14 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
             next: ["tack", "extension", "enable", "docs"],
           },
           message:
-            "The check found a docs page, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons and components.",
+            "The check found a document, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons and components.",
           severity: "info",
         },
       ]);
       const second = path.join(team, "notes", "second.md");
       yield* write(second, "# Second\n");
       expect(needsOf(yield* tack(["source", "check", page, second]))).toMatchObject([
-        { message: expect.stringMatching(/^The check found 2 docs pages, which/) },
+        { message: expect.stringMatching(/^The check found 2 documents, which/) },
       ]);
       yield* tack(["extension", "enable", "docs"]);
       const on = yield* tack(["source", "check", page]);

@@ -208,7 +208,7 @@ const mountState = {
 /**
  * Reports the whole docs picture of one project: its attachments, how each is mounted, and the
  * corpus search and serve would read. Coverage is complete only when every attached resource and
- * every selected page loads, so a bad page shows here with its path and cause while its
+ * every selected document loads, so a bad document shows here with its path and cause while its
  * healthy siblings stay counted.
  */
 export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (

@@ -6,7 +6,7 @@ How the docs extension takes part in the commands the `use-tack` skill teaches; 
 
 The extension ships `use-tack-docs` and `write-reader-figures` through its built-in source `tack-docs`: `tack extension enable docs` links them and `tack extension disable docs` unlinks them.
 
-Docs off keeps what it made. Sync and project refresh leave its mounts as they are, `status` lists them in `keptMounts` and the doctor `links` check fails for one that is gone or changed, status has no `docsDestination`, the sources skill lists no mounted folders, doctor has no `docs` check, explore lists no docs, and `tack source check` runs no page rule (it says so with an info `extension-needed`). `profile apply` keeps a profile's docs in its inventory without mounting them. The next sync after turning docs on plans the mounts again, without applying the profile again.
+Docs off keeps what it made. Sync and project refresh leave its mounts as they are, `status` lists them in `keptMounts` and the doctor `links` check fails for one that is gone or changed, status has no `docsDestination`, the sources skill lists no mounted folders, doctor has no `docs` check, explore lists no docs, and `tack source check` runs no document rule (it says so with an info `extension-needed`). `profile apply` keeps a profile's docs in its inventory without mounting them. The next sync after turning docs on plans the mounts again, without applying the profile again.
 
 ## Stay in scope
 

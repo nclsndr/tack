@@ -410,7 +410,7 @@ describe("reader browser copy", () => {
     expect(element(".tack-copybar button").textContent).toBe("Copy selection");
     expect(element(".tack-copybar button").querySelector("svg")).toBeNull();
     await click(element(".tack-copybar button"));
-    expect(element('[role="status"]').textContent).toBe("Select rendered document text first.");
+    expect(element('[role="status"]').textContent).toBe("Select rendered page text first.");
     select(element('[data-source-id="prose"] p'), element('[data-source-id="prose"] p'));
     const event = new Event("copy", { bubbles: true, cancelable: true });
     await act(async () => {
@@ -773,7 +773,7 @@ describe("reader views and live saved files", () => {
         ],
       },
     );
-    const sidebar = element("#reader-documents");
+    const sidebar = element("#reader-pages");
     expect(sidebar.textContent).not.toContain("Some documentation is unavailable");
     expect(sidebar.textContent).not.toContain("cannot parse authored MDX");
     expect(element(".tack-project-attention").title).toBe("1 doc skipped");
@@ -821,7 +821,7 @@ describe("reader views and live saved files", () => {
     route.pathname = "/removed";
     await mount();
     expect(ui.container.textContent).toContain("Page not found");
-    expect(ui.container.textContent).not.toContain("No declared documents");
+    expect(ui.container.textContent).not.toContain("No pages");
   });
   it("discards a delayed live response after the reader unmounts", async () => {
     vi.useFakeTimers();
@@ -865,12 +865,22 @@ describe("reader views and live saved files", () => {
     expect(ui.container.textContent).toBe("");
   });
 
-  it("uses repository navigation, per-document layouts, and component overrides", async () => {
+  it("passes pages to repository navigation and the page to its layout, with component overrides", async () => {
     await mount(
       {
-        Navigation: ({ children }) => createElement("nav", { "data-repo": "nav" }, children),
+        Navigation: ({ pages, current, children }) =>
+          createElement(
+            "nav",
+            { "data-repo": "nav", "data-pages": pages.length, "data-current": current?.route },
+            children,
+          ),
         layouts: {
-          focus: ({ children }) => createElement("section", { "data-repo": "layout" }, children),
+          focus: ({ page: shown, children }) =>
+            createElement(
+              "section",
+              { "data-repo": "layout", "data-title": shown.title },
+              children,
+            ),
         },
         components: {
           RepositoryComponent: () =>
@@ -880,7 +890,9 @@ describe("reader views and live saved files", () => {
       { ...boot, pages: [{ ...page, metadata: { ...page.metadata, layout: "focus" } }] },
     );
     expect(element('[data-repo="nav"]').textContent).toContain("First reader");
+    expect(element('[data-repo="nav"]').dataset).toMatchObject({ pages: "1", current: page.route });
     expect(element('[data-repo="layout"]').textContent).toContain("Alpha authored prose");
+    expect(element('[data-repo="layout"]').dataset["title"]).toBe(page.title);
     expect(element('[data-repo="component"]').textContent).toBe("Repository component");
   });
 
@@ -889,7 +901,7 @@ describe("reader views and live saved files", () => {
     async (query) => {
       window.history.replaceState({}, "", `/page?${new URLSearchParams({ q: query })}`);
       await mount();
-      expect(element<HTMLInputElement>('[aria-label="Search documents"]').value).toBe(query);
+      expect(element<HTMLInputElement>('[aria-label="Search pages"]').value).toBe(query);
       const navigation = element('nav[aria-label="Folders"]');
       expect(navigation.textContent).toContain("First reader");
       expect(navigation.textContent).not.toContain("Cost notes");
@@ -900,7 +912,7 @@ describe("reader views and live saved files", () => {
 
   it("persists filters in URLs and restores filtered views on browser popstate", async () => {
     await mount();
-    const input = element<HTMLInputElement>('[aria-label="Search documents"]');
+    const input = element<HTMLInputElement>('[aria-label="Search pages"]');
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
         input,
@@ -927,7 +939,7 @@ describe("reader views and live saved files", () => {
     expect(input.value).toBe("");
     expect(element('nav[aria-label="Folders"]').textContent).toContain("Cost notes");
     await change(element<HTMLSelectElement>('[aria-label="Filter by status"]'), "active");
-    expect(element('nav[aria-label="Folders"]').textContent).toContain("No documents match.");
+    expect(element('nav[aria-label="Folders"]').textContent).toContain("No pages match.");
   });
 });
 
@@ -950,7 +962,7 @@ it("toggles inline filters without dismissing them on outside interaction or los
   expect(toggle.textContent).toBe("Filters · 2");
   await click(toggle);
   expect(panel.hidden).toBe(false);
-  await click(element('[aria-label="Search documents"]'));
+  await click(element('[aria-label="Search pages"]'));
   expect(panel.hidden).toBe(false);
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   await click(toggle);
@@ -997,13 +1009,13 @@ describe("page drawer on a narrow viewport", () => {
     await mount();
     const toggle = element<HTMLButtonElement>(".tack-navigation-toggle");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(ui.container.querySelector("#reader-documents")).toBeNull();
+    expect(ui.container.querySelector("#reader-pages")).toBeNull();
     await click(toggle);
     await settle();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(drawer()?.id).toBe("reader-documents");
-    expect(drawer()?.getAttribute("aria-label")).toBe("Documents");
-    expect(document.activeElement).toBe(element('[aria-label="Search documents"]'));
+    expect(drawer()?.id).toBe("reader-pages");
+    expect(drawer()?.getAttribute("aria-label")).toBe("Pages");
+    expect(document.activeElement).toBe(element('[aria-label="Search pages"]'));
     expect(element("main").closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
@@ -1030,7 +1042,7 @@ describe("page drawer on a narrow viewport", () => {
     const toggle = element<HTMLButtonElement>(".tack-navigation-toggle");
     await click(toggle);
     await settle();
-    const opened = element("#reader-documents");
+    const opened = element("#reader-pages");
     // jsdom has no hit testing; the gesture stays over the drawer throughout.
     Object.defineProperty(document, "elementFromPoint", {
       configurable: true,
@@ -1082,7 +1094,7 @@ describe("page drawer on a narrow viewport", () => {
     expect(drawer()).toBeNull();
     await click(toggle);
     await settle();
-    await click(element('#reader-documents nav a[href="/cost"]'));
+    await click(element('#reader-pages nav a[href="/cost"]'));
     await settle();
     expect(drawer()).toBeNull();
     expect(route.navigate).toHaveBeenCalledExactlyOnceWith("/cost");
@@ -1096,13 +1108,13 @@ describe("page drawer on a narrow viewport", () => {
     });
     await settle();
     expect(drawer()).not.toBeNull();
-    expect(document.activeElement).toBe(element('[aria-label="Search documents"]'));
+    expect(document.activeElement).toBe(element('[aria-label="Search pages"]'));
   });
 });
 
 describe("sidebar layout", () => {
   const reader = () => element(".tack-reader");
-  const handle = () => element('[role="separator"][aria-label="Resize documents"]');
+  const handle = () => element('[role="separator"][aria-label="Resize pages"]');
   const width = () => reader().style.getPropertyValue("--tack-sidebar-width");
   const stored = () => JSON.parse(window.localStorage.getItem("tack-reader:sidebar") ?? "null");
   const pointer = async (type: string, clientX: number, init: PointerEventInit = {}) => {
@@ -1136,8 +1148,8 @@ describe("sidebar layout", () => {
     const hide = element<HTMLButtonElement>(".tack-sidebar-hide");
     const show = element<HTMLButtonElement>(".tack-sidebar-show");
     expect(reader().dataset["sidebarHidden"]).toBe("false");
-    expect(hide.getAttribute("aria-label")).toBe("Hide documents");
-    expect(hide.getAttribute("aria-controls")).toBe("reader-documents");
+    expect(hide.getAttribute("aria-label")).toBe("Hide pages");
+    expect(hide.getAttribute("aria-controls")).toBe("reader-pages");
     expect(show.getAttribute("aria-expanded")).toBe("true");
     await click(hide);
     expect(reader().dataset["sidebarHidden"]).toBe("true");
@@ -1158,7 +1170,7 @@ describe("sidebar layout", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true })),
     );
     expect(reader().dataset["sidebarHidden"]).toBe("false");
-    expect(document.activeElement).toBe(element('[aria-label="Search documents"]'));
+    expect(document.activeElement).toBe(element('[aria-label="Search pages"]'));
   });
 
   it("names both sidebar toggles and their shortcut in tooltips, not native titles", async () => {
@@ -1167,10 +1179,10 @@ describe("sidebar layout", () => {
       expect(element(selector).hasAttribute("title")).toBe(false);
     }
     expect(element(".tack-sidebar-hide").getAttribute("data-reader-tooltip-trigger")).toBe(
-      "Hide documents (⌘B)",
+      "Hide pages (⌘B)",
     );
     expect(element(".tack-sidebar-show").getAttribute("data-reader-tooltip-trigger")).toBe(
-      "Show documents (⌘B)",
+      "Show pages (⌘B)",
     );
   });
 
@@ -1195,9 +1207,9 @@ describe("sidebar layout", () => {
     expect(await keydown(document, { key: "b", metaKey: true, shiftKey: true })).toBe(false);
     expect(await keydown(document, { key: "b", ctrlKey: true })).toBe(false);
     expect(await keydown(document, { key: "b", metaKey: true, altKey: true })).toBe(false);
-    expect(
-      await keydown(element('[aria-label="Search documents"]'), { key: "b", metaKey: true }),
-    ).toBe(false);
+    expect(await keydown(element('[aria-label="Search pages"]'), { key: "b", metaKey: true })).toBe(
+      false,
+    );
     expect(reader().dataset["sidebarHidden"]).toBe("false");
   });
 
@@ -1289,7 +1301,7 @@ describe("folder navigation", () => {
   const folder = (path: string) => element<HTMLButtonElement>(`button[data-folder="${path}"]`);
   const shelf = () => element<HTMLButtonElement>(".tack-archive-toggle");
   const search = async (value: string) => {
-    const input = element<HTMLInputElement>('[aria-label="Search documents"]');
+    const input = element<HTMLInputElement>('[aria-label="Search pages"]');
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1414,7 +1426,7 @@ describe("folder navigation", () => {
     expect(ui.container.querySelector(".tack-archive-hint")).toBeNull();
     await search("nothing");
     expect(ui.container.querySelector(".tack-archive")).toBeNull();
-    expect(element(".tack-empty").textContent).toBe("No documents match.");
+    expect(element(".tack-empty").textContent).toBe("No pages match.");
     await search("");
     expect(folder("docs/wip").getAttribute("aria-expanded")).toBe("false");
   });

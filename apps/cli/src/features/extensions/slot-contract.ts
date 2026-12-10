@@ -2,7 +2,7 @@ import type {
   DocsHost,
   ExtensionId,
   ExtensionSlots as ExtensionSlotsWith,
-  PageRule as PageRuleWith,
+  DocumentRule as DocumentRuleWith,
   ScriptsHost,
 } from "@tackup/definitions";
 import type { FileSystem, Path } from "effect";
@@ -26,5 +26,5 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId> = ExtensionSlot
   SlotServices
 >;
 
-/** A rule `tack source check` runs on each Markdown page it finds, as an extension contributes it. */
-export type PageRule = PageRuleWith<SlotServices>;
+/** A rule `tack source check` runs on each Markdown document it finds, as an extension contributes it. */
+export type DocumentRule = DocumentRuleWith<SlotServices>;

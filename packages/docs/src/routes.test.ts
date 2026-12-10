@@ -191,7 +191,7 @@ describe("reader corpus routes", () => {
     const unnamed = await routes.handle(request(readerEndpoints.page));
 
     expect(await found.json()).toEqual(JSON.parse(JSON.stringify(page)));
-    expect([missing.status, await missing.json()]).toEqual([404, { error: "No such document." }]);
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "No such page." }]);
     expect(unnamed.status).toBe(404);
   });
 

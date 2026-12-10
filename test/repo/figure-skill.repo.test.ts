@@ -40,8 +40,8 @@ it("teaches the catalog that exists, the figure check, and grounds as a default"
   expect(text).not.toMatch(/\b(?:Flow)?Diagram\b/);
   expect(text.replaceAll(/\s+/g, " ")).toContain("It is a default the reader picks");
   // Authored figures, icons, callouts, tabs and terms are a reference the skill links.
-  expect(text).toContain("references/page-components.md");
-  expect(readFileSync(join(skill, "references/page-components.md"), "utf8")).toContain(
+  expect(text).toContain("references/document-components.md");
+  expect(readFileSync(join(skill, "references/document-components.md"), "utf8")).toContain(
     "## Authored figures",
   );
 });

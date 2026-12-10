@@ -4,7 +4,7 @@ import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { checkBrowserBuild, resolveModule, scanImports } from "./host.ts";
 import { createCorpusLoader, type CorpusLoad, type CorpusLoader } from "./corpus/loader.ts";
 import { loadResourceSettings } from "./resource-config.ts";
-import { loadCorpusReport, type CorpusPageFailure } from "./source.ts";
+import { loadCorpusReport, type CorpusDocumentFailure } from "./source.ts";
 import type {
   DocsResourceReference,
   ReaderSettings,
@@ -188,11 +188,11 @@ export type ProjectCorpusOptions = {
 
 const causeMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-/** Names the page and its cause once, without repeating a path the cause already carries. */
-function pageIssue(
+/** Names the document and its cause once, without repeating a path the cause already carries. */
+function documentIssue(
   resource: ReaderResource,
   sourcePath: string,
-  failure: CorpusPageFailure,
+  failure: CorpusDocumentFailure,
 ): ReaderResourceIssue {
   const message = causeMessage(failure.cause);
   return {
@@ -245,7 +245,7 @@ async function loadResourceCorpus(
   return {
     resource: loaded,
     pages,
-    issues: failures.map((failure) => pageIssue(loaded, sourceRoot, failure)),
+    issues: failures.map((failure) => documentIssue(loaded, sourceRoot, failure)),
     settings,
   };
 }

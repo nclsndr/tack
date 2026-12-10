@@ -345,7 +345,7 @@ Next
 
 /** The docs part's figure: the reader, as the landing page shows it. */
 export const docsFigure = {
-  alt: "Screenshot: the Tack docs reader showing an architecture walkthrough, with its document index, metadata and a figure.",
+  alt: "Screenshot: the Tack docs reader showing an architecture walkthrough, with its page index, metadata and a figure.",
 } as const;
 
 /**

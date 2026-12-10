@@ -126,7 +126,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
     const { project, resources, issues, settings, fromProfiles = [] } = docs;
     const writing = settings.defaultWritingResource;
     const availability = docsAvailability(docs);
-    const { resolved, unresolved, unavailable, attached, pageIssues } = availability;
+    const { resolved, unresolved, unavailable, attached, documentIssues } = availability;
     // A resource that resolves but does not load is one row: its locations, then why it fails.
     const resourceEntries = resolved.map(({ resource, causes }): Entry => ({
       head: resourceHead(resource, causes.length === 0, style),
@@ -210,15 +210,15 @@ export const docsInspectionViews = (kit: ViewKit) => {
           ],
           style,
         ),
-        pageIssues.length === 0
+        documentIssues.length === 0
           ? undefined
           : [
               ...headingLines(
                 "Documents that failed to load",
-                plural(pageIssues.length, "document"),
+                plural(documentIssues.length, "document"),
                 style,
               ),
-              ...pageIssues.flatMap((issue) => [
+              ...documentIssues.flatMap((issue) => [
                 ...indented(`! ${referenceText(issue.resource, style)}`, 2, style),
                 ...issueLines(issue, 4, style),
               ]),

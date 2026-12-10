@@ -137,7 +137,7 @@ export function readerRoutes(options: {
       if (pathname === readerEndpoints.searchText) return json(searchTexts(boot));
       const path = url.searchParams.get("path");
       const page = boot.pages.find((item) => item.path === path);
-      return page === undefined ? json({ error: "No such document." }, 404) : json(page);
+      return page === undefined ? json({ error: "No such page." }, 404) : json(page);
     }
     if (pathname === readerEndpoints.status) {
       if (current === undefined) return json({ error: "The reader is still compiling." }, 503);

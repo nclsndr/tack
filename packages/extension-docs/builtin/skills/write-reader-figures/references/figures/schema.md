@@ -6,7 +6,7 @@ Answers: Which tables or entities exist, how do they relate at the level of a co
 
 | Prop | Required | Meaning |
 | --- | --- | --- |
-| `id` | Yes | Unique on the page. A short lowercase slug. |
+| `id` | Yes | Unique in the document. A short lowercase slug. |
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "Release layout". |
 | `summary` | No | One or two sentences under the caption, in plain text: Markdown is not rendered there. |
 | `rule` | No | `{ title, text }`: how to read it. |
@@ -37,7 +37,7 @@ Budget, checked by `tack source check`:
 
 ## Worked example
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: which tables hold parcels, how do they join, and who may write them?
 2. Claim: every parcel chains back to a depot, and only the collector writes events.
@@ -88,7 +88,7 @@ The figure:
 
 ## Worked example: a domain model
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: where does a resource come from?
 2. Claim: a resource exists only because a source declares it.

@@ -245,7 +245,7 @@ type DocsServeRequest = {
   readonly page?: string;
 };
 
-/** `tack docs serve`: serve a project's attached documents in the foreground. */
+/** `tack docs serve`: serve the pages of a project's attached documents in the foreground. */
 export const docsServe = defineCommand({
   tag: "docs-serve",
   owner: "docs",
@@ -275,7 +275,7 @@ export const docsServe = defineCommand({
   help: {
     row: { group: "docs", usage: "docs serve", summary: "open the browser reader" },
     description:
-      "Serve the project's attached documents in the foreground until interrupted, and report the reader URL; with --page, also that page's own URL, the link to give for one page. A --page that names no page, or several, fails before the reader starts. A browser opens only in an interactive terminal, unless --no-open",
+      "Serve the pages of the project's attached documents in the foreground until interrupted, and report the reader URL; with --page, also that page's own URL, the link to give for one page. A --page that names no page, or several, fails before the reader starts. A browser opens only in an interactive terminal, unless --no-open",
     examples: [
       { command: "tack docs serve --project demo" },
       { command: "tack docs serve --no-open --port 0" },

@@ -4,14 +4,14 @@ import type { DocsHost, ExtensionSlots } from "@tackup/definitions";
 import type { FileSystem, Path } from "effect";
 import type { ReaderCorpus } from "./services/reader-corpus.ts";
 import { docsMountRequests } from "./docs-links.ts";
-import { figureDetector } from "./reader/page-rules.ts";
+import { figureDetector } from "./reader/document-rules.ts";
 import { docsExplorer } from "./explorer.ts";
 import { docsCheck } from "./docs-doctor.ts";
 import { docsMountDirectory, docsMountPaths, mountPathOf } from "./docs-resource.ts";
 
 /**
  * What docs puts in the core's slots: the mounts of each project's attached docs, their folders in
- * the sources skill, the mount folder in status, the page rules of `tack source check`, the explorer
+ * the sources skill, the mount folder in status, the document rules of `tack source check`, the explorer
  * rows, and the `docs` doctor check.
  */
 export const docsSlots: ExtensionSlots<

@@ -1,6 +1,6 @@
 ---
 name: write-reader-figures
-description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures. Use before writing any figure or `tree` block, when a page needs a picture of code structure, running parts and their messages, tables and roles, files on disk, a procedure or quantities, and instead of ASCII art. Also for icons, callouts, tabs, terms and questions to the reader in MDX docs.
+description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures. Use before writing any figure or `tree` block, when a document needs a picture of code structure, running parts and their messages, tables and roles, files on disk, a procedure or quantities, and instead of ASCII art. Also for icons, callouts, tabs, terms and questions to the reader in MDX docs.
 metadata:
   tack: |
     version: 1
@@ -13,13 +13,13 @@ metadata:
 The Tack docs reader renders figure components in `.mdx` documents, and `tree` blocks in `.md` and `.mdx`. You write meaning: tiers, boxes, links, entries, steps, values. The reader owns every position, size, colour and interaction, so no component prop takes a coordinate. Every figure gets the same frame: a numbered caption with your claim, an optional summary, the drawing, a panel, a legend and, when something is wrong, its issues. The components are available in every document without an import.
 
 - [references/figure-components.md](references/figure-components.md): the props, the budget the check enforces and a worked example of every component and kit element, and the token classes. It is generated from the reader's contracts: read it before writing a component.
-- [references/page-components.md](references/page-components.md): authored figures, for the rare figure no component fits, and icons, callouts, tabs, terms and questions. Read it before using any of them.
+- [references/document-components.md](references/document-components.md): authored figures, for the rare figure no component fits, and icons, callouts, tabs, terms and questions. Read it before using any of them.
 
 ## 1. Plan first
 
 A figure earns its place when it shows a mechanism the viewer would otherwise assemble from prose: what may use what, what a command passes through, what changes when a part fails. If a sentence or a table says it faster, write the sentence or the table.
 
-Write these five lines for yourself before the figure. Do not put them in the page.
+Write these five lines for yourself before the figure. Do not put them in the document.
 
 1. Question: what is the viewer asking? ("Where does this code belong?")
 2. Claim: the one sentence the figure proves. It becomes the `title`.
@@ -37,7 +37,7 @@ Write these five lines for yourself before the figure. Do not put them in the pa
 - How much, how many? `Chart`, or numbers in a Markdown table. Not: A diagram.
 - Which values compare along several attributes? A Markdown table. Not: A figure that restates the table.
 
-For anything else, such as a pipeline across two places on disk or a process tree, write an authored figure (in the page components reference), or a Markdown table or a list when that says it faster. Do not draw ASCII art: an ASCII tree becomes a figure by changing its fence to `tree` and marking its comments with `#`. The fence line carries the id and the claim: ` ```tree id="release-on-disk" title="Each release is one immutable directory" `.
+For anything else, such as a pipeline across two places on disk or a process tree, write an authored figure (in the document components reference), or a Markdown table or a list when that says it faster. Do not draw ASCII art: an ASCII tree becomes a figure by changing its fence to `tree` and marking its comments with `#`. The fence line carries the id and the claim: ` ```tree id="release-on-disk" title="Each release is one immutable directory" `.
 
 ## 3. Rules
 
@@ -53,11 +53,11 @@ For anything else, such as a pipeline across two places on disk or a process tre
 - Introduce each figure with one sentence that says what to look for.
 - The ground behind a drawing depends on what it shows (quad-ruled paper for an architecture). It is a default the reader picks, not something to set or fight.
 - Make the resting state, before any click, answer the main question, and spend boldness on the one thing the viewer must see ([be bold where it pays](references/rules.md#be-bold-where-it-pays)).
-- Derive, do not type: relations that exist in code or data come from a script, as a literal data module the page imports. Read [derive, do not type](references/rules.md#derive-do-not-type) first.
+- Derive, do not type: relations that exist in code or data come from a script, as a literal data module the document imports. Read [derive, do not type](references/rules.md#derive-do-not-type) first.
 
-## 4. Check the page
+## 4. Check the document
 
-Check the source that holds the page, and repeat until clean. The path of the page, or of its folder, checks that whole source, with every page it holds:
+Check the source that holds the document, and repeat until clean. The path of the document, or of its folder, checks that whole source, with every document it holds:
 
 ```sh
 tack source check docs/architecture.mdx

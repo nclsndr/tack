@@ -6,7 +6,7 @@ Answers: What is on disk, what points where, and what is temporary?
 
 | Prop | Required | Meaning |
 | --- | --- | --- |
-| `id` | Yes | Unique on the page. A short lowercase slug. On the fence line or on the wrapper. |
+| `id` | Yes | Unique in the document. A short lowercase slug. On the fence line or on the wrapper. |
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "Release layout". On the fence line or on the wrapper. |
 | `summary` | No | One or two sentences under the caption, in plain text: Markdown is not rendered there. |
 | `rule` | No | `{ title, text }`: how to read the tree, such as "Arrows are symlinks". Wrapper only. |
@@ -32,7 +32,7 @@ Budget, checked by `tack source check`:
 
 ## Worked example
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: after an update, what is on disk, what points at what, what is temporary?
 2. Claim: an update swaps one symlink, current; the releases never change.

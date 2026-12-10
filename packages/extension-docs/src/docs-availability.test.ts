@@ -56,7 +56,7 @@ describe("docsAvailability", () => {
     });
     expect(availability.resolved).toEqual([{ resource: resolvedOf(handbook), causes: [] }]);
     expect(availability.unavailable).toEqual([]);
-    expect(availability.pageIssues).toEqual([page]);
+    expect(availability.documentIssues).toEqual([page]);
   });
 });
 

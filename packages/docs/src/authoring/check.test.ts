@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPageComponents } from "./check.ts";
+import { checkDocumentComponents } from "./check.ts";
 
 const page = [
   "# Page",
@@ -21,9 +21,9 @@ const page = [
   'A <Term title="A folder Tack reads">source</Term> and a <Term>bare</Term> one.',
 ].join("\n");
 
-describe("checkPageComponents", () => {
+describe("checkDocumentComponents", () => {
   it("counts the author components and finds each misuse by file and line", () => {
-    const report = checkPageComponents(page, "/docs/page.mdx");
+    const report = checkDocumentComponents(page, "/docs/page.mdx");
     expect(report.components).toBe(11);
     expect(report.findings).toEqual([
       {
@@ -77,7 +77,7 @@ describe("checkPageComponents", () => {
       '  <Tab label="Bun">bun</Tab>',
       "</Tabs>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/tabs.mdx")).toEqual({
+    expect(checkDocumentComponents(source, "/docs/tabs.mdx")).toEqual({
       components: 3,
       findings: [],
     });
@@ -94,7 +94,7 @@ describe("checkPageComponents", () => {
       "# Page",
     ].join("\n");
 
-    expect(checkPageComponents(imports, "/docs/page.mdx").findings).toEqual([
+    expect(checkDocumentComponents(imports, "/docs/page.mdx").findings).toEqual([
       {
         path: "/docs/page.mdx",
         line: 1,
@@ -114,7 +114,7 @@ describe("checkPageComponents", () => {
         line: 2,
         component: "import",
         message:
-          'the reader does not provide "@rspress/core/runtime": a page cannot use Rspress\'s router or page data; link pages with Markdown links',
+          'the reader does not provide "@rspress/core/runtime": a document cannot use Rspress\'s router or page data; link documents with Markdown links',
       },
       {
         path: "/docs/page.mdx",
@@ -127,14 +127,14 @@ describe("checkPageComponents", () => {
   });
 
   it("checks no Markdown, which renders no components", () => {
-    expect(checkPageComponents('<Callout kind="danger" />', "/docs/a.md")).toEqual({
+    expect(checkDocumentComponents('<Callout kind="danger" />', "/docs/a.md")).toEqual({
       components: 0,
       findings: [],
     });
   });
 });
 
-describe("checkPageComponents on questions", () => {
+describe("checkDocumentComponents on questions", () => {
   const questions = [
     '<Question id="storage" title="Where do batches live?">',
     '  <Option value="state" recommended>In the state directory</Option>',
@@ -150,7 +150,7 @@ describe("checkPageComponents on questions", () => {
   ].join("\n");
 
   it("passes a single-choice, a multiple-choice and a free-answer question", () => {
-    expect(checkPageComponents(questions, "/docs/plan.mdx")).toEqual({
+    expect(checkDocumentComponents(questions, "/docs/plan.mdx")).toEqual({
       components: 7,
       findings: [],
     });
@@ -196,7 +196,7 @@ describe("checkPageComponents on questions", () => {
       message: "a single-choice Question recommends at most one Option",
     },
   ])("finds a Question with $misuse on its line", ({ source, message }) => {
-    expect(checkPageComponents(`# Plan\n\n${source}`, "/docs/plan.mdx").findings).toEqual([
+    expect(checkDocumentComponents(`# Plan\n\n${source}`, "/docs/plan.mdx").findings).toEqual([
       { path: "/docs/plan.mdx", line: 3, component: expect.any(String), message },
     ]);
   });
@@ -214,7 +214,7 @@ describe("checkPageComponents on questions", () => {
       "  - A list after them",
       "</Question>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it.each([
@@ -230,7 +230,7 @@ describe("checkPageComponents on questions", () => {
       "",
       "</Question>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 4,
@@ -251,7 +251,7 @@ describe("checkPageComponents on questions", () => {
       "",
       "</Question>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it("counts only a question's own options, not those of a question inside it", () => {
@@ -265,7 +265,7 @@ describe("checkPageComponents on questions", () => {
       "  </Question>",
       "</Question>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 1,
@@ -289,7 +289,7 @@ describe("checkPageComponents on questions", () => {
       "",
       "</Question>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 5,
@@ -353,31 +353,31 @@ describe("checkPageComponents on questions", () => {
       "a place inside an expression",
       '{ready && <Question id="q" title="T?" />}',
       "Question",
-      "a Question goes in the page itself, not in an expression",
+      "a Question goes in the document itself, not in an expression",
     ],
     [
       "a place inside an attribute",
       '<Callout title={<Question id="q" title="T?" />}>x</Callout>',
       "Question",
-      "a Question goes in the page itself, not in an expression",
+      "a Question goes in the document itself, not in an expression",
     ],
     [
       "a place inside a spread",
       '<Callout {...{ title: <Question id="q" title="T?" /> }}>x</Callout>',
       "Question",
-      "a Question goes in the page itself, not in an expression",
+      "a Question goes in the document itself, not in an expression",
     ],
     [
       "a place inside an export",
       'export const Ask = () => <Question id="q" title="T?" />',
       "Question",
-      "a Question goes in the page itself, not in an expression",
+      "a Question goes in the document itself, not in an expression",
     ],
     [
       "options from an expression",
       '<Question id="q" title="T?">\n{all.map((v) => <Option value={v}>{v}</Option>)}\n</Question>',
       "Option",
-      "an Option goes in the page itself, not in an expression",
+      "an Option goes in the document itself, not in an expression",
     ],
     [
       "an option inside an option",
@@ -386,7 +386,7 @@ describe("checkPageComponents on questions", () => {
       "an Option goes directly in its Question, with a blank line before and after",
     ],
   ])("finds %s", (_, source, component, message) => {
-    const { findings } = checkPageComponents(source, "/docs/plan.mdx");
+    const { findings } = checkDocumentComponents(source, "/docs/plan.mdx");
     expect(findings.map((found) => [found.component, found.message])).toEqual([
       [component, message],
     ]);
@@ -402,7 +402,7 @@ describe("checkPageComponents on questions", () => {
       '<Option value="b" recommended={false}>B</Option>',
       "</Question>",
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it("finds an id used twice and an Option outside a Question, each on its own line", () => {
@@ -413,12 +413,12 @@ describe("checkPageComponents on questions", () => {
       "",
       '<Option value="loose">Loose</Option>',
     ].join("\n");
-    expect(checkPageComponents(source, "/docs/plan.mdx").findings).toEqual([
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
         line: 3,
         component: "Question",
-        message: 'Question id "where" is used twice on the page',
+        message: 'Question id "where" is used twice in the document',
       },
       {
         path: "/docs/plan.mdx",

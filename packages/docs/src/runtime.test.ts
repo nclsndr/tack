@@ -46,7 +46,7 @@ describe("reader layout", () => {
   it("renders folder navigation, outline, search filters and source copy controls", () => {
     const html = renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }));
     expect(html).toContain("First reader");
-    expect(html).toContain("Search documents");
+    expect(html).toContain("Search pages");
     expect(html).toContain("Contents");
     expect(html).toContain("Copy selection");
     expect(html).toContain("Open in editor");
@@ -147,12 +147,12 @@ describe("reader layout", () => {
     route.pathname = "/";
     const root = renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }));
     expect(root).toContain("MDX content");
-    expect(root).not.toContain("No declared documents");
+    expect(root).not.toContain("No pages");
     route.pathname = "/missing";
     const missing = renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }));
     expect(missing).toContain("Page not found");
-    expect(missing).toContain("No document has the route <code>/missing</code>");
-    expect(missing).not.toContain("Choose a document");
+    expect(missing).toContain("No page has the route <code>/missing</code>");
+    expect(missing).not.toContain("Choose a page");
     route.pathname = "/docs/00000000-0000-4000-8000-000000000000/shared/handbook/page";
     expect(renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }))).toContain(
       "Page not found",
@@ -163,11 +163,11 @@ describe("reader layout", () => {
     ).toMatch(/class="tack-file-count[^"]*">0<\/span>/);
     expect(
       renderToStaticMarkup(readerLayout({ boot: { ...boot, pages: [] }, sourceModules: {} })),
-    ).toContain("No declared documents");
+    ).toContain("No pages");
     route.pathname = "/missing";
     expect(
       renderToStaticMarkup(readerLayout({ boot: { ...boot, pages: [] }, sourceModules: {} })),
-    ).toContain("No declared documents");
+    ).toContain("No pages");
   });
   it("hands the folder navigation to a repository navigation module", () => {
     const html = renderToStaticMarkup(

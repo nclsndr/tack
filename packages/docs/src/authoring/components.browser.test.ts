@@ -6,7 +6,7 @@ import { pressKey, settle } from "../popover.test-support.ts";
 import { House } from "lucide-react";
 import { DocsIconSet } from "../icons/docs-icon.tsx";
 import { Callout, Option, PageQuestions, Question, Tab, Tabs, Term } from "./components.tsx";
-import { pageQuestions } from "./questions.ts";
+import { documentQuestions } from "./questions.ts";
 import { testRoot } from "../react.test-support.ts";
 
 const ui = testRoot();
@@ -398,7 +398,7 @@ describe("Question", () => {
   });
 
   describe("on a page that declares it", () => {
-    const declared = pageQuestions(
+    const declared = documentQuestions(
       [
         '<Question id="storage" title="Where?">',
         "",

@@ -187,12 +187,12 @@ const questionsIn = (
   });
 
 /**
- * The questions a page asks, in page order. With a load's trees, a page the load already
- * parsed is not parsed again. A `.md` page renders no components, so it asks none.
+ * The questions a document asks, in order. With a load's trees, a document the load already
+ * parsed is not parsed again. A `.md` document renders no components, so it asks none.
  *
- * @param path - The page's path; its extension says whether it is MDX.
+ * @param path - The document's path; its extension says whether it is MDX.
  */
-export function pageQuestions(
+export function documentQuestions(
   source: string,
   path: string,
   trees?: ParsedTrees,

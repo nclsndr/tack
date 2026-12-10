@@ -65,13 +65,12 @@ import type {
 export type SourceModules = {
   pendingResources?: readonly string[];
   resourceErrors?: Readonly<Record<string, string>>;
-  // `documents` and `document` are the props a source's own Navigation and layouts receive.
   Navigation?: ComponentType<{
-    documents: ReaderPage[];
+    pages: ReaderPage[];
     current: ReaderPage | undefined;
     children: ReactNode;
   }>;
-  layouts?: Record<string, ComponentType<{ document: ReaderPage; children: ReactNode }>>;
+  layouts?: Record<string, ComponentType<{ page: ReaderPage; children: ReactNode }>>;
   components?: Record<string, ComponentType<Record<string, unknown>>>;
   resources?: Record<string, SourceModules>;
 };
@@ -710,7 +709,7 @@ export function ReaderLayout({
     if (root === null) return;
     const selection = collectSelection(window.getSelection(), root);
     if (selection === null) {
-      setNotice("Select rendered document text first.");
+      setNotice("Select rendered page text first.");
       return;
     }
     const state = selection.blocks.reduce<Record<string, unknown>>((context, reference) => {
@@ -796,7 +795,7 @@ export function ReaderLayout({
     PageLayout === undefined || current === undefined ? (
       content
     ) : (
-      <PageLayout document={current}>{content}</PageLayout>
+      <PageLayout page={current}>{content}</PageLayout>
     );
   /** The page list: in the sidebar on a wide viewport, in a drawer on a narrow one. */
   const sidebarContent = (
@@ -808,13 +807,13 @@ export function ReaderLayout({
           live={{ state: liveState, label: liveStatus[liveState].label }}
           attention={attention}
         />
-        <ReaderTooltip label="Hide documents (⌘B)">
+        <ReaderTooltip label="Hide pages (⌘B)">
           <button
             ref={sidebarHide}
             type="button"
             className={`tack-sidebar-hide ml-auto max-md:hidden ${sidebarToggle}`}
-            aria-label="Hide documents"
-            aria-controls="reader-documents"
+            aria-label="Hide pages"
+            aria-controls="reader-pages"
             onClick={() => setSidebarHidden(true, sidebarShow)}
           >
             <Glyph icon={PanelLeft} />
@@ -823,7 +822,7 @@ export function ReaderLayout({
         {narrow === true ? (
           <Drawer.Close
             className="tack-navigation-close ml-auto min-w-8 justify-center p-1"
-            aria-label="Close document navigation"
+            aria-label="Close page navigation"
           >
             <Glyph icon={X} />
           </Drawer.Close>
@@ -835,8 +834,8 @@ export function ReaderLayout({
           ref={searchInput}
           className="h-9 w-full min-w-0 border-rule-strong py-2 pr-8.5 pl-8 text-sm hover:border-control"
           type="search"
-          aria-label="Search documents"
-          placeholder="Search documents"
+          aria-label="Search pages"
+          placeholder="Search pages"
           value={filters.query}
           onChange={(event) => updateFilter("query", event.target.value)}
         />
@@ -916,7 +915,7 @@ export function ReaderLayout({
           navigation
         ) : (
           <PresentationBoundary key={resourceKey} label={presentationLabel} fallback={navigation}>
-            <Navigation documents={visible} current={current}>
+            <Navigation pages={visible} current={current}>
               {navigation}
             </Navigation>
           </PresentationBoundary>
@@ -935,8 +934,8 @@ export function ReaderLayout({
       <div
         className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize touch-none after:absolute after:inset-0 after:mx-auto after:w-0.5 after:transition-colors hover:after:bg-pen focus-visible:outline-none focus-visible:after:bg-pen group-data-[sidebar-resizing=true]/reader:after:bg-pen max-md:hidden"
         role="separator"
-        aria-label="Resize documents"
-        aria-controls="reader-documents"
+        aria-label="Resize pages"
+        aria-controls="reader-pages"
         aria-orientation="vertical"
         aria-valuemin={sidebarWidths.min}
         aria-valuemax={sidebarWidths.max}
@@ -999,7 +998,7 @@ export function ReaderLayout({
                       initialFocus={searchInput}
                       finalFocus={navigationToggle}
                       className={`${sidebarSheet} pointer-events-auto fixed inset-y-0 left-0 w-80 max-w-[88vw] translate-x-(--drawer-swipe-movement-x) animate-drawer-in shadow-lg outline-none`}
-                      render={<aside id="reader-documents" aria-label="Documents" />}
+                      render={<aside id="reader-pages" aria-label="Pages" />}
                     >
                       {sidebarContent}
                     </Drawer.Popup>
@@ -1010,21 +1009,21 @@ export function ReaderLayout({
               <aside
                 ref={sidebarElement}
                 className={`${sidebarSheet} sticky top-0 z-30 md:group-data-[sidebar-hidden=true]/reader:hidden`}
-                id="reader-documents"
-                aria-label="Documents"
+                id="reader-pages"
+                aria-label="Pages"
               >
                 {sidebarContent}
               </aside>
             )}
             <main className="min-w-0">
               <div className="sticky top-0 z-20 flex min-h-13 items-center gap-4 border-b border-rule bg-paper/90 py-2 pr-5 pl-7 text-sm text-muted backdrop-blur-sm max-lg:flex-wrap max-lg:gap-2 max-lg:px-4 max-md:px-3">
-                <ReaderTooltip label="Show documents (⌘B)">
+                <ReaderTooltip label="Show pages (⌘B)">
                   <button
                     ref={sidebarShow}
                     type="button"
                     className={`tack-sidebar-show -ml-2.5 hidden md:group-data-[sidebar-hidden=true]/reader:inline-flex ${sidebarToggle}`}
-                    aria-label="Show documents"
-                    aria-controls="reader-documents"
+                    aria-label="Show pages"
+                    aria-controls="reader-pages"
                     aria-expanded={sidebar.hidden === false}
                     onClick={() => setSidebarHidden(false, sidebarHide)}
                   >
@@ -1034,7 +1033,7 @@ export function ReaderLayout({
                 <button
                   ref={navigationToggle}
                   className="tack-navigation-toggle hidden max-md:inline-flex"
-                  aria-controls="reader-documents"
+                  aria-controls="reader-pages"
                   aria-expanded={navigationOpen}
                   onClick={() => setNavigationOpen((open) => open === false)}
                 >
@@ -1047,7 +1046,7 @@ export function ReaderLayout({
                 >
                   {current === undefined ? (
                     found === true ? (
-                      "Choose a document"
+                      "Choose a page"
                     ) : (
                       "Page not found"
                     )
@@ -1122,12 +1121,12 @@ export function ReaderLayout({
                   {failure === "" ? null : <PausedNotice failure={failure} />}
                   {current === undefined ? (
                     found === true || boot.pages.length === 0 ? (
-                      <h1 className="ml-(--tack-gutter)">No declared documents</h1>
+                      <h1 className="ml-(--tack-gutter)">No pages</h1>
                     ) : (
                       <div className="ml-(--tack-gutter)">
                         <h1>Page not found</h1>
                         <p>
-                          No document has the route <code>{pathname}</code>. Open one from the list.
+                          No page has the route <code>{pathname}</code>. Open one from the list.
                         </p>
                       </div>
                     )
@@ -1135,7 +1134,7 @@ export function ReaderLayout({
                     <>
                       <dl
                         className="mb-7.5 ml-(--tack-gutter) flex flex-wrap border-y border-t-rule-strong border-b-rule font-sans max-md:grid max-md:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] max-md:border-b-0"
-                        aria-label="Document metadata"
+                        aria-label="Page metadata"
                       >
                         {current.metadata.type === undefined ? null : (
                           <div className={metaItem}>

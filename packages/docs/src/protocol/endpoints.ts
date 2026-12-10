@@ -6,7 +6,7 @@ export const readerEndpoints = {
   /** The slim corpus the reader starts with. */
   boot: "/__tack/boot",
   /** One page whole, named by its `path` query parameter. */
-  page: "/__tack/document",
+  page: "/__tack/page",
   /** Every page's search text, by path. */
   searchText: "/__tack/search-text",
   /** The server-sent events that bring saved changes. */

@@ -33,14 +33,14 @@ The core's skills are in `apps/cli/src/builtins/skills`, those of the extensions
 | `author-tack-profiles/references/copy-workflows.md` | What `profile save`, `profile enable` and `profile apply` each write, with worked commands. |
 | `author-tack-profiles/references/bundles.md` | `bundle-support`, export, inspect, check and apply, integrity and retention. |
 | `prepare-tack-checkout/SKILL.md` | Linking a repository's skills at the start of work in a new clone or worktree, and the approval its section gives. |
-| `use-tack-docs/SKILL.md` | Docs attachment, search, the writing destination and `tack source check` on pages; which reference to read. |
+| `use-tack-docs/SKILL.md` | Docs attachment, search, the writing destination and `tack source check` on documents; which reference to read. |
 | `use-tack-docs/references/declare-docs.md` | The `docs` key of `tack.yaml`, its `reader` settings, the `.` entry and its catalog issue. |
 | `use-tack-docs/references/docs-maintenance.md` | Docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off. |
 | `use-tack-docs/references/docs-in-profiles.md` | Docs in enabled and applied profiles, fixed contexts and bundles. |
 | `use-tack-docs/references/review.md` | `tack docs review wait`: the loop, how each agent waits, what a review holds, what can fail. |
 | `write-reader-figures/SKILL.md` | When to draw, which component, the rules, `tack source check`. Update it with the reader's figure catalog. `references/figure-components.md` and `references/figures/` are generated: run `bun run figures:reference`. |
 | `write-reader-figures/references/rules.md` | The `System` and `Schema` rules, where to be bold, deriving figure data from code. |
-| `write-reader-figures/references/page-components.md` | Authored figures, icons, callouts, tabs, terms and questions. |
+| `write-reader-figures/references/document-components.md` | Authored figures, icons, callouts, tabs, terms and questions. |
 | `author-tack-scripts/SKILL.md` | Declaring, running and inspecting scripts, and where its references are. |
 | `author-tack-scripts/references/run-scripts.md` | `script run`, `script show`, `script types` and the run history. |
 | `author-tack-scripts/references/script-api.md` | Writing a script with `defineScript`: arguments, secrets, the run context, outcome codes and dependencies. |
@@ -78,7 +78,7 @@ Run these against your change and read the code, not the skill, to decide what i
 | Install, upgrade, release, state format, built-in skills | `domain/self/upgrade-guide.ts`, `release.ts` (built-in copies), `scripts/package/build.command.ts` (the bundled CLI without runtime dependencies, and `@tackup/docs`), `reference/setup.mdx`, `reference/commands/init.mdx`, and `use-tack` with its `setup` reference. |
 | Extensions, their switch and payload packages | `packages/definitions/src/extension`, `domain/extensions`, `domain/self/packages.ts`, `features/extensions`, the Extensions section of `reference/setup.mdx` and `use-tack` setup. |
 | Script API or declaration                                     | `packages/core/src/script-api.ts`, `packages/extension-scripts/src/platform/script-api-adapter.ts`, `packages/definitions/src/scripts`, and the `author-tack-scripts` skill and its references. After an API change, run `bun run script-api:types`.                                                |
-| Page reviews: questions, the batch, `tack docs review wait` | `packages/definitions/src/docs/review.ts`, `packages/extension-docs/src`, the `use-tack-docs` review reference, `write-reader-figures/references/page-components.md` and `reference/docs.mdx`. |
+| Page reviews: questions, the batch, `tack docs review wait` | `packages/definitions/src/docs/review.ts`, `packages/extension-docs/src`, the `use-tack-docs` review reference, `write-reader-figures/references/document-components.md` and `reference/docs.mdx`. |
 | The package build, its manifests or a release workflow | `scripts/package/manifest.ts`, `.github/workflows/README.md#releases`, the Releases part of `CONTRIBUTING.md`, `apps/cli/npm-readme.md` and `packages/docs/npm-readme.md`. |
 | A figure component, its props, its budget or the figure check | `packages/docs/src/figures/reference.ts` (the contracts the skill's reference is generated from) and the `write-reader-figures` decision table. |
 

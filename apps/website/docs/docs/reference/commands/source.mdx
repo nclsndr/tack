@@ -1,6 +1,6 @@
 ---
 title: tack source
-description: The tack source command group - list the registered sources, register a source and write its tack.yaml from JSON, check a source with its profiles and pages, point it at a new folder, and remove it with its links and picks.
+description: The tack source command group - list the registered sources, register a source and write its tack.yaml from JSON, check a source with its profiles and documents, point it at a new folder, and remove it with its links and picks.
 ---
 
 # tack source
@@ -141,7 +141,7 @@ again. A link never crosses kinds: a skill is linked as a skill, an agent as an 
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source check. */}
 
-Check each source's `tack.yaml`, resources, dependency edges, profiles and, with an extension on, its pages. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs.
+Check each source's `tack.yaml`, resources, dependency edges, profiles and, with an extension on, its documents. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs.
 
 ```text
 tack source check [flags] [<target...>]
@@ -177,9 +177,9 @@ tack source check /sources/tools/docs/architecture.mdx
 ```
 
 `tack source check` reads a whole source: its declaration and resources, the dependency edges of
-its skills and agents, its declared profiles and, with the docs extension on, its pages. A path to
+its skills and agents, its declared profiles and, with the docs extension on, its documents. A path to
 a file or a folder inside a source checks that whole source, the nearest folder above that holds a
-`tack.yaml`, so docs pages are checked through their source. A folder of skills without a
+`tack.yaml`, so documents are checked through their source. A folder of skills without a
 `tack.yaml` is the warning `check-not-a-source`, with the declaration `tack source add` would
 suggest; any other folder or file in no source is the error `check-not-a-source`.
 `tack source check tools:ci` is refused with `check-target-not-a-source`, since `label:name` names
