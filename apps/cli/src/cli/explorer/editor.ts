@@ -37,6 +37,7 @@ import { declaredProfiles } from "./declared-profiles.ts";
 import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
+import { keptByText } from "../human/view.ts";
 import { issueLines, namespaceText, plural } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
@@ -279,7 +280,7 @@ export const makeExplorerEditor = (options: {
         const prepared = plan.resources;
         for (const unit of prepared?.plan.units ?? []) {
           lines.push(
-            `${unit.adapter} → ${unit.target._tag === "user" ? "user" : unit.target.projectName}: ${unitSummary(unit)}`,
+            `${unit.adapter} → ${unit.target._tag === "user" ? "user" : unit.target.projectName}: ${unitSummary(unit)}${unit.keptBy === undefined ? "" : ` · ${keptByText(unit.keptBy)}`}`,
           );
           for (const action of unit.actions) {
             const line = actionLine(action, unit.target.canonicalPath, style);

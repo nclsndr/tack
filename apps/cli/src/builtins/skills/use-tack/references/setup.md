@@ -43,7 +43,7 @@ tack catalog --details
 
 Projects are Git repositories: registration records the repository and its reachable non-bare worktrees. `project add` previews the anchor and roots, the hand-made entries in the agent harnesses' project folders of every worktree, and under Delivery the links and docs mounts its `--apply` makes, as `tack sync --project PROJECT` plans them. `--apply` registers, then syncs; with no adapter enabled it is partial with `no-adapters-enabled` and the project stays registered. `project refresh` lists the hand-made entries for the worktrees it adds; neither touches them.
 
-`tack adapter enable claude codex cursor` previews adding adapters and linking them on every target; `--apply` enables, then links. Use `adapter disable` to remove an adapter and its managed links.
+`tack adapter enable claude codex cursor` previews adding adapters and linking them on every target; `--apply` enables, then links. Use `adapter disable` to remove an adapter and its managed links, except those in a folder another enabled adapter's agent harness reads, which stay.
 
 Move a registered source with `tack source relocate SOURCE /absolute/path/to/new/location`: it keeps its registration identity. Reconcile affected links afterward.
 

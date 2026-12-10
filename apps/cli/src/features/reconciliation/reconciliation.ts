@@ -5,6 +5,8 @@ import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
   deliversKind,
+  keptAdapters,
+  type KeptAdapter,
   managedLinkDestinationPath,
   managedLinkRelativeTarget,
   resourceDirectory as adapterResourceDirectory,
@@ -101,6 +103,11 @@ export const reconciliationNamespaces = (
  */
 export type PlanReconciliationInput = {
   readonly adapters: ReadonlyArray<AdapterDescriptor>;
+  /**
+   * The machine's enabled adapters, which decide whose links an enabled adapter's harness keeps
+   * when `adapters` is narrowed to some of them. Absent, `adapters` are the enabled ones.
+   */
+  readonly enabledAdapters?: ReadonlyArray<AdapterId>;
   readonly catalogEntries: ReadonlyArray<LinkableCatalogEntry>;
   readonly managedLinks: ReadonlyArray<ManagedLinkEvidence>;
   readonly namespaces: ReadonlyArray<ReconciliationNamespace>;
@@ -138,13 +145,20 @@ export type PlanReconciliationInput = {
 export const plannerInputCore = (input: {
   readonly adapters: ReadonlyArray<AdapterId>;
   readonly catalog: Pick<Catalog, "entries" | "quarantined" | "unhealthySources">;
+  readonly enabledAdapters: ReadonlyArray<AdapterId>;
   readonly resolutions: ReadonlyArray<NamespacePlanInput>;
   readonly targets: ReadonlyArray<ManagedLinkTarget>;
 }): Pick<
   PlanReconciliationInput,
-  "adapters" | "catalogEntries" | "namespaces" | "quarantinedAddresses" | "unhealthySourceIds"
+  | "adapters"
+  | "catalogEntries"
+  | "enabledAdapters"
+  | "namespaces"
+  | "quarantinedAddresses"
+  | "unhealthySourceIds"
 > => ({
   adapters: input.adapters.map(adapterDescriptor),
+  enabledAdapters: input.enabledAdapters,
   catalogEntries: catalogLinkableEntries(input.catalog),
   namespaces: reconciliationNamespaces(input.resolutions, input.targets),
   quarantinedAddresses: input.catalog.quarantined.flatMap((item) =>
@@ -549,6 +563,7 @@ const planKind = Effect.fnUntraced(function* (
   { generated, resolution, target }: TargetInput,
   input: PlanReconciliationInput,
   kind: LinkableAddress["kind"],
+  readers: ReadonlyArray<AdapterId>,
 ): Effect.fn.Return<KindPlan, never, Destination | Path.Path> {
   const path = yield* Path.Path;
   const resourceDirectory = adapterResourceDirectory(descriptor.id, target, kind);
@@ -604,7 +619,7 @@ const planKind = Effect.fnUntraced(function* (
       ? linkedForUser(
           selectedEntries.map((entry) => entry.address),
           input.userLinks ?? [],
-          descriptor.id,
+          readers,
         )
       : [];
   const forUserIdentities = new Set(forUser.map(resourceAddressIdentity));
@@ -839,37 +854,46 @@ const kindDelivery = (
 ) => (deliversKind(descriptor, target, kind) ? ("delivered" as const) : ("unsupported" as const));
 
 const planUnit = Effect.fnUntraced(function* (
-  descriptor: AdapterDescriptor,
+  { descriptor, kept }: UnitAdapter,
   targetInput: TargetInput,
   input: PlanReconciliationInput,
 ) {
   const { target } = targetInput;
+  // A kept adapter delivers only the kinds whose folder an enabled adapter's harness reads.
+  const plans = (kind: LinkableAddress["kind"]) => kept === undefined || kept.kinds.includes(kind);
+  const delivery = (kind: LinkableAddress["kind"]) =>
+    plans(kind) ? kindDelivery(descriptor, target, kind) : ("unsupported" as const);
   const base = {
     adapter: descriptor.id,
     delivery: {
-      agent: kindDelivery(descriptor, target, "agent"),
-      skill: kindDelivery(descriptor, target, "skill"),
+      agent: delivery("agent"),
+      skill: delivery("skill"),
     } satisfies ReconciliationUnitDelivery,
+    ...(kept === undefined ? {} : { keptBy: kept.by }),
     target,
   };
-  const plans = yield* Effect.forEach(linkableKinds, (kind) =>
-    planKind(descriptor, targetInput, input, kind),
+  const kindPlans = yield* Effect.forEach(linkableKinds, (kind) =>
+    plans(kind)
+      ? // A kept folder's harnesses include its keepers: a resource one of them links for the user
+        // stays out of it, as it does out of the keeper's own folder.
+        planKind(descriptor, targetInput, input, kind, [descriptor.id, ...(kept?.by ?? [])])
+      : Effect.succeed(emptyKindPlan),
   );
   const work = {
     actions: sortAndDedupeBy(
-      plans.flatMap((plan) => plan.actions),
+      kindPlans.flatMap((plan) => plan.actions),
       actionIdentity,
     ),
-    collisions: plans.flatMap((plan) => plan.collisions),
+    collisions: kindPlans.flatMap((plan) => plan.collisions),
     conflicts: sortAndDedupeBy(
-      plans.flatMap((plan) => plan.conflicts),
+      kindPlans.flatMap((plan) => plan.conflicts),
       conflictIdentity,
     ),
   };
-  const directoryAliases = plans.flatMap((plan) => plan.directoryAliases);
-  const forUser = plans.flatMap((plan) => plan.linkedForUser);
+  const directoryAliases = kindPlans.flatMap((plan) => plan.directoryAliases);
+  const forUser = kindPlans.flatMap((plan) => plan.linkedForUser);
   return {
-    destinations: plans.flatMap((plan) => plan.destinations),
+    destinations: kindPlans.flatMap((plan) => plan.destinations),
     unit: {
       ...base,
       ...work,
@@ -877,11 +901,39 @@ const planUnit = Effect.fnUntraced(function* (
       ...(forUser.length === 0 ? {} : { linkedForUser: forUser }),
       summary: unitSummary(
         work,
-        plans.reduce((total, plan) => total + plan.blocked, 0),
+        kindPlans.reduce((total, plan) => total + plan.blocked, 0),
       ),
     },
   };
 });
+
+/**
+ * One adapter a target is planned for: an enabled one, or a disabled one whose links there an
+ * enabled adapter's harness keeps, limited to the kinds it keeps and naming the adapters keeping them.
+ */
+type UnitAdapter = {
+  readonly descriptor: AdapterDescriptor;
+  readonly kept?: Pick<KeptAdapter, "by" | "kinds">;
+};
+
+/**
+ * The kept adapters a sync plans on one target: those one of its planned adapters keeps, so a sync
+ * narrowed with `--adapter` maintains only the folders its adapters read.
+ */
+const plannedKeptAdapters = (
+  target: ManagedLinkTarget,
+  enabled: ReadonlyArray<AdapterId>,
+  planned: ReadonlyArray<AdapterId>,
+  managedLinks: ReadonlyArray<ManagedLinkEvidence>,
+): ReadonlyArray<UnitAdapter> =>
+  keptAdapters(
+    managedLinks.filter((link) => sameTarget(link.target, target)),
+    enabled,
+  ).flatMap(({ adapter, ...kept }) =>
+    kept.by.some((keeper) => planned.includes(keeper))
+      ? [{ descriptor: adapterDescriptor(adapter), kept }]
+      : [],
+  );
 
 const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
   const targets = sortAndDedupeBy(
@@ -892,8 +944,19 @@ const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
     ({ target }) => managedLinkTargetIdentity(target),
   );
   const normalizedAdapters = sortAndDedupeBy(input.adapters, (descriptor) => descriptor.id);
+  const planned = normalizedAdapters.map((descriptor) => descriptor.id);
+  const enabled = input.enabledAdapters ?? planned;
   const units = yield* Effect.forEach(targets, (targetInput) =>
-    Effect.forEach(normalizedAdapters, (descriptor) => planUnit(descriptor, targetInput, input)),
+    Effect.forEach(
+      sortAndDedupeBy(
+        [
+          ...normalizedAdapters.map((descriptor): UnitAdapter => ({ descriptor })),
+          ...plannedKeptAdapters(targetInput.target, enabled, planned, input.managedLinks),
+        ],
+        ({ descriptor }) => descriptor.id,
+      ),
+      (unitAdapter) => planUnit(unitAdapter, targetInput, input),
+    ),
   );
   return units.flat();
 });

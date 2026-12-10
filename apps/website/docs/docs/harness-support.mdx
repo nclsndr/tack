@@ -57,11 +57,17 @@ What to know about each:
 - **Cursor** also reads `.agents/skills`, and, when its _Include Third-Party Plugins, Skills, and
   Other Configs_ setting is on, `.claude/skills` and `.codex/skills`. Cursor 3.17 and later lists a
   skill it reaches through several of these folders once.
-- **Another harness's folder.** Cursor and OpenCode also read `.claude/skills` and `.agents/skills`;
-  Pi, Gemini CLI and Copilot CLI read `.agents/skills`; Copilot CLI and Cline also read
-  `.claude/skills`. Because each link points at the same skill folder, these harnesses list the
+- **Another harness's folder.** In a project and in your home, Cursor and OpenCode also read
+  `.claude/skills` and `.agents/skills`, and Pi, Gemini CLI and Copilot CLI read `.agents/skills`.
+  In a project only, Copilot CLI and Cline also read `.claude/skills`: neither reads
+  `~/.claude/skills`. Because each link points at the same skill folder, these harnesses list the
   skill once, but Gemini CLI warns of a skill conflict when the Codex and Gemini CLI adapters both
-  link it, and turning one adapter off can leave the skill visible through another.
+  link it.
+- **Turning an adapter off** keeps its links in a folder another enabled adapter's agent harness
+  reads, such as `.agents/skills` while Cursor is enabled, and `tack sync` keeps that folder in step
+  with your picks until the last of those adapters is off. So disabling Codex no longer ends Gemini
+  CLI's skill conflict while Gemini CLI is enabled: `tack state clean --all --apply`, then
+  `tack sync --all --apply`, links Gemini CLI's folder only.
 - **Standard folders only.** Tack does not follow `XDG_CONFIG_HOME` or `OPENCODE_CONFIG_DIR` for
   OpenCode, `PI_CODING_AGENT_DIR` for Pi, `COPILOT_HOME` for Copilot CLI, `GEMINI_CLI_HOME` for
   Gemini CLI or `CLINE_DIR` for Cline.

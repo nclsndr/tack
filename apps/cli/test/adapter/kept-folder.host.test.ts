@@ -1,0 +1,171 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { ReconciliationPlanSchema } from "../../src/domain/reconciliation/reconciliation-schema.ts";
+import { SyncPlanSchema } from "../../src/domain/reconciliation/sync-schema.ts";
+import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
+import { expectSuccess } from "#test/support/envelope.ts";
+import { seedSource, skillText } from "#test/support/source-tree.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
+
+const reconciliationPlan = (payload: unknown) => {
+  const combined = Schema.decodeUnknownSync(SyncPlanSchema)(payload);
+  if (combined.resources === null) throw new Error("Expected resource plan.");
+  return Schema.decodeUnknownSync(ReconciliationPlanSchema)(combined.resources);
+};
+
+it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) => {
+  keptIt.effect(
+    "is maintained by sync after its adapter is disabled, and never opened by another adapter",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const project = ["--project", "workspace"];
+          const codexFolder = path.join(fixture.primaryRoot, ".agents", "skills");
+          yield* enableAdapters(fixture.options, ["codex", "cursor"]);
+          expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "codex", "--apply"]));
+          expect(yield* fileSystem.exists(path.join(codexFolder, "valid"))).toBe(true);
+
+          // Cursor reads `.agents/skills`: a new pick reaches it, and an unpicked skill leaves it.
+          yield* seedSource(fixture.sourceDirectory, {
+            "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
+          });
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:second", ...project]),
+          );
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "exclude", "source:skill:valid", ...project]),
+          );
+          const synced = expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
+          expect(
+            reconciliationPlan(synced.plan).units.map((unit) => [unit.adapter, unit.keptBy]),
+          ).toEqual([
+            ["codex", ["cursor"]],
+            ["cursor", undefined],
+          ]);
+          expect(yield* fileSystem.exists(path.join(codexFolder, "second"))).toBe(true);
+          expect(yield* fileSystem.exists(path.join(codexFolder, "valid"))).toBe(false);
+
+          const status = expectSuccess(yield* hostTack(fixture, ["status", ...project]));
+          expect(
+            Schema.decodeUnknownSync(StatusPayloadSchema)(status.result)
+              .destinations.filter((destination) => destination.adapter === "codex")
+              .map((destination) => [destination._tag, path.basename(destination.destinationPath)]),
+          ).toEqual([
+            ["matching", "second"],
+            ["matching", "tack-sources"],
+          ]);
+
+          // The user target holds no Codex link, so Cursor's sync opens no `.agents/skills` there.
+          expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
+          expect(
+            yield* fileSystem.exists(path.join(fixture.homeDirectory, ".agents", "skills")),
+          ).toBe(false);
+        }),
+      ),
+  );
+
+  keptIt.effect(
+    "leaves a skill picked for the user to the user's kept link, as an enabled adapter does",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* enableAdapters(fixture.options, ["codex", "cursor"]);
+          // `second` is the project's own, so its Codex folder holds a link Cursor keeps.
+          yield* seedSource(fixture.sourceDirectory, {
+            "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
+          });
+          expectSuccess(
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:second",
+              "--project",
+              "workspace",
+            ]),
+          );
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
+          );
+          expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "codex", "--apply"]));
+
+          // `valid` is linked in `~/.agents/skills`, so the project's kept folder leaves it out.
+          const status = expectSuccess(yield* hostTack(fixture, ["status", "--all"]));
+          expect(
+            Schema.decodeUnknownSync(StatusPayloadSchema)(status.result).destinations.filter(
+              (destination) => destination._tag !== "matching",
+            ),
+          ).toEqual([]);
+          const synced = reconciliationPlan(
+            expectSuccess(yield* hostTack(fixture, ["sync", "--all"])).plan,
+          );
+          expect(synced.units.flatMap((unit) => unit.actions)).toEqual([]);
+          const codexProject = synced.units.find(
+            (unit) => unit.adapter === "codex" && unit.target._tag === "project-root",
+          );
+          expect(codexProject?.keptBy).toEqual(["cursor"]);
+          expect(codexProject?.linkedForUser?.map((address) => address.name)).toEqual(["valid"]);
+          expect(
+            yield* fileSystem.exists(path.join(fixture.primaryRoot, ".agents", "skills", "valid")),
+          ).toBe(false);
+        }),
+      ),
+  );
+
+  // Cline and Copilot CLI read `.claude/skills` in a project but not in the home, so Claude Code's
+  // project folder stays kept while its home folder goes: the reader's own user link still counts.
+  keptIt.effect.each(["cline", "copilot"] as const)(
+    "leaves a user pick out of a project folder that %s keeps and links for the user",
+    (reader) =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* enableAdapters(fixture.options, ["claude", reader]);
+          yield* seedSource(fixture.sourceDirectory, {
+            "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
+          });
+          expectSuccess(
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:second",
+              "--project",
+              "workspace",
+            ]),
+          );
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
+          );
+          expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "claude", "--apply"]));
+
+          const status = expectSuccess(yield* hostTack(fixture, ["status", "--all"]));
+          expect(
+            Schema.decodeUnknownSync(StatusPayloadSchema)(status.result).destinations.filter(
+              (destination) => destination._tag !== "matching",
+            ),
+          ).toEqual([]);
+          const synced = reconciliationPlan(
+            expectSuccess(yield* hostTack(fixture, ["sync", "--all"])).plan,
+          );
+          expect(synced.units.flatMap((unit) => unit.actions)).toEqual([]);
+          const claudeProject = synced.units.find(
+            (unit) => unit.adapter === "claude" && unit.target._tag === "project-root",
+          );
+          expect(claudeProject?.keptBy).toEqual([reader]);
+          expect(claudeProject?.linkedForUser?.map((address) => address.name)).toEqual(["valid"]);
+          expect(
+            yield* fileSystem.exists(path.join(fixture.primaryRoot, ".claude", "skills", "valid")),
+          ).toBe(false);
+        }),
+      ),
+  );
+});

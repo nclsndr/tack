@@ -824,6 +824,58 @@ describe("adapter disable", () => {
     expectViewContract(adapterEnvelope(adapterPlan(wide)), { views });
     expectViewContract(adapterEnvelope(adapterPlan(wide)), { details: true, views });
   });
+
+  // Cursor and OpenCode read `.agents/skills`, so disabling Codex keeps its links there.
+  const keptBy = ["cursor", "opencode"] as const;
+  const codexKeeps = Schema.decodeUnknownSync(AdapterDisablementPlanSchema)({
+    adapter: "codex",
+    enabledAdapters: ["cursor", "opencode"],
+    expectedEnabledAdapters: ["codex", "cursor", "opencode"],
+    kept: [
+      { evidence: evidence("lint", demoRoot, "codex"), keptBy },
+      { evidence: evidence("review", demoRoot, "codex"), keptBy },
+      { evidence: evidence("review", userTarget, "codex"), keptBy },
+    ],
+    kind: "adapter-disablement-plan",
+    removal: removalPlan({ _tag: "adapter", adapter: "codex" }, [], { cause: "adapter-disable" }),
+    version: 1,
+  });
+
+  it("says why the last reader's disable removes another adapter's links", () => {
+    const codexLink = evidence("review", demoRoot, "codex");
+    const plan = adapterPlan(
+      removalPlan(
+        { _tag: "adapter", adapter: "cursor" },
+        [removeOf(codexLink), removeOf(cursorLink)].sort((left, right) =>
+          compareCodeUnits(left.destinationPath, right.destinationPath),
+        ),
+        { cause: "adapter-disable" },
+      ),
+      ["claude", "cursor"],
+    );
+    const output = render(adapterEnvelope(plan));
+    expect(flat(output)).toContain(
+      "The links of codex go too: no other enabled adapter's agent harness reads their folder.",
+    );
+    expect(flat(render(adapterEnvelope(adapterPlan(removal))))).not.toContain("go too");
+  });
+
+  it.effect("names the links a disable keeps and the adapters whose harness reads them", () =>
+    Effect.gen(function* () {
+      const output = render(adapterEnvelope(codexKeeps));
+      const rows = lines(output);
+      expect(statementOf(output)).toBe("Preview only: nothing was written. 3 kept.");
+      expect(rows).toContain("Kept");
+      expect(rows).toContain("codex → user · 1 kept, read by cursor, opencode");
+      expect(rows).toContain("codex → demo · 2 kept, read by cursor, opencode");
+      expect(rows.indexOf("codex → user · 1 kept, read by cursor, opencode")).toBeLessThan(
+        rows.indexOf("codex → demo · 2 kept, read by cursor, opencode"),
+      );
+      expect(hintsIn(output)).toEqual(["tack adapter disable codex --apply"]);
+      expect(yield* parseHintsIn(output)).toEqual(["adapter disable"]);
+      expectViewContract(adapterEnvelope(codexKeeps), { views });
+    }),
+  );
 });
 
 // source remove, project remove

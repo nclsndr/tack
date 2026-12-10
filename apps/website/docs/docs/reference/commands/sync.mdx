@@ -22,17 +22,17 @@ tack sync [flags]
 
 **Mode** `(plan)` previews; add `--apply` to write.
 
-| Flag                 | Description                                                                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `--adapter <choice>` | Limit planning to this enabled adapter; repeatable. One of `claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode`, `pi`. |
-| `--cwd <string>`     | Resolve the target from this directory.                                                                                                 |
-| `--all`              | Select every project and the user target.                                                                                               |
-| `--no-adapters`      | Plan without any adapter; not with `--adapter`.                                                                                         |
-| `--source <string>`  | Plan only the links of this source.                                                                                                     |
-| `--project <name>`   | Select a registered project by name; inside it, leave this out.                                                                         |
-| `--user`             | Select the user namespace.                                                                                                              |
-| `--apply`            | Apply the planned changes.                                                                                                              |
-| `--no-docs`          | Omit project docs mounts.                                                                                                               |
+| Flag                 | Description                                                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--adapter <choice>` | Limit planning to this enabled adapter and the kept folders it reads; repeatable. One of `claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode`, `pi`. |
+| `--cwd <string>`     | Resolve the target from this directory.                                                                                                                               |
+| `--all`              | Select every project and the user target.                                                                                                                             |
+| `--no-adapters`      | Plan without any adapter; not with `--adapter`.                                                                                                                       |
+| `--source <string>`  | Plan only the links of this source.                                                                                                                                   |
+| `--project <name>`   | Select a registered project by name; inside it, leave this out.                                                                                                       |
+| `--user`             | Select the user namespace.                                                                                                                                            |
+| `--apply`            | Apply the planned changes.                                                                                                                                            |
+| `--no-docs`          | Omit project docs mounts.                                                                                                                                             |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan` (`sync-plan`); with `--apply`, `plan` (`sync-plan`) and `applied` (`sync-application`). The payload is [stable](../automation#stable-payloads): its `kind` is in parentheses.
 
@@ -82,9 +82,13 @@ Every command that changes links previews the same way; [Commands](../commands#e
 `tack project add --apply` registers the project, then syncs it as `tack sync --project NAME --apply`
 does. [Targets](../commands#targets) describes which targets a sync covers.
 
-`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
-adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
-on every target.
+`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter and the kept
+folders its agent harness reads; sync refuses an adapter that is not enabled and names
+`tack adapter enable`, which previews enabling it and linking it on every target.
+
+A disabled adapter's folder that another enabled adapter's agent harness reads keeps its links, and
+sync keeps it in step with your picks. Its unit is headed `codex → app · up to date · kept, read by
+cursor`, and the plan unit names the adapters keeping it in `keptBy`.
 
 What an adapter delivers follows from its directories: every adapter links skills, and only one with directories for agents, Claude Code's, links
 agents. Each plan unit states which kinds its adapter delivers, such as

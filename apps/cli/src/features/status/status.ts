@@ -260,7 +260,7 @@ const statusNamespace = (
       ? enabledAdapters.map((adapter) => [
           adapter,
           new Set(
-            linkedForUser(desired.filter(isLinkableAddress), userLinks, adapter).map(
+            linkedForUser(desired.filter(isLinkableAddress), userLinks, [adapter]).map(
               resourceAddressIdentity,
             ),
           ),
@@ -394,6 +394,7 @@ const statusDestinations = Effect.fnUntraced(function* (
     ...plannerInputCore({
       adapters: state.data.enabledAdapters,
       catalog,
+      enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(
         namespaces.map(({ namespace, resolution }) => ({ namespace, resolution })),
         sourcesSkills,

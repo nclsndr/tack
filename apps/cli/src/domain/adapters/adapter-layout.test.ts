@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { adapterDescriptors } from "./adapter.ts";
 import {
+  disableEffect,
+  folderReaders,
   harnessLinkFolders,
+  isKeptLink,
+  keptAdapters,
   deliversKind,
   managedLinkDestinationPath,
   resourceDirectory,
@@ -119,4 +123,128 @@ it("lists every folder that may hold managed links for the user and each project
     "/work/demo/.opencode/skills",
     "/work/demo/.pi/skills",
   ]);
+});
+
+const project = { _tag: "project-root" } as const;
+const user = { _tag: "user" } as const;
+const linkOf = (
+  adapter: Parameters<typeof folderReaders>[0]["adapter"],
+  kind: Parameters<typeof folderReaders>[0]["address"]["kind"],
+  target: typeof project | typeof user = project,
+) => ({ adapter, address: { kind }, target });
+
+it.each([
+  {
+    link: linkOf("codex", "skill"),
+    readers: ["codex", "copilot", "cursor", "gemini", "opencode", "pi"],
+  },
+  {
+    link: linkOf("codex", "skill", user),
+    readers: ["codex", "copilot", "cursor", "gemini", "opencode", "pi"],
+  },
+  {
+    link: linkOf("claude", "skill"),
+    readers: ["claude", "cline", "copilot", "cursor", "opencode"],
+  },
+  // Cline and Copilot CLI read `.claude/skills` in a project, not in the home.
+  { link: linkOf("claude", "skill", user), readers: ["claude", "cursor", "opencode"] },
+  { link: linkOf("cursor", "skill"), readers: ["cursor"] },
+  { link: linkOf("claude", "agent"), readers: ["claude"] },
+  { link: linkOf("claude", "agent", user), readers: ["claude"] },
+] as const)(
+  "names the readers of the $link.target._tag folder of $link.adapter's $link.address.kind",
+  ({ link, readers }) => {
+    expect(folderReaders(link)).toEqual(readers);
+  },
+);
+
+const codexSkill = linkOf("codex", "skill");
+const claudeAgent = linkOf("claude", "agent");
+
+it.each([
+  {
+    case: "other enabled adapters read its folder, which keep it",
+    link: codexSkill,
+    disabled: "codex",
+    enabled: ["codex", "cursor", "pi"],
+    effect: { _tag: "kept", by: ["cursor", "pi"] },
+  },
+  {
+    case: "no other enabled adapter reads its folder, so it goes",
+    link: codexSkill,
+    disabled: "codex",
+    enabled: ["claude", "codex"],
+    effect: { _tag: "removed" },
+  },
+  {
+    case: "only its own adapter reads a folder of that kind, so it goes",
+    link: claudeAgent,
+    disabled: "claude",
+    enabled: ["claude", "cursor"],
+    effect: { _tag: "removed" },
+  },
+  {
+    case: "a home folder another harness reads only in a project goes",
+    link: linkOf("claude", "skill", user),
+    disabled: "claude",
+    enabled: ["claude", "cline", "copilot"],
+    effect: { _tag: "removed" },
+  },
+  {
+    case: "a link already kept stays while another reader remains",
+    link: codexSkill,
+    disabled: "cursor",
+    enabled: ["cursor", "opencode"],
+    effect: { _tag: "kept", by: ["opencode"] },
+  },
+  {
+    case: "a link already kept goes with its last reader",
+    link: codexSkill,
+    disabled: "cursor",
+    enabled: ["cursor"],
+    effect: { _tag: "removed" },
+  },
+  {
+    case: "the disabled adapter does not read its folder, so it is untouched",
+    link: codexSkill,
+    disabled: "claude",
+    enabled: ["claude"],
+    effect: { _tag: "untouched" },
+  },
+  {
+    case: "the adapter that placed it stays enabled, so it is untouched",
+    link: codexSkill,
+    disabled: "cursor",
+    enabled: ["codex", "cursor"],
+    effect: { _tag: "untouched" },
+  },
+] as const)("on disable, $case", ({ link, disabled, enabled, effect }) => {
+  expect(disableEffect(link, disabled, enabled)).toEqual(effect);
+});
+
+it.each([
+  { case: "its adapter is off and another reads its folder", enabled: ["cursor"], kept: true },
+  { case: "its adapter is off and no other reads its folder", enabled: ["claude"], kept: false },
+  { case: "its own adapter is on", enabled: ["codex", "cursor"], kept: false },
+] as const)("a link is kept when $case", ({ enabled, kept }) => {
+  expect(isKeptLink(codexSkill, enabled)).toBe(kept);
+});
+
+it("names the disabled adapters kept on one target, who keeps each and its kept kinds", () => {
+  expect(
+    keptAdapters(
+      [
+        linkOf("claude", "skill"),
+        linkOf("codex", "skill"),
+        linkOf("codex", "skill"),
+        linkOf("claude", "agent"),
+        linkOf("gemini", "skill"),
+      ],
+      ["cursor", "gemini", "opencode"],
+    ),
+  ).toEqual([
+    { adapter: "claude", by: ["cursor", "opencode"], kinds: ["skill"] },
+    { adapter: "codex", by: ["cursor", "gemini", "opencode"], kinds: ["skill"] },
+  ]);
+  expect(keptAdapters([linkOf("claude", "skill", user)], ["cline", "copilot"])).toEqual([]);
 });

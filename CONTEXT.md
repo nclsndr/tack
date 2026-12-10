@@ -406,9 +406,16 @@ A relative symbolic link with retained evidence that Tack created it for an exac
 destination. Removal requires agreement between that evidence and the observed target.
 _Avoid_: copied resource, arbitrary symlink, ownership of source content
 
+**Kept link**:
+A managed link of a disabled adapter that stays because another enabled adapter's harness reads its
+folder, such as a Codex link in `.agents/skills` while Cursor is enabled. The enabled adapters that
+read it keep it; sync keeps the folder in step with the picks until the last of them is disabled.
+_Avoid_: orphan link, shared link (a link several adapters reach through a directory alias)
+
 **Reconciliation unit**:
-One project root or user-level target paired with one enabled adapter. Each unit is planned and
-applied independently.
+One project root or user-level target paired with one enabled adapter, or with a disabled adapter
+whose links there an enabled adapter's harness keeps. Each unit is planned and applied
+independently.
 _Avoid_: whole run, project, script run target
 
 **Source removal**:

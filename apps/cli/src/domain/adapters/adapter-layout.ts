@@ -103,6 +103,118 @@ export const managedLinkRelativeTarget = (
     : relativeTarget;
 };
 
+/**
+ * The other adapters whose skills folder each harness also reads, in a project and in the user's
+ * home, as the harness's own docs say. Cursor reads Claude Code's folder only with its third-party
+ * setting on, which Tack cannot see.
+ */
+const alsoReadsSkillsOf: Record<
+  "project" | "user",
+  Partial<Record<AdapterId, ReadonlyArray<AdapterId>>>
+> = {
+  project: {
+    cline: ["claude"],
+    copilot: ["claude", "codex"],
+    cursor: ["claude", "codex"],
+    gemini: ["codex"],
+    opencode: ["claude", "codex"],
+    pi: ["codex"],
+  },
+  // Cline reads only `~/.cline/skills` in the home, and Copilot CLI no `~/.claude/skills`.
+  user: {
+    copilot: ["codex"],
+    cursor: ["claude", "codex"],
+    gemini: ["codex"],
+    opencode: ["claude", "codex"],
+    pi: ["codex"],
+  },
+};
+
+/** A link as the reader rule sees it: who placed it, its kind and the side of its target. */
+type ReadLink = {
+  readonly adapter: AdapterId;
+  readonly address: { readonly kind: AdapterLayoutKind };
+  readonly target: TargetKind;
+};
+
+/**
+ * The adapters whose harness reads the folder where a link is: the adapter that placed it first,
+ * then every other in canonical order. Only skills folders are read by other harnesses.
+ */
+export const folderReaders = (link: ReadLink): ReadonlyArray<AdapterId> => {
+  const side = alsoReadsSkillsOf[link.target._tag === "project-root" ? "project" : "user"];
+  return [
+    link.adapter,
+    ...(link.address.kind === "skill"
+      ? adapterIds.filter(
+          (reader) => reader !== link.adapter && (side[reader] ?? []).includes(link.adapter),
+        )
+      : []),
+  ];
+};
+
+/** The enabled adapters, other than the one that placed a link, whose harness reads its folder. */
+const keepersOf = (link: ReadLink, enabled: ReadonlyArray<AdapterId>) =>
+  folderReaders(link).filter((reader) => reader !== link.adapter && enabled.includes(reader));
+
+/** What disabling one adapter does to one link. A link lives while an enabled harness reads its folder. */
+export type DisableEffect =
+  /** The disabled adapter's harness does not read the folder, or the placing adapter stays on. */
+  | { readonly _tag: "untouched" }
+  /** No other enabled adapter's harness reads the folder. */
+  | { readonly _tag: "removed" }
+  /** The other enabled adapters whose harness reads the folder keep it. */
+  | { readonly _tag: "kept"; readonly by: readonly [AdapterId, ...Array<AdapterId>] };
+
+/**
+ * Decides what disabling one adapter does to one link.
+ *
+ * @param enabled - The enabled adapters before the disable.
+ */
+export const disableEffect = (
+  link: ReadLink,
+  disabled: AdapterId,
+  enabled: ReadonlyArray<AdapterId>,
+): DisableEffect => {
+  const remaining = enabled.filter((adapter) => adapter !== disabled);
+  if (folderReaders(link).includes(disabled) === false || remaining.includes(link.adapter) === true)
+    return { _tag: "untouched" };
+  const [by, ...more] = keepersOf(link, remaining);
+  return by === undefined ? { _tag: "removed" } : { _tag: "kept", by: [by, ...more] };
+};
+
+/** Whether a link of a disabled adapter lives on, because an enabled adapter's harness reads its folder. */
+export const isKeptLink = (link: ReadLink, enabled: ReadonlyArray<AdapterId>): boolean =>
+  enabled.includes(link.adapter) === false && keepersOf(link, enabled).length > 0;
+
+/** A disabled adapter kept on one target: who keeps it and the kinds of its kept links there. */
+export type KeptAdapter = {
+  readonly adapter: AdapterId;
+  readonly by: readonly [AdapterId, ...Array<AdapterId>];
+  readonly kinds: ReadonlyArray<AdapterLayoutKind>;
+};
+
+/**
+ * The disabled adapters whose links, all on one target, an enabled adapter's harness keeps, in
+ * canonical order. Only a folder that holds a kept link is kept: an enabled adapter never opens
+ * another's.
+ */
+export const keptAdapters = (
+  links: ReadonlyArray<ReadLink>,
+  enabled: ReadonlyArray<AdapterId>,
+): ReadonlyArray<KeptAdapter> => {
+  const kept = links.filter((link) => isKeptLink(link, enabled));
+  return adapterIds.flatMap((adapter): Array<KeptAdapter> => {
+    const own = kept.filter((link) => link.adapter === adapter);
+    const [by, ...more] = adapterIds.filter((keeper) =>
+      own.some((link) => keepersOf(link, enabled).includes(keeper)),
+    );
+    return by === undefined
+      ? []
+      : [{ adapter, by: [by, ...more], kinds: [...new Set(own.map((link) => link.address.kind))] }];
+  });
+};
+
 /** Every folder where an adapter may hold managed links for these targets, in every linkable kind. */
 export const harnessLinkFolders = (
   targets: ReadonlyArray<AdapterLayoutTarget>,

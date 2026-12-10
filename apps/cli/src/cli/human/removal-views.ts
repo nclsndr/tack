@@ -31,6 +31,7 @@ import {
   docsChanges,
   docsRows,
   docsSummary,
+  keptSummaryLines,
   labelLines,
   pendingRows,
   removalAppliedSummary,
@@ -244,12 +245,24 @@ export const adapterDisableView = removalView<"adapter-disable">(
           ? `${enabledText(plan.expectedEnabledAdapters)} → ${enabledText(plan.enabledAdapters)}`
           : `${enabledText(plan.expectedEnabledAdapters)} (${plan.adapter} is not enabled)`;
     const settingChanges = plan.enabledAdapters.length !== plan.expectedEnabledAdapters.length;
+    const kept = plan.kept ?? [];
+    // Another adapter's links in this plan were kept for this one, which was their last reader.
+    const lastReaderOf = [
+      ...new Set(
+        plan.removal.actions.flatMap(({ evidence }) =>
+          evidence.adapter === plan.adapter ? [] : [evidence.adapter],
+        ),
+      ),
+    ];
     return frameView(envelope, style, {
       scope: `adapter ${plan.adapter}`,
       body: [
         statementLines(
           applied !== undefined,
-          cleanupSummary(plan.removal, removal),
+          [
+            ...cleanupSummary(plan.removal, removal),
+            ...(kept.length === 0 ? [] : [`${kept.length} kept`]),
+          ],
           "Nothing to remove.",
           style,
         ),
@@ -257,7 +270,14 @@ export const adapterDisableView = removalView<"adapter-disable">(
           ...removalScopeBlock(plan.removal.scope, undefined, style),
           ...labelLines("Enabled adapters", enabledValue, style),
         ],
+        lastReaderOf.length === 0
+          ? []
+          : paragraph(
+              `The links of ${lastReaderOf.join(", ")} go too: no other enabled adapter's agent harness reads their folder.`,
+              { width: style.width, paint: style.dim },
+            ),
         ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
+        kept.length === 0 ? [] : [style.bold("Kept"), ...keptSummaryLines(kept, style)],
       ],
       hints: uniqueHints(
         removal === undefined

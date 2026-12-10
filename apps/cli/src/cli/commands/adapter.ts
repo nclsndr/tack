@@ -97,10 +97,10 @@ export const adapterDisable = defineCommand({
     row: {
       group: "maintain",
       usage: "adapter disable <adapter>",
-      summary: "remove an adapter and its links",
+      summary: "remove an adapter and the links no other harness reads",
     },
     description:
-      "Remove an adapter's managed links on every target; --apply cleans up, then disables it",
+      "Remove an adapter's managed links on every target, except those in a folder another enabled adapter's harness reads; --apply cleans up, then disables it",
     examples: [
       { command: "tack adapter disable cursor" },
       { command: "tack adapter disable cursor --apply" },

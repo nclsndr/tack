@@ -99,6 +99,12 @@ project link made before the user pick is removed with the reason `linked-for-us
 the next project sync links the resource into the project again. A resource of another source with
 the same name is not affected.
 
+A link of a disabled adapter stays while another enabled adapter's agent harness reads its folder,
+such as `.agents/skills` while Cursor is enabled. Sync then plans a unit for that adapter on each
+target that holds such a link, for the kinds kept there only: it names the enabled adapters keeping
+the folder in `keptBy`, links new picks there and removes unpicked ones. A target with no kept link
+gets no such unit, so an adapter never opens another adapter's folder.
+
 ## The sources skill
 
 Each sync also writes a skill that tells agents which sources stand behind the links, and how to

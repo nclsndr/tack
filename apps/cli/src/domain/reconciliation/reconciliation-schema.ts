@@ -192,6 +192,11 @@ const ReconciliationUnitPlanSchema = Schema.Struct({
   directoryAliases: Schema.optionalKey(Schema.Array(ReconciliationDirectoryAliasSchema)),
   delivery: ReconciliationUnitDeliverySchema,
   /**
+   * Present for a unit of an adapter that is not enabled: the enabled adapters whose harness reads
+   * the folder where it keeps links on this target. Sync maintains that folder for them.
+   */
+  keptBy: Schema.optionalKey(Schema.NonEmptyArray(AdapterIdSchema)),
+  /**
    * The selected resources a project unit does not link because its adapter already links them for
    * the user. Present only when there is one.
    */

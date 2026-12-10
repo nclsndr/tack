@@ -5,6 +5,9 @@ import {
   EnabledAdaptersSchema,
   type AdapterId,
 } from "../../domain/adapters/adapter-schema.ts";
+import { disableEffect, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
+import { ManagedLinkEvidenceSchema } from "../../domain/links/managed-link-schema.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import {
@@ -15,11 +18,20 @@ import { previewOrApply } from "../writer/recovered-writer.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 
+/** A link the disable leaves in place, because other enabled adapters' harnesses read its folder. */
+const KeptLinkSchema = Schema.Struct({
+  evidence: ManagedLinkEvidenceSchema,
+  /** The enabled adapters whose harness reads the link's folder, in canonical order. */
+  keptBy: Schema.NonEmptyArray(AdapterIdSchema),
+});
+
 /** A deterministic adapter setting transition paired with its exact cleanup proof. */
 export const AdapterDisablementPlanSchema = Schema.Struct({
   adapter: AdapterIdSchema,
   enabledAdapters: EnabledAdaptersSchema,
   expectedEnabledAdapters: EnabledAdaptersSchema,
+  /** The links of the adapter, or kept for it, that stay; absent when none does. */
+  kept: Schema.optionalKey(Schema.NonEmptyArray(KeptLinkSchema)),
   kind: Schema.Literal("adapter-disablement-plan"),
   removal: RemovalPlanSchema,
   version: Schema.Literal(1),
@@ -57,10 +69,23 @@ const planFromState = Effect.fnUntraced(function* (state: State, adapter: Adapte
     cause: "adapter-disable",
     scope: { _tag: "adapter", adapter },
   });
+  // The links the disable leaves because another enabled harness reads their folder. A link the
+  // removal still takes, such as one that owes its removal, is not kept; an adapter already off
+  // changes nothing, so it keeps nothing it did not keep before.
+  const removed = new Set(removal.actions.map((action) => action.destinationPath));
+  const [first, ...rest] = expectedEnabledAdapters.includes(adapter)
+    ? managedLinksOf(state.data.links).flatMap((evidence) => {
+        const effect = disableEffect(evidence, adapter, expectedEnabledAdapters);
+        return effect._tag === "kept" && removed.has(managedLinkDestinationPath(evidence)) === false
+          ? [{ evidence, keptBy: effect.by }]
+          : [];
+      })
+    : [];
   return {
     adapter,
     enabledAdapters: expectedEnabledAdapters.filter((candidate) => candidate !== adapter),
     expectedEnabledAdapters,
+    ...(first === undefined ? {} : { kept: [first, ...rest] as const }),
     kind: "adapter-disablement-plan",
     removal,
     version: 1,

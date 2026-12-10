@@ -1,5 +1,6 @@
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
+import { deliversKind, keptAdapters } from "../../domain/adapters/adapter-layout.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { Choice, UserLinkedExclude } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
@@ -22,9 +23,10 @@ export type UserLink = {
 
 /**
  * What a user sync links: each skill or agent the user namespace selects, for every enabled
- * adapter that delivers its kind into the user's folders. It is decided from the selection, not
- * from the links on disk, so a removed user pick gives a project its own link back on the next
- * sync.
+ * adapter that delivers its kind into the user's folders, and for every disabled adapter whose user
+ * folder of that kind an enabled adapter's harness keeps. It is decided from the selection and the
+ * enabled adapters, not from the adapters one sync names, so a removed user pick gives a project its
+ * own link back on the next sync.
  */
 export const userLinksOf = (
   state: State,
@@ -34,11 +36,25 @@ export const userLinksOf = (
   const addresses = selectedDependencyAddresses(
     resolveContextSelection(state, catalog, layers, { _tag: "user" }).resolution,
   ).filter(isLinkableAddress);
-  return state.data.enabledAdapters.flatMap((adapter) =>
-    addresses
-      .filter((address) => deliversKind(adapterDescriptor(adapter), { _tag: "user" }, address.kind))
-      .map((address) => ({ adapter, address })),
+  const enabled = state.data.enabledAdapters;
+  const kept = keptAdapters(
+    managedLinksOf(state.data.links).filter((link) => link.target._tag === "user"),
+    enabled,
   );
+  return [
+    ...enabled.flatMap((adapter) =>
+      addresses
+        .filter((address) =>
+          deliversKind(adapterDescriptor(adapter), { _tag: "user" }, address.kind),
+        )
+        .map((address) => ({ adapter, address })),
+    ),
+    ...kept.flatMap(({ adapter, kinds }) =>
+      addresses
+        .filter((address) => kinds.includes(address.kind))
+        .map((address) => ({ adapter, address })),
+    ),
+  ];
 };
 
 /** Whether two resources are different ones of one kind and name, which one folder cannot hold. */
@@ -48,19 +64,22 @@ const isNamesake = (left: LinkableAddress, right: LinkableAddress) =>
   resourceAddressIdentity(left) !== resourceAddressIdentity(right);
 
 /**
- * The resources among a project's `selected` ones that `adapter` leaves to the user's link: the
- * ones the same adapter links for the user. A harness would list such a resource twice, once from
- * each folder. A resource whose name another selected resource of its kind needs stays in, so the
- * plan still reports that collision.
+ * The resources among a project's `selected` ones that a unit leaves to the user's link: the ones
+ * one of `readers` links for the user. A harness would list such a resource twice, once from each
+ * folder. A resource whose name another selected resource of its kind needs stays in, so the plan
+ * still reports that collision.
+ *
+ * @param readers - The adapters whose harness reads the unit's folder: its own adapter, and for a
+ *   kept folder the enabled adapters keeping it, whose user link the harness also loads.
  */
 export const linkedForUser = (
   selected: ReadonlyArray<LinkableAddress>,
   userLinks: ReadonlyArray<UserLink>,
-  adapter: AdapterId,
+  readers: ReadonlyArray<AdapterId>,
 ): ReadonlyArray<LinkableAddress> => {
   const linked = new Set(
     userLinks.flatMap((link) =>
-      link.adapter === adapter ? [resourceAddressIdentity(link.address)] : [],
+      readers.includes(link.adapter) ? [resourceAddressIdentity(link.address)] : [],
     ),
   );
   const sharesName = (address: LinkableAddress) =>

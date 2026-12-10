@@ -212,6 +212,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     ...plannerInputCore({
       adapters: enabledAdapters,
       catalog,
+      enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(plannedResolutions, sourcesSkills.skills),
       targets,
     }),

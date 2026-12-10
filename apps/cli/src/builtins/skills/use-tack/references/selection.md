@@ -50,6 +50,8 @@ Every sync reads the profile file as it is then, so a `git pull` that edits it r
 
 A project does not link a skill or agent that the same adapter links for the user: the preview shows it as `skip … linked for the user`, a project link made before is removed with the reason `linked-for-user`, and removing the user pick links it into the project again on the next project sync.
 
+A disabled adapter's folder that another enabled adapter's agent harness reads keeps its links, and sync keeps it in step with the picks: its heading reads `codex → app · up to date · kept, read by cursor`. `--adapter cursor` maintains only the kept folders Cursor reads.
+
 Each sync also writes, in Tack's state, a sources skill: `tack-sources` per project and `tack-user-sources` for the user. It lists each source with a linked resource: description, real path, maintainers and the `guidance` of its `tack.yaml`. Sync links it into every enabled adapter; `status` reports a stale or missing copy with `sources-skill-stale`, which the next sync rewrites. Never edit it. A source skill with either name is quarantined with `skill-name-reserved`.
 
 ## Adapters and delivery paths

@@ -25,6 +25,7 @@ package. Read it before writing a helper.
 - `docsChanges` in `apps/cli/src/cli/human/removal-rows.ts`: The number of docs links a docs report would create or remove.
 - `docsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for a preview, or for an application aligned with the actions the plan chose.
 - `docsSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`.
+- `keptSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter, target and readers for the links an adapter disable keeps, in the words of {@link targetSummaryLines}: `codex → app · 12 kept, read by cursor, opencode`.
 - `labelLines` in `apps/cli/src/cli/human/removal-rows.ts`: A block-level `Label text` line, such as `Scope` or `Enabled adapters`.
 - `pendingRows` in `apps/cli/src/cli/human/removal-rows.ts`: Retained obligations after an application, harness links then docs mounts: what is still pending, and why.
 - `removalAppliedSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal application: `2 removed`, `1 failed`.
@@ -66,6 +67,7 @@ package. Read it before writing a helper.
 - `headingLines` in `apps/cli/src/cli/human/view.ts`: A section title with a dim summary beside it; the summary wraps instead of overflowing.
 - `hintLines` in `apps/cli/src/cli/human/view.ts`: Next-step hints, one command per line, last in the view.
 - `issueLines` in `apps/cli/src/cli/human/view.ts`: One issue in the layout of the diagnostics block: its message at `indent`, then its severity and code on a dim line below.
+- `keptByText` in `apps/cli/src/cli/human/view.ts`: `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder.
 - `kindHeading` in `apps/cli/src/cli/human/view.ts`: The heading of a section that lists resources of one kind: `Skills`, `Docs`.
 - `linkAddressText` in `apps/cli/src/cli/human/view.ts`: Names the resource of a link row with its source, always, as `skill team-handbook:deploy-service`: a link row says where the link comes from, so the bare name does not do even when it is unique.
 - `namespaceText` in `apps/cli/src/cli/human/view.ts`: Names a namespace of picks.
