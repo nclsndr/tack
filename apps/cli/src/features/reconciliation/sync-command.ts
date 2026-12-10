@@ -28,6 +28,11 @@ import {
 } from "./reconcile-command.ts";
 import type { PartialCause } from "./partial-cause.ts";
 import { planRequestedMounts } from "../links/mount-requests.ts";
+import type {
+  SettingsFileApplication,
+  SettingsFilePlan,
+} from "../../domain/entries/entry-plan-schema.ts";
+import { applyHookEntries, planHookEntries } from "../entries/hook-entries.ts";
 
 /** The resource and docs plans one sync computes from a single state snapshot. */
 export type SyncPlan = {
@@ -40,12 +45,16 @@ export type SyncPlan = {
   readonly mounts: ReadonlyArray<MountPlan>;
   /** The mounts of the synced projects whose removal is owed when the plan was made. */
   readonly pendingRemovals: ReadonlyArray<MountPendingRemoval>;
+  /** The hook entries of each harness settings file with something to do or a conflict. */
+  readonly settingsEntries: ReadonlyArray<SettingsFilePlan>;
 };
 
 /** What applying a sync plan did to harness links and to each project's docs mounts. */
 export type SyncApplication = {
   readonly resources: ReconciliationApplyResult | undefined;
   readonly mounts: ReadonlyArray<MountApplication>;
+  /** What applying did to each settings file that had an entry action. */
+  readonly settingsEntries: ReadonlyArray<SettingsFileApplication>;
   /** The mounts whose removal is still owed; a sync reports what its plan found. */
   readonly pendingRemovals: ReadonlyArray<MountPendingRemoval>;
 };
@@ -130,6 +139,14 @@ export const planSync = Effect.fnUntraced(function* (
       prepared,
       planners.map(({ owner }) => owner),
     ),
+    settingsEntries: linksPlanned
+      ? yield* planHookEntries(snapshot.state, yield* snapshot.catalog, prepared.plan, {
+          force: options.force === true,
+          ...(prepared.sourceRegistrationId === undefined
+            ? {}
+            : { sourceRegistrationId: prepared.sourceRegistrationId }),
+        })
+      : [],
   } satisfies SyncPlan;
 });
 
@@ -148,36 +165,40 @@ export const runSyncCommand = Effect.fn("reconciliation.runSyncCommand")(functio
 
 /**
  * Applies a sync plan: writes the sources skills first, so a link created next never points at
- * nothing, then links through the shared prepared-batch writer.
+ * nothing, then links through the shared prepared-batch writer, then writes hook entries into
+ * harness settings files.
  */
 export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
   Effect.andThen(
     plan.resources === undefined
       ? Effect.void
       : writeSourcesSkills(plan.resources.sourcesSkills, plan.sourcesSkills),
-    runPreparedBatch(
-      writer,
-      [
-        ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
-        ...mountPreparedBatchOf(plan.mounts),
-      ],
-      (ledger) =>
-        Effect.gen(function* () {
-          const resources =
-            plan.resources === undefined
-              ? undefined
-              : reconciliationResultOf(
-                  plan.resources.plan,
-                  yield* applyReconciliationUnits(ledger, plan.resources.plan),
-                );
-          const mounts: MountApplication[] = [];
-          for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
-          // A sync never owes or settles a removal, so what it reports is what the plan found.
-          return {
-            resources,
-            mounts,
-            pendingRemovals: plan.pendingRemovals,
-          } satisfies SyncApplication;
-        }),
+    Effect.flatMap(
+      runPreparedBatch(
+        writer,
+        [
+          ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
+          ...mountPreparedBatchOf(plan.mounts),
+        ],
+        (ledger) =>
+          Effect.gen(function* () {
+            const resources =
+              plan.resources === undefined
+                ? undefined
+                : reconciliationResultOf(
+                    plan.resources.plan,
+                    yield* applyReconciliationUnits(ledger, plan.resources.plan),
+                  );
+            const mounts: MountApplication[] = [];
+            for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
+            // A sync never owes or settles a removal, so what it reports is what the plan found.
+            return { resources, mounts, pendingRemovals: plan.pendingRemovals };
+          }),
+      ),
+      (linked) =>
+        Effect.map(
+          applyHookEntries(writer, plan.settingsEntries),
+          (settingsEntries) => ({ ...linked, settingsEntries }) satisfies SyncApplication,
+        ),
     ),
   );

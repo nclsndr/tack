@@ -11,7 +11,9 @@ import type { AdapterId, AdapterDescriptor, AdapterDestinations } from "./adapte
  */
 const adapterTable = {
   // Claude Code reads agents, its subagents, as Markdown files in `agents`. It leaves a skill
-  // with `disable-model-invocation: true` out of the model's list.
+  // with `disable-model-invocation: true` out of the model's list. It reads hooks from the `hooks`
+  // key of its settings files: in a project, the personal `settings.local.json`, never the
+  // `settings.json` a team commits.
   claude: {
     hidesModelDisabledSkills: true,
     projectSkillDirectory: [".claude", "skills"],
@@ -21,6 +23,8 @@ const adapterTable = {
     // Skills, personal over project: https://code.claude.com/docs/en/skills
     // Subagents, project (priority 3) over user (4): https://code.claude.com/docs/en/sub-agents
     sameName: { skill: "user", agent: "project" },
+    projectHookSettings: [".claude", "settings.local.json"],
+    userHookSettings: [".claude", "settings.json"],
   },
   cline: {
     projectSkillDirectory: [".cline", "skills"],

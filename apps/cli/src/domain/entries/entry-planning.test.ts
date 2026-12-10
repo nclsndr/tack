@@ -1,0 +1,249 @@
+import { describe, expect, it } from "@effect/vitest";
+import type { SettingsEntryRecord } from "./entry-record-schema.ts";
+import {
+  documentAfter,
+  planSettingsFile,
+  recordsAfter,
+  type SettingsFileInput,
+  type SettingsObservation,
+} from "./entry-planning.ts";
+
+const home = "/Users/ada";
+const settingsPath = `${home}/.claude/settings.json`;
+const target = { _tag: "user", canonicalPath: home } as const;
+const source = "00000000-0000-4000-8000-000000000001";
+const hook = (name: string) => ({ kind: "hook", name, sourceRegistrationId: source }) as const;
+const group = (command: string) => ({ hooks: [{ type: "command", command }] });
+const entry = (command: string) => ({ event: "UserPromptSubmit", group: group(command) });
+const record = (name: string, command: string): SettingsEntryRecord => ({
+  settingsPath,
+  adapter: "claude",
+  target,
+  resource: hook(name),
+  entries: [entry(command)],
+});
+const holding = (...commands: ReadonlyArray<string>): SettingsObservation => ({
+  _tag: "document",
+  document: { model: "opus", hooks: { UserPromptSubmit: commands.map(group) } },
+});
+
+const plan = (input: Partial<SettingsFileInput>) =>
+  planSettingsFile({
+    settingsPath,
+    adapter: "claude",
+    target,
+    selected: [],
+    records: [],
+    observation: { _tag: "absent" },
+    force: false,
+    // By default every record of the file is in scope, so its entries are all Tack owns there.
+    ownedEntries: (input.records ?? []).flatMap((each) => each.entries),
+    ...input,
+  });
+
+const review = { resource: hook("review"), entries: [entry("review")] };
+
+describe("planning one settings file", () => {
+  it.each([
+    {
+      case: "writes a selected hook into a file that does not exist yet",
+      input: { selected: [review] },
+      actions: [{ _tag: "entry-add", resource: hook("review"), entries: [entry("review")] }],
+      conflicts: [],
+    },
+    {
+      case: "leaves a selected hook the file holds as recorded",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: holding("review"),
+      },
+      actions: [],
+      conflicts: [],
+    },
+    {
+      case: "replaces a hook whose source changed it",
+      input: {
+        selected: [{ resource: hook("review"), entries: [entry("review --all")] }],
+        records: [record("review", "review")],
+        observation: holding("review"),
+      },
+      actions: [
+        {
+          _tag: "entry-replace",
+          record: record("review", "review"),
+          entries: [entry("review --all")],
+        },
+      ],
+      conflicts: [],
+    },
+    {
+      case: "keeps a recorded hook someone changed, and reports it",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: holding("mine"),
+      },
+      actions: [],
+      conflicts: [
+        {
+          _tag: "settings-entry-drift",
+          record: record("review", "review"),
+          entries: [entry("review")],
+        },
+      ],
+    },
+    {
+      case: "writes a changed hook again with --force",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: holding("mine"),
+        force: true,
+      },
+      actions: [
+        { _tag: "entry-replace", record: record("review", "review"), entries: [entry("review")] },
+      ],
+      conflicts: [],
+    },
+    {
+      case: "leaves a hook someone else already wrote to them",
+      input: { selected: [review], observation: holding("review") },
+      actions: [],
+      conflicts: [{ _tag: "settings-entry-foreign", resource: hook("review") }],
+    },
+    {
+      case: "adopts with --force a hook someone else wrote exactly as declared",
+      input: { selected: [review], observation: holding("review"), force: true },
+      actions: [{ _tag: "entry-adopt", resource: hook("review"), entries: [entry("review")] }],
+      conflicts: [],
+    },
+    {
+      case: "adopts nothing with --force when the file holds only part of the hook",
+      input: {
+        selected: [{ resource: hook("review"), entries: [entry("review"), entry("lint")] }],
+        observation: holding("review"),
+        force: true,
+      },
+      actions: [],
+      conflicts: [{ _tag: "settings-entry-foreign", resource: hook("review") }],
+    },
+    {
+      case: "writes a hook whose group is the one Tack wrote for another hook",
+      input: {
+        selected: [review, { resource: hook("twin"), entries: [entry("review")] }],
+        records: [record("review", "review")],
+        observation: holding("review"),
+      },
+      actions: [{ _tag: "entry-add", resource: hook("twin"), entries: [entry("review")] }],
+      conflicts: [],
+    },
+    {
+      case: "counts a group Tack wrote for a hook of another source as Tack's",
+      input: {
+        selected: [review],
+        ownedEntries: [entry("review")],
+        observation: holding("review"),
+      },
+      actions: [{ _tag: "entry-add", resource: hook("review"), entries: [entry("review")] }],
+      conflicts: [],
+    },
+    {
+      case: "removes a deselected hook the file holds as recorded",
+      input: { records: [record("review", "review")], observation: holding("review", "theirs") },
+      actions: [{ _tag: "entry-remove", record: record("review", "review") }],
+      conflicts: [],
+    },
+    {
+      case: "forgets a deselected hook the file no longer holds",
+      input: { records: [record("review", "review")], observation: holding("theirs") },
+      actions: [{ _tag: "entry-retire", record: record("review", "review"), reason: "absent" }],
+      conflicts: [],
+    },
+    {
+      case: "releases a deselected hook whose groups someone changed in part",
+      input: {
+        records: [
+          { ...record("review", "review"), entries: [entry("review"), entry("review --all")] },
+        ],
+        observation: holding("review"),
+      },
+      actions: [
+        {
+          _tag: "entry-retire",
+          record: {
+            ...record("review", "review"),
+            entries: [entry("review"), entry("review --all")],
+          },
+          reason: "released",
+        },
+      ],
+      conflicts: [],
+    },
+    {
+      case: "touches nothing in a file it cannot read",
+      input: {
+        selected: [review],
+        records: [record("old", "old")],
+        observation: { _tag: "unreadable", issue: "not-json" },
+      },
+      actions: [],
+      conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json" }],
+    },
+  ] satisfies ReadonlyArray<{
+    case: string;
+    input: Partial<SettingsFileInput>;
+    actions: unknown;
+    conflicts: unknown;
+  }>)("$case", ({ input, actions, conflicts }) => {
+    expect(plan(input)).toEqual({ settingsPath, adapter: "claude", target, actions, conflicts });
+  });
+});
+
+describe("applying one settings file's plan", () => {
+  const filePlan = plan({
+    selected: [review, { resource: hook("lint"), entries: [entry("lint --all")] }],
+    records: [record("lint", "lint"), record("old", "old")],
+    observation: holding("theirs", "lint", "old"),
+  });
+
+  it("removes what it replaces or removes, then adds, and keeps the operator's groups and keys", () => {
+    expect(filePlan.actions.map((action) => action._tag)).toEqual([
+      "entry-add",
+      "entry-replace",
+      "entry-remove",
+    ]);
+    expect(
+      documentAfter(
+        {
+          model: "opus",
+          hooks: { UserPromptSubmit: [group("theirs"), group("lint"), group("old")] },
+        },
+        filePlan.actions,
+      ),
+    ).toEqual({
+      model: "opus",
+      hooks: {
+        UserPromptSubmit: [group("theirs"), group("review"), group("lint --all")],
+      },
+    });
+  });
+
+  it("records what each action leaves and keeps every other record", () => {
+    const elsewhere = { ...record("elsewhere", "x"), settingsPath: `${home}/other.json` };
+    expect(
+      recordsAfter([record("lint", "lint"), record("old", "old"), elsewhere], filePlan),
+    ).toEqual([
+      elsewhere,
+      record("review", "review"),
+      { ...record("lint", "lint"), entries: [entry("lint --all")] },
+    ]);
+  });
+
+  it("records an adopted hook and writes nothing for it", () => {
+    const adopted = plan({ selected: [review], observation: holding("review"), force: true });
+    const document = { hooks: { UserPromptSubmit: [group("review")] } };
+    expect(documentAfter(document, adopted.actions)).toEqual(document);
+    expect(recordsAfter([], adopted)).toEqual([record("review", "review")]);
+  });
+});

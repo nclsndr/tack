@@ -3,6 +3,7 @@ import {
   type OutcomeNotes,
   type PayloadSchemas,
   compareCodeUnits,
+  selectorFlags,
 } from "@tackup/definitions";
 import { Schema, SchemaAST } from "effect";
 import { layerOverrides, type LayerOverride } from "../../domain/choices/selection.ts";
@@ -29,6 +30,11 @@ import {
 } from "../../features/reconciliation/partial-cause.ts";
 import type { SyncApplication, SyncPlan } from "../../features/reconciliation/sync-command.ts";
 import type {
+  SettingsEntryConflict,
+  SettingsFileApplication,
+  SettingsFilePlan,
+} from "../../domain/entries/entry-plan-schema.ts";
+import type {
   ProfileApplyExecution,
   ProfileApplyPlan,
 } from "../../features/profiles/profile-apply.ts";
@@ -45,6 +51,7 @@ import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands/declarations.ts";
 import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
+import { commandLine } from "./command-line.ts";
 import type { pickInclude } from "../commands/pick.ts";
 import type { profileList } from "../commands/profiles.ts";
 import type { projectList } from "../commands/projects.ts";
@@ -258,11 +265,86 @@ const docsWarnings = (
 const pendingField = (plan: SyncPlan) =>
   plan.pendingRemovals.length === 0 ? {} : { pendingRemovals: plan.pendingRemovals };
 
-/** What applying a sync did to harness links and mounts, as its payload publishes it. */
+/** What applying a sync did to harness links, mounts and hook entries, as its payload publishes it. */
 const applicationOf = (applied: SyncApplication) => ({
   resources: applied.resources === undefined ? null : validApplyResult(applied.resources),
   mounts: applied.mounts.map((mounts) => validMountApplication(mounts)),
+  ...(applied.settingsEntries.length === 0 ? {} : { settingsEntries: applied.settingsEntries }),
 });
+
+/** Why Tack leaves a settings file as it is, as a clause after its path and a colon. */
+const settingsIssueWords = {
+  "cannot-read": "it cannot be read",
+  "not-json": "it is not valid JSON",
+  "not-an-object": "it does not hold a JSON object",
+  "hooks-not-an-object": "its hooks key is not an object",
+  "event-not-a-list": "an event under its hooks key is not a list",
+  "cannot-write": "it cannot be written",
+} as const satisfies Record<SettingsFileIssue, string>;
+
+type SettingsFileIssue = Extract<SettingsFileApplication, { _tag: "failed" }>["issue"];
+
+/** The command that runs the same sync again with `--force`, on the targets and source it covered. */
+const forceCommand = (plan: SyncPlan) =>
+  commandLine(
+    "sync",
+    ...(plan.resources === undefined ? [] : selectorFlags(plan.resources.selection.selector)),
+    ...(plan.resources?.sourceRegistrationId === undefined
+      ? []
+      : ["--source", plan.resources.sourceRegistrationId]),
+    "--force",
+    "--apply",
+  );
+
+/** What a conflict over settings entries tells the operator, with the command that resolves it. */
+const entryConflictMessage = (
+  sync: SyncPlan,
+  file: SettingsFilePlan,
+  conflict: SettingsEntryConflict,
+) => {
+  switch (conflict._tag) {
+    case "settings-entry-drift":
+      return `The hook ${conflict.record.resource.name} in ${file.settingsPath} was changed outside Tack, so Tack keeps it. Run \`${forceCommand(sync)}\` to write the hook's entries again beside the changed ones.`;
+    case "settings-entry-foreign":
+      return `${file.settingsPath} already holds an entry of the hook ${conflict.resource.name} that Tack has no record of, so Tack leaves it to whoever wrote it. When it is exactly the hook's, \`${forceCommand(sync)}\` records it as Tack's.`;
+    case "settings-file-unreadable":
+      return `Tack writes no hook into ${file.settingsPath}: ${settingsIssueWords[conflict.issue]}. Fix the file, then sync again.`;
+    // Coverage skip: the exhaustive never guard cannot run for a well-typed conflict.
+    /* v8 ignore next -- @preserve */
+    default: {
+      const exhaustive: never = conflict;
+      return exhaustive;
+    }
+  }
+};
+
+/** The warnings of settings entries: one per conflict a plan meets, one per file left unwritten. */
+const entryWarnings = (
+  sync: SyncPlan,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) => [
+  ...sync.settingsEntries.flatMap((file) =>
+    file.conflicts.map((conflict) => ({
+      code: conflict._tag,
+      message: entryConflictMessage(sync, file, conflict),
+      details: toJson({ settingsPath: file.settingsPath, conflict }),
+    })),
+  ),
+  ...(applied ?? []).flatMap((file) =>
+    file._tag === "applied"
+      ? []
+      : [
+          {
+            code:
+              file.issue === "cannot-write"
+                ? "settings-file-unwritable"
+                : "settings-file-unreadable",
+            message: `Tack wrote nothing to ${file.settingsPath}: ${settingsIssueWords[file.issue]}.`,
+            details: toJson({ settingsPath: file.settingsPath, issue: file.issue }),
+          },
+        ],
+  ),
+];
 
 /**
  * The warnings of a sync preview or application: one per harness-link cause, docs issue or conflict,
@@ -290,6 +372,7 @@ export const syncWarnings = ({
         subject: { cause: pending.cause, destinationPath: pending.destinationPath },
       }),
     ),
+    ...entryWarnings(plan, applied?.settingsEntries),
   ];
 };
 
@@ -307,6 +390,7 @@ export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined
     mounts: plan.mounts.map((mounts) => validMountPlan(mounts)),
     ...pendingField(plan),
     ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
+    ...(plan.settingsEntries.length === 0 ? {} : { settingsEntries: plan.settingsEntries }),
     ...(options === undefined ? {} : { options }),
   }) satisfies typeof SyncPlanSchema.Type;
 
@@ -401,9 +485,15 @@ export const profileApplyOutcome = ({
     ) === true ||
     applied?.mounts.some((mounts) => mounts.actions.some((action) => action._tag !== "applied")) ===
       true;
+  // Settings entries say what they leave undone as warnings, as a sync does.
+  const entries = plan.sync === undefined ? [] : entryWarnings(plan.sync, applied?.settingsEntries);
   return {
-    classification: plan.refused ? "domain" : incomplete ? "partial" : "success",
-    diagnostics: [],
+    classification: plan.refused
+      ? "domain"
+      : incomplete || entries.length > 0
+        ? "partial"
+        : "success",
+    diagnostics: entries.map((warning) => ({ ...warning, severity: "warning" as const })),
     plan: toJson(plan),
     ...(applied === undefined ? {} : { applied: toJson(applied) }),
   };

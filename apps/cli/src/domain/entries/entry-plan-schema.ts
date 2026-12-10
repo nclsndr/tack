@@ -1,0 +1,79 @@
+import { Schema } from "effect";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
+import { CanonicalPathSchema } from "../identity/identity-schema.ts";
+import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
+import { HookAddressSchema } from "../sources/catalog-schema.ts";
+import { SettingsEntryRecordSchema } from "./entry-record-schema.ts";
+import { HookEntriesSchema, SettingsIssueSchema } from "./settings-entries.ts";
+
+/**
+ * One change to one hook's settings entries in one settings file:
+ *
+ * - `entry-add` writes a selected hook's matcher groups, which the file does not hold yet.
+ * - `entry-adopt` records as Tack's a selected hook's groups that the file already holds exactly,
+ *   and writes nothing; only `sync --force` adopts.
+ * - `entry-remove` removes the groups of a hook no longer selected, which the file holds as recorded.
+ * - `entry-replace` removes the recorded groups the file still holds and writes the hook's current
+ *   ones: its source changed them, or `sync --force` writes again the groups someone changed. A
+ *   changed group is no longer Tack's, so it stays.
+ * - `entry-retire` forgets the record of a hook no longer selected whose groups the file no longer
+ *   holds as recorded: `absent` when none is left, `released` when someone changed them. The file
+ *   is left as it is.
+ */
+const SettingsEntryActionSchema = Schema.Union([
+  Schema.TaggedStruct("entry-add", { resource: HookAddressSchema, entries: HookEntriesSchema }),
+  Schema.TaggedStruct("entry-adopt", { resource: HookAddressSchema, entries: HookEntriesSchema }),
+  Schema.TaggedStruct("entry-remove", { record: SettingsEntryRecordSchema }),
+  Schema.TaggedStruct("entry-replace", {
+    record: SettingsEntryRecordSchema,
+    entries: HookEntriesSchema,
+  }),
+  Schema.TaggedStruct("entry-retire", {
+    record: SettingsEntryRecordSchema,
+    reason: Schema.Literals(["absent", "released"]),
+  }),
+]);
+export type SettingsEntryAction = typeof SettingsEntryActionSchema.Type;
+
+/**
+ * What keeps Tack from changing one hook's settings entries, or a whole settings file:
+ *
+ * - `settings-entry-drift`: a selected hook whose recorded groups the file no longer holds exactly,
+ *   so someone changed or removed them. Tack keeps them; `sync --force` writes the hook's again.
+ * - `settings-entry-foreign`: a selected hook Tack has no record of, one of whose groups the file
+ *   already holds beyond Tack's own records. It is delivered already, by hand, by another tool or
+ *   by Tack on another machine, and stays theirs; `sync --force` adopts it when every group matches.
+ * - `settings-file-unreadable`: the file has the `issue`, so Tack writes nothing to it.
+ */
+const SettingsEntryConflictSchema = Schema.Union([
+  Schema.TaggedStruct("settings-entry-drift", {
+    record: SettingsEntryRecordSchema,
+    entries: HookEntriesSchema,
+  }),
+  Schema.TaggedStruct("settings-entry-foreign", { resource: HookAddressSchema }),
+  Schema.TaggedStruct("settings-file-unreadable", { issue: SettingsIssueSchema }),
+]);
+export type SettingsEntryConflict = typeof SettingsEntryConflictSchema.Type;
+
+/** The plan for one settings file of one adapter and target. */
+export const SettingsFilePlanSchema = Schema.Struct({
+  settingsPath: CanonicalPathSchema,
+  adapter: AdapterIdSchema,
+  target: ManagedLinkTargetSchema,
+  actions: Schema.Array(SettingsEntryActionSchema),
+  conflicts: Schema.Array(SettingsEntryConflictSchema),
+});
+export type SettingsFilePlan = typeof SettingsFilePlanSchema.Type;
+
+/**
+ * What applying one settings file's plan did: `applied`, or `failed` and left unchanged, with the
+ * file's issue when it was read again, or `cannot-write` when the write failed.
+ */
+export const SettingsFileApplicationSchema = Schema.Union([
+  Schema.TaggedStruct("applied", { settingsPath: CanonicalPathSchema }),
+  Schema.TaggedStruct("failed", {
+    settingsPath: CanonicalPathSchema,
+    issue: Schema.Union([SettingsIssueSchema, Schema.Literal("cannot-write")]),
+  }),
+]);
+export type SettingsFileApplication = typeof SettingsFileApplicationSchema.Type;

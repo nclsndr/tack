@@ -26,6 +26,7 @@ const syncOptionsOf = (request: ReconcilePlanningRequest) => {
     ...(adapters.length === 0 ? {} : { adapters }),
     ...givenFlags(request),
     ...(request.source === undefined ? {} : { source: request.source }),
+    ...(request.force === true ? { force: true as const } : {}),
   } satisfies SyncOptions;
   return Object.keys(options).length === 0 ? undefined : options;
 };
@@ -87,6 +88,7 @@ const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, a
         ...givenFlags(request),
         selector: request.selector,
         ...(request.source === undefined ? {} : { source: request.source }),
+        ...(request.force === true ? { force: true } : {}),
       }),
     ),
     Effect.tap((execution) => afterSync(stateOptions, execution.applied !== undefined)),

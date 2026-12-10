@@ -6,6 +6,8 @@ import { ResourceKindSchema, type ActivationKind, type ResourceKind } from "../r
 import {
   AgentAddressSchema,
   DocsAddressSchema,
+  HookAddressSchema,
+  HookEventsSchema,
   ResourceAddressSchema,
   ResourceDependencySchema,
   SkillActivationSchema,
@@ -111,6 +113,18 @@ const AgentResourceSchema = Schema.Struct({
   filePath: CanonicalPathSchema,
 });
 
+/** A hook JSON file; with details, the `hooks` object Tack writes into a harness's settings. */
+const HookResourceSchema = Schema.Struct({
+  kind: Schema.Literal("hook"),
+  address: HookAddressSchema,
+  ...provenanceFields,
+  ...declaredPathField,
+  ...activationFields,
+  description: Schema.String,
+  filePath: CanonicalPathSchema,
+  hooks: Schema.optionalKey(HookEventsSchema),
+});
+
 /** A declared script entrypoint; discovery never imports it. */
 const ScriptResourceSchema = Schema.Struct({
   kind: Schema.Literal("script"),
@@ -134,6 +148,7 @@ const DocsResourceSchema = Schema.Struct({
 export const CatalogResourceSchema = Schema.Union([
   SkillResourceSchema,
   AgentResourceSchema,
+  HookResourceSchema,
   ScriptResourceSchema,
   DocsResourceSchema,
 ]);
@@ -263,6 +278,16 @@ const resourceRows: {
     description: entry.description,
     filePath: entry.filePath,
     ...(details ? { frontmatter: entry.frontmatter } : {}),
+  }),
+  hook: (entry, { provenance, declared, details }) => ({
+    kind: "hook",
+    address: entry.address,
+    ...provenance,
+    ...declared,
+    ...activationOf(entry),
+    description: entry.description,
+    filePath: entry.filePath,
+    ...(details ? { hooks: entry.hooks } : {}),
   }),
   script: (entry, { provenance }) => ({
     kind: "script",

@@ -8,6 +8,7 @@ import {
   type LinkRecord,
 } from "../links/link-record-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
+import { settingsEntryRecordIdentity } from "../entries/entry-record-schema.ts";
 import { StateSchema, type State } from "./state-schema.ts";
 
 const byKey = <A>(values: ReadonlyArray<A>, key: (value: A) => string): A[] =>
@@ -157,6 +158,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
           ? { userProfileLayers: state.data.userProfileLayers }
           : {}),
         links: byKey(state.data.links, (record) => record.destinationPath).map(linkRecordOf),
+        ...(state.data.settingsEntries === undefined || state.data.settingsEntries.length === 0
+          ? {}
+          : { settingsEntries: byKey(state.data.settingsEntries, settingsEntryRecordIdentity) }),
         ...(state.data.journal === undefined ? {} : { journal: state.data.journal }),
       },
     })),

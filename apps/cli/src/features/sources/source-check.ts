@@ -41,7 +41,7 @@ export const checkSource = Effect.fn("sources.checkSource")(function* (sourcePat
   } satisfies SourceCheckReport;
 });
 
-const noResources = { skill: 0, agent: 0, script: 0, docs: 0 };
+const noResources = { skill: 0, agent: 0, hook: 0, script: 0, docs: 0 };
 
 /**
  * What a validated declaration holds, as `tack source check` reports it: each entry with what it finds,

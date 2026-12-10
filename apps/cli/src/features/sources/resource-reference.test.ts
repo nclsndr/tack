@@ -133,7 +133,7 @@ it.each([
   const error = Effect.runSync(Effect.flip(parsePickReference(reference)));
   expect(error).toMatchObject({
     code: "resource-reference-invalid",
-    message: `${reference} is not a resource reference. Write source:kind:name, where kind is skill or agent, such as tools:skill:review. Run tack catalog to list each resource's reference.`,
+    message: `${reference} is not a resource reference. Write source:kind:name, where kind is skill, agent, or hook, such as tools:skill:review. Run tack catalog to list each resource's reference.`,
     candidates: [],
     next: [["tack", "catalog"]],
   });

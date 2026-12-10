@@ -1,0 +1,241 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path } from "effect";
+import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { declare, write } from "#test/support/source-tree.ts";
+import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
+
+/** The matcher group the world's `review-batches` hook writes. */
+const reviewGroup = { hooks: [{ type: "command", command: "tack-review" }] };
+/** The operator's own hook, which Tack never touches. */
+const theirGroup = { hooks: [{ type: "command", command: "say done" }] };
+
+const flat = (text: string) => text.replaceAll(/\s+/gu, " ");
+
+it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
+  hookIt.effect(
+    "writes a picked hook into Claude Code's settings beside the operator's own, and removes only it",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(
+            yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]),
+          );
+          // The operator keeps the user settings in a dotfiles folder and links them in.
+          const dotfiles = yield* write(
+            path.join(world.homeDirectory, "dotfiles", "claude-settings.json"),
+            `${JSON.stringify({ model: "opus", hooks: { Stop: [theirGroup] } }, null, 4)}\n`,
+          );
+          yield* fs.chmod(dotfiles, 0o600);
+          const settings = path.join(world.homeDirectory, ".claude", "settings.json");
+          yield* fs.makeDirectory(path.dirname(settings), { recursive: true });
+          yield* fs.symlink(dotfiles, settings);
+          const before = yield* fs.readFileString(dotfiles);
+
+          // A hook is opt-in: until it is picked, a sync writes nothing.
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(yield* fs.readFileString(dotfiles)).toBe(before);
+
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+          );
+          const preview = flat(yield* humanTack(world, ["sync", "--user"]));
+          expect(preview).toContain(
+            "Hooks reach claude only: Tack does not write hooks for codex.",
+          );
+          expect(preview).toContain("write review-batches");
+          // A sync of another source leaves the hook as it is.
+          expectSuccess(
+            yield* hostTack(world, ["sync", "--user", "--source", "source", "--apply"]),
+          );
+          expect(yield* fs.readFileString(dotfiles)).toBe(before);
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+
+          // The link stays a link; the file it resolves to keeps its mode, layout and keys.
+          expect(yield* fs.readLink(settings)).toBe(dotfiles);
+          expect((yield* fs.stat(dotfiles)).mode & 0o777).toBe(0o600);
+          const written = yield* fs.readFileString(dotfiles);
+          expect(written).toBe(
+            `${JSON.stringify(
+              { model: "opus", hooks: { Stop: [theirGroup], UserPromptSubmit: [reviewGroup] } },
+              null,
+              4,
+            )}\n`,
+          );
+          const status = expectSuccess(yield* hostTack(world, ["status", "--user"]));
+          expect(status.result).toMatchObject({
+            namespaces: [
+              {
+                undelivered: [
+                  {
+                    adapter: "codex",
+                    address: { kind: "hook", name: "review-batches" },
+                    reason: "capability-unsupported",
+                  },
+                ],
+              },
+            ],
+          });
+
+          // Someone changes Tack's group: Tack keeps it and says so, until --force.
+          const changed = { hooks: [{ type: "command", command: "tack-review --all" }] };
+          yield* fs.writeFileString(
+            dotfiles,
+            JSON.stringify({
+              model: "opus",
+              hooks: { Stop: [theirGroup], UserPromptSubmit: [changed] },
+            }),
+          );
+          const drift = expectPartial(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(drift.diagnostics).toMatchObject([
+            {
+              code: "settings-entry-drift",
+              message: expect.stringContaining("`tack sync --user --force --apply`"),
+            },
+          ]);
+          // The hint of a sync of one source names that source.
+          const scoped = expectPartial(
+            yield* hostTack(world, ["sync", "--user", "--source", "team", "--apply"]),
+          );
+          expect(scoped.diagnostics).toMatchObject([
+            {
+              code: "settings-entry-drift",
+              message: expect.stringMatching(
+                /`tack sync --user --source [\da-f-]{36} --force --apply`/u,
+              ),
+            },
+          ]);
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(dotfiles))).toEqual({
+            model: "opus",
+            hooks: { Stop: [theirGroup], UserPromptSubmit: [changed, reviewGroup] },
+          });
+
+          // Excluded, the hook leaves; the operator's groups and keys stay.
+          expectSuccess(
+            yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", "--user"]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(dotfiles))).toEqual({
+            model: "opus",
+            hooks: { Stop: [theirGroup], UserPromptSubmit: [changed] },
+          });
+          expect(
+            yield* fs.readFileString(path.join(world.stateDirectory, "state.json")),
+          ).not.toContain('"entries"');
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "writes a project's hooks into each root's personal settings, never the committed ones",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+          expectSuccess(
+            yield* hostTack(world, [
+              "pick",
+              "include",
+              "team:hook:review-batches",
+              "--project",
+              "workspace",
+            ]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", "--project", "workspace", "--apply"]));
+          const claude = path.join(world.primaryRoot, ".claude");
+          expect(
+            JSON.parse(yield* fs.readFileString(path.join(claude, "settings.local.json"))),
+          ).toEqual({ hooks: { UserPromptSubmit: [reviewGroup] } });
+          expect(yield* fs.exists(path.join(claude, "settings.json"))).toBe(false);
+        }),
+      ),
+  );
+
+  hookIt.effect("a profile applies a hook member and warns as a sync does", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world, {
+          "tack.yaml": declare(
+            "team",
+            "hooks: [{path: hooks}]",
+            "profiles: [{name: ci, path: ci.yaml}]",
+          ),
+          "ci.yaml": "version: 1\nname: ci\nmembers: [team:hook:review-batches]\n",
+        });
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        // Someone already wrote the hook's group by hand: the profile leaves it theirs.
+        const settings = yield* write(
+          path.join(world.primaryRoot, ".claude", "settings.local.json"),
+          JSON.stringify({ hooks: { UserPromptSubmit: [reviewGroup] } }),
+        );
+        const before = yield* fs.readFileString(settings);
+        const applied = expectPartial(
+          yield* hostTack(world, [
+            "profile",
+            "apply",
+            "team:ci",
+            "--project",
+            "workspace",
+            "--target-root",
+            world.primaryRoot,
+            // The world's project has picks of its own; this --force replaces them, and leaves the
+            // settings file's groups as a sync without --force would.
+            "--force",
+            "--apply",
+          ]),
+        );
+        expect(applied.diagnostics).toMatchObject([
+          { code: "settings-entry-foreign", severity: "warning" },
+        ]);
+        expect(yield* fs.readFileString(settings)).toBe(before);
+      }),
+    ),
+  );
+
+  hookIt.effect("writes nothing into a settings file Claude Code could not read either", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        const settings = yield* write(
+          path.join(world.homeDirectory, ".claude", "settings.json"),
+          '{\n  // my model\n  "model": "opus"\n}\n',
+        );
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+        );
+        const sync = expectPartial(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        expect(sync.diagnostics).toMatchObject([
+          {
+            code: "settings-file-unreadable",
+            message: `Tack writes no hook into ${settings}: it is not valid JSON. Fix the file, then sync again.`,
+          },
+        ]);
+        expect(yield* fs.readFileString(settings)).toBe('{\n  // my model\n  "model": "opus"\n}\n');
+
+        // A settings path Tack cannot read at all is reported the same way, and left alone.
+        yield* fs.remove(settings);
+        yield* fs.makeDirectory(settings);
+        const unreadable = expectPartial(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        expect(unreadable.diagnostics).toMatchObject([
+          {
+            code: "settings-file-unreadable",
+            message: expect.stringContaining("it cannot be read"),
+          },
+        ]);
+        expect((yield* fs.stat(settings)).type).toBe("Directory");
+      }),
+    ),
+  );
+});

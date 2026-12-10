@@ -48,6 +48,12 @@ const AdapterDestinationsSchema = Schema.Struct({
   hidesModelDisabledSkills: Schema.optionalKey(Schema.Literal(true)),
   /** Which of two same-name resources the harness uses; absent when its docs state no rule. */
   sameName: Schema.optionalKey(SameNameRulesSchema),
+  /**
+   * The settings file where Tack writes the settings entries of the hooks it delivers, in a project
+   * root and for the user. One without them delivers no hook.
+   */
+  projectHookSettings: Schema.optionalKey(AdapterDirectorySchema),
+  userHookSettings: Schema.optionalKey(AdapterDirectorySchema),
 });
 
 /** The strict, code-owned description of one adapter's destinations. */

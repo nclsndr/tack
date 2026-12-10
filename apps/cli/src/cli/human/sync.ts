@@ -12,6 +12,12 @@ import type {
 } from "../../domain/reconciliation/sync-schema.ts";
 import { sourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
+import type {
+  SettingsEntryAction,
+  SettingsFileApplication,
+  SettingsFilePlan,
+} from "../../domain/entries/entry-plan-schema.ts";
+import { actionResource } from "../../domain/entries/entry-planning.ts";
 
 /**
  * The docs sections of a sync. A lone part stands as it is; among several parts, or beside the
@@ -67,6 +73,70 @@ const sourcesSkillsSection = (
       ];
 };
 
+/** How each entry action reads in a preview, and once applied. */
+const entryActionWords = {
+  "entry-add": ["write", "wrote"],
+  "entry-adopt": ["adopt", "adopted"],
+  "entry-remove": ["remove", "removed"],
+  "entry-replace": ["rewrite", "rewrote"],
+  "entry-retire": ["forget", "forgot"],
+} as const satisfies Record<SettingsEntryAction["_tag"], readonly [string, string]>;
+
+/** Whether applying wrote one settings file: absent when nothing was applied yet. */
+const fileApplied = (
+  plan: SettingsFilePlan,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) =>
+  applied === undefined
+    ? undefined
+    : applied.some((file) => file.settingsPath === plan.settingsPath && file._tag === "applied");
+
+/**
+ * The settings entries of a sync: the changes it plans, or once applied, the changes of the files
+ * it wrote. Its conflicts and the files it could not write are what needs attention.
+ */
+const settingsEntryCounts = (
+  plans: ReadonlyArray<SettingsFilePlan>,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) => ({
+  pending: plans
+    .filter((plan) => fileApplied(plan, applied) !== false)
+    .reduce((total, plan) => total + plan.actions.length, 0),
+  attention:
+    plans.reduce((total, plan) => total + plan.conflicts.length, 0) +
+    (applied ?? []).filter((file) => file._tag === "failed").length,
+});
+
+/**
+ * The hook entries a sync writes into harness settings files: each file with an action, and under
+ * it each hook it writes, rewrites, adopts or removes. A file applying left unwritten says so, and
+ * keeps its actions in the words of a preview. Conflicts are the sync's warnings.
+ */
+const hookEntriesSection = (
+  plans: ReadonlyArray<SettingsFilePlan>,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+  style: Style,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const changed = plans.filter((plan) => plan.actions.length > 0);
+  return changed.length === 0
+    ? []
+    : [
+        [
+          style.bold("Hook entries"),
+          ...changed.flatMap((plan) => {
+            const written = fileApplied(plan, applied);
+            return [
+              `  ${style.path(plan.settingsPath)}${style.dim(` · ${plan.adapter}${written === false ? " · not written" : ""}`)}`,
+              ...plan.actions.map((action) => {
+                const retired = action._tag === "entry-retire" ? ` · ${action.reason}` : "";
+                return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(retired)}`;
+              }),
+            ];
+          }),
+        ],
+      ];
+};
+
 /** How a delivery's heading names what it delivers: one source everywhere, or one project. */
 const deliveryWords = {
   source: {
@@ -112,6 +182,7 @@ export const deliverySections = (
   const body = [
     ...units,
     ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+    ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
     ...docsSections(parts, true, style),
   ];
   const heading = style.bold("Delivery");
@@ -165,9 +236,11 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
       {
         body: [
           ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+          ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
           ...docsSections(parts, true, style),
         ],
         hints,
+        ...settingsEntryCounts(plan.settingsEntries ?? [], applied?.settingsEntries),
       },
     );
   if (parts.length === 0)

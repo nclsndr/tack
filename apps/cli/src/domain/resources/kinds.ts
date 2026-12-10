@@ -2,7 +2,7 @@ import type { ExtensionId } from "@tackup/definitions";
 import { Schema } from "effect";
 
 /** The resource kinds observable in the unified catalog. */
-export const ResourceKindSchema = Schema.Literals(["skill", "agent", "script", "docs"]);
+export const ResourceKindSchema = Schema.Literals(["skill", "agent", "hook", "script", "docs"]);
 /** A resource kind observable in the unified catalog. */
 export type ResourceKind = typeof ResourceKindSchema.Type;
 
@@ -26,6 +26,13 @@ type ResourceKindTraits = {
   readonly owner: "core" | ExtensionId;
   /** Its owner delivers it as a mount: one link into a project's folder of that kind. */
   readonly mounts: boolean;
+  /**
+   * An adapter delivers it as entries Tack writes into a harness's settings file and records
+   * owning, not as a link.
+   */
+  readonly settingsEntries: boolean;
+  /** Its activation when its Tack metadata sets none, in a project and for the user. */
+  readonly defaultActivation: "default" | "opt-in";
 };
 
 /**
@@ -43,6 +50,8 @@ export const resourceKinds = {
     entryType: "directory",
     owner: "core",
     mounts: false,
+    settingsEntries: false,
+    defaultActivation: "default",
   },
   agent: {
     selectable: true,
@@ -54,6 +63,23 @@ export const resourceKinds = {
     entryType: "file",
     owner: "core",
     mounts: false,
+    settingsEntries: false,
+    defaultActivation: "default",
+  },
+  // A hook runs a program on every matching harness event without being invoked, so it starts
+  // nothing until the operator picks it.
+  hook: {
+    selectable: true,
+    linkable: false,
+    dependencyTarget: false,
+    importable: false,
+    activation: true,
+    declarationKey: "hooks",
+    entryType: "file",
+    owner: "core",
+    mounts: false,
+    settingsEntries: true,
+    defaultActivation: "opt-in",
   },
   script: {
     selectable: false,
@@ -65,6 +91,8 @@ export const resourceKinds = {
     entryType: "file",
     owner: "scripts",
     mounts: false,
+    settingsEntries: false,
+    defaultActivation: "default",
   },
   docs: {
     selectable: false,
@@ -76,6 +104,8 @@ export const resourceKinds = {
     entryType: "directory",
     owner: "docs",
     mounts: true,
+    settingsEntries: false,
+    defaultActivation: "default",
   },
 } as const satisfies Record<ResourceKind, ResourceKindTraits>;
 
@@ -85,19 +115,24 @@ type ResourceKindFlag =
   | "dependencyTarget"
   | "importable"
   | "activation"
-  | "mounts";
+  | "mounts"
+  | "settingsEntries";
 
 /** The kinds whose row sets one flag. */
 type KindsWhere<Flag extends ResourceKindFlag> = {
   [Kind in ResourceKind]: (typeof resourceKinds)[Kind][Flag] extends true ? Kind : never;
 }[ResourceKind];
 
-/** A kind that takes part in namespace selection: skill or agent. */
+/** A kind that takes part in namespace selection: skill, agent or hook. */
 export type SelectableKind = KindsWhere<"selectable">;
 /** A kind that adapters deliver as a managed link: skill or agent. */
 export type LinkableKind = KindsWhere<"linkable">;
-/** A kind whose Tack metadata sets an activation: skill or agent. */
+/** A kind whose Tack metadata sets an activation: skill, agent or hook. */
 export type ActivationKind = KindsWhere<"activation">;
+/** A kind that adapters deliver as owned entries in a harness's settings file: hook. */
+type SettingsEntryKind = KindsWhere<"settingsEntries">;
+/** A kind an adapter delivers into a harness, as a managed link or as owned entries. */
+export type HarnessKind = LinkableKind | SettingsEntryKind;
 
 /** Lists the kinds whose row sets one flag, in catalog order. */
 const kindsWhere = <Flag extends ResourceKindFlag>(flag: Flag): ReadonlyArray<KindsWhere<Flag>> =>
@@ -129,6 +164,17 @@ export const isSelectableKind = (kind: ResourceKind): kind is SelectableKind =>
 /** Whether adapters deliver resources of this kind as managed links. */
 export const isLinkableKind = (kind: ResourceKind): kind is LinkableKind =>
   resourceKinds[kind].linkable;
+
+/** Whether an adapter delivers resources of this kind, as managed links or as owned entries. */
+export const isHarnessKind = (kind: ResourceKind): kind is HarnessKind =>
+  resourceKinds[kind].linkable || resourceKinds[kind].settingsEntries;
+
+/** The kinds adapters deliver into a harness, as links or as entries, in catalog order. */
+export const harnessKinds = ResourceKindSchema.literals.filter(isHarnessKind);
+
+/** What an adapter does to deliver a kind, as a sentence says it: `link` a file, `write` an entry. */
+export const deliveryVerb = (kind: HarnessKind) =>
+  resourceKinds[kind].linkable ? "link" : "write";
 
 /** Whether a resource of this kind sets an activation, narrowing any union keyed by `kind`. */
 export const hasActivation = <Value extends { readonly kind: ResourceKind }>(

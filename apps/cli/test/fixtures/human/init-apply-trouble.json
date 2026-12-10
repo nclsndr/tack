@@ -311,6 +311,7 @@
             ],
             "delivery": {
               "agent": "unsupported",
+              "hook": "unsupported",
               "skill": "delivered"
             },
             "summary": {

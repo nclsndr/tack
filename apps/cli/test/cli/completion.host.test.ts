@@ -120,6 +120,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       expect(yield* complete(["catalog", "--kind"], "")).toEqual([
         "skill",
         "agent",
+        "hook",
         "script",
         "docs",
       ]);

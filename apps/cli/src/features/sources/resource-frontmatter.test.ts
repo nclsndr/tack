@@ -1,7 +1,11 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { parseAgentDocument, parseSkillDocument } from "./resource-frontmatter.ts";
+import {
+  parseAgentDocument,
+  parseHookDocument,
+  parseSkillDocument,
+} from "./resource-frontmatter.ts";
 
 it.effect("reads an agent's name, description, other keys and Tack metadata", () =>
   Effect.gen(function* () {
@@ -240,5 +244,49 @@ it.effect("refuses a key repeated in SKILL.md frontmatter, at both of its lines 
       code: "skill-frontmatter-yaml-malformed",
       message: 'The key "description" appears twice, at lines 3 and 4. Keep one of them.',
     });
+  }),
+);
+
+const hookFile = (fields: Record<string, unknown>) =>
+  JSON.stringify({
+    description: "Adds pending review batches to the next turn.",
+    hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "tack docs review" }] }] },
+    ...fields,
+  });
+
+it.effect("reads a hook untranslated, opt-in until its Tack metadata says otherwise", () =>
+  Effect.gen(function* () {
+    const hooks = {
+      UserPromptSubmit: [{ hooks: [{ type: "command", command: "tack docs review" }] }],
+      AnEventTackDoesNotKnow: [{ matcher: "*", hooks: [{ type: "prompt", prompt: "Check" }] }],
+    };
+    expect(yield* parseHookDocument(hookFile({ hooks }))).toEqual({
+      activation: "opt-in",
+      dependencies: [],
+      description: "Adds pending review batches to the next turn.",
+      hooks,
+      projects: [],
+    });
+    expect(
+      yield* parseHookDocument(
+        hookFile({ metadata: { tack: "version: 1\nactivation: default\nprojects: [app]\n" } }),
+      ),
+    ).toMatchObject({ activation: "default", projects: ["app"] });
+  }),
+);
+
+it.effect.each([
+  { encoded: "{", code: "hook-file-invalid" },
+  { encoded: "[]", code: "hook-file-invalid" },
+  { encoded: hookFile({ description: " " }), code: "hook-file-invalid" },
+  { encoded: hookFile({ hooks: {} }), code: "hook-file-invalid" },
+  { encoded: hookFile({ hooks: { Stop: [] } }), code: "hook-file-invalid" },
+  { encoded: hookFile({ hooks: { Stop: ["say done"] } }), code: "hook-file-invalid" },
+  { encoded: hookFile({ model: "opus" }), code: "hook-file-invalid" },
+  { encoded: hookFile({ metadata: { tack: 3 } }), code: "hook-metadata-invalid" },
+  { encoded: hookFile({ metadata: { tack: "version: 99" } }), code: "hook-metadata-invalid" },
+])("quarantines the hook $encoded as $code", ({ encoded, code }) =>
+  Effect.gen(function* () {
+    expect((yield* Effect.flip(parseHookDocument(encoded))).code).toBe(code);
   }),
 );

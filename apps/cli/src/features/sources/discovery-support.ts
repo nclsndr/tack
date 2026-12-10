@@ -14,6 +14,7 @@ export type ResourceCandidate = {
 } & (
   | { readonly kind: "skill"; readonly address?: ResourceAddress }
   | { readonly kind: "agent"; readonly address?: ResourceAddress }
+  | { readonly kind: "hook"; readonly address?: ResourceAddress }
   | {
       readonly kind: "script";
       readonly address: ResourceAddress;

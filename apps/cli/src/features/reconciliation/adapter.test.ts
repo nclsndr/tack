@@ -73,6 +73,8 @@ it("returns a total descriptor for every closed adapter ID", () => {
     projectAgentDirectory: [".claude", "agents"],
     userAgentDirectory: [".claude", "agents"],
     sameName: { skill: "user", agent: "project" },
+    projectHookSettings: [".claude", "settings.local.json"],
+    userHookSettings: [".claude", "settings.json"],
   });
 });
 
