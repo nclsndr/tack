@@ -113,13 +113,20 @@ export const SettingsIssueSchema = Schema.Literals([
 export type SettingsIssue = typeof SettingsIssueSchema.Type;
 
 /** The `hooks` of a settings document: each event with its list of matcher groups. */
-type SettingsHooks = Readonly<Record<string, ReadonlyArray<unknown>>>;
+type SettingsHooks = Readonly<Record<string, ReadonlyArray<Schema.Json>>>;
 
 /**
  * A settings document: a JSON object whose keys belong to the harness, Tack's entries among them,
  * and whose `hooks`, when present, lists the matcher groups of each event.
  */
-export type SettingsDocument = { readonly hooks?: SettingsHooks; readonly [key: string]: unknown };
+export type SettingsDocument = JsonRecord & { readonly hooks?: SettingsHooks };
+
+/** A JSON object, as a plain record type that spreads as one. */
+type JsonRecord = { readonly [key: string]: Schema.Json };
+
+/** A JSON value that is an object, as a record, or undefined for any other value. */
+const jsonRecordOf = (value: Schema.Json): JsonRecord | undefined =>
+  isPlainObject(value) ? value : undefined;
 
 /**
  * Reads a parsed settings file as a document that can take Tack's entries, or says why it cannot:
@@ -127,18 +134,19 @@ export type SettingsDocument = { readonly hooks?: SettingsHooks; readonly [key: 
  * Tack does not repair a file the harness itself cannot read.
  */
 export const readSettingsDocument = (
-  value: unknown,
+  value: Schema.Json,
 ): { readonly document: SettingsDocument } | { readonly issue: SettingsIssue } => {
-  if (isPlainObject(value) === false) return { issue: "not-an-object" };
-  const { hooks } = value;
-  if (hooks === undefined) return { document: value };
+  const object = jsonRecordOf(value);
+  if (object === undefined) return { issue: "not-an-object" };
+  const { hooks } = object;
+  if (hooks === undefined) return { document: object };
   if (isPlainObject(hooks) === false) return { issue: "hooks-not-an-object" };
   const events = Object.entries(hooks);
   const lists = events.flatMap(([event, groups]) =>
     Array.isArray(groups) ? [[event, groups] as const] : [],
   );
   return lists.length === events.length
-    ? { document: { ...value, hooks: Object.fromEntries(lists) } }
+    ? { document: { ...object, hooks: Object.fromEntries(lists) } }
     : { issue: "event-not-a-list" };
 };
 
@@ -148,27 +156,56 @@ export const readSettingsDocument = (
  * same events, whichever group holds them, so Tack finds its entries again handler by handler: a
  * harness or a person that merges or splits groups changes nothing Tack owns.
  */
-export type PlacedHandler = {
-  readonly event: string;
-  readonly scope: Readonly<Record<string, unknown>>;
-  readonly handler: unknown;
+export const PlacedHandlerSchema = Schema.Struct({
+  event: Schema.String,
+  scope: Schema.JsonObject,
+  handler: Schema.Json,
+});
+/** One handler under its event, with its group's other keys. */
+export type PlacedHandler = typeof PlacedHandlerSchema.Type;
+
+/**
+ * A group's scope as Claude Code reads it. A missing matcher, `""` and `"*"` each match every
+ * occurrence of the event, as https://code.claude.com/docs/en/hooks says under "Matcher patterns",
+ * so a group that has any of them has the same scope as one that has none.
+ */
+const effectiveScope = (scope: Readonly<Record<string, unknown>>) => {
+  const { matcher, ...rest } = scope;
+  return matcher === undefined || matcher === "" || matcher === "*" ? rest : scope;
 };
 
+/** Whether two groups' scopes run their handlers on the same occurrences of an event. */
+const sameScope = (
+  left: Readonly<Record<string, unknown>>,
+  right: Readonly<Record<string, unknown>>,
+) => deepStrictEqual(effectiveScope(left), effectiveScope(right));
+
 /** A matcher group's keys other than `hooks`, and its handlers. */
-const splitGroup = (group: Readonly<Record<string, unknown>>) => {
+const splitGroup = (group: JsonRecord) => {
   const { hooks, ...scope } = group;
   return { scope, handlers: Array.isArray(hooks) ? hooks : [] };
 };
 
 /** A value of an event's list split as a matcher group, or nothing for a value no group is. */
-const groupParts = (group: unknown) =>
-  isPlainObject(group) ? { group, ...splitGroup(group) } : undefined;
+const groupParts = (value: Schema.Json) => {
+  const group = jsonRecordOf(value);
+  return group === undefined ? undefined : { group, ...splitGroup(group) };
+};
 
 /** The handlers of entries, each with its event and its group's other keys. */
 export const handlersOf = (entries: ReadonlyArray<HookEntry>): ReadonlyArray<PlacedHandler> =>
   entries.flatMap(({ event, group }) => {
     const { scope, handlers } = splitGroup(group);
     return handlers.map((handler) => ({ event, scope, handler }));
+  });
+
+/** Every handler the document holds under an event, each with its group's other keys. */
+const handlersUnder = (document: SettingsDocument, event: string): ReadonlyArray<PlacedHandler> =>
+  (document.hooks?.[event] ?? []).flatMap((group) => {
+    const parts = groupParts(group);
+    return parts === undefined
+      ? []
+      : parts.handlers.map((handler) => ({ event, scope: parts.scope, handler }));
   });
 
 /**
@@ -178,7 +215,7 @@ export const handlersOf = (entries: ReadonlyArray<HookEntry>): ReadonlyArray<Pla
 const holdersOf = (hooks: SettingsHooks, placed: PlacedHandler) =>
   (hooks[placed.event] ?? []).flatMap((group, at) => {
     const parts = groupParts(group);
-    if (parts === undefined || deepStrictEqual(parts.scope, placed.scope) === false) return [];
+    if (parts === undefined || sameScope(parts.scope, placed.scope) === false) return [];
     const copies = parts.handlers.flatMap((handler, index) =>
       deepStrictEqual(handler, placed.handler) ? [index] : [],
     );
@@ -189,16 +226,106 @@ const holdersOf = (hooks: SettingsHooks, placed: PlacedHandler) =>
 /** Whether two placed handlers are the same handler in the same place. */
 export const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
   left.event === right.event &&
-  deepStrictEqual(left.scope, right.scope) &&
+  sameScope(left.scope, right.scope) &&
   deepStrictEqual(left.handler, right.handler);
 
 /** How many times the document holds the handler: under its event, in a group of the same scope. */
 export const countHandler = (document: SettingsDocument, placed: PlacedHandler) =>
   holdersOf(document.hooks ?? {}, placed).reduce((total, { count }) => total + count, 0);
 
-/** Whether the document holds every handler of the entry, in whatever group of its scope. */
-export const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
-  handlersOf([entry]).every((placed) => countHandler(document, placed) > 0);
+/**
+ * The fields that say what a handler of each type runs: its command, its prompt, its URL, or its
+ * MCP server and tool. Two handlers of one type with the same values run the same thing, however
+ * their other fields, such as a timeout, differ.
+ */
+const runFields: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
+  ["command", ["command"]],
+  ["prompt", ["prompt"]],
+  ["agent", ["prompt"]],
+  ["http", ["url"]],
+  ["mcp_tool", ["server", "tool"]],
+]);
+
+/** A handler's type and what it runs, or undefined for a value that is no handler of a known type. */
+const runOf = (handler: unknown) => {
+  if (isPlainObject(handler) === false) return undefined;
+  const type = String(handler["type"]);
+  const fields = runFields.get(type);
+  return fields === undefined ? undefined : { type, values: fields.map((field) => handler[field]) };
+};
+
+/**
+ * How a placed handler reads in a sentence: what it runs, then its event and its matcher when it
+ * has one, such as `` `lab-fmt --changed` under PostToolUse `Edit|Write` ``. A matcher that matches
+ * everything reads as none.
+ */
+export const placedHandlerText = (placed: PlacedHandler) => {
+  const run = runOf(placed.handler);
+  const matcher = effectiveScope(placed.scope)["matcher"];
+  const matcherText = typeof matcher === "string" ? matcher : JSON.stringify(matcher);
+  return `\`${run === undefined ? JSON.stringify(placed.handler) : run.values.map(String).join("/")}\` under ${placed.event}${matcher === undefined ? "" : ` \`${matcherText}\``}`;
+};
+
+/**
+ * What became of the handlers of recorded entries that the document no longer holds as recorded:
+ *
+ * - `missing`: each recorded handler the document does not hold under its event and scope.
+ * - `replaces`: the edited copy of a missing handler, which none of Tack's `owned` handlers is. It
+ *   is the one handler of its event that runs the same thing as the recorded one, its timeout,
+ *   matcher or another field edited; or else, when the event has none, the one handler of the same
+ *   type in the recorded scope, its command or prompt edited.
+ * - `ambiguous`: each missing handler for which the document holds several such handlers, so Tack
+ *   cannot tell which one was its own.
+ *
+ * A missing handler with no such handler was removed.
+ */
+export const editedHandlers = (
+  document: SettingsDocument,
+  entries: ReadonlyArray<HookEntry>,
+  owned: ReadonlyArray<PlacedHandler>,
+) => {
+  const missing = handlersOf(entries).filter((placed) => countHandler(document, placed) === 0);
+  const unowned = [...new Set(missing.map(({ event }) => event))].flatMap((event) =>
+    handlersUnder(document, event).filter((placed) =>
+      owned.every((each) => samePlacedHandler(each, placed) === false),
+    ),
+  );
+  const runs = missing.map((recorded) => {
+    const run = runOf(recorded.handler);
+    const sameRun =
+      run === undefined
+        ? []
+        : unowned.filter(
+            (placed) =>
+              placed.event === recorded.event && deepStrictEqual(runOf(placed.handler), run),
+          );
+    return { recorded, run, sameRun };
+  });
+  // A handler that runs the same thing as one recorded handler is that one's, not another's.
+  const taken = new Set(runs.flatMap(({ sameRun }) => (sameRun.length === 1 ? sameRun : [])));
+  const found = runs.map(({ recorded, run, sameRun }) => ({
+    recorded,
+    candidates:
+      sameRun.length > 0 || run === undefined
+        ? sameRun
+        : unowned.filter(
+            (placed) =>
+              taken.has(placed) === false &&
+              placed.event === recorded.event &&
+              sameScope(placed.scope, recorded.scope) &&
+              runOf(placed.handler)?.type === run.type,
+          ),
+  }));
+  return {
+    missing,
+    replaces: [
+      ...new Set(found.flatMap(({ candidates }) => (candidates.length === 1 ? candidates : []))),
+    ],
+    ambiguous: found.flatMap(({ recorded, candidates }) =>
+      candidates.length > 1 ? [recorded] : [],
+    ),
+  };
+};
 
 /**
  * The document with its `hooks` replaced. A `hooks` that Tack's removal left with no event goes;
@@ -231,12 +358,11 @@ const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHo
     : { ...hooks, [placed.event]: left };
 };
 
-/** The document without the entries' handlers, wherever the groups of their scope hold them now. */
-export const withoutEntries = (
+/** The document without the handlers, wherever the groups of their scope hold them now. */
+export const withoutHandlers = (
   document: SettingsDocument,
-  entries: ReadonlyArray<HookEntry>,
-): SettingsDocument =>
-  withHooks(document, handlersOf(entries).reduce(withoutHandler, document.hooks ?? {}));
+  handlers: ReadonlyArray<PlacedHandler>,
+): SettingsDocument => withHooks(document, handlers.reduce(withoutHandler, document.hooks ?? {}));
 
 /**
  * The document with the entries added, each as its own matcher group at the end of its event, so

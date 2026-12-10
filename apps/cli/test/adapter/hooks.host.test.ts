@@ -34,6 +34,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           yield* fs.makeDirectory(path.dirname(settings), { recursive: true });
           yield* fs.symlink(dotfiles, settings);
           const before = yield* fs.readFileString(dotfiles);
+          const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
 
           // A hook is opt-in: until it is picked, a sync writes nothing.
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
@@ -69,7 +70,6 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             )}\n`,
           );
           // Codex gets the same group in its own hooks file.
-          const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
           expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({
             hooks: { UserPromptSubmit: [reviewGroup] },
           });
@@ -88,7 +88,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             ],
           });
 
-          // Someone changes Tack's group: Tack keeps it and says so, until --force.
+          // Someone changes Tack's group in both files: Tack keeps them and says so, until --force.
           const changed = { hooks: [{ type: "command", command: "tack-review --all" }] };
           yield* fs.writeFileString(
             dotfiles,
@@ -97,8 +97,19 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
               hooks: { Stop: [theirGroup], UserPromptSubmit: [changed] },
             }),
           );
+          yield* fs.writeFileString(
+            codex,
+            JSON.stringify({ hooks: { UserPromptSubmit: [changed], Stop: [theirGroup] } }),
+          );
           const drift = expectPartial(yield* hostTack(world, ["sync", "--user", "--apply"]));
           expect(drift.diagnostics).toMatchObject([
+            {
+              code: "settings-entry-drift",
+              message: expect.stringContaining(
+                "its handler `tack-review` under UserPromptSubmit is no longer as Tack wrote it",
+              ),
+              details: { settingsPath: settings, hook: "review-batches" },
+            },
             {
               code: "settings-entry-drift",
               message: expect.stringContaining("`tack sync --user --force --apply`"),
@@ -115,11 +126,19 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
                 /`tack sync --user --source [\da-f-]{36} --force --apply`/u,
               ),
             },
+            { code: "settings-entry-drift" },
           ]);
+          // --force writes the hook again in place of the edited handler, and says so.
+          expect(flat(yield* humanTack(world, ["sync", "--user", "--force"]))).toContain(
+            "rewrite review-batches · replaces `tack-review --all` under UserPromptSubmit",
+          );
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(dotfiles))).toEqual({
             model: "opus",
-            hooks: { Stop: [theirGroup], UserPromptSubmit: [changed, reviewGroup] },
+            hooks: { Stop: [theirGroup], UserPromptSubmit: [reviewGroup] },
+          });
+          expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup], Stop: [theirGroup] },
           });
 
           // Excluded, the hook leaves; the operator's groups and keys stay.
@@ -129,9 +148,11 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(dotfiles))).toEqual({
             model: "opus",
-            hooks: { Stop: [theirGroup], UserPromptSubmit: [changed] },
+            hooks: { Stop: [theirGroup] },
           });
-          expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({});
+          expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({
+            hooks: { Stop: [theirGroup] },
+          });
           expect(
             yield* fs.readFileString(path.join(world.stateDirectory, "state.json")),
           ).not.toContain('"entries"');
@@ -294,6 +315,77 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
         });
       }),
     ),
+  );
+
+  hookIt.effect(
+    "keeps its hook when its group gets an empty matcher, and removes it once deselected",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+          const settings = path.join(world.homeDirectory, ".claude", "settings.json");
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          // An editor writes `"matcher": ""`, which Claude Code reads as no matcher.
+          yield* fs.writeFileString(
+            settings,
+            JSON.stringify({
+              hooks: { UserPromptSubmit: [{ matcher: "", ...reviewGroup }, theirGroup] },
+            }),
+          );
+          const clean = expectSuccess(yield* hostTack(world, ["sync", "--user"]));
+          expect(clean.diagnostics).toEqual([]);
+          expectSuccess(
+            yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", "--user"]),
+          );
+          expect(flat(yield* humanTack(world, ["sync", "--user"]))).toContain(
+            "remove review-batches",
+          );
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(settings))).toEqual({
+            hooks: { UserPromptSubmit: [theirGroup] },
+          });
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "forgets a deselected hook whose handler someone edited, and warns that the edit keeps running",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+          const settings = path.join(world.homeDirectory, ".claude", "settings.json");
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          const edited = { hooks: [{ type: "command", command: "tack-review", timeout: 60 }] };
+          const document = { hooks: { UserPromptSubmit: [edited] } };
+          yield* fs.writeFileString(settings, JSON.stringify(document));
+          expectSuccess(
+            yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", "--user"]),
+          );
+          const left = expectPartial(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(left.diagnostics).toMatchObject([
+            {
+              code: "settings-entry-left",
+              details: { hook: "review-batches", handlers: "`tack-review` under UserPromptSubmit" },
+            },
+          ]);
+          expect(JSON.parse(yield* fs.readFileString(settings))).toEqual(document);
+          // The record is gone, so the next sync has nothing to say.
+          expect(expectSuccess(yield* hostTack(world, ["sync", "--user"])).diagnostics).toEqual([]);
+        }),
+      ),
   );
 
   hookIt.effect("a profile's preview names the hooks it would write, and writes nothing", () =>

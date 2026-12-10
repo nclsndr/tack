@@ -20,6 +20,7 @@ import type {
 } from "../../domain/settings-entries/plan-schema.ts";
 import { orList } from "../../domain/word-lists.ts";
 import { actionResource } from "../../domain/settings-entries/planning.ts";
+import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
 
 /**
  * The docs sections of a sync. A lone part stands as it is; among several parts, or beside the
@@ -109,6 +110,38 @@ export const settingsEntryCounts = (
     (applied ?? []).filter((file) => file._tag === "failed").length,
 });
 
+/**
+ * What a hook entry action says beyond its verb, in a preview or once `done`: why a record is
+ * forgotten, and each edited handler a rewrite replaces, or writes beside as it cannot tell which
+ * handler was Tack's.
+ */
+const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyArray<string> => {
+  switch (action._tag) {
+    case "entry-retire":
+      return [action.reason];
+    case "entry-replace":
+      return [
+        ...action.replaces.map(
+          (placed) => `${done ? "replaced" : "replaces"} ${placedHandlerText(placed)}`,
+        ),
+        ...action.ambiguous.map(
+          (placed) =>
+            `${done ? "wrote beside: could not" : "writes beside: cannot"} tell which handler was ${placedHandlerText(placed)}`,
+        ),
+      ];
+    case "entry-add":
+    case "entry-adopt":
+    case "entry-remove":
+      return [];
+    // Coverage skip: the exhaustive never guard cannot run for a well-typed action.
+    /* v8 ignore next -- @preserve */
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+};
+
 /** Why a harness does not get a hook: what of it the harness does not run. */
 export const skipReason = (adapter: string, skipped: SkippedHook) =>
   [
@@ -145,8 +178,10 @@ export const hookEntriesSection = (
             return [
               `  ${style.path(plan.settingsPath)}${style.dim(` · ${plan.adapter}${written === false ? " · not written" : ""}`)}`,
               ...plan.actions.map((action) => {
-                const retired = action._tag === "entry-retire" ? ` · ${action.reason}` : "";
-                return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(retired)}`;
+                const notes = entryActionNotes(action, written === true)
+                  .map((note) => ` · ${note}`)
+                  .join("");
+                return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(notes)}`;
               }),
               ...plan.skipped.map(
                 (skipped) =>

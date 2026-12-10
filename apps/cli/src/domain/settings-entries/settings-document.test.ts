@@ -1,14 +1,26 @@
 import { describe, expect, it } from "@effect/vitest";
+import type { Schema } from "effect";
 import {
   countHandler,
+  editedHandlers,
   handlersOf,
-  holdsEntry,
   hookEntriesOf,
+  placedHandlerText,
   readSettingsDocument,
   settingsText,
   withEntries,
-  withoutEntries,
+  withoutHandlers,
+  type HookEntry,
+  type SettingsDocument,
 } from "./settings-document.ts";
+
+/** Whether the document holds every handler of the entry, in whatever group of its scope. */
+const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
+  handlersOf([entry]).every((placed) => countHandler(document, placed) > 0);
+
+/** The document without the entries' handlers, as a removal of a hook takes them out. */
+const withoutEntries = (document: SettingsDocument, entries: ReadonlyArray<HookEntry>) =>
+  withoutHandlers(document, handlersOf(entries));
 
 const review = { hooks: [{ type: "command", command: "tack docs review pending", timeout: 10 }] };
 const lint = { matcher: "Edit", hooks: [{ type: "command", command: "lint" }] };
@@ -79,13 +91,87 @@ describe("hook entries", () => {
       false,
     );
     expect(
-      holdsEntry({ hooks: { PostToolUse: [{ ...pair, hooks: [pair.hooks[0]] }] } }, entry),
+      holdsEntry({ hooks: { PostToolUse: [{ ...pair, hooks: pair.hooks.slice(0, 1) }] } }, entry),
     ).toBe(false);
     // Removing takes out only Tack's handlers, and a group left without one.
     expect(withoutEntries(merged, [entry])).toEqual({
       hooks: { PostToolUse: [{ matcher: "Edit", hooks: [{ type: "command", command: "say" }] }] },
     });
     expect(withoutEntries(split, [entry])).toEqual({});
+  });
+
+  // Claude Code runs a group with no matcher, an empty one or `*` on every occurrence of its event.
+  it.each([
+    ["no matcher", {}, { matcher: "" }],
+    ["no matcher", {}, { matcher: "*" }],
+    ["an empty matcher", { matcher: "" }, {}],
+    ["a matcher of *", { matcher: "*" }, { matcher: "" }],
+  ])(
+    "finds and removes a handler written with %s in a group whose matcher matches all the same",
+    (_label, written, found) => {
+      const handler = { type: "command", command: "lint" };
+      const entry = { event: "Stop", group: { ...written, hooks: [handler] } };
+      const document = { hooks: { Stop: [{ ...found, hooks: [handler] }] } };
+      expect(holdsEntry(document, entry)).toBe(true);
+      expect(withoutEntries(document, [entry])).toEqual({});
+      // A matcher that names something is a scope of its own.
+      expect(holdsEntry({ hooks: { Stop: [{ matcher: "Edit", hooks: [handler] }] } }, entry)).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    [
+      { type: "command", command: "lab-fmt --changed" },
+      { matcher: "Edit|Write" },
+      "`lab-fmt --changed` under Stop `Edit|Write`",
+    ],
+    [{ type: "prompt", prompt: "Is it done?" }, {}, "`Is it done?` under Stop"],
+    [{ type: "agent", prompt: "Review it" }, { matcher: "*" }, "`Review it` under Stop"],
+    [
+      { type: "http", url: "https://example.com/hook" },
+      { matcher: "" },
+      "`https://example.com/hook` under Stop",
+    ],
+    [{ type: "mcp_tool", server: "memory", tool: "save" }, {}, "`memory/save` under Stop"],
+    ["say done", { matcher: ["Edit"] }, '`"say done"` under Stop `["Edit"]`'],
+  ])(
+    "names the handler %j by what it runs, and its matcher when it has one",
+    (handler, scope, text) => {
+      expect(placedHandlerText({ event: "Stop", scope, handler })).toBe(text);
+    },
+  );
+});
+
+// The planner's tests hold the rules of an edited handler; these hold the cases it never meets.
+describe("the edited copies of recorded handlers", () => {
+  const command = (text: string, timeout?: number) => ({
+    type: "command",
+    command: text,
+    ...(timeout === undefined ? {} : { timeout }),
+  });
+  const placedUnder = (handler: Schema.Json) => ({ event: "Stop", scope: {}, handler });
+
+  it("gives a handler that runs the same thing to its own recorded handler, not to another", () => {
+    // `lint` had its timeout edited and `fmt` its command: the edited `lint` is not `fmt`'s.
+    const entry = { event: "Stop", group: { hooks: [command("fmt"), command("lint", 30)] } };
+    const document = { hooks: { Stop: [{ hooks: [command("fmt --all"), command("lint", 60)] }] } };
+    expect(editedHandlers(document, [entry], [])).toEqual({
+      missing: handlersOf([entry]),
+      replaces: [placedUnder(command("fmt --all")), placedUnder(command("lint", 60))],
+      ambiguous: [],
+    });
+  });
+
+  it("finds no edited copy of a value that is no handler, and takes no such value as one", () => {
+    const entry = { event: "Stop", group: { hooks: ["say", command("lint")] } };
+    const document = { hooks: { Stop: [{ hooks: ["shout", { type: "unknown" }] }] } };
+    expect(editedHandlers(document, [entry], [])).toEqual({
+      missing: handlersOf([entry]),
+      replaces: [],
+      ambiguous: [],
+    });
   });
 });
 
