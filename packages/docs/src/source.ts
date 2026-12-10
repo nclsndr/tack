@@ -217,8 +217,8 @@ function analyzedSource(path: string, text: string, trees?: ParsedTrees): Parsed
 }
 
 /**
- * Parses one authored page. With a load's trees, it reuses the result for a path and text the
- * load parsed before: analysis and contributor resolution of the same saved page share one
+ * Parses one document. With a load's trees, it reuses the result for a path and text the
+ * load parsed before: analysis and contributor resolution of the same saved document share one
  * parse.
  */
 function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSource {
@@ -233,7 +233,7 @@ function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSou
   }
 }
 
-/** Analyzes a saved Markdown page using physical authored-source positions, including frontmatter. */
+/** Analyzes a saved Markdown document into its page, using physical authored-source positions, including frontmatter. */
 export function analyzePage(
   path: string,
   text: string,
@@ -345,7 +345,7 @@ function resolvePageLinks(
   }
 }
 
-/** Wraps physical source blocks and resolves authored page links against the declared corpus routes. */
+/** Wraps physical source blocks and resolves links between documents against the declared corpus routes. */
 export function remarkSourceBlocks(
   options: {
     sourceRoot?: string | ((path: string) => string);

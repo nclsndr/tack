@@ -34,6 +34,14 @@ type BannedPattern = {
 
 const production = ["apps/cli/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"];
 
+/** The docs code that checks a document's text without the reader, as `tack source check` does. */
+const documentChecks = [
+  "packages/docs/src/authoring/check.ts",
+  "packages/docs/src/figures/{check,static-props}.ts",
+  "packages/docs/src/icons/usage.ts",
+  "packages/extension-docs/src/reader/{document-rules,figure-check}.ts",
+];
+
 const bannedPatterns: ReadonlyArray<BannedPattern> = [
   {
     writes: "an error's text by hand (`error instanceof Error ? error.message : String(error)`)",
@@ -172,38 +180,40 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
   {
     writes: "`document` in a name of the reader's page code (`ReaderDocument`, `documentRoute`, …)",
     // A page is what the reader renders: its record, route, navigation, protocol and views say
-    // page. The files of `except` read, check or cite the document a page is built from, or a YAML
-    // document, so the word is theirs. The DOM's own names keep it everywhere. A bare `document`
-    // counts only where it cannot be the DOM's: a binding, a parameter or a type.
+    // page. The document checks of `except` read a document's text without the reader, so the word
+    // is theirs. The DOM's own names keep it everywhere. A bare `document` counts only where it
+    // cannot be the DOM's: a binding, a parameter or a type.
     pattern:
-      /\b(?!ownerDocument\b|compareDocumentPosition\b|documentElement\b|parseDocument\b)(?:\w+Documents?\b|\w+Document\w+|Document(?!s?\b)\w+|documents?[A-Z]\w*)|\bdocuments\s*[:=]|\.documents\b|\bdocuments\.\w|\(documents?\)\s*=>|\b(?:const|let) documents?\b|\bdocuments?\??: (?:readonly )?Reader|<Document\b/g,
+      /\b(?!ownerDocument\b|compareDocumentPosition\b|documentElement\b|parseDocument\b)(?:\w+Documents?\b|\w+Document\w+|Document(?!s?\b)\w+|documents?[A-Z]\w*)|\bdocuments\s*[:=]|\.documents\b|\bdocuments\.\w|\(documents?\)\s*=>|\(documents?\s*,|\{\s*documents?\s*\}|\b(?:const|let) documents?\b|\bdocuments?\??: (?:readonly )?(?:Pick<)?Reader|<Document\b/g,
     files: ["packages/docs/src/**/*.{ts,tsx}", "packages/extension-docs/src/**/*.ts"],
-    except: [
-      "packages/docs/src/authoring/{check,questions}.ts",
-      "packages/docs/src/figures/{check,static-props}.ts",
-      "packages/docs/src/icons/usage.ts",
-      "packages/docs/src/{project-corpus,source,yaml}.ts",
-      "packages/extension-docs/src/{docs,docs-availability}.ts",
-      "packages/extension-docs/src/reader/document-rules.ts",
-      "packages/extension-docs/src/views/inspection-views.ts",
-    ],
-    allowed: {},
+    except: documentChecks,
+    allowed: {
+      // The document a page is built from: its questions and checks, and its load failure.
+      "packages/docs/src/authoring/questions.ts": 1,
+      "packages/docs/src/project-corpus.ts": 4,
+      "packages/docs/src/source.ts": 10,
+      "packages/extension-docs/src/docs-availability.ts": 6,
+      "packages/extension-docs/src/views/inspection-views.ts": 5,
+      // The `document` a search hit cites, and the `documents` count of the `tack docs` payload.
+      "packages/docs/src/search.ts": 1,
+      "packages/extension-docs/src/views/reader-views.ts": 1,
+      "packages/extension-docs/src/docs.ts": 1,
+      // A YAML document, in the `yaml` package's sense.
+      "packages/docs/src/yaml.ts": 2,
+    },
     useInstead:
       "Say page, as `CONTEXT.md`'s Page does: `ReaderPage`, `pageRoute`, `pages`. Code that " +
-      "reads, checks or cites the file says document and goes in a file of `except`.",
+      "checks a document's text without the reader says document and belongs with the checks of " +
+      "`except`.",
   },
   {
     writes: "`page` in a name of the code that checks documents (`checkPage`, `pagesUnder`, …)",
     // `tack source check` reads each Markdown or MDX file without the reader: it checks documents.
     // The reader's own record, `ReaderPage`, keeps its word.
     pattern:
-      /\b(?!ReaderPage)(?:\w+Pages?\w*|Pages?\w*|pages?[A-Z]\w*)\b|\b(?:const|let)\s+pages?\b|\(pages?\)\s*=>|\bpages?\??:\s|\.pages?\b/g,
+      /\b(?!ReaderPage)(?:\w+Pages?\w*|Pages?\w*|pages?[A-Z]\w*)\b|\b(?:const|let)\s+pages?\b|\(pages?\)\s*=>|\(pages?\s*,|\{\s*pages?\s*\}|\bpages?\??:\s|\.pages?\b/g,
     files: [
-      "packages/docs/src/authoring/check.ts",
-      "packages/docs/src/figures/{check,static-props}.ts",
-      "packages/docs/src/icons/usage.ts",
-      "packages/extension-docs/src/reader/{document-rules,figure-check}.ts",
-      "packages/definitions/src/extension/slots.ts",
+      ...documentChecks,
       "apps/cli/src/features/check/**/*.ts",
       "apps/cli/src/cli/routes/check.ts",
     ],
@@ -214,9 +224,11 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
   },
   {
     writes: '"document" in the reader\'s own text (`"Search documents"`, `No documents match.`)',
-    // The reader shows pages. The DOM's `document` is followed by a property, a call or an operand.
-    pattern: /\b(?<!typeof )[Dd]ocuments?(?=[ "'`<]|\.[\s"'`<]|$)/gm,
-    files: ["packages/docs/src/**/*.tsx"],
+    // The reader shows pages. Comments may name the document a page is built from. The DOM's
+    // `document` is followed by a property, a call or an operator.
+    pattern:
+      /(?<!\/\/.*|^\s*\*.*|\/\*.*|typeof )\b[Dd]ocuments?(?=[ "'`<,:)!?]|\.[\s"'`<]|'s\b|$)(?! (?:===|!==|&&|\|\||\?\?|as |instanceof |in ))/gm,
+    files: ["packages/docs/src/**/*.tsx", "packages/docs/src/routes.ts"],
     allowed: {},
     useInstead:
       "Say page, as `CONTEXT.md`'s Page does: `Search pages`, `No pages match.`, `Choose a page`.",

@@ -21,7 +21,7 @@ export type PageQuestion = {
   readonly id: string;
   /**
    * Its number on the page, from its position: `1`, `2`, and `1.1` for the first question inside the
-   * first. A page never writes it.
+   * first. A document never writes it.
    */
   readonly number: string;
   readonly title: string;
@@ -97,7 +97,7 @@ export const partsOf = (question: Element): readonly Element[] =>
 const commentsIn = (node: RootContent): readonly RootContent[] =>
   isComment(node) === true ? [node] : "children" in node ? node.children.flatMap(commentsIn) : [];
 
-/** Where a node starts and ends in its source; a parsed page gives every node a position. */
+/** Where a node starts and ends in its source; a parsed document gives every node a position. */
 const spanOf = (node: RootContent) => ({
   start: node.position?.start.offset ?? 0,
   end: node.position?.end.offset ?? 0,
