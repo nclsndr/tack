@@ -964,31 +964,36 @@ const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
   return units.flat();
 });
 
-/** Produces one deterministic, independent plan per exact target and effective adapter. */
-export const planReconciliation = Effect.fnUntraced(function* (
+/**
+ * Produces one deterministic, independent plan per exact target and effective adapter, with the
+ * planner's decision for each destination of its units.
+ */
+export const planReconciliationWithDestinations = Effect.fnUntraced(function* (
   input: PlanReconciliationInput,
-): Effect.fn.Return<ReconciliationPlan, never, Destination | Path.Path> {
+): Effect.fn.Return<
+  { readonly plan: ReconciliationPlan; readonly destinations: ReadonlyArray<PlannedDestination> },
+  never,
+  Destination | Path.Path
+> {
   const normalizedResolutions = sortAndDedupeBy(
     input.namespaces.map(({ namespace, resolution }) => ({ namespace, resolution })),
     (selection) => choiceNamespaceIdentity(selection.namespace),
   );
   const units = yield* planUnits(input);
-
   return {
-    kind: "skill-reconciliation-plan",
-    namespaceResolutions: normalizedResolutions,
-    units: units.map(({ unit }) => unit),
-    version: reconciliationPlanVersion,
+    plan: {
+      kind: "skill-reconciliation-plan",
+      namespaceResolutions: normalizedResolutions,
+      units: units.map(({ unit }) => unit),
+      version: reconciliationPlanVersion,
+    },
+    destinations: units.flatMap(({ destinations }) => destinations),
   };
 });
 
-/** Returns the planner's per-destination decisions for the same input `planReconciliation` takes. */
-export const planDestinations = Effect.fnUntraced(function* (
-  input: PlanReconciliationInput,
-): Effect.fn.Return<ReadonlyArray<PlannedDestination>, never, Destination | Path.Path> {
-  const units = yield* planUnits(input);
-  return units.flatMap(({ destinations }) => destinations);
-});
+/** Produces one deterministic, independent plan per exact target and effective adapter. */
+export const planReconciliation = (input: PlanReconciliationInput) =>
+  Effect.map(planReconciliationWithDestinations(input), ({ plan }) => plan);
 
 /**
  * Decides a retained destination that no planned unit covers, such as evidence for a disabled

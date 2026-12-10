@@ -363,6 +363,12 @@ A write that fails, such as on a read-only file, is reported as `settings-file-u
 the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with
 `capability-unsupported` where its adapter reads no hooks.
 
+`tack status` plans the hook entries of its targets as a sync would, without writing, and reports
+each conflict with the code and the words a sync uses, so a drifted, foreign or unreadable file
+makes it partial. A hook whose entries a sync would write, rewrite or remove is pending work, as a
+link not yet created is: status reports `settings-entry-pending`, which names the sync that
+applies it. `tack doctor` fails its `settings-entries` check on either.
+
 `source remove`, `adapter disable` and `project remove` do not remove hook entries yet: they keep
 running. Each command's preview and result list the hooks whose entries stay, per settings file,
 and say what takes them out. After `source remove`, the next `tack sync --all --apply` removes
