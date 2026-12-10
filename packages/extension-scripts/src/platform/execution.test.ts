@@ -1,19 +1,10 @@
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
+import { withScratchFolder } from "@tackup/test-kit/folders";
+import { scriptText } from "@tackup/test-kit/texts";
 import {
   createPendingHistory,
   finishHistory,
@@ -46,17 +37,6 @@ const request: OperatorRunRequest = {
 };
 /** Supervised runs require a caller-owned cancellation signal; these tests never abort it. */
 const unused = new AbortController().signal;
-const fixture = async (run: (directory: string) => Promise<void>) => {
-  const directory = await mkdtemp(join(tmpdir(), "tack-execution-"));
-  try {
-    await run(await realpath(directory));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-};
-/** A script on the script API; `body` is its async run function's body, with `context` in scope. */
-const definition = (body: string, declarations = "") =>
-  `import { defineScript } from "@tackup/cli"; export default defineScript({ ${declarations} run: async (context) => { ${body} } });`;
 
 /** Script statement that creates the readiness file once the script body is executing. */
 const markReady = (path: string) =>
@@ -149,7 +129,7 @@ describe("run input and secrets", () => {
     expect(await readRunInput({ ...request, input: "-" }, stdin())).toEqual([1]);
   });
   it("uses process over dotenv, rejects empty primary values and omits secrets from ambient environment", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       await writeFile(join(directory, ".env"), "TACK_TOKEN=dotenv\nTACK_ONLY=local\n");
       const lookup = await prepareSecretLookup(directory, {
         PATH: "/bin",
@@ -175,7 +155,7 @@ describe("run input and secrets", () => {
 
 describe("durable run history", () => {
   it("retains pending evidence, atomically finishes, validates records and clears explicitly", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const record: HistoryRecord = {
         version: 1,
         runId: crypto.randomUUID(),
@@ -242,7 +222,7 @@ describe("durable run history", () => {
       await expect(readHistory(directory, "../../state")).rejects.toThrow();
     }));
   it("skips and reports unreadable, invalid, misnamed and mismatched records, then clears them unread", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const history = historyDirectory(directory);
       expect(history).toBe(join(directory, "extensions", "scripts", "history"));
       expect(await listHistory(directory)).toEqual({ runs: [], issues: [] });
@@ -286,7 +266,7 @@ describe("durable run history", () => {
       expect(await listHistory(directory)).toEqual({ runs: [], issues: [] });
     }));
   it("fails initial and terminal writes without replacing pending evidence", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const blocked = join(directory, "blocked");
       await writeFile(blocked, "file");
       const record: HistoryRecord = {
@@ -334,7 +314,7 @@ it("captures bounded logs in one observed sequence and mirrors retained content 
 
 describe("live Shell", () => {
   it("preserves argument values, default cwd, non-zero exits, and typed spawn failure", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
@@ -367,9 +347,9 @@ describe("live Shell", () => {
 
 describe("fresh supervised workers", () => {
   it("captures module streams separately, completes encoded success and shows thrown messages", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
-      await writeFile(entrypoint, `console.log('import-output');\n${definition('return "done";')}`);
+      await writeFile(entrypoint, `console.log('import-output');\n${scriptText('return "done";')}`);
       const completed = await superviseWorker({
         signal: unused,
         runId: crypto.randomUUID(),
@@ -387,7 +367,7 @@ describe("fresh supervised workers", () => {
         true,
       );
       expect(completed.result.core).toMatchObject({ primary: { encoded: "done" } });
-      await writeFile(entrypoint, definition('throw new Error("thrown-canary");'));
+      await writeFile(entrypoint, scriptText('throw new Error("thrown-canary");'));
       const failed = await superviseWorker({
         signal: unused,
         runId: crypto.randomUUID(),
@@ -415,11 +395,11 @@ describe("fresh supervised workers", () => {
       "timer-canary",
     ],
   ])("reports %s while run is pending as the script's defect", (_case, escape, message) =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(
         entrypoint,
-        definition(
+        scriptText(
           `${escape} await new Promise((r) => context.signal.addEventListener('abort', r)); return "late";`,
         ),
       );
@@ -450,9 +430,9 @@ describe("fresh supervised workers", () => {
     }),
   );
   it("reports process.exit before run returns as the script's defect, naming its exit code", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
-      await writeFile(entrypoint, definition("process.exit(4);"));
+      await writeFile(entrypoint, scriptText("process.exit(4);"));
       const exited = await superviseWorker({
         signal: unused,
         runId: crypto.randomUUID(),
@@ -472,7 +452,7 @@ describe("fresh supervised workers", () => {
       });
     }));
   it("distinguishes import exit, timeout cleanup, missing secrets, and invalid protocol", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(entrypoint, "process.exit(5);");
       const exited = await superviseWorker({
@@ -489,7 +469,7 @@ describe("fresh supervised workers", () => {
         details: { lastStage: "load" },
       });
       const ready = join(directory, "ready");
-      await writeFile(entrypoint, definition(`${markReady(ready)} ${untilCancelled}`));
+      await writeFile(entrypoint, scriptText(`${markReady(ready)} ${untilCancelled}`));
       const timed = await superviseUntilReadyThenExpire(
         {
           signal: unused,
@@ -505,7 +485,10 @@ describe("fresh supervised workers", () => {
       expect(timed.result.outcome.code).toBe("timeout");
       expect(timed.result.termination).toEqual({ reason: "timeout", forced: false });
       expect(timed.result.finalization).toBe("complete");
-      await writeFile(entrypoint, definition('return "unreachable";', 'secrets: ["TOKEN"],'));
+      await writeFile(
+        entrypoint,
+        scriptText('return "unreachable";', { declarations: 'secrets: ["TOKEN"],' }),
+      );
       const missing = await superviseWorker({
         signal: unused,
         runId: crypto.randomUUID(),
@@ -538,12 +521,15 @@ describe("fresh supervised workers", () => {
 
 describe("describing a script", () => {
   it("reports what a script declares without running it, or why it is no script", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "declared.ts");
       const ran = join(directory, "ran");
       await writeFile(
         entrypoint,
-        `import { defineScript } from "@tackup/cli"; export default defineScript({ args: { name: { type: "string" }, times: { type: "number", default: 1 } }, secrets: ["TOKEN"], run: async () => (await import("node:fs")).writeFileSync(${JSON.stringify(ran)}, "ran") });`,
+        scriptText(`(await import("node:fs")).writeFileSync(${JSON.stringify(ran)}, "ran");`, {
+          declarations:
+            'args: { name: { type: "string" }, times: { type: "number", default: 1 } }, secrets: ["TOKEN"],',
+        }),
       );
       const options = {
         signal: unused,
@@ -571,7 +557,7 @@ describe("describing a script", () => {
 
 describe("worker failure and termination evidence", () => {
   it("retains initiating timeout when a blocked import requires force termination", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "blocked.ts");
       await writeFile(entrypoint, "while(true) {}");
       const forced = await superviseWorker({
@@ -590,7 +576,7 @@ describe("worker failure and termination evidence", () => {
       expect(forced.result.finalization).toBe("incomplete");
     }));
   it("keeps the initiating timeout when killing a worker that never read its control pipe", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       // The worker blocks before reading, so the start and cancel frames stay unread. Killing a
       // process that holds unread input resets the control pipe on Linux; that reset is a
       // consequence of the termination, not a protocol failure.
@@ -619,9 +605,9 @@ describe("worker failure and termination evidence", () => {
       expect(timed.result.finalization).toBe("incomplete");
     }));
   it("refuses leftover worker activity after a successful script", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "interval.ts");
-      await writeFile(entrypoint, `setInterval(()=>{},1000);\n${definition('return "done";')}`);
+      await writeFile(entrypoint, `setInterval(()=>{},1000);\n${scriptText('return "done";')}`);
       const leftover = await superviseWorker({
         signal: unused,
         runId: crypto.randomUUID(),
@@ -637,14 +623,14 @@ describe("worker failure and termination evidence", () => {
       expect(leftover.result.core).toMatchObject({ primary: { encoded: "done" } });
     }));
   it("gives a script its declared secret only, scrubbed from what it returns", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "secrets.ts");
       await writeFile(join(directory, ".env"), "TACK_TOKEN=dotenv-value\n");
       await writeFile(
         entrypoint,
-        definition(
+        scriptText(
           "return JSON.stringify({ value: context.secrets.TOKEN, ambient: process.env.TACK_TOKEN ?? null, undeclared: process.env.TACK_UNDECLARED ?? null });",
-          'secrets: ["TOKEN"],',
+          { declarations: 'secrets: ["TOKEN"],' },
         ),
       );
       const result = await superviseWorker({
@@ -670,12 +656,12 @@ describe("worker failure and termination evidence", () => {
       });
     }));
   it("redacts every Tack value from a thrown error's message and report, declared or not", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "leak.ts");
       // The script learned the undeclared value some other way, such as from a file.
       await writeFile(
         entrypoint,
-        definition('throw new Error("refused undeclared-canary", { cause: "undeclared-canary" });'),
+        scriptText('throw new Error("refused undeclared-canary", { cause: "undeclared-canary" });'),
       );
       const result = await superviseWorker({
         signal: unused,
@@ -700,7 +686,7 @@ describe("worker failure and termination evidence", () => {
       expect(JSON.stringify(result.result)).not.toContain("undeclared-canary");
     }));
   it("redacts every Tack value from a load failure's message and report", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "leak.ts");
       await writeFile(entrypoint, 'throw new Error("refused undeclared-canary");');
       const result = await superviseWorker({
@@ -721,7 +707,7 @@ describe("worker failure and termination evidence", () => {
       expect(JSON.stringify(result.result)).not.toContain("undeclared-canary");
     }));
   it("terminates a Shell command tree when its Effect is interrupted", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       let ownedPid: number | undefined;
       const shell = makeLiveShell({
         cwd: directory,
@@ -766,7 +752,7 @@ it("cancels a stdin read without requiring EOF and keeps UTF8 log truncation wit
 });
 
 it("rejects forged successful cores, early terminal outcomes and duplicate terminal frames", () =>
-  fixture(async (directory) => {
+  withScratchFolder(async (directory) => {
     const protocol = resolve(import.meta.dirname, "protocol.ts");
     const core = {
       status: "success",
@@ -806,11 +792,11 @@ it("rejects forged successful cores, early terminal outcomes and duplicate termi
   }));
 
 it("preserves precise Effect logger truncation evidence in quiet and mirrored runs", () =>
-  fixture(async (directory) => {
+  withScratchFolder(async (directory) => {
     const entrypoint = join(directory, "logs.ts");
     await writeFile(
       entrypoint,
-      definition(
+      scriptText(
         'context.log("x".repeat(70000)); for (let i = 0; i < 10002; i++) context.log("event " + i); return "done";',
       ),
     );
@@ -849,7 +835,7 @@ it("preserves precise Effect logger truncation evidence in quiet and mirrored ru
   }));
 
 it("bounds settlement when raw descendants retain worker streams, including after worker exit", () =>
-  fixture(async (directory) => {
+  withScratchFolder(async (directory) => {
     for (const [detachedFromEventLoop, detachedProcessGroup] of [
       [false, false],
       [true, false],
@@ -858,7 +844,7 @@ it("bounds settlement when raw descendants retain worker streams, including afte
       const entrypoint = join(directory, "descendant.ts");
       await writeFile(
         entrypoint,
-        `import{spawn}from'node:child_process';\n${definition(`const child=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit",detached:${detachedProcessGroup}});console.error("raw-child:"+child.pid);${detachedFromEventLoop === true ? "child.unref();" : ""}return "done";`)}`,
+        `import{spawn}from'node:child_process';\n${scriptText(`const child=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit",detached:${detachedProcessGroup}});console.error("raw-child:"+child.pid);${detachedFromEventLoop === true ? "child.unref();" : ""}return "done";`)}`,
       );
       const execution = await superviseWorker({
         signal: unused,
@@ -890,12 +876,12 @@ it("bounds settlement when raw descendants retain worker streams, including afte
   }));
 
 it("prioritizes cleanup failure over the initiating timeout while retaining that reason", () =>
-  fixture(async (directory) => {
+  withScratchFolder(async (directory) => {
     const entrypoint = join(directory, "cleanup-timeout.ts");
     const ready = join(directory, "ready");
     await writeFile(
       entrypoint,
-      definition(
+      scriptText(
         `try { ${markReady(ready)} ${untilCancelled} } finally { throw new Error("cleanup failure"); }`,
       ),
     );
@@ -980,7 +966,7 @@ describe("bounded run input", () => {
 
 describe("secret configuration and diagnostic redaction", () => {
   it("refuses an unreadable dotenv file and secret names outside the declared form", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       await mkdir(join(directory, ".env"));
       await expect(prepareSecretLookup(directory, {})).rejects.toMatchObject({
         code: "secret_configuration_failed",
@@ -1061,7 +1047,7 @@ describe("live Shell output bounds and termination", () => {
     });
 
   it("reports incomplete UTF-8 output tails once the command closes", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const outputs: string[] = [];
       const result = await Effect.runPromise(
         shellIn(directory, outputs).execute({
@@ -1077,7 +1063,7 @@ describe("live Shell output bounds and termination", () => {
     }));
 
   it("keeps the first MiB of each stream and marks both as truncated", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       // Each stream fills its MiB first, then writes again later, so a chunk always arrives once
       // the kept output is already full, however the pipe splits the first write.
       const result = await Effect.runPromise(
@@ -1097,7 +1083,7 @@ describe("live Shell output bounds and termination", () => {
     }));
 
   it("reports arguments the platform refuses as a spawn failure", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const failed = await Effect.runPromise(
         shellIn(directory)
           .execute({ executable: process.execPath, args: ["nul\0byte"] })
@@ -1110,7 +1096,7 @@ describe("live Shell output bounds and termination", () => {
     }));
 
   it("escalates to SIGKILL when an interrupted command ignores SIGTERM", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       let ownedPid: number | undefined;
       const controller = new AbortController();
       const outputs: string[] = [];
@@ -1153,7 +1139,7 @@ describe("run history edge records", () => {
   });
 
   it("treats an address with an unknown key as an invalid record", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const runId = crypto.randomUUID();
       await mkdir(historyDirectory(directory), { recursive: true });
       const path = join(historyDirectory(directory), `${runId}.json`);
@@ -1169,7 +1155,7 @@ describe("run history edge records", () => {
     }));
 
   it("refuses to finish a record that is no longer pending", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const record = pending();
       await createPendingHistory(directory, record);
       const finished: HistoryRecord = {
@@ -1197,7 +1183,7 @@ describe("run history edge records", () => {
     }));
 
   it("skips a record that vanished after listing and fails when history is not a directory", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       await mkdir(historyDirectory(directory), { recursive: true });
       const dangling = join(historyDirectory(directory), `${crypto.randomUUID()}.json`);
       await symlink(join(directory, "gone.json"), dangling);

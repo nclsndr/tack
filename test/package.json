@@ -1,0 +1,16 @@
+{
+  "name": "@tackup/test",
+  "private": true,
+  "description": "The checks of the whole Tack repository, their scan kit, and the Vitest setup the tests of every workspace run.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@babel/parser": "catalog:",
+    "@tackup/definitions": "workspace:*",
+    "@tackup/docs": "workspace:*",
+    "effect": "catalog:"
+  }
+}

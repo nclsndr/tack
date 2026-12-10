@@ -2,7 +2,7 @@
 
 The root `package.json` lists the workspaces. The charter below gives each one row. `test/repo/workspace-charter.repo.test.ts` reads its "May depend on" column, so this table is the rule: edit it and the test follows.
 
-The root `test/` folder is not a workspace and has no row: its checks of the whole repository read any workspace's files and import its modules by path, and the packages they import are dependencies of the root `package.json`. The `repo-code-quality` skill says what it holds.
+The root `test/` folder is the private workspace `@tackup/test`: its checks of the whole repository read any workspace's files, and import a module of another workspace by path only where the charter test lists it. The `repo-code-quality` skill says what it holds.
 
 ## The charter
 
@@ -15,18 +15,20 @@ The root `test/` folder is not a workspace and has no row: its checks of the who
 | `packages/agent-kit` | What Tack hands to agents: the prompts the website and the evals share | nothing | code that reads or writes anything | no |
 | `packages/docs` | The docs reader and the search that `tack docs serve` runs | `@tackup/definitions` | the CLI or an extension; a Node built-in or a workspace package in the browser app (`packages/docs/src/architecture.test.ts`) | `@tackup/docs` |
 | `packages/extension-docs` | The docs extension: its commands, use cases, views and slots | `@tackup/definitions`, `@tackup/docs` | the CLI, the other extension | no; inlined into `@tackup/cli` |
-| `packages/extension-scripts` | The scripts extension: run, show, history and editor types | `@tackup/definitions`, `@tackup/core` | the CLI, the docs reader, the other extension | no; inlined into `@tackup/cli` |
-| `apps/cli` | The `tack` executable | `@tackup/definitions`, `@tackup/docs`, `@tackup/extension-docs`, `@tackup/extension-scripts` | an extension package outside `bootstrap`, the reader outside tests (`architecture-boundaries.repo.test.ts`) | `@tackup/cli` |
+| `packages/extension-scripts` | The scripts extension: run, show, history and editor types | `@tackup/definitions`, `@tackup/core`; `@tackup/test-kit` in tests | the CLI, the docs reader, the other extension | no; inlined into `@tackup/cli` |
+| `packages/test-kit` | The test helpers the tests of several workspaces share: temporary folders, file seeds, script texts | nothing | production code, Effect, a workspace package | no |
+| `apps/cli` | The `tack` executable | `@tackup/definitions`, `@tackup/docs`, `@tackup/extension-docs`, `@tackup/extension-scripts`; `@tackup/test-kit` in tests | an extension package outside `bootstrap`, the reader outside tests (`architecture-boundaries.repo.test.ts`) | `@tackup/cli` |
 | `apps/website` | The landing page and the public docs | `@tackup/cli`, `@tackup/agent-kit` | a copy of the CLI's behaviour: the demo runs the CLI's browser core, `@tackup/cli/core` | no; deployed as the site |
 | `evals` | The Docker-only agent evals | `@tackup/agent-kit`, `@tackup/cli` | anything a release ships | no |
 | `scripts` | Build, gates, release, versioning and generated files | nothing | product behaviour | no |
+| `test` | The checks of the whole repository, their scan kit, and the Vitest setup the tests of every workspace run | `@tackup/definitions`, `@tackup/docs` | a helper another workspace's tests import: it goes to `@tackup/test-kit` | no |
 
 `scripts/package/build.command.ts` builds the two published packages.
 
 ## What may import what
 
 - A workspace imports another only through a dependency its `package.json` declares, and only through a path the target's `exports` names: `@tackup/docs/server`, never `../../packages/docs/src/server.ts` and never a `tsconfig.json` alias into its files.
-- Inside `apps/cli`, the six layers of the skill's `SKILL.md` decide; [layers.md](layers.md) lists the tests that enforce them. Inside `packages/docs`, its `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs` and `extension-scripts`, the layer tables of `test/repo/package-layers.repo.test.ts` decide: each layer's members, the layers below it may import, and the npm packages it may load.
+- Inside `apps/cli`, the six layers of the skill's `SKILL.md` decide; [layers.md](layers.md) lists the tests that enforce them. Inside `packages/docs`, its `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs`, `extension-scripts` and `test-kit`, the layer tables of `test/repo/package-layers.repo.test.ts` decide: each layer's members, the layers below it may import, and the npm packages it may load.
 - A Tack script (`*.script.ts`) imports the script API as `@tackup/cli`, the name Tack provides it by when the script runs; the exports rule skips it.
 - `scripts` reads a few dependency-free modules of other workspaces by path: `release` jobs install no dependency. The charter test lists each such import; a new one needs its reason there.
 
@@ -50,6 +52,7 @@ In the lowest module both callers may already import, never in a new package for
 | The docs extension and the reader | A module that `@tackup/docs` exports |
 | The website and the evals | `@tackup/agent-kit` |
 | A `release` script and a workspace | A dependency-free module of that workspace, listed in the charter test |
+| The tests of two workspaces | `@tackup/test-kit`, a dev dependency of each |
 
 ## A new workspace
 
@@ -63,7 +66,7 @@ A new workspace needs a row in the charter and a bullet in [decisions.md](decisi
 | A declared `@tackup/*` dependency is one its row allows | `declares only the workspace dependencies its row allows` |
 | An imported `@tackup/*` package is a declared dependency | `imports only the workspace packages it declares` |
 | An import of a workspace package names a path its `exports` lists | `imports a workspace package only through a path its exports name` |
-| No relative import or `tsconfig.json` alias reaches into another workspace or the root `test/` folder | `reaches no other workspace's files by path` |
-| The root `test/` folder imports nothing from a workspace's own `test/` folder | `keeps the root test folder off every workspace's test folder` |
+| No relative import or `tsconfig.json` alias reaches into another workspace | `reaches no other workspace's files by path` |
+| `@tackup/test-kit` is a dev dependency, and only test code imports it | `keeps the test kit a dev dependency that only tests import` |
 
-The last test holds two lists. `allowedPaths` are the imports by path that stay, each with its reason. `pathBaseline` are the ones still to fix: a new one fails the test, and so does a listed one that no longer exists, so a fix deletes its line and the list only shrinks.
+The path test holds two lists. `allowedPaths` are the imports by path that stay, each with its reason. `pathBaseline` are the ones still to fix: a new one fails the test, and so does a listed one that no longer exists, so a fix deletes its line and the list only shrinks.

@@ -13,6 +13,7 @@ The current shape and its design questions are recorded in [pull request #65](ht
 - **A module's folder is what it is, not who calls it.** `envelope` holds the public envelope and every mapping onto it, failures and successes alike; `routes` holds only routes.
 - **The explorer runs the commands' use cases.** It checks its whole batch before the first write and refuses what `pick` refuses, in its preview as well as on apply.
 - **A use case that spans several features gets its own folder.** `source add` lives in `features/registration`, because `features/sources` is a leaf that many folders read and the flow needs the snapshot, which imports `sources`. `source remove` sits in `features/removal` for the same reason.
+- **Tests of several workspaces share their helpers through `@tackup/test-kit`.** A test helper that the CLI, the docs reader and the extensions all need has no home in a folder of an existing package: a workspace may not import another's files by path, and `@tackup/definitions` is closed to I/O. The kit is a private dev dependency that only tests import. The root `test/` folder is the private workspace `@tackup/test` for the same reason: it gets a charter row and declares the packages its checks import.
 - **A pending link journal is an input to the profile preflight.** `recoverAfterPreflight` recovers it only after the plan passes; it is not folded into `previewOrApply`, whose callers recover before they plan.
 
 ## Weighed and declined

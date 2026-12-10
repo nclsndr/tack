@@ -2,11 +2,13 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareCodeUnits } from "@tackup/definitions";
 import { describe, expect, it } from "vitest";
+import { isProductionModule, isTestCode } from "../support/imports.ts";
 import { repositoryRoot } from "../support/paths.ts";
 
 /**
- * A way of writing a rule by hand that a helper owns, or should. A production file under `files`
- * that writes `pattern` fails with `useInstead`, unless it is the helper's `home` or `allowed` lets it.
+ * A way of writing a rule by hand that a helper owns, or should. A production file under `files`, or
+ * a file of test code for a row that sets `tests`, that writes `pattern` fails with `useInstead`,
+ * unless it is the helper's `home` or `allowed` lets it.
  *
  * `allowed` counts the sites each file had when the row was added. It may only shrink: the test
  * fails when a file writes the pattern more often than its count, and when it writes it less often,
@@ -18,8 +20,10 @@ type BannedPattern = {
   readonly writes: string;
   /** A global pattern; it may span lines, as the formatter wraps long calls. */
   readonly pattern: RegExp;
-  /** Repository-relative globs of the files the row covers; tests and test support are left out. */
+  /** Repository-relative globs of the files the row covers; test code is left out unless `tests` is set. */
   readonly files: ReadonlyArray<string>;
+  /** The row covers test code (`isTestCode`) instead of production code. */
+  readonly tests?: true;
   /** The helper's own module, which may write the pattern. */
   readonly home?: string;
   readonly allowed: Readonly<Record<string, number>>;
@@ -214,16 +218,100 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Print the edge as its metadata writes it, `source:kind:name`, with `referenceOfParts` of " +
       "`apps/cli/src/domain/references/resource-reference.ts`.",
   },
+  {
+    writes: "a temporary folder made by hand in a test (`mkdtemp`, `mkdtempSync`)",
+    pattern: /\bmkdtemp\w*\(/g,
+    files: [
+      "apps/*/{src,test}/**/*.{ts,tsx}",
+      "packages/*/{src,test}/**/*.{ts,tsx}",
+      "test/{repo,setup,support}/**/*.ts",
+    ],
+    tests: true,
+    home: "packages/test-kit/src/folders.ts",
+    allowed: {
+      "apps/cli/src/features/imports/local-change.test.ts": 1,
+      "apps/cli/src/release-builtins.test.ts": 1,
+      "apps/cli/test/cli/command-groups.host.test.ts": 1,
+      "apps/cli/test/cli/discovery.system.test.ts": 1,
+      "apps/cli/test/cli/payload-schemas.host.test.ts": 1,
+      "apps/cli/test/docs/docs-review-wait.host.test.ts": 1,
+      "apps/cli/test/docs/reader-search.host.test.ts": 2,
+      "apps/cli/test/docs/reader-shutdown.system.test.ts": 1,
+      "apps/cli/test/docs/reader-startup.system.test.ts": 1,
+      "apps/cli/test/docs/reader.host.test.ts": 1,
+      "apps/cli/test/explore/cli-explorer-pty.system.test.ts": 1,
+      "apps/cli/test/explore/cli-explorer.system.test.ts": 1,
+      "apps/cli/test/human/human-formats.system.test.ts": 1,
+      "apps/cli/test/init/builtins-dir.system.test.ts": 1,
+      "apps/cli/test/pick/source-qualified-picks.host.test.ts": 1,
+      "apps/cli/test/script/execution-cli.system.test.ts": 1,
+      "apps/cli/test/script/script-api.system.test.ts": 1,
+      "apps/cli/test/source/check-default-cwd.host.test.ts": 1,
+      "apps/cli/test/source/yaml-parsers-agree.unit.test.ts": 1,
+      "apps/cli/test/state/implicit-state-init.host.test.ts": 1,
+      "apps/cli/test/state/state-format-fresh.host.test.ts": 1,
+      "apps/cli/test/support/builtin-world.ts": 1,
+      "apps/cli/test/support/git-shim.ts": 1,
+      "apps/cli/test/support/import-system.ts": 1,
+      "apps/cli/test/version/version.host.test.ts": 1,
+      "apps/cli/test/version/version.system.test.ts": 2,
+      "packages/docs/src/api.test.ts": 1,
+      "packages/docs/src/checkout.test.ts": 1,
+      "packages/docs/src/config.test.ts": 1,
+      "packages/docs/src/corpus-effects.test.ts": 1,
+      "packages/docs/src/corpus/cache-key.test.ts": 1,
+      "packages/docs/src/corpus/facts.test.ts": 1,
+      "packages/docs/src/corpus/loader.test.ts": 1,
+      "packages/docs/src/corpus/store.test.ts": 1,
+      "packages/docs/src/engine-stamps.test.ts": 2,
+      "packages/docs/src/figures/check.test.ts": 1,
+      "packages/docs/src/figures/reference.test.ts": 1,
+      "packages/docs/src/figures/tree-fences.test.ts": 1,
+      "packages/docs/src/generated-corpus.test-support.ts": 1,
+      "packages/docs/src/host.test.ts": 1,
+      "packages/docs/src/icons/collect.test.ts": 1,
+      "packages/docs/src/markdown-twin.test.ts": 1,
+      "packages/docs/src/page-lock.test.ts": 1,
+      "packages/docs/src/project-corpus.test.ts": 2,
+      "packages/docs/src/resource-config.test.ts": 1,
+      "packages/docs/src/review-draft-store.test.ts": 1,
+      "packages/docs/src/review-store.test.ts": 1,
+      "packages/docs/src/routes.test.ts": 3,
+      "packages/docs/src/search-corpus.test.ts": 1,
+      "packages/docs/src/server-boundary.test.ts": 1,
+      "packages/docs/src/server.test.ts": 3,
+      "packages/docs/src/source.test.ts": 4,
+      "packages/docs/src/write-whole.test.ts": 1,
+      "packages/extension-docs/src/platform/reader-layers.test.ts": 1,
+      "test/repo/duplicate-functions.repo.test.ts": 1,
+    },
+    useInstead:
+      "Take the folder from `@tackup/test-kit/folders`: `testFolder`, removed when its test " +
+      "finishes; `scratchFolder`, whose `remove` goes to `beforeAll` or `afterAll`; or " +
+      "`withScratchFolder`. An Effect test takes `fs.makeTempDirectoryScoped`, which its scope removes.",
+  },
+  {
+    writes: "a script's text by hand in a test (`export default defineScript`)",
+    pattern: /export default defineScript\(/g,
+    files: ["apps/*/{src,test}/**/*.{ts,tsx}", "packages/*/{src,test}/**/*.{ts,tsx}"],
+    tests: true,
+    home: "packages/test-kit/src/texts.ts",
+    allowed: {
+      "apps/cli/test/human/human-formats.system.test.ts": 1,
+      "apps/cli/test/project/nested-root-resolution.host.test.ts": 1,
+      "apps/cli/test/script/script-api.system.test.ts": 6,
+      "packages/extension-scripts/src/platform/execution-platform.test.ts": 1,
+    },
+    useInstead: "Build it with `scriptText` of `@tackup/test-kit/texts`.",
+  },
 ];
-
-const isProduction = (path: string) => /\.(?:test|test-support|d)\.tsx?$/.test(path) === false;
 
 /** The line of each site where a row's pattern appears, by repository-relative file. */
 const sitesOf = (row: BannedPattern): ReadonlyMap<string, ReadonlyArray<number>> =>
   new Map(
     globSync([...row.files], { cwd: repositoryRoot })
       .map((path) => path.replaceAll("\\", "/"))
-      .filter(isProduction)
+      .filter((path) => (row.tests === true ? isTestCode(path) : isProductionModule(path)))
       .toSorted(compareCodeUnits)
       .flatMap((path) => {
         const text = readFileSync(join(repositoryRoot, path), "utf8");

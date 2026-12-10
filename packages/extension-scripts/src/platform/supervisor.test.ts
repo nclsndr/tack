@@ -1,23 +1,15 @@
-import { access, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
+import { withScratchFolder } from "@tackup/test-kit/folders";
+import { scriptText } from "@tackup/test-kit/texts";
 import { runProgram, type ScriptProgram } from "./script-run.ts";
 import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
 
 /** Supervised runs require a caller-owned cancellation signal; these tests never abort it. */
 const unused = new AbortController().signal;
 const protocolPath = resolve(import.meta.dirname, "protocol.ts");
-
-const fixture = async (run: (directory: string) => Promise<void>) => {
-  const directory = await mkdtemp(join(tmpdir(), "tack-supervisor-"));
-  try {
-    await run(await realpath(directory));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-};
 
 /** A valid encoded core for a successful run, as the real worker reports it. */
 const successCore = {
@@ -125,7 +117,7 @@ const pidsIn = (logs: ReadonlyArray<{ readonly content: string }>, label: string
 
 describe("supervisor startup", () => {
   it("reports an interruption before startup without spawning a worker", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const controller = new AbortController();
       controller.abort();
       const marker = join(directory, "spawned");
@@ -148,7 +140,7 @@ describe("supervisor startup", () => {
     }));
 
   it("reports a worker that cannot be spawned at all as a spawn failure", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const result = await superviseWorker({
         ...baseOptions(directory),
         signal: unused,
@@ -163,7 +155,7 @@ describe("supervisor startup", () => {
     }));
 
   it("reports a worker whose working directory is missing as a spawn failure", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const result = await superviseWorker({
         ...baseOptions(directory),
         cwd: join(directory, "missing"),
@@ -177,7 +169,7 @@ describe("supervisor startup", () => {
     }));
 
   it("honours an interruption that lands while the worker is being wired", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const controller = new AbortController();
       const worker = await fakeWorker(directory, "blocking", { onStart: "while(true){}" });
       const result = await superviseWorker({
@@ -196,7 +188,7 @@ describe("supervisor startup", () => {
     }));
 
   it("mirrors captured output to stderr when neither quiet nor a mirror is requested", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       // Exit only after the start frame arrives: writing it to an exited worker resets the pipe on Linux.
       const worker = await fakeWorker(directory, "chatty", {
         onStart: `writeSync(1,"mirrored-by-default\\n");process.exit(0);`,
@@ -219,7 +211,7 @@ describe("supervisor startup", () => {
 
 describe("supervised worker streams and frames", () => {
   it("keeps an incomplete UTF-8 tail of worker output as a replacement character", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "partial-utf8", {
         prelude: `writeSync(1,Buffer.from([0xe2,0x82]));process.exit(0);`,
         onStart: "",
@@ -233,7 +225,7 @@ describe("supervised worker streams and frames", () => {
     }));
 
   it("reports a worker that ends inside a protocol frame", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "truncated", {
         onStart: "out.write(Buffer.from([0,0,0,9,123]));finish();",
       });
@@ -249,7 +241,7 @@ describe("supervised worker streams and frames", () => {
     }));
 
   it("refuses a frame that names another run", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "other-run", {
         onStart: "out.write(frame('stage',{stage:'load'},'another-run'));",
       });
@@ -265,7 +257,7 @@ describe("supervised worker streams and frames", () => {
     }));
 
   it("withholds capabilities from a worker that broke the protocol while they were prepared", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const received = join(directory, "received-capabilities");
       const worker = await fakeWorker(directory, "requirements-then-invalid", {
         onStart: `out.write(Buffer.concat([frame('stage',{stage:'load'}),frame('requirements',{secrets:[],services:[]}),frame('log',{source:'script',content:'x'},'another-run')]));setInterval(()=>{},1000);`,
@@ -281,7 +273,7 @@ describe("supervised worker streams and frames", () => {
     }));
 
   it("reports capabilities that cannot reach the worker as a protocol failure, not a secret failure", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "closed-control", {
         onStart:
           "input.destroy();input.once('close',()=>{send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});setInterval(()=>{},1000);});",
@@ -299,7 +291,7 @@ describe("supervised worker streams and frames", () => {
     }));
 
   it("rejects a terminal core that is not an object", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "scalar-core", {
         onStart: "send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});",
         onCapabilities:
@@ -320,7 +312,7 @@ describe("supervised worker streams and frames", () => {
 
 describe("supervised Shell command groups", () => {
   it("kills the command groups a worker leaves open and forgets the ones it settled", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "shell-groups", {
         onStart: "send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});",
         onCapabilities: `send('stage',{stage:'execution'});const open=${detachedSleeper};const settled=${detachedSleeper};open.unref();settled.unref();writeSync(2,'open:'+open.pid+' settled:'+settled.pid+'\\n');send('shell-start',{pid:open.pid});send('shell-start',{pid:settled.pid});send('shell-end',{pid:settled.pid});send('terminal',{core:${JSON.stringify(successCore)},coreTruncation:[]});finish();`,
@@ -344,7 +336,7 @@ describe("supervised Shell command groups", () => {
     }));
 
   it("kills open command groups when the worker breaks the protocol", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const worker = await fakeWorker(directory, "shell-then-invalid", {
         onStart: "send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});",
         onCapabilities: `send('stage',{stage:'execution'});const open=${detachedSleeper};open.unref();writeSync(2,'open:'+open.pid+'\\n');send('shell-start',{pid:open.pid});out.write(frame('stage',{stage:'load'},'another-run'));setInterval(()=>{},1000);`,
@@ -367,7 +359,7 @@ describe("supervised Shell command groups", () => {
 
 describe("supervised interruption", () => {
   it("forces termination when the operator interrupts a second time", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const ready = join(directory, "ready");
       const worker = await fakeWorker(directory, "ignores-cancel", {
         prelude: `writeFileSync(${JSON.stringify(ready)},"");while(true){}`,
@@ -408,7 +400,7 @@ describe("supervised interruption", () => {
     }));
 
   it("keeps the interruption as the outcome when the cancel request breaks the control pipe", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const ready = join(directory, "ready");
       const worker = await fakeWorker(directory, "closed-then-blocked", {
         onStart: `input.destroy();input.once('close',()=>{writeFileSync(${JSON.stringify(ready)},"");while(true){}});`,
@@ -432,7 +424,7 @@ describe("supervised interruption", () => {
     }));
 
   it("ignores an interruption that arrives after the terminal report", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const reported = join(directory, "reported");
       const go = join(directory, "go");
       const worker = await fakeWorker(directory, "late-interrupt", {
@@ -470,7 +462,7 @@ const coreOf = async (program: ScriptProgram, signal = new AbortController().sig
 
 describe("supervised core projection", () => {
   it("names a cleanup failure after success and a run that never started finalization", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const cancelled = new AbortController();
       cancelled.abort();
       const cores = {
@@ -502,13 +494,10 @@ describe("supervised core projection", () => {
       });
     }));
 
-  const script = (options: string) =>
-    `import { defineScript } from "@tackup/cli"; export default defineScript({ ${options} });`;
-
   it("exposes the encoded expected failure of a failed run", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "expected.ts");
-      await writeFile(entrypoint, script('run: ({ fail }) => fail("refused")'));
+      await writeFile(entrypoint, scriptText('context.fail("refused");'));
       const result = await superviseWorker({
         ...baseOptions(directory),
         entrypoint,
@@ -525,11 +514,13 @@ describe("supervised core projection", () => {
     }));
 
   it("reports a run refused for its arguments as never having started finalization", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "input.ts");
       await writeFile(
         entrypoint,
-        script('args: { name: { type: "string" } }, run: () => "unreachable"'),
+        scriptText('return "unreachable";', {
+          declarations: 'args: { name: { type: "string" } },',
+        }),
       );
       const result = await superviseWorker({
         ...baseOptions(directory),
@@ -572,7 +563,7 @@ describe("worker-reported failures", () => {
       undefined,
     ],
   ])("names %s and where it failed", (_case, source, stage, code, message) =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "case.ts");
       await writeFile(entrypoint, source);
       const result = await superviseWorker({

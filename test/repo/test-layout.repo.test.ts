@@ -36,8 +36,18 @@ const cliTestFolders = {
   version: "`--version`",
 } as const;
 
-/** What the root `test/` folder holds: the repository checks, their kit and the shared setup. */
-const rootTestEntries = ["repo", "setup", "support", "tsconfig.json"];
+/**
+ * What the root `test/` folder holds: the repository checks, their kit and the shared setup, with
+ * the manifest of the workspace `@tackup/test` and the packages it installs.
+ */
+const rootTestEntries = [
+  "node_modules",
+  "package.json",
+  "repo",
+  "setup",
+  "support",
+  "tsconfig.json",
+];
 
 /**
  * What a `.unit` test may not reach, directly or through the test support it imports: a CLI process,

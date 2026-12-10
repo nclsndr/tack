@@ -2,9 +2,13 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["mkfifo"],
   "workspaces": {
-    ".": {
-      "entry": ["test/**/*.test.ts"],
-      "project": ["test/**/*.ts"]
+    "test": {
+      "entry": ["**/*.test.ts", "setup/*.ts"],
+      "project": ["**/*.ts"]
+    },
+    "packages/test-kit": {
+      "entry": ["src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
     },
     "evals": {
       "entry": ["src/**/*.test.ts", "container/**/*.test.ts", "tasks/**/*.ts", "test/**/*.ts"],

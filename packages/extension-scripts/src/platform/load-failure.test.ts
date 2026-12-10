@@ -1,17 +1,13 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { errorReportLimits } from "@tackup/definitions";
+import { scratchFolder } from "@tackup/test-kit/folders";
 import { describeLoadFailure } from "./load-failure.ts";
 
 // Written before the tables below are built, as they name files under it.
-const root = realpathSync(mkdtempSync(join(tmpdir(), "tack-load-failure-")));
-mkdirSync(join(root, "scripts"), { recursive: true });
-writeFileSync(
-  join(root, "scripts/bad-import.ts"),
-  [
+const { root, remove } = await scratchFolder({
+  "scripts/bad-import.ts": [
     'import { defineScript } from "@tackup/cli";',
     'import { helper } from "./lib/missing-helper";',
     "import pad from 'left-pad-not-installed';",
@@ -19,9 +15,9 @@ writeFileSync(
     'import "@scope/tool/sub";',
     'import "#lib/missing.ts";',
   ].join("\n"),
-);
-writeFileSync(join(root, "scripts/syntax.ts"), "export const a = 1;\nconst value = { name: ; };\n");
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+  "scripts/syntax.ts": "export const a = 1;\nconst value = { name: ; };\n",
+});
+afterAll(remove);
 
 const context = () => ({ sourcePath: root, scrub: (text: string) => text });
 const file = (path: string) => join(root, path);

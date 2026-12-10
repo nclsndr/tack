@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
+import { withScratchFolder } from "@tackup/test-kit/folders";
 import { ExecutionWorker, RunHistory } from "../services/execution-platform.ts";
 import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";
 import { executionPlatformLayer, makeRunCancellation } from "./execution-platform.ts";
@@ -17,15 +17,6 @@ const request: OperatorRunRequest = {
     sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
   },
   selector: { _tag: "user" },
-};
-
-const fixture = async (run: (directory: string) => Promise<void>) => {
-  const directory = await mkdtemp(join(tmpdir(), "tack-execution-platform-"));
-  try {
-    await run(await realpath(directory));
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
 };
 
 /** Both production execution adapters, read as one object. */
@@ -56,7 +47,7 @@ describe("source package readiness", () => {
     platformError((platform) => platform.packageReady(sourcePath, entrypoint));
 
   it("admits a TypeScript entrypoint inside a source whose dependencies are installed", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const source = join(directory, "source");
       await mkdir(join(source, "node_modules", "local"), { recursive: true });
       await mkdir(join(directory, "node_modules", "hoisted"), { recursive: true });
@@ -73,7 +64,7 @@ describe("source package readiness", () => {
     }));
 
   it("accepts a source with no package manifest and refuses unreadable, non-object and malformed ones", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(entrypoint, "");
       expect(await ready(directory, entrypoint)).toBeUndefined();
@@ -104,7 +95,7 @@ describe("source package readiness", () => {
     }));
 
   it("refuses missing, non-TypeScript and escaping entrypoints", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const source = join(directory, "source");
       await mkdir(source);
       await writeFile(join(source, "package.json"), "{}");
@@ -126,7 +117,7 @@ describe("source package readiness", () => {
     }));
 
   it("names a declared dependency that no ancestor installs", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       await writeFile(
         join(directory, "package.json"),
         JSON.stringify({ dependencies: { "tack-absent-dependency": "1.0.0" } }),
@@ -141,7 +132,7 @@ describe("source package readiness", () => {
 
 describe("production execution adapters", () => {
   it("maps input, history and secret failures to stable execution errors", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       expect(
         await platformError((platform) =>
           platform.input({ ...request, input: "{}", words: ["--name", "Ada"] }),
@@ -178,7 +169,7 @@ describe("production execution adapters", () => {
     }));
 
   it("reads input and keeps run history through the production layer", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       expect(await run((platform) => platform.input({ ...request, input: '{"a":1}' }))).toEqual({
         a: 1,
       });
@@ -219,8 +210,9 @@ describe("production execution adapters", () => {
     }));
 
   it("runs a script in a supervised worker and owns operator cancellation", () =>
-    fixture(async (directory) => {
+    withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
+      // A synchronous `run`, which `scriptText` does not write.
       await writeFile(
         entrypoint,
         `import { defineScript } from "@tackup/cli"; export default defineScript({ run: () => "done" });`,
