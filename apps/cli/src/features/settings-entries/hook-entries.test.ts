@@ -113,6 +113,28 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
     }),
   );
 
+  test.effect("writes through a settings link to a link, and keeps both links", () =>
+    Effect.gen(function* () {
+      const { fs, path, settingsPath, plan } = yield* settingsPlan;
+      const dotfiles = path.join(path.dirname(path.dirname(settingsPath)), "dotfiles");
+      const real = path.join(dotfiles, "claude.json");
+      const hop = path.join(dotfiles, "current.json");
+      yield* fs.makeDirectory(dotfiles, { recursive: true });
+      yield* fs.writeFileString(real, '{ "model": "opus" }\n');
+      yield* fs.symlink(real, hop);
+      yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+      yield* fs.symlink(hop, settingsPath);
+      const { writer } = countingWriter();
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* fs.readLink(settingsPath)).toBe(hop);
+      expect(yield* fs.readLink(hop)).toBe(real);
+      expect(JSON.parse(yield* fs.readFileString(real))).toEqual({
+        model: "opus",
+        hooks: { Stop: [reviewGroup] },
+      });
+    }),
+  );
+
   test.effect("forgets a record without creating the settings file it no longer finds", () =>
     Effect.gen(function* () {
       const { fs, path, settingsPath, plan, record } = yield* settingsPlan;
