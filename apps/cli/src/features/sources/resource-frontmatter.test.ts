@@ -300,7 +300,7 @@ it.effect.each([
   [{ Stop: [{ matcher: "*", hooks: [] }] }, "group 1 of Stop has no list of handlers under hooks"],
   [
     { Stop: [{ hooks: [{ type: "shell", command: "x" }] }] },
-    "handler 1 of group 1 of Stop is not one",
+    "handler 1 of group 1 of Stop is not one of the types command, prompt, agent, http, or mcp_tool",
   ],
   [
     {
