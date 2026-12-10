@@ -43,6 +43,11 @@ const plan = (input: Partial<SettingsFileInput>) =>
   });
 
 const review = { resource: hook("review"), entries: [entry("review")] };
+/** One group of two handlers, `review` then `lint`. */
+const pairEntry = {
+  event: "UserPromptSubmit",
+  group: { hooks: [...group("review").hooks, ...group("lint").hooks] },
+};
 /** A record of two groups, the second of which someone changed to `review --mine`. */
 const partlyChanged = {
   ...record("review", "review"),
@@ -256,6 +261,48 @@ describe("planning one settings file", () => {
           _tag: "document",
           document: { hooks: { UserPromptSubmit: [{ ...group("review"), matcher: "x" }] } },
         },
+      },
+      actions: [],
+      conflicts: [
+        {
+          _tag: "settings-entry-drift",
+          record: record("review", "review"),
+          entries: [entry("review")],
+        },
+      ],
+    },
+    {
+      case: "keeps a hook whose group someone split into one group per handler",
+      input: {
+        selected: [{ resource: hook("review"), entries: [pairEntry] }],
+        records: [{ ...record("review", "review"), entries: [pairEntry] }],
+        observation: holding("review", "lint"),
+      },
+      actions: [],
+      conflicts: [],
+    },
+    {
+      case: "reports a group moved to another event as drift",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: { _tag: "document", document: { hooks: { Stop: [group("review")] } } },
+      },
+      actions: [],
+      conflicts: [
+        {
+          _tag: "settings-entry-drift",
+          record: record("review", "review"),
+          entries: [entry("review")],
+        },
+      ],
+    },
+    {
+      case: "reports a group someone removed as drift",
+      input: {
+        selected: [review],
+        records: [record("review", "review")],
+        observation: holding("theirs"),
       },
       actions: [],
       conflicts: [
