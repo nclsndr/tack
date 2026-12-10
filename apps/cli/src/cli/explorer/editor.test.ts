@@ -129,7 +129,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       );
       yield* write(
         path.join(source, "profiles", "team.yaml"),
-        "version: 1\nname: team\nmembers:\n  - notes\n  - lint\n",
+        "version: 1\nname: team\nmembers:\n  - source:skill:notes\n  - source:skill:lint\n",
       );
       // A same-name skill in another source, included in demo, supersedes the default twin.
       const extra = path.join(root, "extra");
@@ -581,11 +581,11 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       yield* declared("dev", "extra");
       yield* write(
         path.join(source, "profiles", "dev.yaml"),
-        "version: 1\nname: dev\nmembers: [notes, lint, format, handbook]\n",
+        "version: 1\nname: dev\nmembers: [source:skill:notes, source:skill:lint, source:skill:format, source:docs:handbook]\n",
       );
       yield* write(
         path.join(source, "profiles", "extra.yaml"),
-        "version: 1\nname: extra\nmembers: [lint]\n",
+        "version: 1\nname: extra\nmembers: [source:skill:lint]\n",
       );
       const demo: Namespace = { _tag: "project", projectName: "demo" };
       const { editor } = yield* editorFor(demo);
@@ -671,7 +671,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       // A profile that no longer resolves is refused before any staged change is saved.
       yield* write(
         path.join(source, "profiles", "extra.yaml"),
-        "version: 1\nname: extra\nmembers: [gone]\n",
+        "version: 1\nname: extra\nmembers: [source:skill:gone]\n",
       );
       const refused = yield* editor.preview([toggle(extra, true)]);
       expect(refused.join("\n")).toContain("Cannot preview these changes: ");
@@ -697,7 +697,10 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
         );
       const dev = "profiles:\n  - name: dev\n    path: dev.yaml\n";
       yield* declared(dev);
-      yield* write(path.join(source, "dev.yaml"), "version: 1\nname: dev\nmembers: [review]\n");
+      yield* write(
+        path.join(source, "dev.yaml"),
+        "version: 1\nname: dev\nmembers: [source:skill:review]\n",
+      );
       const demo: Namespace = { _tag: "project", projectName: "demo" };
       const { editor, review } = yield* editorFor(demo);
       const [offered] = (yield* loadExplorer(options, style, demo)).profiles ?? [];

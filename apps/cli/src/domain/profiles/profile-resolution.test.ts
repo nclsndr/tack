@@ -48,22 +48,136 @@ const catalogOf = (entries: ReadonlyArray<SkillCatalogEntry>): Catalog => ({
   })),
 });
 
-const profileOf = (members: Profile["members"]): Profile => ({
-  version: 1,
-  name: "core",
-  "depends-on": ["personal"],
-  members,
-});
+const profileOf = (members: Profile["members"]): Profile => ({ version: 1, name: "core", members });
 
 const needsGit = [{ kind: "skill", name: "git" }] as const;
 const file = "/sources/team/profiles/core.yaml";
+
+describe("profile members", () => {
+  const entries = [skill(team, "review"), skill(personal, "git")];
+  const reviewAddress = { kind: "skill", name: "review", sourceRegistrationId: team } as const;
+
+  it("resolves each source:kind:name by its label, the profile's own label naming its source", () => {
+    // Another registration that shares the owner's label never takes the owner's members.
+    const catalog = catalogOf(entries);
+    const clashing = {
+      ...catalog,
+      sources: [
+        ...(catalog.sources ?? []),
+        { ...catalog.sources![0]!, registration: { id: release, canonicalPath: "/elsewhere" } },
+      ],
+    };
+    const report = resolveProfile(
+      profileOf(["team:skill:review", "personal:skill:git"]),
+      team,
+      clashing,
+      file,
+    );
+    expect(report.findings).toEqual([]);
+    expect(report.direct).toEqual([
+      reviewAddress,
+      { kind: "skill", name: "git", sourceRegistrationId: personal },
+    ]);
+  });
+
+  it("suggests a reference by label even when another source shares the label", () => {
+    const catalog = catalogOf(entries);
+    const clashing = {
+      ...catalog,
+      sources: (catalog.sources ?? []).map((source) => ({
+        ...source,
+        labelOrigin: "clashing" as const,
+      })),
+    };
+    const [finding] = resolveProfile(profileOf(["review"]), team, clashing, file).findings;
+    expect(finding?.remedy).toContain("such as team:skill:review.");
+  });
+
+  it.each([
+    [
+      "a bare name",
+      "review",
+      "profile-member-reference-invalid",
+      "Member review is not a resource reference.",
+      "Write source:kind:name with the source's label, as tack catalog prints it, such as team:skill:review.",
+      [reviewAddress],
+    ],
+    [
+      "a source:name without its kind",
+      "team:review",
+      "profile-member-reference-invalid",
+      "Member team:review is not a resource reference.",
+      "Write source:kind:name with the source's label, as tack catalog prints it, such as team:skill:review.",
+      [reviewAddress],
+    ],
+    [
+      "a kind Tack does not deliver, such as command",
+      "team:command:review",
+      "profile-member-reference-invalid",
+      "Member team:command:review is not a resource reference.",
+      "Write source:kind:name with the source's label, as tack catalog prints it, such as team:skill:review.",
+      [reviewAddress],
+    ],
+    [
+      "a registration ID for its source",
+      `${team}:skill:review`,
+      "profile-member-reference-invalid",
+      `Member ${team}:skill:review names its source by registration ID, which only this machine knows.`,
+      "Write source:kind:name with the source's label, as tack catalog prints it, such as team:skill:review.",
+      [reviewAddress],
+    ],
+    [
+      "the old label of its own source",
+      "platform:skill:review",
+      "profile-member-source-renamed",
+      "Member platform:skill:review names source platform, which no source the check sees has, while this source, team, holds skill review.",
+      "If team was named platform before, write team:skill:review; otherwise register platform, or add its folder to a check by path.",
+      undefined,
+    ],
+    [
+      "a source nothing registers",
+      "absent:skill:lint",
+      "profile-source-unregistered",
+      "Required source absent is not registered and healthy.",
+      "For source-based use, register the available source named absent; check does not fetch it. A bundle may provide it later.",
+      undefined,
+    ],
+    [
+      "a kind its source does not hold under that name",
+      "team:agent:review",
+      "profile-member-missing",
+      "Member team:agent:review is missing in its owning source.",
+      "Repair review in its owning source or edit this member; a different source never substitutes for it.",
+      undefined,
+    ],
+  ] as const)("refuses %s at its line", (_case, member, code, message, remedy, candidates) => {
+    const report = resolveProfile(
+      profileOf(["personal:skill:git", member]),
+      team,
+      catalogOf(entries),
+      file,
+    );
+    expect(report.findings).toEqual([
+      {
+        code,
+        category: "linkage",
+        severity: "error",
+        file,
+        field: "members[1]",
+        message,
+        remedy,
+        ...(candidates === undefined ? {} : { candidates }),
+      },
+    ]);
+  });
+});
 
 describe("profile inventory collisions", () => {
   it.each([
     [
       "two members",
       [skill(team, "review"), skill(personal, "review")],
-      ["review", { name: "review", source: "personal" }],
+      ["team:skill:review", "personal:skill:review"],
       "team:skill:review and personal:skill:review share the name skill:review",
       "members[1]",
     ],
@@ -75,7 +189,7 @@ describe("profile inventory collisions", () => {
         // A default twin inside the inventory is a collision, never also a twin warning.
         skill(personal, "git", { activation: "default" }),
       ],
-      ["review", { name: "git", source: "personal" }],
+      ["team:skill:review", "personal:skill:git"],
       "personal:skill:git and team:skill:git share the name skill:git",
       "members[0]",
     ],
@@ -109,7 +223,7 @@ describe("profile dependency twins", () => {
     "warns when a required resource has a twin selected %s, at the member that requires it",
     (_case, twin) => {
       const report = resolveProfile(
-        profileOf(["deploy", "review"]),
+        profileOf(["team:skill:deploy", "team:skill:review"]),
         team,
         catalogOf([
           skill(team, "deploy"),
@@ -142,13 +256,13 @@ describe("profile dependency twins", () => {
   it.each([
     [
       "the dependency is listed as a member",
-      ["review", "git"],
+      ["team:skill:review", "team:skill:git"],
       skill(personal, "git", { activation: "default" }),
     ],
-    ["the twin is opt-in everywhere", ["review"], skill(personal, "git")],
+    ["the twin is opt-in everywhere", ["team:skill:review"], skill(personal, "git")],
     [
       "the twin is a built-in skill",
-      ["review"],
+      ["team:skill:review"],
       skill(release, "git", { activation: "default", origin: "builtin" }),
     ],
   ] as const)("stays silent when %s", (_case, members, twin) => {

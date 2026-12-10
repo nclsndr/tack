@@ -51,12 +51,6 @@ const planExport = Effect.fnUntraced(function* (options: StateOptions, reference
     owner.registration.id,
     ...addresses.map((address) => address.sourceRegistrationId),
   ]);
-  for (const name of profile["depends-on"] ?? []) {
-    const id =
-      owner.registration.bundle?.bindings[name] ??
-      catalog.sources?.find((source) => source.label === name)?.registration.id;
-    if (id !== undefined) sourceIds.add(id);
-  }
   const inspected = yield* snapshot.sourceInspections;
   const sources = inspected.filter(
     (source) =>

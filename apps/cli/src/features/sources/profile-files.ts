@@ -98,7 +98,7 @@ export const readProfileFile = Effect.fnUntraced(function* (
         fail(
           "profile-schema-invalid",
           typeof error === "string" ? error : error.message,
-          "Repair the profile file using version, name, depends-on and members only.",
+          "Repair the profile file using version, name and members only.",
         ),
       ),
     ),

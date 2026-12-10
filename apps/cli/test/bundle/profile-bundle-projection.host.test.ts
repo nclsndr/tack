@@ -74,7 +74,9 @@ it.layer(LiveTestLayer)("bundle projection check", (test) => {
     Effect.gen(function* () {
       const { archive } = yield* bundleFixture;
       const error = yield* refusal(
-        tamper(archive, { "ci.yaml": "version: 1\nname: ci\nmembers: [review, ghost]\n" }),
+        tamper(archive, {
+          "ci.yaml": "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:ghost]\n",
+        }),
       );
       expect(error).toMatchObject({ code: "profile-bundle-incomplete" });
       expect(error.message).toMatch(/^Projected profile is incomplete: .*ghost/);

@@ -346,10 +346,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
     Effect.gen(function* () {
       const { root, path, options, request, run, write } = yield* fixture;
       const before = yield* readState(options);
-      yield* write(
-        "source/ci.yaml",
-        "version: 1\nname: ci\ndepends-on: [absent]\nmembers: [{name: review, source: absent}]\n",
-      );
+      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [absent:skill:lint]\n");
       expect((yield* run(runProfileApply(options, { ...request, force: true }))).plan.refused).toBe(
         true,
       );
@@ -362,7 +359,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       yield* registerSource(options, { sourcePath: path.join(root, "team") });
       yield* write(
         "source/ci.yaml",
-        "version: 1\nname: ci\ndepends-on: [team]\nmembers: [review, {name: review, source: team, kind: skill}]\n",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, team:skill:review]\n",
       );
       const registered = yield* readState(options);
       const inventory = yield* run(runProfileApply(options, request));
@@ -371,7 +368,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       );
       expect(yield* readState(options)).toEqual(registered);
       // The application selects only its inventory, so a default twin outside it never collides.
-      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review]\n");
+      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:review]\n");
       yield* write(
         "team/skills/notes/SKILL.md",
         skillText("notes", { description: "Team", body: "" }),
@@ -395,7 +392,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         yield* write("source/docs/index.md", "# Guide");
         yield* write(
           "source/ci.yaml",
-          "version: 1\nname: ci\nmembers: [review, audit, danger, handbook]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:agent:audit, tools:script:danger, tools:docs:handbook]\n",
         );
         const result = yield* run(runProfileApply(options, request));
         expect(result.plan.refused).toBe(false);
@@ -435,7 +432,10 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: handbook, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
         );
         yield* write("source/docs/index.md", "# Guide");
-        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
+        yield* write(
+          "source/ci.yaml",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:docs:handbook]\n",
+        );
         const setDocs = (enabledExtensions: ReadonlyArray<"docs">) =>
           mutateStateFixture(options, (state) => ({
             ...state,

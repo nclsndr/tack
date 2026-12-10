@@ -79,7 +79,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         );
         yield* f.write(
           "tools/ci.yaml",
-          "version: 1\nname: ci\ndepends-on: [helpers]\nmembers: [review, {kind: agent, name: audit, source: helpers}]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, helpers:agent:audit]\n",
         );
         const missing = yield* checkWithDocs([f.profile]);
         expect(missing.findings).toContainEqual(
@@ -102,7 +102,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
       Effect.gen(function* () {
         const f = yield* fixture;
         yield* f.write("tools/docs/broken.mdx", '# Broken\n\n<Chart id="broken" />\n');
-        yield* f.write("tools/ci.yaml", "version: 1\nname: wrong\nmembers: [review]\n");
+        yield* f.write("tools/ci.yaml", "version: 1\nname: wrong\nmembers: [tools:skill:review]\n");
         const report = yield* checkWithDocs([
           f.source,
           f.profile,
@@ -254,7 +254,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           return yield* profileDefinitionsCheck(yield* readInvocationSnapshot(f.options));
         });
       expect((yield* check()).outcome).toBe("ok");
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [missing]\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:missing]\n");
       const failed = yield* check();
       expect(failed.id).toBe("profile-definitions");
       expect(failed.outcome).toBe("failed");
@@ -267,10 +267,10 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
-        yield* f.write("tools/ci.yaml", "version: 1\nname: wrong\nmembers: [review]\n");
+        yield* f.write("tools/ci.yaml", "version: 1\nname: wrong\nmembers: [tools:skill:review]\n");
         yield* f.write(
           "tools/undeclared.yaml",
-          "version: 1\nname: undeclared\nmembers: [review]\n",
+          "version: 1\nname: undeclared\nmembers: [tools:skill:review]\n",
         );
         yield* f.write("orphan.yaml", "version: 1\nname: orphan\nmembers: []\n");
         const report = yield* checkWithDocs([
@@ -371,10 +371,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
     () =>
       Effect.gen(function* () {
         const f = yield* profileFixture;
-        yield* f.write(
-          "source/ci.yaml",
-          "version: 1\nname: ci\ndepends-on: [tack]\nmembers: [{kind: skill, name: use-tack, source: tack}]\n",
-        );
+        yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tack:skill:use-tack]\n");
         const source = yield* Source;
         const observed = yield* Effect.gen(function* () {
           return yield* profileDefinitionsCheck(yield* readInvocationSnapshot(f.options));
@@ -400,7 +397,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         const f = yield* fixture;
         yield* f.write(
           "tools/ci.yaml",
-          "version: 1\nname: ci\nmembers:\n  - missing\n  - review\n  - also-missing\n",
+          "version: 1\nname: ci\nmembers:\n  - tools:skill:missing\n  - tools:skill:review\n  - tools:skill:also-missing\n",
         );
         yield* f.write("duplicate/tack.yaml", "version: 1\nname: tools\n");
         yield* f.write(

@@ -266,21 +266,7 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
         Result.all(
           changes.flatMap((change) => (change.included ? [portableMember(change.address)] : [])),
         ),
-        (added): Profile => {
-          const members = [...retained, ...added];
-          const requiredSources = [
-            ...new Set(
-              members.flatMap((member) =>
-                typeof member === "string" || member.source === undefined ? [] : [member.source],
-              ),
-            ),
-          ];
-          return {
-            ...profile,
-            members,
-            "depends-on": [...new Set([...(profile["depends-on"] ?? []), ...requiredSources])],
-          };
-        },
+        (added): Profile => ({ ...profile, members: [...retained, ...added] }),
       );
     };
     const editor: ExplorerEditor = {

@@ -30,10 +30,7 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             "source/tack.yaml",
             "version: 1\nname: tools\nskills: []\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: docs, name: guide, complete: true, files: [], prerequisites: []}]\n",
           );
-          yield* f.write(
-            "source/ci.yaml",
-            "version: 1\nname: ci\nmembers: [{kind: docs, name: guide}]\n",
-          );
+          yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:docs:guide]\n");
           yield* f.write(
             "source/docs/index.md",
             "# Guide\n\nConstellation is the search sentinel.\n",
@@ -108,7 +105,7 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
         yield* f.write("source/audit.md", "---\nname: audit\ndescription: Audit\n---\nAudit\n");
         yield* f.write(
           "source/ci.yaml",
-          "version: 1\nname: ci\nmembers: [review, {kind: agent, name: audit}]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:agent:audit]\n",
         );
         const applied = yield* f.run(runProfileApply(f.options, f.request));
         const skip = `agent ${f.sourceId}:audit: Tack does not link agents for codex`;

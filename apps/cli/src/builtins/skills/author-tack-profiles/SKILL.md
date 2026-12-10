@@ -27,21 +27,18 @@ profiles:
     path: profiles/ci.yaml
 ```
 
-3. Write the separately versioned file. Only `version`, `name`, `depends-on` and `members` are accepted, and its `name` must match the declaration. The path is a source-relative regular file. A profile file inside a declared resource folder, or on a declared file, overlaps that entry: both are refused with `declaration-path-overlap` until the folder entry excludes the file or the file moves.
+3. Write the separately versioned file. Only `version`, `name` and `members` are accepted, and its `name` must match the declaration. The path is a source-relative regular file. A profile file inside a declared resource folder, or on a declared file, overlaps that entry: both are refused with `declaration-path-overlap` until the folder entry excludes the file or the file moves.
 
 ```yaml
 # profiles/ci.yaml
 version: 1
 name: ci
-depends-on: [team]
 members:
-  - review
-  - name: audit
-    kind: agent
-    source: team
+  - tools:skill:review
+  - team:agent:audit
 ```
 
-A bare member always belongs to the profile's own source. An external member needs `source`, a label listed in the profile's `depends-on`; add `kind` when several kinds share a name there. Missing members never retarget. Registration IDs and commit pins never belong in a profile. Required dependencies follow each resource's metadata; optional edges are not expanded. A built-in skill as a member warns `profile-builtin-omitted` and is skipped.
+Each member is `source:kind:name`, as `tack catalog` prints it; copy it from there. The source part is a label: the profile's own label names its own source, even when another source shares the label, and any other label names that source. A member of another form fails with `profile-member-reference-invalid`, which names the references it most likely meant. After a rename of the source's own `name`, each line that still names the old label fails with `profile-member-source-renamed` and its replacement. Missing members never retarget. Registration IDs and commit pins never belong in a profile. Required dependencies follow each resource's metadata. A built-in skill as a member warns `profile-builtin-omitted` and is skipped.
 
 Everything a profile brings, members and their required dependencies, must hold one resource per kind and name: two, such as `team:skill:review` and `personal:skill:review`, fail with `profile-inventory-collision`, since no agent harness folder holds both. Keep one. A required dependency that shares its name with a default-selected resource of another source the check sees warns `profile-dependency-twin`: where that twin is selected, sync links neither. List the dependency as a member, which wins over a default twin.
 

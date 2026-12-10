@@ -68,9 +68,10 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         const profile = Bun.YAML.parse(
           yield* fs.readFileString(path.join(source, "profiles/portable.yaml")),
         );
-        expect(profile).toMatchObject({
-          "depends-on": ["team"],
-          members: [{ name: "audit", kind: "agent", source: "team" }],
+        expect(profile).toEqual({
+          version: 1,
+          name: "portable",
+          members: ["team:agent:audit"],
         });
         expect((yield* checkPaths([source, path.join(root, "team")])).summary.errors).toBe(0);
         expect(
@@ -145,7 +146,8 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         );
         const checked = yield* checkPaths([path.join(source, "profiles/portable.yaml")]);
         expect(checked.checks.flatMap((item) => item.details)).toContain("Direct members (0)");
-        expect(checked.findings[0]?.code).toBe("profile-source-unregistered");
+        // The local audit never substitutes for the missing source's: the finding names both repairs.
+        expect(checked.findings[0]?.code).toBe("profile-member-source-renamed");
       }),
   );
   test.effect("keeps the full browse save flow in-window and cancellation writes nothing", () =>

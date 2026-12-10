@@ -119,11 +119,11 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         "source/skills/lint/SKILL.md",
         bareSkillText("lint", { tack: ["activation: opt-in"] }),
       );
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [deploy]\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:deploy]\n");
       yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
       yield* f.json("sync", "--project", "ci", "--apply");
 
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [lint]\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:lint]\n");
       expect(plannedLinks((yield* f.json("sync", "--project", "ci")).plan)).toEqual(
         expect.arrayContaining(["link-create lint", "link-remove deploy"]),
       );
@@ -134,7 +134,10 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
     Effect.gen(function* () {
       const f = yield* fixture;
       yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, gone]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:gone]\n",
+      );
       const partial = yield* f.json("sync", "--project", "ci");
       expect(partial.classification).toBe("partial");
       expect(plannedLinks(partial.plan)).toContain("link-create review");
@@ -146,7 +149,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         }),
       );
       expect(JSON.stringify((yield* f.json("doctor")).result)).toContain(
-        "Enabled profile tools:ci: Member gone is missing",
+        "Enabled profile tools:ci: Member tools:skill:gone is missing",
       );
 
       yield* f.write("source/ci.yaml", "version: 1\nname: ci\n");
@@ -192,7 +195,10 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
   test.effect("names your exclude and your include beside the layer members they decide", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, notes, style]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:notes, tools:skill:style]\n",
+      );
       yield* f.tack("pick", "exclude", "tools:skill:notes", "--project", "ci");
       yield* f.tack("pick", "include", "tools:skill:review", "--project", "ci");
       const enabled = decodeChange(
@@ -228,7 +234,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         profileSourceFiles({
           "tack.yaml":
             "version: 1\nname: ops\nskills: [{path: skills}]\nprofiles: [{name: base, path: base.yaml}]\n",
-          "base.yaml": "version: 1\nname: base\nmembers: [review]\n",
+          "base.yaml": "version: 1\nname: base\nmembers: [ops:skill:review]\n",
         }),
       );
       yield* registerSource(f.options, { sourcePath: ops });
@@ -266,7 +272,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       yield* f.write("source/docs/index.md", "# Guide\n");
       yield* f.write(
         "source/ci.yaml",
-        "version: 1\nname: ci\nmembers: [review, {name: guide, kind: docs}, {name: run, kind: script}]\n",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:docs:guide, tools:script:run]\n",
       );
       const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
       expect(
@@ -337,7 +343,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         profileSourceFiles({
           "tack.yaml":
             "version: 1\nname: ops\nskills: [{path: skills}]\nprofiles: [{name: base, path: base.yaml}]\n",
-          "base.yaml": "version: 1\nname: base\nmembers: [review]\n",
+          "base.yaml": "version: 1\nname: base\nmembers: [ops:skill:review]\n",
         }),
       );
       yield* registerSource(f.options, { sourcePath: ops });
@@ -360,9 +366,12 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       yield* f.write("source/more/index.md", "# More\n");
       yield* f.write(
         "source/ci.yaml",
-        "version: 1\nname: ci\nmembers: [review, base, kit, stuck, guide, more]\n",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:base, tools:skill:kit, tools:skill:stuck, tools:docs:guide, tools:docs:more]\n",
       );
-      yield* f.write("source/other.yaml", "version: 1\nname: other\nmembers: [base, more]\n");
+      yield* f.write(
+        "source/other.yaml",
+        "version: 1\nname: other\nmembers: [tools:skill:base, tools:docs:more]\n",
+      );
       yield* f.tack("pick", "include", "ops:skill:review", "--project", "ci");
       yield* f.tack("pick", "include", "tools:skill:user", "--project", "ci");
       yield* f.tack("pick", "exclude", "tools:skill:notes", "--project", "ci");
@@ -478,7 +487,10 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
       yield* f.write("source/docs/index.md", "# Guide\n");
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, guide]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:docs:guide]\n",
+      );
       yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
       const save = yield* f.json(
         "profile",
@@ -498,7 +510,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         ]),
       });
       // The edited file no longer resolves whole, so the save names the profile by its reference.
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [gone]\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:gone]\n");
       const refused = yield* f.json(
         "profile",
         "save",
@@ -538,7 +550,10 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         "source/tack.yaml",
         "version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}, {name: broken, path: broken.yaml}]\n",
       );
-      yield* f.write("source/broken.yaml", "version: 1\nname: broken\nmembers: [gone]\n");
+      yield* f.write(
+        "source/broken.yaml",
+        "version: 1\nname: broken\nmembers: [tools:skill:gone]\n",
+      );
       const before = yield* f.stateBytes;
       const refused = yield* f.json(...args, "--project", "ci");
       expect(refused).toMatchObject({ classification: "domain", applied: null });
@@ -579,7 +594,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
     Effect.gen(function* () {
       const f = yield* fixture;
       const declared = `version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n`;
-      const profile = "version: 1\nname: ci\nmembers: [review, guide]\n";
+      const profile = "version: 1\nname: ci\nmembers: [tools:skill:review, tools:docs:guide]\n";
       yield* f.write("source/tack.yaml", declared);
       yield* f.write("source/docs/index.md", "# Guide\n");
       yield* f.write("source/ci.yaml", profile);
@@ -835,7 +850,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
   test.effect("names the check of the source when a profile does not fully resolve", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [gone]\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:gone]\n");
       const refused = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
       expect(refused.diagnostics[0]).toMatchObject({
         code: "profile-member-missing",
@@ -854,7 +869,10 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       );
       yield* f.write("source/docs/index.md", "# Guide\n");
       yield* f.write("source/more/index.md", "# More\n");
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [guide, more]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:docs:guide, tools:docs:more]\n",
+      );
       yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
       yield* f.json("sync", "--project", "ci", "--apply");
 
@@ -930,7 +948,10 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
 
       // A sync of another source reports neither its profiles nor the members you keep out.
       yield* f.tack("pick", "exclude", "tools:skill:review", "--project", "ci");
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, gone]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:gone]\n",
+      );
       const codes = (source: string) =>
         f
           .json("sync", "--project", "ci", "--source", source)
@@ -941,10 +962,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       );
 
       // Removing a source lists the profiles of others it leaves incomplete, and its own by label.
-      yield* f.write(
-        "source/ci.yaml",
-        "version: 1\nname: ci\ndepends-on: [ops]\nmembers: [{name: deploy, source: ops}]\n",
-      );
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [ops:skill:deploy]\n");
       const lost = yield* f.json("source", "remove", "ops");
       expect(lost.plan).toMatchObject({
         profileLayers: [],
@@ -969,13 +987,13 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         profileSourceFiles({
           "tack.yaml":
             "version: 1\nname: ops\nskills: [{path: skills}]\nprofiles: [{name: base, path: base.yaml}]\n",
-          "base.yaml": "version: 1\nname: base\nmembers: [notes]\n",
+          "base.yaml": "version: 1\nname: base\nmembers: [ops:skill:notes]\n",
           "skills/notes/SKILL.md": bareSkillText("notes"),
           "skills/style/SKILL.md": bareSkillText("style", { tack: ["activation: opt-in"] }),
         }),
       );
       yield* registerSource(f.options, { sourcePath: ops });
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [notes]\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:notes]\n");
       const change = (command: string, profile: string) =>
         f
           .json("profile", command, profile, "--project", "ci")
@@ -1052,21 +1070,24 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         expect(text).not.toContain("tack pick exclude tools:skill:style");
       }
       // Listing the dependency as a member settles it, as the check advises.
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, style]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:style]\n",
+      );
       expect((yield* f.json("profile", "check", "tools:ci")).result).toMatchObject({
         findings: [],
       });
       // A member of another source with the dependency's name can never be delivered with it.
       yield* f.write(
         "source/ci.yaml",
-        "version: 1\nname: ci\ndepends-on: [ops]\nmembers: [review, {name: style, source: ops}]\n",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, ops:skill:style]\n",
       );
       expect((yield* f.json("profile", "check", "tools:ci")).result).toMatchObject({
         findings: [
           {
             code: "profile-inventory-collision",
             severity: "error",
-            line: 4,
+            line: 3,
             message: expect.stringContaining(
               "ops:skill:style and tools:skill:style share the name",
             ),

@@ -40,7 +40,7 @@ const fixture = Effect.gen(function* () {
   const legacy = () =>
     current.write(
       "source/ci.yaml",
-      "version: 1\nname: ci\ndepends-on: [tack]\nmembers:\n  - review\n  - {kind: skill, name: always-help, source: tack}\n  - {kind: skill, name: retired-help, source: tack}\n",
+      "version: 1\nname: ci\nmembers:\n  - tools:skill:review\n  - tack:skill:always-help\n  - tack:skill:retired-help\n",
     );
   return { ...current, builtin, withBuiltins, legacy };
 });
@@ -132,7 +132,7 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
           findings: expect.arrayContaining([expect.objectContaining({ severity: "warning" })]),
         });
         const file = yield* f.fs.readFileString(f.path.join(f.source, "ci.yaml"));
-        yield* f.write("source/ci.yaml", file + "  - missing-ordinary\n");
+        yield* f.write("source/ci.yaml", file + "  - tools:skill:missing-ordinary\n");
         const invalid = yield* f.withBuiltins(checkPaths([f.path.join(f.source, "ci.yaml")]));
         expect(invalid.summary.errors).toBeGreaterThan(0);
         expect(invalid.findings).toContainEqual(
@@ -385,7 +385,10 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         },
       });
       yield* json("sync", "--project", "ci", "--apply");
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [always-help]\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:always-help]\n",
+      );
       const twin = yield* json("profile", "enable", "tools:ci", "--project", "ci");
       expect(twin.applied).toMatchObject({
         changed: false,

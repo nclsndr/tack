@@ -12,12 +12,15 @@ import {
   type ResourceAddress,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import {
   generatedLabel,
+  isRegistrationId,
+  meantAddresses,
   pickReferenceFor,
+  resourceReferenceParts,
+  type ResourceReferenceParts,
   sourceQualifier,
   type AddressFacts,
   type ReferenceSource,
@@ -47,9 +50,6 @@ export class ResourceReferenceError extends Schema.TaggedError<ResourceReference
     next: Schema.optionalKey(NextCommandsSchema),
   },
 ) {}
-
-const isRegistrationId = Schema.is(SourceRegistrationIdSchema);
-const isPortableName = Schema.is(PortableNameSchema);
 
 /** The source facts that give an unhealthy source a name: its health, its label and its folder. */
 export type NamedSource = {
@@ -140,24 +140,12 @@ export const listedReference = (
 /** The kinds a pick reference may name, as a reader says them: `skill or agent`. */
 export const selectableKindChoice = orList(selectableKinds);
 
-/** The three parts of a pick reference, each read by its position. */
-type PickReference = Pick<SelectableAddress, "kind" | "name"> & { readonly source: string };
+/** The three parts of a pick reference: its kind is one a pick may name. */
+type PickReference = ResourceReferenceParts<SelectableAddress["kind"]>;
 
-/**
- * Splits `source:kind:name` into exactly three parts. The source is a label or a registration ID,
- * the kind is a selectable kind, and the name is a portable name. Neither a label nor a name may
- * hold a `:`, so a reference with another part names nothing and is refused here.
- */
-const pickReferenceParts = (reference: string): PickReference | undefined => {
-  const [source, kindWord, name, ...rest] = reference.split(":");
-  const kind = selectableKinds.find((candidate) => candidate === kindWord);
-  return rest.length === 0 &&
-    (isPortableName(source) || isRegistrationId(source)) &&
-    kind !== undefined &&
-    isPortableName(name)
-    ? { source, kind, name }
-    : undefined;
-};
+/** Splits a pick reference by position; see {@link resourceReferenceParts}. */
+const pickReferenceParts = (reference: string): PickReference | undefined =>
+  resourceReferenceParts(reference, selectableKinds);
 
 /**
  * The failure of a reference that is not `source:kind:name`. It teaches the form, and names the
@@ -213,30 +201,17 @@ export const sourceIdOf = (
   return isRegistrationId(source) ? Effect.succeed(source) : Effect.fail(sourceNotFound(source));
 };
 
-/**
- * The references among `known` that a reference Tack cannot read most likely meant: each skill or
- * command named by its last part, from the source its first part names when it has several parts.
- * An old `source:name` or bare `name` so finds the `source:kind:name` of each resource it named.
- */
+/** The pick references among `known` that a reference Tack cannot read most likely meant. */
 const meantReferences = (
   index: { readonly sources?: ReadonlyArray<ReferenceSource> },
   known: ReadonlyArray<AddressFacts & { readonly kind: ResourceKind }>,
   reference: string,
-): ReadonlyArray<string> => {
-  const parts = reference.split(":");
-  const name = parts.at(-1);
-  const source = parts.length > 1 ? parts[0] : undefined;
-  return known
-    .filter(
-      (address) =>
-        isSelectableKind(address.kind) &&
-        address.name === name &&
-        (source === undefined ||
-          source === address.sourceRegistrationId ||
-          source === sourceQualifier(index, address.sourceRegistrationId)),
-    )
-    .map((address) => pickReferenceFor(index, address));
-};
+): ReadonlyArray<string> =>
+  meantAddresses(
+    index,
+    known.filter((address) => isSelectableKind(address.kind)),
+    reference,
+  ).map((address) => pickReferenceFor(index, address));
 
 /**
  * The exact address a `source:kind:name` reference names, its source part read against `index`.

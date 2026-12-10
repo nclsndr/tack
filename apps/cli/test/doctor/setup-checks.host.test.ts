@@ -168,7 +168,7 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
               "agents: [{path: agents}]",
               "profiles: [{name: ci, path: ci.yaml}]",
             ),
-            "ci.yaml": "version: 1\nname: ci\nmembers: [review]\n",
+            "ci.yaml": "version: 1\nname: ci\nmembers: [team:skill:review]\n",
           });
           const file = path.join(path.dirname(fixture.sourceDirectory), "ci.tar.gz");
           expectSuccess(yield* hostTack(fixture, ["bundle", "export", "team:ci", file, "--apply"]));

@@ -11,7 +11,14 @@ import {
 } from "../sources/catalog-schema.ts";
 import { activationIn } from "../choices/selection.ts";
 import { kindAndNameKey } from "../choices/choice-schema.ts";
-import { pickReferenceFor } from "../references/resource-reference.ts";
+import {
+  isRegistrationId,
+  meantAddresses,
+  pickReference,
+  pickReferenceFor,
+  resourceReferenceParts,
+} from "../references/resource-reference.ts";
+import { ResourceKindSchema } from "../resources/kinds.ts";
 import { profileDeliveryCollisions } from "./inventory-collisions.ts";
 import { profileDependencyClosure } from "./profile-closure.ts";
 import type { Profile, ProfileFinding, ProfileCheckReport } from "./profile-schema.ts";
@@ -52,6 +59,56 @@ const collectFindings = (file: string) => {
 };
 
 /**
+ * The registrations a source label in a profile names, seen from the profile's owner: a built-in
+ * source of that label first; for a profile in a bundle, the registration its binding for the label
+ * points at; otherwise every healthy source with the label. The label resolves when exactly one
+ * registration is named. The owner's own label is not looked up here: it always means the owner.
+ */
+const profileSourceIds = (
+  catalog: Catalog,
+  ownerId: string,
+  label: string,
+): ReadonlyArray<string> => {
+  const sources = catalog.sources ?? [];
+  const ambient = sources.find(
+    (source) =>
+      source.status === "healthy" && source.origin === "builtin" && source.label === label,
+  );
+  if (ambient !== undefined) return [ambient.registration.id];
+  const bindings = sources.find((source) => source.registration.id === ownerId)?.registration
+    .bundle;
+  return sources
+    .filter(
+      (source) =>
+        source.status === "healthy" &&
+        (bindings === undefined
+          ? source.label === label
+          : source.registration.id === bindings.bindings[label] &&
+            source.registration.bundle?.identity === bindings.identity),
+    )
+    .map((source) => source.registration.id);
+};
+
+/** The label a profile names its own source by: the label the catalog gives the owner. */
+export const profileOwnLabel = (catalog: Catalog, ownerId: string): string | undefined =>
+  catalog.sources?.find((source) => source.registration.id === ownerId)?.label;
+
+/** A resource as a profile member names it: its source by label, never by registration ID. */
+const memberReference = (catalog: Catalog, address: ResourceAddress) =>
+  pickReference(
+    (id) => catalog.sources?.find((source) => source.registration.id === id)?.label ?? id,
+    address,
+  );
+
+/** The catalog resources a member that is not a reference most likely meant. */
+const meantMembers = (catalog: Catalog, value: string) =>
+  meantAddresses(
+    catalog,
+    catalog.entries.map((entry) => entry.address),
+    value,
+  );
+
+/**
  * Resolves the members a profile names, ignoring picks, activation and project compatibility. A
  * member that does not resolve is left out with a finding; required dependencies are not read.
  * `builtins` are the built-in skills it names, which no profile controls.
@@ -68,88 +125,85 @@ export const resolveProfileMembers = (
 } => {
   const { findings, issue, warnBuiltin } = collectFindings(file);
   const builtins: ResourceAddress[] = [];
-  const sources = catalog.sources ?? [];
   const builtinSources = builtinProfileSourceIds(catalog);
-  const bindings = sources.find((source) => source.registration.id === ownerId)?.registration
-    .bundle;
-  const sourceId = (name: string, field: string) => {
-    const ambient = sources.find(
-      (source) =>
-        source.status === "healthy" && source.origin === "builtin" && source.label === name,
-    );
-    if (ambient !== undefined) return ambient.registration.id;
-    const matches = sources.filter(
-      (source) =>
-        source.status === "healthy" &&
-        (bindings === undefined
-          ? source.label === name
-          : source.registration.id === bindings.bindings[name] &&
-            source.registration.bundle?.identity === bindings.identity),
-    );
-    if (matches.length !== 1) {
+  const ownLabel = profileOwnLabel(catalog, ownerId);
+  const resolved = profile.members.flatMap((value, index) => {
+    const field = `members[${index}]`;
+    const parts = resourceReferenceParts(value, ResourceKindSchema.literals);
+    if (parts === undefined || isRegistrationId(parts.source) === true) {
+      const meant = meantMembers(catalog, value);
       issue(
-        matches.length === 0 ? "profile-source-unregistered" : "profile-source-ambiguous",
-        `Required source ${name} is ${matches.length === 0 ? "not registered and healthy" : "ambiguous"}.`,
-        matches.length === 0
-          ? `For source-based use, register the available source named ${name}; check does not fetch it. A bundle may provide it later.`
+        "profile-member-reference-invalid",
+        parts === undefined
+          ? `Member ${value} is not a resource reference.`
+          : `Member ${value} names its source by registration ID, which only this machine knows.`,
+        `Write source:kind:name with the source's label, as tack catalog prints it, such as ${meant.map((address) => memberReference(catalog, address))[0] ?? `${ownLabel ?? "tools"}:skill:review`}.`,
+        field,
+        meant,
+      );
+      return [];
+    }
+    const { source, kind, name } = parts;
+    const ids = source === ownLabel ? [ownerId] : profileSourceIds(catalog, ownerId, source);
+    const renamed =
+      ids.length === 0 &&
+      catalog.entries.some(
+        (entry) =>
+          entry.sourceRegistrationId === ownerId &&
+          entry.address.kind === kind &&
+          entry.address.name === name,
+      );
+    // No source has the label, while this one holds the kind and name: most likely this source
+    // was renamed. The finding names both repairs, because another unregistered source may own it.
+    if (renamed === true) {
+      const own = ownLabel ?? source;
+      issue(
+        "profile-member-source-renamed",
+        `Member ${value} names source ${source}, which no source the check sees has, while this source, ${own}, holds ${kind} ${name}.`,
+        `If ${own} was named ${source} before, write ${own}:${kind}:${name}; otherwise register ${source}, or add its folder to a check by path.`,
+        field,
+      );
+      return [];
+    }
+    const [id, ...others] = ids;
+    if (id === undefined || others.length > 0) {
+      issue(
+        id === undefined ? "profile-source-unregistered" : "profile-source-ambiguous",
+        `Required source ${source} is ${id === undefined ? "not registered and healthy" : "ambiguous"}.`,
+        id === undefined
+          ? `For source-based use, register the available source named ${source}; check does not fetch it. A bundle may provide it later.`
           : `Give the sources distinct portable names; registration UUIDs cannot repair a profile.`,
         field,
       );
-      return undefined;
-    }
-    return matches[0]?.registration.id;
-  };
-  const requirements = new Map(
-    (profile["depends-on"] ?? []).map((name) => [name, sourceId(name, "depends-on")]),
-  );
-  const resolved = profile.members.flatMap((value, index) => {
-    const member = typeof value === "string" ? { name: value } : value;
-    const field = `members[${index}]`;
-    if (member.source !== undefined && requirements.has(member.source) === false) {
-      issue(
-        "profile-source-undeclared",
-        `Member ${member.name} names undeclared source ${member.source}.`,
-        `Add ${member.source} to this profile's depends-on list.`,
-        field,
-      );
       return [];
     }
-    const id = member.source === undefined ? ownerId : requirements.get(member.source);
-    if (id === undefined) return [];
-    if ((member.kind === undefined || member.kind === "skill") && builtinSources.has(id) === true) {
-      warnBuiltin(member.name, field);
-      builtins.push({ sourceRegistrationId: id, kind: "skill", name: member.name });
+    if (kind === "skill" && builtinSources.has(id) === true) {
+      warnBuiltin(name, field);
+      builtins.push({ sourceRegistrationId: id, kind, name });
       return [];
     }
-    const matches = catalog.entries.filter(
+    const address = catalog.entries.find(
       (entry) =>
         entry.sourceRegistrationId === id &&
-        entry.address.name === member.name &&
-        (member.kind === undefined || entry.address.kind === member.kind),
-    );
-    if (matches.length !== 1) {
+        entry.address.kind === kind &&
+        entry.address.name === name,
+    )?.address;
+    if (address === undefined) {
       const quarantined = catalog.quarantined.some(
         (entry) =>
           entry.sourceRegistrationId === id &&
-          entry.address?.name === member.name &&
-          (member.kind === undefined || entry.address.kind === member.kind),
+          entry.address?.kind === kind &&
+          entry.address.name === name,
       );
       issue(
-        matches.length > 1
-          ? "profile-member-ambiguous"
-          : quarantined
-            ? "profile-member-quarantined"
-            : "profile-member-missing",
-        `Member ${member.name} is ${matches.length > 1 ? "ambiguous across kinds" : quarantined ? "quarantined" : "missing in its owning source"}.`,
-        matches.length > 1
-          ? `Add kind to the member: ${matches.map((entry) => `${entry.address.kind} ${member.name}`).join(", ")}.`
-          : `Repair ${member.name} in its owning source or edit this member; a different source never substitutes for it.`,
+        quarantined ? "profile-member-quarantined" : "profile-member-missing",
+        `Member ${value} is ${quarantined ? "quarantined" : "missing in its owning source"}.`,
+        `Repair ${name} in its owning source or edit this member; a different source never substitutes for it.`,
         field,
-        matches.map((entry) => entry.address),
       );
       return [];
     }
-    return matches.map((entry) => ({ address: entry.address, field }));
+    return [{ address, field }];
   });
   // The first member that names each resource, which a finding about that resource points at.
   const fields = new Map(

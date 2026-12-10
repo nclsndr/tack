@@ -35,7 +35,10 @@ it.layer(LiveTestLayer)("profile list", (test) => {
           "source/tack.yaml",
           "version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}, {name: lint, path: lint.yaml}]\n",
         );
-        yield* f.write("source/lint.yaml", "version: 1\nname: lint\nmembers: [notes]\n");
+        yield* f.write(
+          "source/lint.yaml",
+          "version: 1\nname: lint\nmembers: [tools:skill:notes]\n",
+        );
         yield* f.run(runProfileApply(f.options, f.request));
         const before = yield* readState(f.options);
         const envelope = decodeEnvelope(yield* f.list("--json"));

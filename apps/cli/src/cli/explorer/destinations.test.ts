@@ -128,7 +128,7 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
       yield* fs.makeDirectory(path.join(source, "profiles"));
       yield* fs.writeFileString(
         path.join(source, "profiles", "ci.yaml"),
-        "version: 1\nname: ci\nmembers:\n  - review\n",
+        "version: 1\nname: ci\nmembers:\n  - tools:skill:review\n",
       );
       yield* fs.writeFileString(
         path.join(source, "tack.yaml"),

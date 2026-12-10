@@ -94,7 +94,8 @@ fetches a source or runs authored code. A hand-written profile that names a buil
 warning `profile-builtin-omitted`. Two resources of one kind and name among the members and their
 required dependencies fail with `profile-inventory-collision`: no agent harness folder holds both.
 A required dependency that shares its name with a default-selected resource of another source the
-check sees warns `profile-dependency-twin`; list it as a member, which wins over a default twin. [tack source check](./source#tack-source-check) checks the
+check sees warns `profile-dependency-twin`; list it as a member, which wins over a default twin. A
+member that is not a `source:kind:name` reference fails with `profile-member-reference-invalid`. [tack source check](./source#tack-source-check) checks the
 profiles with the rest of their source.
 
 ## tack profile enable
