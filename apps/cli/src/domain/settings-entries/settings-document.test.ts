@@ -8,7 +8,7 @@ import {
   settingsText,
   withEntries,
   withoutEntries,
-} from "./settings-entries.ts";
+} from "./settings-document.ts";
 
 const review = { hooks: [{ type: "command", command: "tack docs review pending", timeout: 10 }] };
 const lint = { matcher: "Edit", hooks: [{ type: "command", command: "lint" }] };

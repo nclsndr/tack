@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import type { SettingsFilePlan } from "../../domain/entries/entry-plan-schema.ts";
+import type { SettingsFilePlan } from "../../domain/settings-entries/plan-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { applyHookEntries } from "./hook-entries.ts";

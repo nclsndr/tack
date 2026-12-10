@@ -8,7 +8,7 @@ import {
   type LinkRecord,
 } from "../links/link-record-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { settingsEntryRecordIdentity } from "../entries/entry-record-schema.ts";
+import { settingsEntryRecordIdentity } from "../settings-entries/record-schema.ts";
 import { StateSchema, type State } from "./state-schema.ts";
 
 const byKey = <A>(values: ReadonlyArray<A>, key: (value: A) => string): A[] =>

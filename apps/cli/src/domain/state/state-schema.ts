@@ -14,7 +14,7 @@ import {
 } from "../links/link-record-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import { stateFormat } from "./state-format.ts";
-import { SettingsEntryRecordsSchema } from "../entries/entry-record-schema.ts";
+import { SettingsEntryRecordsSchema } from "../settings-entries/record-schema.ts";
 import { sortedUnique } from "../identity/ordering.ts";
 
 // Project intent has the same nesting as the persisted document.

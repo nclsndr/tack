@@ -33,7 +33,7 @@ import type {
   SettingsEntryConflict,
   SettingsFileApplication,
   SettingsFilePlan,
-} from "../../domain/entries/entry-plan-schema.ts";
+} from "../../domain/settings-entries/plan-schema.ts";
 import type {
   ProfileApplyExecution,
   ProfileApplyPlan,

@@ -12,7 +12,7 @@ import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
 import {
   SettingsFileApplicationSchema,
   SettingsFilePlanSchema,
-} from "../entries/entry-plan-schema.ts";
+} from "../settings-entries/plan-schema.ts";
 
 /**
  * The flags that narrow or widen what a sync plans, as the request made them; each key is present

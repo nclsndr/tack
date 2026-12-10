@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { SettingsEntryRecord } from "./entry-record-schema.ts";
+import type { SettingsEntryRecord } from "./record-schema.ts";
 import {
   documentAfter,
   planSettingsFile,
   recordsAfter,
   type SettingsFileInput,
   type SettingsObservation,
-} from "./entry-planning.ts";
+} from "./planning.ts";
 
 const home = "/Users/ada";
 const settingsPath = `${home}/.claude/settings.json`;

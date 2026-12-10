@@ -6,19 +6,19 @@ import { selectedDependencyAddresses } from "../../domain/choices/dependency-res
 import type {
   SettingsFileApplication,
   SettingsFilePlan,
-} from "../../domain/entries/entry-plan-schema.ts";
+} from "../../domain/settings-entries/plan-schema.ts";
 import {
   documentAfter,
   planSettingsFile,
   recordsAfter,
   type SelectedHook,
   type SettingsObservation,
-} from "../../domain/entries/entry-planning.ts";
+} from "../../domain/settings-entries/planning.ts";
 import {
   hookEntriesOf,
   readSettingsDocument,
   settingsText,
-} from "../../domain/entries/settings-entries.ts";
+} from "../../domain/settings-entries/settings-document.ts";
 import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
 import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
 import type { ReconciliationPlan } from "../../domain/reconciliation/reconciliation-schema.ts";

@@ -3,8 +3,8 @@ import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
 import { HookAddressSchema } from "../sources/catalog-schema.ts";
-import { SettingsEntryRecordSchema } from "./entry-record-schema.ts";
-import { HookEntriesSchema, SettingsIssueSchema } from "./settings-entries.ts";
+import { SettingsEntryRecordSchema } from "./record-schema.ts";
+import { HookEntriesSchema, SettingsIssueSchema } from "./settings-document.ts";
 
 /**
  * One change to one hook's settings entries in one settings file:

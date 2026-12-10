@@ -20,7 +20,7 @@ import {
 } from "../../domain/resources/kinds.ts";
 import { resourceReferenceParts } from "../../domain/references/resource-reference.ts";
 import { SourceLabelSchema } from "../../domain/sources/source-schema.ts";
-import { unkeptHookPart } from "../../domain/entries/settings-entries.ts";
+import { unkeptHookPart } from "../../domain/settings-entries/settings-document.ts";
 
 /** Whether a reference's source part is a label, never a registration ID. */
 const isSourceLabel = Schema.is(SourceLabelSchema);

@@ -12,7 +12,7 @@ import {
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { MountPlanSchema } from "../../domain/links/mount-schema.ts";
-import { SettingsFilePlanSchema } from "../../domain/entries/entry-plan-schema.ts";
+import { SettingsFilePlanSchema } from "../../domain/settings-entries/plan-schema.ts";
 import {
   ReconciliationPlanSchema,
   ReconciliationSelectionSchema,

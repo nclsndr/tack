@@ -5,8 +5,8 @@ import type {
   SettingsEntryAction,
   SettingsEntryConflict,
   SettingsFilePlan,
-} from "./entry-plan-schema.ts";
-import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./entry-record-schema.ts";
+} from "./plan-schema.ts";
+import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./record-schema.ts";
 import { deepStrictEqual } from "../identity/portable.ts";
 import {
   countHandler,
@@ -19,7 +19,7 @@ import {
   type PlacedHandler,
   type SettingsDocument,
   type SettingsIssue,
-} from "./settings-entries.ts";
+} from "./settings-document.ts";
 
 /** One selected hook, with the entries it writes. */
 export type SelectedHook = {
