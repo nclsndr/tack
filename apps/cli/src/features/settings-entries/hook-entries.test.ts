@@ -3,6 +3,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import type { SettingsFilePlan } from "../../domain/settings-entries/plan-schema.ts";
+import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { applyHookEntries } from "./hook-entries.ts";
@@ -28,26 +29,33 @@ const settingsPlan = Effect.gen(function* () {
   const path = yield* Path.Path;
   const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "tack-hooks-" }));
   const settingsPath = path.join(home, ".claude", "settings.json");
+  const target = { _tag: "user", canonicalPath: home } as const;
+  const resource = {
+    kind: "hook",
+    name: "review",
+    sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+  } as const;
+  const entries = [{ event: "Stop", group: reviewGroup }];
   const plan: SettingsFilePlan = {
     settingsPath,
     adapter: "claude",
-    target: { _tag: "user", canonicalPath: home },
-    actions: [
-      {
-        _tag: "entry-add",
-        resource: {
-          kind: "hook",
-          name: "review",
-          sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
-        },
-        entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: "review" }] } }],
-      },
-    ],
+    target,
+    actions: [{ _tag: "entry-add", resource, entries }],
     conflicts: [],
     skipped: [],
   };
-  return { fs, path, settingsPath, plan };
+  const record: SettingsEntryRecord = {
+    settingsPath,
+    adapter: "claude",
+    target,
+    resource,
+    entries,
+  };
+  return { fs, path, settingsPath, plan, record };
 });
+
+/** The matcher group the planned hook writes. */
+const reviewGroup = { hooks: [{ type: "command", command: "review" }] };
 
 it.layer(LiveTestLayer)("applying hook entries", (test) => {
   test.effect("writes nothing and records nothing when the file broke after the plan", () =>
@@ -100,6 +108,40 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
       expect(yield* fs.readLink(settingsPath)).toBe(target);
       expect(JSON.parse(yield* fs.readFileString(target))).toMatchObject({ hooks: {} });
+    }),
+  );
+
+  test.effect("forgets a record without creating the settings file it no longer finds", () =>
+    Effect.gen(function* () {
+      const { fs, path, settingsPath, plan, record } = yield* settingsPlan;
+      const { writer, checkpoints } = countingWriter();
+      const retire: SettingsFilePlan = {
+        ...plan,
+        actions: [{ _tag: "entry-retire", record, reason: "absent" }],
+      };
+      expect(yield* applyHookEntries(writer, [retire])).toEqual([
+        { _tag: "applied", settingsPath },
+      ]);
+      expect(yield* fs.exists(path.dirname(settingsPath))).toBe(false);
+      expect(checkpoints).toEqual([[]]);
+    }),
+  );
+
+  test.effect("adopts a hook and leaves the file's bytes as they were", () =>
+    Effect.gen(function* () {
+      const { fs, path, settingsPath, plan, record } = yield* settingsPlan;
+      yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+      // Laid out on one line: a rewrite would indent it.
+      const text = JSON.stringify({ model: "opus", hooks: { Stop: [reviewGroup] } });
+      yield* fs.writeFileString(settingsPath, text);
+      const { writer, checkpoints } = countingWriter();
+      const adopt: SettingsFilePlan = {
+        ...plan,
+        actions: [{ _tag: "entry-adopt", resource: record.resource, entries: record.entries }],
+      };
+      expect(yield* applyHookEntries(writer, [adopt])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* fs.readFileString(settingsPath)).toBe(text);
+      expect(checkpoints).toEqual([[record]]);
     }),
   );
 
