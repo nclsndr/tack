@@ -40,6 +40,8 @@ export const RequiredDependencyBlockerSchema = Schema.Union([
   Schema.TaggedStruct("required-source-undeclared", {
     dependency: ResourceDependencySchema,
     requester: SelectableAddressSchema,
+    /** Set when the requester's own source holds the edge's kind and name, as after a rename. */
+    ownMatch: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.TaggedStruct("required-source-unregistered", {
     dependency: ResourceDependencySchema,
@@ -122,23 +124,16 @@ type DependencyFindFailure =
       /** The name of the source that quarantines the resource. */
       readonly source: string;
     }
-  | {
-      readonly reason: "ambiguous";
-      readonly target?: never;
-      /**
-       * The name of each source the edge matches, once per source, in code-unit order. A name seen
-       * twice is a label that several sources share.
-       */
-      readonly providers: ReadonlyArray<string>;
-    }
+  /** Several registered sources carry the label the edge names. */
+  | { readonly reason: "ambiguous"; readonly target?: never }
   | {
       readonly reason: "source-undeclared";
       readonly target?: never;
       /**
-       * For an edge that names no source, the labels, or paths when unlabelled, of the sources that
-       * provide the resource without being declared, in code-unit order. Empty for a named source.
+       * Set when no source carries the label the edge names while the requester's own source holds
+       * its kind and name: the usual sign of a source renamed after its edges were written.
        */
-      readonly providers: ReadonlyArray<string>;
+      readonly ownMatch?: true;
     }
   | {
       readonly reason: "source-unregistered";
@@ -228,8 +223,9 @@ const indexDependencies = (
 });
 
 /**
- * Finds the one resource a dependency names, or why it cannot. A dependency that names its source
- * looks only there, so a resource of the same name elsewhere leaves it missing.
+ * Finds the one resource a dependency names, or why it cannot. A dependency looks only in the
+ * source its label names: its own, or one its source declares in `depends-on`. A resource of the
+ * same name elsewhere leaves it missing.
  */
 const findDependency = (
   requester: SelectableAddress,
@@ -261,48 +257,24 @@ const findDependency = (
           )
           .map((source) => source.registration.id);
   };
-  let allowedIds: ReadonlyArray<string>;
-  if (dependency.source !== undefined) {
-    if (
-      dependency.source === own?.label ||
-      dependency.source === ownId ||
-      own?.registration.bundle?.bindings[dependency.source] === ownId
-    )
-      allowedIds = ownId === undefined ? [] : [ownId];
-    else if (declared.includes(dependency.source)) allowedIds = sourceIds(dependency.source);
-    else return { reason: "source-undeclared", providers: [] };
-    if (allowedIds.length === 0) return labelUnresolved(sources, [dependency.source]);
-    if (allowedIds.length > 1) return { reason: "ambiguous", providers: namesOf(allowedIds) };
-  } else {
-    const ownMatch = candidates.find((entry) => entry.sourceRegistrationId === ownId);
-    if (ownMatch !== undefined) allowedIds = [ownMatch.sourceRegistrationId];
-    else
-      allowedIds = [
-        ...(ownId === undefined ? [] : [ownId]),
-        ...declared.flatMap((label) => sourceIds(label)),
-      ];
-  }
-  const matches = candidates.filter((entry) => allowedIds.includes(entry.sourceRegistrationId));
-  if (matches.length > 1)
-    return {
-      reason: "ambiguous",
-      providers: namesOf(matches.map((entry) => entry.sourceRegistrationId)),
-    };
-  const target = matches[0]?.address;
+  const { source } = dependency;
+  const allowedIds =
+    source === own?.label || own?.registration.bundle?.bindings[source] === ownId
+      ? [ownId]
+      : declared.includes(source)
+        ? sourceIds(source)
+        : undefined;
+  if (allowedIds === undefined)
+    return sources.every((candidate) => candidate.label !== source) &&
+      candidates.some((entry) => entry.sourceRegistrationId === ownId)
+      ? { reason: "source-undeclared", ownMatch: true }
+      : { reason: "source-undeclared" };
+  if (allowedIds.length === 0) return labelUnresolved(sources, [source]);
+  if (allowedIds.length > 1) return { reason: "ambiguous" };
+  const target = candidates.find((entry) =>
+    allowedIds.includes(entry.sourceRegistrationId),
+  )?.address;
   if (target === undefined) {
-    if (dependency.source === undefined) {
-      const [unresolved, ...moreUnresolved] = declared.filter(
-        (label) => sourceIds(label).length === 0,
-      );
-      if (unresolved !== undefined)
-        return labelUnresolved(sources, [unresolved, ...moreUnresolved]);
-      const providers = namesOf(
-        candidates
-          .filter((entry) => allowedIds.includes(entry.sourceRegistrationId) === false)
-          .map((entry) => entry.sourceRegistrationId),
-      );
-      if (providers.length > 0) return { reason: "source-undeclared", providers };
-    }
     const [quarantiner] = namesOf(
       allowedIds.filter((id) =>
         quarantined.has(
@@ -378,6 +350,13 @@ const blockerOf = (
       };
     case "excluded":
       return { _tag: "required-excluded", dependency, requester, excluded: failure.excluded };
+    case "source-undeclared":
+      return {
+        _tag: "required-source-undeclared",
+        dependency,
+        requester,
+        ...(failure.ownMatch === true ? { ownMatch: true } : {}),
+      };
     default:
       return { _tag: `required-${failure.reason}`, dependency, requester };
   }

@@ -413,9 +413,7 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
                   "user-activation: default",
                   "projects: [alpha]",
                   "dependencies:",
-                  "  - kind: skill",
-                  "    name: helper",
-                  "    source: elsewhere",
+                  "  - elsewhere:skill:helper",
                 ],
               }),
             },
@@ -438,7 +436,7 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
             {
               name: "pdf",
               user: { receives: false },
-              undeclaredDependencies: ["elsewhere:helper"],
+              undeclaredDependencies: ["elsewhere:skill:helper"],
             },
           ]);
         }),

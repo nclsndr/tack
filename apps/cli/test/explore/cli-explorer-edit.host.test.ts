@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
           path.join(sourcePath, "skills/review/SKILL.md"),
           skillText("review", {
             description: "Review",
-            tack: ["dependencies:", "  - kind: agent", "    name: lint"],
+            tack: ["dependencies:", "  - tools:agent:lint"],
             body: "",
           }),
         );

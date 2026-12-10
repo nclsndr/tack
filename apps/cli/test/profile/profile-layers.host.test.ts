@@ -352,11 +352,11 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
           `source/skills/${name}/SKILL.md`,
           bareSkillText(name, { tack: ["activation: opt-in", ...more] }),
         );
-      const needs = (name: string) => ["dependencies:", "  - kind: skill", `    name: ${name}`];
+      const needs = (name: string) => ["dependencies:", `  - tools:skill:${name}`];
       yield* optIn("base");
       yield* optIn("kit");
       yield* optIn("tool");
-      yield* optIn("user", ...needs("kit"), "  - kind: skill", "    name: tool");
+      yield* optIn("user", ...needs("kit"), "  - tools:skill:tool");
       yield* optIn("stuck", ...needs("notes"));
       yield* f.write(
         "source/tack.yaml",
@@ -933,7 +933,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         profileSourceFiles({
           "tack.yaml": "version: 1\nname: ops\nskills: [{path: skills}]\n",
           "skills/deploy/SKILL.md": bareSkillText("deploy", {
-            tack: ["dependencies:", "  - kind: skill", "    name: review"],
+            tack: ["dependencies:", "  - ops:skill:review"],
           }),
           "skills/review/SKILL.md": bareSkillText("review", { tack: ["activation: opt-in"] }),
         }),

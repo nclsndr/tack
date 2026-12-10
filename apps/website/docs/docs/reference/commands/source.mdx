@@ -207,10 +207,10 @@ unknown key names the keys its form takes.
 
 A dependency edge that names no single resource is reported at its line: `dependency-missing`,
 `dependency-quarantined`, `dependency-source-undeclared` and `dependency-ambiguous` are errors. An
-edge that resolves nowhere while a declared source is missing from the check is the warning
-`dependency-source-unchecked`, which names that source, and while a passed source cannot be read it
-is `dependency-source-unhealthy`. An edge that resolves is not checked against a source missing from
-the check, which could still make it ambiguous at sync.
+edge to a declared source missing from the check is the warning `dependency-source-unchecked`,
+which names that source, and to a source that cannot be read it is `dependency-source-unhealthy`.
+An edge is ambiguous only when two sources carry its label. A check by path sees that only when
+both folders are among its targets; a check by label sees every registered source.
 
 One combined report gives file:line findings. Overlapping targets are checked once. Errors exit `1`,
 warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is

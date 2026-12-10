@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { dependencyTargetKinds } from "../resources/kinds.ts";
+import { ResourceDependencySchema } from "../sources/catalog-schema.ts";
 import {
   RegisteredProviderSchema as RegisteredProvider,
   TransportSchema as Transport,
@@ -22,14 +22,7 @@ const UpstreamTackSchema = Schema.Struct({
   activation: Schema.Literals(["default", "opt-in"]),
   userActivation: Schema.Literals(["default", "opt-in"]),
   projects: Schema.Array(Schema.String),
-  dependencies: Schema.Array(
-    Schema.Struct({
-      kind: Schema.Literals(dependencyTargetKinds),
-      name: Schema.String,
-      source: Schema.optionalKey(Schema.String),
-      optional: Schema.optionalKey(Schema.Literal(true)),
-    }),
-  ),
+  dependencies: Schema.Array(ResourceDependencySchema),
 });
 
 /** One skill folder found in a location, with its verdict and the facts an operator decides on. */

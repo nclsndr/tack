@@ -11,6 +11,7 @@ import type {
   CatalogResource,
 } from "../../domain/sources/catalog-report.ts";
 import { isSelectableAddress, type ResourceAddress } from "../../domain/sources/catalog-schema.ts";
+import { referenceOfParts } from "../../domain/references/resource-reference.ts";
 import { hasActivation, ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { kindHeading } from "../human/view.ts";
@@ -64,10 +65,6 @@ const editableOf = (
 /** Formats the portable address words accepted by choice and script operations. */
 const addressText = (address: ResourceAddress): string =>
   `${address.kind} ${address.sourceRegistrationId}:${address.name}`;
-
-/** Formats a dependency edge, which names a kind and a name and not yet a source. */
-const dependencyText = (edge: { readonly kind: string; readonly name: string }): string =>
-  `${edge.kind} ${edge.name}`;
 
 /**
  * Names a resource by its kind and source-qualified name, such as `skill kit:review`. `source`
@@ -188,7 +185,7 @@ const resourceEntry = (
       `project ${activationIn(resource, "project")} · user ${activationIn(resource, "user")}`,
     ]);
     if (resource.dependencies.length > 0)
-      facts.push(["depends on", resource.dependencies.map(dependencyText).join(", ")]);
+      facts.push(["depends on", resource.dependencies.map(referenceOfParts).join(", ")]);
     if (resource.projects.length > 0) facts.push(["projects", resource.projects.join(", ")]);
   }
   facts.push(...stateFacts(resource.address, destinations, edited));

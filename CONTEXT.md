@@ -154,7 +154,8 @@ label or a source registration ID, and the kind is `skill` or `agent`. Every pic
 command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
 form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
 printed too, but the skill stays locked. A profile member is the same form with a label for its
-source, never a registration ID, and any kind, scripts and docs included. `tack script run`
+source, never a registration ID, and any kind, scripts and docs included. A **Resource dependency**
+is the same form too, with a label and the kind `skill` or `agent`. `tack script run`
 and the docs commands, whose kind is fixed, read `name` or `source:name`. A reference resolves to
 exactly one resource address or fails.
 _Avoid_: qualified name, path
@@ -317,8 +318,9 @@ each. A pick and a choice are the same record.
 _Avoid_: install, pin, selection
 
 **Resource dependency**:
-An edge from a skill or agent to another one, naming a kind and a name. It resolves
-inside the requester's source or a source the requester's source declares. Every dependency is
+An edge from a skill or an agent to a skill or an agent, written as one `source:kind:name`
+reference whose source is a label. It resolves only in the source that label names: the requester's
+own, or one the requester's source declares. Every dependency is
 required: it extends selection, and one that cannot resolve blocks its requester.
 _Avoid_: package dependency, name-only dependency, optional dependency, capability requirement
 

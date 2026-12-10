@@ -115,12 +115,12 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       const { path, root, source, options, style } = yield* workspace();
       const skill = (name: string, ...tack: ReadonlyArray<string>) =>
         write(path.join(source, "skills", name, "SKILL.md"), skillText(name, { tack }));
-      yield* skill("lint", "dependencies:", "  - kind: skill", "    name: format");
+      yield* skill("lint", "dependencies:", "  - source:skill:format");
       yield* skill("format", "activation: opt-in");
       yield* skill("notes", "activation: opt-in");
       yield* skill("shared", "activation: opt-in");
       yield* skill("deploy", "projects: [other]");
-      yield* skill("broken", "dependencies:", "  - kind: skill", "    name: absent");
+      yield* skill("broken", "dependencies:", "  - source:skill:absent");
       yield* skill("twin");
       // The source publishes the profile that other is fixed to, and one with no file, left out.
       yield* write(

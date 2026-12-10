@@ -70,6 +70,32 @@ it("keeps every guide and skill free of kind folders, area declarations, the und
   expect(hits).toEqual([]);
 });
 
+/**
+ * Statements that teach a dependency edge as a mapping with a `source` key: every edge is one
+ * `source:kind:name` reference, which the metadata parser refuses in any other form.
+ */
+const mappingEdges = [
+  /`source: LABEL`/,
+  /\badd `source`/i,
+  /- kind: (?:skill|agent)\n\s+name: [\w-]+\n\s+source:/,
+];
+
+it("teaches every dependency edge as one source:kind:name reference", () => {
+  const hits = guidance.filter((file) => {
+    const text = readFileSync(join(repository, file), "utf8");
+    return mappingEdges.some((pattern) => pattern.test(text));
+  });
+  expect(hits).toEqual([]);
+  // The removed repair row and edge shape are still recognized; a bundle-support entry is not.
+  expect(
+    [
+      "Add the label to `depends-on`, or add `source: LABEL` to the edge.",
+      "      - kind: skill\n        name: lint\n        source: base-skills",
+      "  - kind: skill\n    name: review\n    complete: true",
+    ].map((text) => mappingEdges.some((pattern) => pattern.test(text))),
+  ).toEqual([true, true, false]);
+});
+
 it("recognizes each retired statement and allows the migration wording", () => {
   const stale = [
     "Its resources live in a kind folder at the top level.",

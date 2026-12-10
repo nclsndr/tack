@@ -800,7 +800,7 @@ describe("import add preview", () => {
               activation: "default",
               userActivation: "default",
               projects: ["demo"],
-              dependencies: [{ kind: "skill", name: "helper" }],
+              dependencies: [{ kind: "skill", name: "helper", source: "tools" }],
             },
           }),
         ],

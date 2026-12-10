@@ -6,6 +6,7 @@ import {
 import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
+import { SourceLabelSchema } from "./source-schema.ts";
 import {
   dependencyTargetKinds,
   isLinkableKind,
@@ -94,18 +95,22 @@ const entrySourceAgreement = (entry: {
     ? []
     : ["A catalog entry's address and registration must name the same source."];
 
-/** One exact dependency edge to a skill or agent. */
+/**
+ * One exact dependency edge to a skill or an agent: the three parts of the `source:kind:name`
+ * reference that resource metadata writes, the source by its label.
+ */
 export const ResourceDependencySchema = Schema.Struct({
   kind: Schema.Literals(dependencyTargetKinds),
   name: SkillNameSchema,
-  source: Schema.optionalKey(Schema.String),
+  source: SourceLabelSchema,
 });
 
 /** Tack-specific metadata embedded in the Agent Skills metadata carrier. */
 export const TackMetadataSchema = Schema.Struct({
   activation: Schema.optionalKey(SkillActivationSchema),
   "user-activation": Schema.optionalKey(SkillActivationSchema),
-  dependencies: Schema.optionalKey(Schema.Array(ResourceDependencySchema)),
+  /** Each a `source:kind:name` reference, which parsing reads into its {@link ResourceDependencySchema} parts. */
+  dependencies: Schema.optionalKey(Schema.Array(Schema.String)),
   projects: Schema.optionalKey(Schema.Array(ProjectNameSchema)),
   version: Schema.Literal(resourceMetadataVersion),
 });

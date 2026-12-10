@@ -19,6 +19,7 @@ import {
 } from "../../domain/profiles/profile-application.ts";
 import { layersIn, type ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
+import { referenceOfParts } from "../../domain/references/resource-reference.ts";
 import { portableProfile } from "../../domain/profiles/portable-profile.ts";
 import { declareProfileText } from "../../domain/profiles/profile-declaration-text.ts";
 import {
@@ -95,7 +96,7 @@ const unresolvedIdentities = (
       group._tag === "blocked"
         ? group.blockers.map(
             ({ _tag, dependency, requester }) =>
-              `${requester.kind} ${requester.name} needs ${dependency.kind} ${dependency.name} (${_tag.replace("required-", "")})`,
+              `${requester.kind} ${requester.name} needs ${referenceOfParts(dependency)} (${_tag.replace("required-", "")})`,
           )
         : [],
     ),

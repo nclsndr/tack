@@ -10,8 +10,8 @@ import { cell, displayWidth, flow, paragraph, pathsIn, wrapText, type Cell } fro
 type Diagnostic = PublicEnvelope["diagnostics"][number];
 
 /**
- * Names a resource by its kind and shortest reference. A dependency edge or a diagnostic subject
- * names a kind and a name before any source resolves it, so only those callers pass no source.
+ * Names a resource by its kind and shortest reference. A diagnostic subject names a kind and a name
+ * before any source resolves it, so only that caller passes no source.
  */
 export const addressText = (
   address: Omit<ReferenceAddress, "sourceRegistrationId"> & {

@@ -288,6 +288,30 @@ it("keeps every tack.yaml example in the guidance a valid declaration", () => {
   expect("error" in Effect.runSync(decodeEntry("skill", { path: "skills", glob: "*" }))).toBe(true);
 });
 
+it("writes each example edge with a source its page declares, so the example resolves as written", () => {
+  const files = [...referencePages, ...skills];
+  const offenders = files.flatMap((file) => {
+    const text = read(file);
+    // The edges of each metadata example: the references listed under its `dependencies` key.
+    const edges = [
+      ...text.matchAll(/dependencies:\n((?:[ \t]+- [a-z0-9-]+:(?:skill|agent):[a-z0-9-]+\n)+)/g),
+    ].flatMap(([, list]) => [...(list ?? "").matchAll(/- ([a-z0-9-]+):\S+/g)]);
+    // The labels the page's own tack.yaml examples give: their names and the sources they declare.
+    const labels = new Set(
+      declarationExamples(text).flatMap((example) => {
+        const parsed: unknown = Bun.YAML.parse(example);
+        if (Predicate.isObject(parsed) === false) return [];
+        const dependsOn: unknown = Reflect.get(parsed, "depends-on") ?? [];
+        return [Reflect.get(parsed, "name"), ...(Array.isArray(dependsOn) ? dependsOn : [])];
+      }),
+    );
+    return labels.size === 0
+      ? []
+      : edges.flatMap(([line, source]) => (labels.has(source) ? [] : [`${file}: ${line.trim()}`]));
+  });
+  expect(offenders).toEqual([]);
+});
+
 it("decodes every worked skill and agent frontmatter example through its kind's parser", () => {
   const files = [...referencePages, ...skills];
   const examples = files.flatMap((file) =>

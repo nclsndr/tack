@@ -17,7 +17,7 @@ const changed = {
       ? {
           ...resource,
           directoryPath: "/elsewhere/review",
-          dependencies: [{ kind: "skill" as const, name: "helper" }],
+          dependencies: [{ kind: "skill" as const, name: "helper", source: "tools" }],
         }
       : resource,
   ),
@@ -45,7 +45,7 @@ describe("explorer entries", () => {
   it("keeps saved picks out of the row tags and lists a dependency", () => {
     const review = byTitle("review");
     expect(review?.tags).toEqual([]);
-    expect(review?.facts).toContainEqual(["depends on", "skill helper"]);
+    expect(review?.facts).toContainEqual(["depends on", "tools:skill:helper"]);
   });
 
   it("lists a resource outside its source without folders", () => {

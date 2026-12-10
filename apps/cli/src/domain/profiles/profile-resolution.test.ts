@@ -50,7 +50,7 @@ const catalogOf = (entries: ReadonlyArray<SkillCatalogEntry>): Catalog => ({
 
 const profileOf = (members: Profile["members"]): Profile => ({ version: 1, name: "core", members });
 
-const needsGit = [{ kind: "skill", name: "git" }] as const;
+const needsGit = [{ kind: "skill", name: "git", source: "team" }] as const;
 const file = "/sources/team/profiles/core.yaml";
 
 describe("profile members", () => {
@@ -170,6 +170,22 @@ describe("profile members", () => {
       },
     ]);
   });
+});
+
+it("names a member's blocked dependency by the reference its metadata writes", () => {
+  const report = resolveProfile(
+    profileOf(["team:skill:review"]),
+    team,
+    catalogOf([skill(team, "review", { dependencies: needsGit })]),
+    file,
+  );
+  expect(report.findings).toEqual([
+    expect.objectContaining({
+      code: "profile-required-missing",
+      message: "skill review needs team:skill:git: required-missing.",
+      remedy: expect.stringMatching(/^Repair team:skill:git and /),
+    }),
+  ]);
 });
 
 describe("profile inventory collisions", () => {

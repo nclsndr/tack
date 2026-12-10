@@ -90,7 +90,7 @@ it("requires a global choice for ordinary skills and preserves dependency select
   const { run, addSkill, link } = await builtinWorld("in-process");
   const source = addSkill(
     "review",
-    "metadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: git\n",
+    "metadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source:skill:git\n",
   );
   addSkill("git");
   addSkill(

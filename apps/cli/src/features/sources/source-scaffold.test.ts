@@ -255,7 +255,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
           {
             field: "name",
             message:
-              'tack.yaml has no name. Add "name: source" to it: the name is the source label that depends-on and source: references use on every machine.',
+              'tack.yaml has no name. Add "name: source" to it: the name is the source label that depends-on and source:kind:name references use on every machine.',
           },
           {
             field: "maintainers[0]",

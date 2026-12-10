@@ -16,6 +16,7 @@ import {
   meantAddresses,
   pickReference,
   pickReferenceFor,
+  referenceOfParts,
   resourceReferenceParts,
 } from "../references/resource-reference.ts";
 import { ResourceKindSchema } from "../resources/kinds.ts";
@@ -325,8 +326,8 @@ export const resolveProfile = (
   for (const blocker of blockers.values())
     issue(
       `profile-${blocker._tag}`,
-      `${blocker.requester.kind} ${blocker.requester.name} needs ${blocker.dependency.kind} ${blocker.dependency.name}: ${blocker._tag}.`,
-      `Repair ${blocker.dependency.name} and its owning resource's source depends-on declaration; register missing sources or give ambiguous sources distinct names.`,
+      `${blocker.requester.kind} ${blocker.requester.name} needs ${referenceOfParts(blocker.dependency)}: ${blocker._tag}.`,
+      `Repair ${referenceOfParts(blocker.dependency)} and its owning resource's source depends-on declaration; register missing sources or give ambiguous sources distinct names.`,
     );
   const required = closure.groups
     .flatMap((group) => group.members)

@@ -567,7 +567,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const helperDirectory = path.join(fixture.sourceDirectory, "skills", "helper");
           yield* fileSystem.writeFileString(
             path.join(fixture.sourceDirectory, "skills", "valid", "SKILL.md"),
-            "---\nname: valid\ndescription: Valid skill\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source: source\n        kind: skill\n        name: helper\n---\n",
+            "---\nname: valid\ndescription: Valid skill\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source:skill:helper\n---\n",
           );
           yield* fileSystem.makeDirectory(helperDirectory, { recursive: true });
           yield* fileSystem.writeFileString(
@@ -1045,7 +1045,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           );
           yield* write(
             "skills/blocked/SKILL.md",
-            "---\nname: blocked\ndescription: Blocked\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source: source\n        kind: agent\n        name: review\n---\n",
+            "---\nname: blocked\ndescription: Blocked\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source:agent:review\n---\n",
           );
           for (const args of [
             ["state", "init"],
@@ -1169,6 +1169,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const excluded = decodeEnvelope(
             (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,
           );
+          // Excluding what blocked requires blocks it, so the run is partial.
           expect(excluded).toMatchObject({ classification: "partial" });
           expect(
             yield* fs.exists(path.join(fixture.homeDirectory, ".claude", "agents", "review.md")),

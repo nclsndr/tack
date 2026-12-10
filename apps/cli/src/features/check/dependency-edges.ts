@@ -2,11 +2,11 @@ import { Effect, FileSystem, Match } from "effect";
 import type { CheckFinding } from "../../domain/check/check-schema.ts";
 import type { UnresolvedDependencyEdge } from "../../domain/choices/dependency-resolution.ts";
 import { catalogEntryPath } from "../../domain/sources/catalog-schema.ts";
+import { referenceOfParts, renamedEdgeRepair } from "../../domain/references/resource-reference.ts";
 import { dependencyLine } from "./finding-location.ts";
-import { andList, orList } from "../../domain/word-lists.ts";
+import { andList } from "../../domain/word-lists.ts";
 
 const and = (names: ReadonlyArray<string>) => andList(new Set(names));
-const or = (names: ReadonlyArray<string>) => orList(new Set(names));
 
 /** The finding code of each reason a dependency edge names no single resource. */
 const findingCodes = {
@@ -27,27 +27,19 @@ const explanation = (
   own: string,
 ): { readonly why: string; readonly remedy: string } =>
   Match.value(failure).pipe(
-    Match.when({ reason: "missing" }, () =>
-      dependency.source === undefined
-        ? {
-            why: `which neither ${own} nor a source it declares provides`,
-            remedy:
-              "Correct the name, declare the source that provides it in depends-on, or remove the dependency.",
-          }
-        : {
-            why: `which ${dependency.source} does not provide`,
-            remedy: "Correct the name or the source of the dependency.",
-          },
-    ),
+    Match.when({ reason: "missing" }, () => ({
+      why: `which ${dependency.source} does not provide`,
+      remedy: "Correct the name or the source of the dependency.",
+    })),
     Match.when({ reason: "quarantined" }, ({ source }) => ({
       why: `which is quarantined in ${source}`,
       remedy: `Run tack source check ${source} to see why, then fix it.`,
     })),
-    Match.when({ reason: "source-undeclared" }, ({ providers }) =>
-      dependency.source === undefined
+    Match.when({ reason: "source-undeclared" }, ({ ownMatch }) =>
+      ownMatch === true
         ? {
-            why: `which only a source that ${own} does not declare provides: ${and(providers)}`,
-            remedy: `Add ${or(providers)} to depends-on in the tack.yaml of ${own}.`,
+            why: `from ${dependency.source}, a label no checked source carries, while ${own} holds a ${dependency.kind} named ${dependency.name}`,
+            remedy: renamedEdgeRepair(own, dependency),
           }
         : {
             why: `from ${dependency.source}, which ${own} does not declare`,
@@ -55,33 +47,18 @@ const explanation = (
           },
     ),
     Match.when({ reason: "source-unregistered" }, ({ labels }) => ({
-      why:
-        dependency.source === undefined
-          ? `which neither ${own} nor a checked source it declares provides, while ${own} also declares ${and(labels)}, not among the checked sources`
-          : `from ${dependency.source}, which is not among the checked sources`,
+      why: `from ${dependency.source}, which is not among the checked sources`,
       remedy: `Add the folder of ${and(labels)} as another target of the same source check, or register it and check this source by its label, to verify the dependency.`,
     })),
     Match.when({ reason: "source-unhealthy" }, ({ labels, unhealthySources }) => ({
-      why:
-        dependency.source === undefined
-          ? `which neither ${own} nor a checked source it declares provides, while ${and(labels)} may be a source Tack cannot read`
-          : `from ${dependency.source}, which may be a source Tack cannot read`,
+      why: `from ${dependency.source}, which may be a source Tack cannot read`,
       remedy: `Fix the findings of ${and(unhealthySources)}, or add the folder of ${and(labels)} as another target of the same source check.`,
     })),
-    Match.when({ reason: "ambiguous" }, ({ providers }) => {
-      const shared = [
-        ...new Set(providers.filter((name, index) => providers.indexOf(name) !== index)),
-      ];
-      return shared.length > 0
-        ? {
-            why: `which several sources named ${and(shared)} provide`,
-            remedy: `Give each source named ${and(shared)} its own name in its tack.yaml.`,
-          }
-        : {
-            why: `which several sources provide: ${and(providers)}`,
-            remedy: `Name one in the dependency, as ${or(providers.map((name) => `source: ${name}`))}.`,
-          };
-    }),
+    // Only a label several sources share makes an edge ambiguous: it names one source by it.
+    Match.when({ reason: "ambiguous" }, () => ({
+      why: `which several sources named ${dependency.source} provide`,
+      remedy: `Give each source named ${dependency.source} its own name in its tack.yaml.`,
+    })),
     Match.exhaustive,
   );
 
@@ -114,13 +91,12 @@ export const dependencyEdgeFindings = Effect.fnUntraced(function* (
         Effect.orElseSucceed(() => ""),
       );
       const { why, remedy } = explanation(edge, own);
-      const target = `${dependency.kind} ${dependency.source === undefined ? "" : `${dependency.source}:`}${dependency.name}`;
       return {
         code: findingCodes[edge.failure.reason],
         severity: severityOf(edge),
         file,
         line: dependencyLine(text, edge.position),
-        message: `${requester.address.kind} ${requester.address.name} needs ${target}, ${why}.`,
+        message: `${requester.address.kind} ${requester.address.name} needs ${referenceOfParts(dependency)}, ${why}.`,
         remedy,
       };
     }),

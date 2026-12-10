@@ -4,7 +4,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { inspectBundle, runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
-import { agentText } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText } from "#test/support/source-tree.ts";
 
 /** Exports tools:ci to a fresh file and reports whether it was written and the findings. */
 const exportCi = (f: Effect.Success<typeof profileFixture>, name: string) =>
@@ -74,27 +74,6 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
           ],
         });
       }),
-  );
-
-  test.effect("a dependency named by a machine-local registration ID is not portable", () =>
-    Effect.gen(function* () {
-      const f = yield* profileFixture;
-      yield* f.write(
-        "source/skills/review/SKILL.md",
-        `---\nname: review\ndescription: Review\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: style\n        source: ${f.sourceId}\n---\n`,
-      );
-      expect(yield* exportCi(f, "uuid")).toMatchObject({
-        exported: false,
-        written: false,
-        findings: [
-          {
-            code: "profile-bundle-incomplete",
-            message:
-              "review: replace machine-local dependency UUIDs with portable source names before export.",
-          },
-        ],
-      });
-    }),
   );
 
   test.effect(
@@ -246,6 +225,14 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
       yield* f.write(
         "source/tack.yaml",
         "version: 1\nname: source\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+      );
+      // Its own edges follow the new name.
+      yield* f.write(
+        "source/skills/review/SKILL.md",
+        bareSkillText("review", {
+          description: "Review",
+          tack: ["dependencies:", "  - source:skill:style"],
+        }),
       );
       yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [source:skill:review]\n");
       const output = f.path.join(f.root, "named.tar.gz");

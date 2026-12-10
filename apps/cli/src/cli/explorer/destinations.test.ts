@@ -35,7 +35,7 @@ const workspace = Effect.fnUntraced(function* () {
     path.join(source, "skills", "review", "SKILL.md"),
     skillText("review", {
       description: "Review",
-      tack: ["dependencies:", "  - kind: skill", "    name: helper"],
+      tack: ["dependencies:", "  - tools:skill:helper"],
       body: "",
     }),
   );

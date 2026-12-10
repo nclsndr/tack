@@ -26,13 +26,7 @@ const fixture = Effect.gen(function* () {
       "version: 1\nname: owner\nskills:\n  - path: skills\nagents:\n  - path: agents\nprofiles:\n  - name: ci\n    path: profiles/ci.yaml\n",
     "skills/review/SKILL.md": bareSkillText("review", {
       description: "Review",
-      tack: [
-        "activation: opt-in",
-        "projects: [other]",
-        "dependencies:",
-        "  - kind: agent",
-        "    name: lint",
-      ],
+      tack: ["activation: opt-in", "projects: [other]", "dependencies:", "  - owner:agent:lint"],
     }),
     "agents/lint.md": agentText("lint"),
     "agents/optional.md": agentText("optional"),

@@ -1030,7 +1030,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         );
         const blocker = {
           _tag: "required-missing",
-          dependency: { kind: "skill", name: "missing" },
+          dependency: { kind: "skill", name: "missing", source: "source" },
           requester: requester.address,
         } as const;
 
@@ -1226,7 +1226,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           } satisfies SkillCatalogEntry;
           const blocker = {
             _tag: "required-missing",
-            dependency: { kind: "skill", name: "missing" },
+            dependency: { kind: "skill", name: "missing", source: "source" },
             requester: held.address,
           } as const;
           const input = {

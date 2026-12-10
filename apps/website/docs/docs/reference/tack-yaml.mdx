@@ -243,8 +243,7 @@ metadata:
   tack: |
     version: 1
     dependencies:
-      - kind: skill
-        name: review
+      - quality-tools:skill:review
 ---
 
 You review the change you are given against the checklist of the review skill.
@@ -294,11 +293,8 @@ metadata:
     user-activation: opt-in
     projects: [tack]
     dependencies:
-      - kind: skill
-        name: git
-      - kind: skill
-        name: security
-        source: base-skills
+      - quality-tools:skill:git
+      - base-skills:skill:security
 ---
 ```
 
@@ -317,25 +313,26 @@ declares `activation: opt-in` and `user-activation: default`.
 
 ## Dependencies
 
-Dependencies may name skills or agents. An edge names a `kind` and a `name`, and an optional
-`source` label, and takes no other key. Every edge is required: an edge that carries `optional`
-quarantines its resource with `skill-metadata-dependency-invalid` (`agent-metadata-invalid` for an
-agent); remove the key, or remove the edge. An edge resolves by these rules:
+Dependencies name skills or agents. Each edge is one `source:kind:name` reference, as `tack catalog`
+prints it: the label of the source, its own source included, then the kind and the name. Every edge
+is required. An edge that is not such a reference, names a source by registration ID, or names
+another kind quarantines its resource with `skill-metadata-dependency-invalid` or
+`skill-metadata-dependency-kind-unsupported` (`agent-metadata-invalid` for an agent). `tack catalog --json` reports each edge as its three parts, `{ kind, name, source }`. An edge resolves by these rules:
 
-1. A resource may depend on a resource in its own source.
-2. It may depend on another source's resource only if its own source lists that source's label in
-   `depends-on`.
-3. An edge without `source` looks in the requester's source first, then in the declared sources. One
-   match is used. Several matches block the requester as ambiguous; add `source` to the edge.
-4. An edge with `source` must name the requester's own source or a declared source; otherwise the
-   requester is blocked as undeclared.
+1. An edge looks only in the source its label names: a resource of the same name elsewhere leaves
+   it missing.
+2. A resource may depend on a resource in its own source.
+3. It may depend on another source's resource only if its own source lists that source's label in
+   `depends-on`; otherwise the requester is blocked as undeclared.
+4. Two registered sources that carry the label an edge names block it as ambiguous: give each its
+   own `name`.
 5. A declared source that is not registered or not healthy blocks the edge, and `tack doctor` names
    `tack source add`.
 6. Each dependency's own edges resolve by its own source's rules.
 
 Edges extend the selection, opt-in resources included, and cycles form one group. Excluding a
-dependency blocks its requester. Agent dependencies join the same closure;
-their delivery follows the adapter's directories.
+dependency blocks its requester. Agent dependencies join the same closure; their delivery follows
+the adapter's directories.
 
 A blocked requester is reported as `dependency-blocked`. The text view names each blocker and the
 step that lifts it, such as adding a source to `depends-on`, registering a source, or including an
