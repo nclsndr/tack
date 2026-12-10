@@ -167,23 +167,39 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
       ),
   );
 
-  hookIt.effect("writes for Codex only a hook whose every event Codex runs", () =>
+  hookIt.effect("writes for Codex only a hook whose every event and handler Codex runs", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        // Notification is Claude Code's alone: Codex gets none of the hook, Claude Code all of it.
+        // Notification is Claude Code's alone, and Codex skips a prompt handler: Codex gets none of
+        // either hook, Claude Code all of both.
+        const judgeGroup = { hooks: [{ type: "prompt", prompt: "Is the task done?" }] };
         yield* addHookSource(world, {
           "hooks/notify.json": JSON.stringify({
             description: "Says when the agent waits.",
             hooks: { Notification: [theirGroup], Stop: [theirGroup] },
           }),
+          "hooks/judge.json": JSON.stringify({
+            description: "Asks a model whether the task is done.",
+            hooks: { Stop: [judgeGroup] },
+          }),
         });
         expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]));
-        expectSuccess(yield* hostTack(world, ["pick", "include", "team:hook:notify", "--user"]));
+        expectSuccess(
+          yield* hostTack(world, [
+            "pick",
+            "include",
+            "team:hook:notify",
+            "team:hook:judge",
+            "--user",
+          ]),
+        );
         const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
-        expect(flat(yield* humanTack(world, ["sync", "--user"]))).toContain(
-          "~/.codex/hooks.json · codex skip notify · codex runs no Notification hook",
+        const preview = flat(yield* humanTack(world, ["sync", "--user"]));
+        expect(preview).toContain(
+          "~/.codex/hooks.json · codex skip judge · codex runs no prompt handler " +
+            "skip notify · codex runs no Notification hook",
         );
         expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
         expect(yield* fs.exists(codex)).toBe(false);
@@ -191,7 +207,9 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           JSON.parse(
             yield* fs.readFileString(path.join(world.homeDirectory, ".claude", "settings.json")),
           ),
-        ).toEqual({ hooks: { Notification: [theirGroup], Stop: [theirGroup] } });
+        ).toEqual({
+          hooks: { Stop: [judgeGroup, theirGroup], Notification: [theirGroup] },
+        });
       }),
     ),
   );

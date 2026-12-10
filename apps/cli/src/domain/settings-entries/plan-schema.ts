@@ -55,6 +55,20 @@ const SettingsEntryConflictSchema = Schema.Union([
 ]);
 export type SettingsEntryConflict = typeof SettingsEntryConflictSchema.Type;
 
+/**
+ * A selected hook the harness does not get, as it cannot run it whole: the `events` it names that
+ * the harness never runs, the `handlerTypes` it uses that the harness does not run, and the
+ * `handlerKeys` of a handler it runs that it does not take. At least one is not empty.
+ */
+const SkippedHookSchema = Schema.Struct({
+  resource: HookAddressSchema,
+  events: Schema.Array(Schema.String),
+  handlerTypes: Schema.Array(Schema.String),
+  handlerKeys: Schema.Array(Schema.String),
+});
+/** A selected hook the harness does not get, with what of it the harness cannot run. */
+export type SkippedHook = typeof SkippedHookSchema.Type;
+
 /** The plan for one settings file of one adapter and target. */
 export const SettingsFilePlanSchema = Schema.Struct({
   settingsPath: CanonicalPathSchema,
@@ -62,13 +76,8 @@ export const SettingsFilePlanSchema = Schema.Struct({
   target: ManagedLinkTargetSchema,
   actions: Schema.Array(SettingsEntryActionSchema),
   conflicts: Schema.Array(SettingsEntryConflictSchema),
-  /** Selected hooks the harness does not get, each with the events it names that the harness never runs. */
-  skipped: Schema.Array(
-    Schema.Struct({
-      resource: HookAddressSchema,
-      events: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
-    }),
-  ),
+  /** Selected hooks the harness does not get, as it cannot run them whole. */
+  skipped: Schema.Array(SkippedHookSchema),
 });
 export type SettingsFilePlan = typeof SettingsFilePlanSchema.Type;
 

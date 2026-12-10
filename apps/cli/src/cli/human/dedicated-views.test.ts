@@ -544,4 +544,41 @@ describe("sync view", () => {
       "Applied 2 units: 14 actions applied, 0 failed, 0 skipped. 2 other changes applied.",
     );
   });
+
+  it("says what of a skipped hook the harness does not run", () => {
+    const skip = (name: string, parts: Record<string, ReadonlyArray<string>>) => ({
+      resource: {
+        kind: "hook",
+        name,
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      events: [],
+      handlerTypes: [],
+      handlerKeys: [],
+      ...parts,
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      settingsEntries: [
+        {
+          settingsPath: "/Users/ada/.codex/hooks.json",
+          adapter: "codex",
+          target: { _tag: "user", canonicalPath: "/Users/ada" },
+          actions: [],
+          conflicts: [],
+          skipped: [
+            skip("notify", { events: ["Notification", "Elicitation"] }),
+            skip("check", { handlerTypes: ["prompt"], handlerKeys: ["asyncRewake", "shell"] }),
+          ],
+        },
+      ],
+    };
+    const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
+    expect(preview).toContain(
+      "skip notify · codex runs no Notification or Elicitation hook " +
+        "skip check · codex runs no prompt handler; codex runs no handler with asyncRewake or shell",
+    );
+  });
 });

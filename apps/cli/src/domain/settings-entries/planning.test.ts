@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { SettingsEntryRecord } from "./record-schema.ts";
 import {
+  actionResource,
   documentAfter,
   planSettingsFile,
   recordsAfter,
@@ -336,9 +337,56 @@ describe("applying one settings file's plan", () => {
       },
       events: ["UserPromptSubmit", "Stop"],
     });
-    expect(codex.skipped).toEqual([{ resource: hook("notify"), events: ["Notification"] }]);
+    expect(codex.skipped).toEqual([
+      { resource: hook("notify"), events: ["Notification"], handlerTypes: [], handlerKeys: [] },
+    ]);
     expect(codex.actions.map((action) => action._tag)).toEqual(["entry-add", "entry-remove"]);
     expect(plan({ selected: [notify] }).skipped).toEqual([]);
+  });
+
+  // A harness that runs only some handler types, and only some keys of each, as Codex does.
+  const handlers = { command: ["type", "command", "timeout"] };
+  const withHandlers = (
+    ...hooks: ReadonlyArray<string | Readonly<Record<string, string | number | boolean>>>
+  ) => ({
+    resource: hook("check"),
+    entries: [{ event: "Stop", group: { matcher: "*", hooks: [...hooks] } }],
+  });
+  it.each([
+    {
+      case: "a handler of a type the harness does not run",
+      hook: withHandlers({ type: "command", command: "x" }, { type: "prompt", prompt: "Check" }),
+      handlerTypes: ["prompt"],
+      handlerKeys: [],
+    },
+    {
+      case: "a handler key the harness does not run",
+      hook: withHandlers({ type: "command", command: "x", asyncRewake: true, shell: "bash" }),
+      handlerTypes: [],
+      handlerKeys: ["asyncRewake", "shell"],
+    },
+    {
+      case: "a handler that is no object",
+      hook: withHandlers("say done"),
+      handlerTypes: ["undefined"],
+      handlerKeys: [],
+    },
+  ])("skips a hook with $case", ({ hook: check, handlerTypes, handlerKeys }) => {
+    const skipping = plan({ selected: [review, check], handlers });
+    expect(skipping.skipped).toEqual([
+      { resource: hook("check"), events: [], handlerTypes, handlerKeys },
+    ]);
+    expect(skipping.actions.map(actionResource)).toEqual([hook("review")]);
+    // A harness that runs Claude Code's whole format takes the same hook.
+    expect(plan({ selected: [check] }).skipped).toEqual([]);
+  });
+
+  it("writes a hook whose every handler the harness runs with every key", () => {
+    const check = withHandlers({ type: "command", command: "x", timeout: 5 });
+    expect(plan({ selected: [check], handlers })).toMatchObject({
+      actions: [{ _tag: "entry-add", resource: hook("check") }],
+      skipped: [],
+    });
   });
 
   it("removes a deselected hook's handlers it still holds, and leaves a changed one", () => {
