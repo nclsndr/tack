@@ -404,9 +404,25 @@ export const reachLines = (
   const notes = harnessKinds
     .filter((kind) => kinds.has(kind) === true)
     .flatMap((kind) => {
-      const without = adapters(kind, "unsupported");
       const reach = adapters(kind, "delivered");
+      const unsupported = adapters(kind, "unsupported");
+      // An adapter that takes the kind at some targets only, such as Codex's hooks for the user,
+      // is named where it reaches, never among those it misses.
+      const without = unsupported.filter((adapter) => reach.includes(adapter) === false);
+      const partly = unsupported.filter((adapter) => reach.includes(adapter));
+      const reachedAt = (adapter: string) =>
+        plan.units.some(
+          (unit) =>
+            unit.adapter === adapter &&
+            unit.delivery[kind] === "delivered" &&
+            unit.target._tag === "project-root",
+        )
+          ? "in projects"
+          : "for the user";
       return [
+        ...partly.map(
+          (adapter) => `${kindHeading(kind)} reach ${adapter} ${reachedAt(adapter)} only.`,
+        ),
         ...(without.length > 0
           ? [
               `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not ${deliveryVerb(kind)} ${kindPlurals[kind]} for ${without.join(", ")}.`,
