@@ -105,18 +105,17 @@ const decideSelected = (
     : { action: { _tag: "entry-replace", record, entries: hook.entries } };
 };
 
-/** What a record of a hook no longer selected needs: its groups removed, or its record forgotten. */
+/**
+ * What a record of a hook no longer selected needs: the handlers the file still holds as recorded
+ * removed, a changed one left as the operator's, or only its record forgotten when none is left.
+ */
 const decideDeselected = (
   record: SettingsEntryRecord,
   document: SettingsDocument,
-): SettingsEntryAction => {
-  if (holdsAll(document, record.entries)) return { _tag: "entry-remove", record };
-  return {
-    _tag: "entry-retire",
-    record,
-    reason: record.entries.some((entry) => holdsEntry(document, entry)) ? "released" : "absent",
-  };
-};
+): SettingsEntryAction =>
+  handlersOf(record.entries).some((placed) => countHandler(document, placed) > 0)
+    ? { _tag: "entry-remove", record }
+    : { _tag: "entry-retire", record, reason: "absent" };
 
 /**
  * Plans one settings file: what each selected hook and each record of a hook no longer selected
