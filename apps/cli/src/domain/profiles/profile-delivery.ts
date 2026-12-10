@@ -47,6 +47,12 @@ type DeliveryResult =
 const resultText = (result: DeliveryResult) =>
   result._tag === "skipped" ? skipNote(result.skip) : result.text;
 
+/** Each target type, the other one, and how a reason names where the type delivers. */
+const targetTypes = {
+  user: { other: "project-root", where: "for the user" },
+  "project-root": { other: "user", where: "in a project" },
+} as const;
+
 /**
  * Explains each kind's real delivery role without executing or importing resource content. A
  * member an enabled adapter cannot take is skipped for that adapter; delivery is incomplete only when a
@@ -88,15 +94,21 @@ export const profileDelivery = (
             application.namespace._tag === "user" ? ("user" as const) : ("project-root" as const),
           canonicalPath,
         };
-        if (deliversKind(adapterDescriptor(adapter), target, kind) === false)
+        const descriptor = adapterDescriptor(adapter);
+        if (deliversKind(descriptor, target, kind) === false) {
+          // An adapter that takes the kind for the other target type, as Codex takes hooks for
+          // the user only, is skipped only where it misses it.
+          const { other, where } = targetTypes[target._tag];
+          const only = deliversKind(descriptor, { _tag: other }, kind) ? ` ${where}` : "";
           return {
             _tag: "skipped",
             skip: {
               member: name,
               adapter,
-              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}`,
+              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}`,
             },
           };
+        }
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
           : hookSettingsPath(adapter, target);
