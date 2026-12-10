@@ -1,6 +1,7 @@
+import { compareCodeUnits } from "@tackup/definitions";
 import { Schema } from "effect";
 import { hookSettingsPath } from "../adapters/adapter-layout.ts";
-import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
+import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { physicalDestinationIdentity } from "../links/link-record-schema.ts";
 import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
@@ -37,6 +38,45 @@ export const settingsEntryRecordIdentity = (
   record: Pick<SettingsEntryRecord, "settingsPath" | "resource">,
 ) =>
   `${physicalDestinationIdentity(record.settingsPath)}\u0000${resourceAddressIdentity(record.resource)}`;
+
+/**
+ * The hooks whose settings entries a removal leaves in one settings file, where they keep running:
+ * the file, its adapter, and the hooks' names in code-unit order.
+ */
+export const KeptHookEntriesSchema = Schema.Array(
+  Schema.Struct({
+    settingsPath: CanonicalPathSchema,
+    adapter: AdapterIdSchema,
+    hooks: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+  }),
+);
+/** The hooks whose settings entries stay, per settings file. */
+export type KeptHookEntries = typeof KeptHookEntriesSchema.Type;
+
+/**
+ * The hooks of the records a removal leaves, per settings file in code-unit order: Tack keeps their
+ * entries and records, and nothing removes them until a sync plans the file again.
+ */
+export const keptHookEntries = (
+  records: ReadonlyArray<SettingsEntryRecord>,
+  kept: (record: SettingsEntryRecord) => boolean,
+): KeptHookEntries =>
+  [
+    ...records
+      .filter(kept)
+      .reduce(
+        (files, record) =>
+          files.set(record.settingsPath, {
+            settingsPath: record.settingsPath,
+            adapter: record.adapter,
+            hooks: [...(files.get(record.settingsPath)?.hooks ?? []), record.resource.name],
+          }),
+        new Map<string, { settingsPath: string; adapter: AdapterId; hooks: Array<string> }>(),
+      )
+      .values(),
+  ]
+    .toSorted((left, right) => compareCodeUnits(left.settingsPath, right.settingsPath))
+    .map((file) => ({ ...file, hooks: file.hooks.toSorted(compareCodeUnits) }));
 
 /** Settings entry records, one per settings file and hook. */
 export const SettingsEntryRecordsSchema = Schema.Array(SettingsEntryRecordSchema).check(

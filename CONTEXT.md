@@ -496,7 +496,9 @@ _Avoid_: link list, installed skills
 **Settings entry record**:
 The one record of the settings entries Tack wrote for one resource into one settings file, with the
 adapter and target that place the file. Tack removes an entry only while the file holds each of its
-handlers as recorded; a changed or moved handler is reported as drift and stays. State format 1 keeps these records in the
+handlers as recorded; a changed or moved handler is reported as drift and stays. Source removal,
+project removal and `adapter disable` keep the records and their entries, which keep running, and
+list them as the hook entries that stay. State format 1 keeps these records in the
 optional `settingsEntries` collection.
 _Avoid_: link record (one per link destination), entry list
 

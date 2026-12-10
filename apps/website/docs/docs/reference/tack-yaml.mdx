@@ -361,8 +361,14 @@ you do not want it.
 
 A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
 the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with
-`capability-unsupported` where its adapter reads no hooks. Removing a source removes its hooks'
-groups at the next sync; `adapter disable` and `project remove` do not remove them yet.
+`capability-unsupported` where its adapter reads no hooks.
+
+`source remove`, `adapter disable` and `project remove` do not remove hook entries yet: they keep
+running. Each command's preview and result list the hooks whose entries stay, per settings file,
+and say what takes them out. After `source remove`, the next `tack sync --all --apply` removes
+them, and the command names it. After `adapter disable`, they stay until the adapter is enabled
+again and synced; after `project remove`, until the project is registered again. Until then, you
+can remove them from the file by hand.
 
 A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`,
 and reports a state that records a settings entry as written by a newer Tack. Upgrade every machine that
