@@ -316,6 +316,7 @@ it.effect.each([
     "handler 2 of group 1 of Stop has the key env, which Claude Code drops",
   ],
   [{ Stop: [{ hooks: [{ type: "prompt", prompt: "x", command: "y" }] }] }, "has the key command"],
+  [{ Stop: [{ hooks: ["say done"] }] }, "handler 1 of group 1 of Stop is not one of the types"],
 ] as const)("refuses a group Claude Code would rewrite: %j", ([hooks, part]) =>
   Effect.gen(function* () {
     expect(yield* Effect.flip(parseHookDocument(hookFile({ hooks })))).toMatchObject({

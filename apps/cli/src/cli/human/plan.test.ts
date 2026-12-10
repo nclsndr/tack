@@ -242,6 +242,22 @@ describe("sync plan view", () => {
     const text = render({ plan: withHook }).flatText;
     expect(text).toContain("Hooks reach codex for the user only.");
     expect(text).not.toContain("does not write hooks for codex");
+    // The other way round: an adapter that takes it in projects and not for the user.
+    const swapped = {
+      ...withHook,
+      units: withHook.units.map((unit) =>
+        unit.adapter === "codex"
+          ? {
+              ...unit,
+              delivery: {
+                ...unit.delivery,
+                hook: unit.target._tag === "user" ? "unsupported" : "delivered",
+              },
+            }
+          : unit,
+      ),
+    } as const;
+    expect(render({ plan: swapped }).flatText).toContain("Hooks reach codex in projects only.");
   });
 
   it("names what a project unit leaves to the user's link", () => {
