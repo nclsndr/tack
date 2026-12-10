@@ -31,8 +31,8 @@ import { planRequestedMounts } from "../links/mount-requests.ts";
 import type {
   SettingsFileApplication,
   SettingsFilePlan,
-} from "../../domain/entries/entry-plan-schema.ts";
-import { applyHookEntries, planHookEntries } from "../entries/hook-entries.ts";
+} from "../../domain/settings-entries/plan-schema.ts";
+import { applyHookEntries, planHookEntries } from "../settings-entries/hook-entries.ts";
 
 /** The resource and docs plans one sync computes from a single state snapshot. */
 export type SyncPlan = {

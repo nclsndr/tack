@@ -5,7 +5,7 @@ import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { physicalDestinationIdentity } from "../links/link-record-schema.ts";
 import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
 import { HookAddressSchema, resourceAddressIdentity } from "../sources/catalog-schema.ts";
-import { HookEntriesSchema } from "./settings-entries.ts";
+import { HookEntriesSchema } from "./settings-document.ts";
 
 /**
  * The record of the entries Tack wrote into one harness settings file for one hook: the file, the
@@ -23,7 +23,9 @@ export const SettingsEntryRecordSchema = Schema.Struct({
   Schema.makeFilter((record) =>
     record.settingsPath === hookSettingsPath(record.adapter, record.target)
       ? []
-      : ["An entry record's settings file must be where its adapter writes hooks for its target."],
+      : [
+          "A settings entry record's settings file must be where its adapter writes hooks for its target.",
+        ],
   ),
 );
 
@@ -36,11 +38,11 @@ export const settingsEntryRecordIdentity = (
 ) =>
   `${physicalDestinationIdentity(record.settingsPath)}\u0000${resourceAddressIdentity(record.resource)}`;
 
-/** Entry records, one per settings file and hook. */
+/** Settings entry records, one per settings file and hook. */
 export const SettingsEntryRecordsSchema = Schema.Array(SettingsEntryRecordSchema).check(
   Schema.makeFilter((records) =>
     new Set(records.map(settingsEntryRecordIdentity)).size === records.length
       ? []
-      : ["Entry records must be unique by settings file and hook."],
+      : ["Settings entry records must be unique by settings file and hook."],
   ),
 );

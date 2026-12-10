@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Result, Schema } from "effect";
-import { SettingsEntryRecordsSchema, SettingsEntryRecordSchema } from "./entry-record-schema.ts";
+import { SettingsEntryRecordsSchema, SettingsEntryRecordSchema } from "./record-schema.ts";
 
 const home = "/Users/ada";
 const record = {
@@ -57,6 +57,6 @@ it("refuses a record without an entry", () => {
 it("keeps one record per settings file and hook", () => {
   expect(failure(SettingsEntryRecordsSchema, [record])).toBeUndefined();
   expect(failure(SettingsEntryRecordsSchema, [record, record])).toContain(
-    "Entry records must be unique by settings file and hook.",
+    "Settings entry records must be unique by settings file and hook.",
   );
 });

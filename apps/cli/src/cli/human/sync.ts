@@ -16,8 +16,8 @@ import type {
   SettingsEntryAction,
   SettingsFileApplication,
   SettingsFilePlan,
-} from "../../domain/entries/entry-plan-schema.ts";
-import { actionResource } from "../../domain/entries/entry-planning.ts";
+} from "../../domain/settings-entries/plan-schema.ts";
+import { actionResource } from "../../domain/settings-entries/planning.ts";
 
 /**
  * The docs sections of a sync. A lone part stands as it is; among several parts, or beside the

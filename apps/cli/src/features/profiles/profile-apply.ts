@@ -10,7 +10,7 @@ import {
 } from "../../domain/state/profile-application-schema.ts";
 import { ProfilePlanFindingSchema } from "../../domain/profiles/profile-schema.ts";
 import { MountApplicationSchema } from "../../domain/links/mount-schema.ts";
-import { SettingsFileApplicationSchema } from "../../domain/entries/entry-plan-schema.ts";
+import { SettingsFileApplicationSchema } from "../../domain/settings-entries/plan-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import {
   profileDelivery,
