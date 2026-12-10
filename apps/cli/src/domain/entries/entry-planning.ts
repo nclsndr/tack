@@ -44,6 +44,8 @@ export type SettingsFileInput = {
   readonly records: ReadonlyArray<SettingsEntryRecord>;
   /** Every entry Tack's records of this file hold, of any source: groups the file holds for them. */
   readonly ownedEntries: ReadonlyArray<HookEntry>;
+  /** The hook events the harness runs, or every event when undefined. */
+  readonly events?: ReadonlyArray<string>;
   readonly observation: SettingsObservation;
   /** Write again a selected hook's groups that were changed, and adopt identical ones. */
   readonly force: boolean;
@@ -60,7 +62,8 @@ const holdsUnowned = (
   document: SettingsDocument,
   owned: ReadonlyArray<PlacedHandler>,
   placed: PlacedHandler,
-) => countHandler(document, placed) > owned.filter((each) => samePlacedHandler(each, placed)).length;
+) =>
+  countHandler(document, placed) > owned.filter((each) => samePlacedHandler(each, placed)).length;
 
 type Decision = {
   readonly action?: SettingsEntryAction;
@@ -126,14 +129,26 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
       ...base,
       actions: [],
       conflicts: [{ _tag: "settings-file-unreadable", issue: input.observation.issue }],
+      skipped: [],
     };
   const document = input.observation._tag === "document" ? input.observation.document : {};
+  // A hook goes to a harness whole or not at all: part of it would run another hook than written.
+  const checked = input.selected.map((hook) => ({
+    hook,
+    events: [...new Set(hook.entries.map(({ event }) => event))].filter(
+      (event) => input.events !== undefined && input.events.includes(event) === false,
+    ),
+  }));
+  const skipped = checked.flatMap(({ hook, events }) =>
+    events.length === 0 ? [] : [{ resource: hook.resource, events }],
+  );
+  const runnable = checked.flatMap(({ hook, events }) => (events.length === 0 ? [hook] : []));
   const recordOf = new Map(
     input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
   );
-  const selected = new Set(input.selected.map((hook) => resourceAddressIdentity(hook.resource)));
+  const selected = new Set(runnable.map((hook) => resourceAddressIdentity(hook.resource)));
   const decisions = [
-    ...input.selected.map((hook) =>
+    ...runnable.map((hook) =>
       decideSelected(hook, recordOf.get(resourceAddressIdentity(hook.resource)), document, input),
     ),
     ...input.records
@@ -144,6 +159,7 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     ...base,
     actions: decisions.flatMap(({ action }) => (action === undefined ? [] : [action])),
     conflicts: decisions.flatMap(({ conflict }) => (conflict === undefined ? [] : [conflict])),
+    skipped,
   };
 };
 

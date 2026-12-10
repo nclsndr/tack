@@ -389,15 +389,18 @@ settings entries.
 _Avoid_: linkable kind (only the kinds delivered as links)
 
 **Settings file**:
-A configuration file a harness reads and its operator edits too, such as Claude Code's
-`~/.claude/settings.json` or a project root's `.claude/settings.local.json`, where an adapter
-delivers a kind that is not a file of its own. Tack never writes a project's committed settings.
+A configuration file a harness reads and rewrites, and its operator edits too, such as Claude
+Code's `~/.claude/settings.json`, a project root's `.claude/settings.local.json` or Codex's
+`~/.codex/hooks.json`, where an adapter delivers a kind that is not a file of its own. Tack never
+writes a file a team commits.
 _Avoid_: config, settings folder
 
 **Settings entry**:
 One part of a settings file that Tack wrote for a selected resource, such as one matcher group of a
-hook under one event. Tack writes it untranslated, adds no marker to it and finds it again by its
-whole content. Every other part of the file stays the operator's.
+hook under one event. Tack writes it untranslated and adds no marker to it. It finds it again
+handler by handler: each handler under the same event, in a group of the same matcher, whatever the
+layout, the key order or the group that holds it now. Every other part of the file stays the
+operator's.
 _Avoid_: entry alone (a `tack.yaml`, catalog or journal entry), managed entry, owned key
 
 **Extension**:
@@ -492,8 +495,8 @@ _Avoid_: link list, installed skills
 
 **Settings entry record**:
 The one record of the settings entries Tack wrote for one resource into one settings file, with the
-adapter and target that place the file. Tack removes an entry only while the file holds it exactly as
-recorded; a changed entry is reported as drift and stays. State format 1 keeps these records in the
+adapter and target that place the file. Tack removes an entry only while the file holds each of its
+handlers as recorded; a changed or moved handler is reported as drift and stays. State format 1 keeps these records in the
 optional `settingsEntries` collection.
 _Avoid_: link record (one per link destination), entry list
 

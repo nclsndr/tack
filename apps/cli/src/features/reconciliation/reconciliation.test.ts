@@ -135,6 +135,8 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         } as const;
         // Claude Code reads agents from a folder and hooks from its settings.
         const skillsAndAgents = { ...skillsOnly, agent: "delivered", hook: "delivered" } as const;
+        // Codex reads the user's hooks only, from `~/.codex/hooks.json`.
+        const skillsAndUserHooks = { ...skillsOnly, hook: "delivered" } as const;
         expect(
           plan.units.map((unit) => [unit.target.canonicalPath, unit.adapter, unit.delivery]),
         ).toEqual([
@@ -148,7 +150,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           [project, "pi", skillsOnly],
           [home, "claude", skillsAndAgents],
           [home, "cline", skillsOnly],
-          [home, "codex", skillsOnly],
+          [home, "codex", skillsAndUserHooks],
           [home, "copilot", skillsOnly],
           [home, "cursor", skillsOnly],
           [home, "gemini", skillsOnly],

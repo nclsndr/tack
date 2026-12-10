@@ -263,6 +263,7 @@ describe("hook entries of a sync", () => {
       { _tag: "settings-entry-foreign", resource },
       { _tag: "settings-file-unreadable", issue: "not-json" },
     ],
+    skipped: [],
   } as const;
   const plan = {
     mounts: [],

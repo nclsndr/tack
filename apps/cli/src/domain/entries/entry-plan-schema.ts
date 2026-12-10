@@ -62,6 +62,13 @@ export const SettingsFilePlanSchema = Schema.Struct({
   target: ManagedLinkTargetSchema,
   actions: Schema.Array(SettingsEntryActionSchema),
   conflicts: Schema.Array(SettingsEntryConflictSchema),
+  /** Selected hooks the harness does not get, each with the events it names that the harness never runs. */
+  skipped: Schema.Array(
+    Schema.Struct({
+      resource: HookAddressSchema,
+      events: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+    }),
+  ),
 });
 export type SettingsFilePlan = typeof SettingsFilePlanSchema.Type;
 

@@ -52,7 +52,16 @@ const handlerKeys: Readonly<Record<string, ReadonlySet<string>>> = {
     "if",
     "statusMessage",
   ]),
-  mcp_tool: new Set(["type", "server", "tool", "input", "timeout", "onFailure", "if", "statusMessage"]),
+  mcp_tool: new Set([
+    "type",
+    "server",
+    "tool",
+    "input",
+    "timeout",
+    "onFailure",
+    "if",
+    "statusMessage",
+  ]),
 };
 
 /**

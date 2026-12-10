@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { hookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
@@ -97,7 +98,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
     )?.resolution;
     return settingsPath === undefined || resolution === undefined
       ? []
-      : [{ ...unit, settingsPath, resolution }];
+      : [{ ...unit, settingsPath, resolution, events: adapterDescriptor(unit.adapter).hookEvents }];
   });
   const plans = yield* Effect.forEach(units, (unit) =>
     Effect.gen(function* () {
@@ -123,11 +124,14 @@ export const planHookEntries = Effect.fnUntraced(function* (
         records: fileRecords.filter((record) => inScope(record.resource)),
         ownedEntries: fileRecords.flatMap((record) => record.entries),
         observation,
+        ...(unit.events === undefined ? {} : { events: unit.events }),
         force: options.force,
       });
     }),
   );
-  return plans.filter((file) => hasActions(file) || file.conflicts.length > 0);
+  return plans.filter(
+    (file) => hasActions(file) || file.conflicts.length > 0 || file.skipped.length > 0,
+  );
 });
 
 /**

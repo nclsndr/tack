@@ -54,6 +54,13 @@ const AdapterDestinationsSchema = Schema.Struct({
    */
   projectHookSettings: Schema.optionalKey(AdapterDirectorySchema),
   userHookSettings: Schema.optionalKey(AdapterDirectorySchema),
+  /**
+   * The hook events the harness runs, when it runs fewer than the format Tack copies hooks in, which
+   * is Claude Code's. A hook that names another event is not written for this harness.
+   */
+  hookEvents: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isMinLength(1)))),
+  /** How the harness handles a hook Tack writes differently from its author's intent, as a clause. */
+  hookLimit: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
 });
 
 /** The strict, code-owned description of one adapter's destinations. */

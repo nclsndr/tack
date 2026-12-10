@@ -236,6 +236,7 @@ describe("profile apply view", () => {
               },
             ],
             conflicts: [],
+            skipped: [],
           },
         ],
       },

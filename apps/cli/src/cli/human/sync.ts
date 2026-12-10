@@ -109,15 +109,16 @@ const settingsEntryCounts = (
 
 /**
  * The hook entries a sync writes into harness settings files: each file with an action, and under
- * it each hook it writes, rewrites, adopts or removes. A file applying left unwritten says so, and
- * keeps its actions in the words of a preview. Conflicts are the sync's warnings.
+ * it each hook it writes, rewrites, adopts or removes, then each selected hook the harness does not
+ * get, with the events it never runs. A file applying left unwritten says so, and keeps its actions
+ * in the words of a preview. Conflicts are the sync's warnings.
  */
 export const hookEntriesSection = (
   plans: ReadonlyArray<SettingsFilePlan>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
   style: Style,
 ): ReadonlyArray<ReadonlyArray<string>> => {
-  const changed = plans.filter((plan) => plan.actions.length > 0);
+  const changed = plans.filter((plan) => plan.actions.length + plan.skipped.length > 0);
   return changed.length === 0
     ? []
     : [
@@ -131,6 +132,10 @@ export const hookEntriesSection = (
                 const retired = action._tag === "entry-retire" ? ` · ${action.reason}` : "";
                 return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(retired)}`;
               }),
+              ...plan.skipped.map(
+                ({ resource, events }) =>
+                  `    skip  ${resource.name}${style.dim(` · ${plan.adapter} runs no ${events.join(", ")} hook`)}`,
+              ),
             ];
           }),
         ],

@@ -12,9 +12,9 @@ const theirGroup = { hooks: [{ type: "command", command: "say done" }] };
 
 const flat = (text: string) => text.replaceAll(/\s+/gu, " ");
 
-it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
+it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
   hookIt.effect(
-    "writes a picked hook into Claude Code's settings beside the operator's own, and removes only it",
+    "writes a picked hook into Claude Code's and Codex's settings beside the operator's own, and removes only it",
     () =>
       withTackWorld((world) =>
         Effect.gen(function* () {
@@ -22,7 +22,7 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
           const path = yield* Path.Path;
           yield* addHookSource(world);
           expectSuccess(
-            yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]),
+            yield* hostTack(world, ["adapter", "enable", "claude", "codex", "cursor", "--apply"]),
           );
           // The operator keeps the user settings in a dotfiles folder and links them in.
           const dotfiles = yield* write(
@@ -44,7 +44,10 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
           );
           const preview = flat(yield* humanTack(world, ["sync", "--user"]));
           expect(preview).toContain(
-            "Hooks reach claude only: Tack does not write hooks for codex.",
+            "Hooks reach claude, codex only: Tack does not write hooks for cursor.",
+          );
+          expect(preview).toContain(
+            "codex runs a new or changed hook only once you trust it in /hooks.",
           );
           expect(preview).toContain("write review-batches");
           // A sync of another source leaves the hook as it is.
@@ -65,13 +68,18 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
               4,
             )}\n`,
           );
+          // Codex gets the same group in its own hooks file.
+          const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
+          expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
           const status = expectSuccess(yield* hostTack(world, ["status", "--user"]));
           expect(status.result).toMatchObject({
             namespaces: [
               {
                 undelivered: [
                   {
-                    adapter: "codex",
+                    adapter: "cursor",
                     address: { kind: "hook", name: "review-batches" },
                     reason: "capability-unsupported",
                   },
@@ -123,6 +131,7 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
             model: "opus",
             hooks: { Stop: [theirGroup], UserPromptSubmit: [changed] },
           });
+          expect(JSON.parse(yield* fs.readFileString(codex))).toEqual({});
           expect(
             yield* fs.readFileString(path.join(world.stateDirectory, "state.json")),
           ).not.toContain('"entries"');
@@ -156,6 +165,35 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
           expect(yield* fs.exists(path.join(claude, "settings.json"))).toBe(false);
         }),
       ),
+  );
+
+  hookIt.effect("writes for Codex only a hook whose every event Codex runs", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        // Notification is Claude Code's alone: Codex gets none of the hook, Claude Code all of it.
+        yield* addHookSource(world, {
+          "hooks/notify.json": JSON.stringify({
+            description: "Says when the agent waits.",
+            hooks: { Notification: [theirGroup], Stop: [theirGroup] },
+          }),
+        });
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]));
+        expectSuccess(yield* hostTack(world, ["pick", "include", "team:hook:notify", "--user"]));
+        const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
+        expect(flat(yield* humanTack(world, ["sync", "--user"]))).toContain(
+          "~/.codex/hooks.json · codex skip notify · codex runs no Notification hook",
+        );
+        expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        expect(yield* fs.exists(codex)).toBe(false);
+        expect(
+          JSON.parse(
+            yield* fs.readFileString(path.join(world.homeDirectory, ".claude", "settings.json")),
+          ),
+        ).toEqual({ hooks: { Notification: [theirGroup], Stop: [theirGroup] } });
+      }),
+    ),
   );
 
   hookIt.effect("keeps its hook through a rewrite of the settings by Claude Code or a person", () =>
