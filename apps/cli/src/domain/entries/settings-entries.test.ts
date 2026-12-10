@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
-  countEntry,
+  countHandler,
+  handlersOf,
   holdsEntry,
   hookEntriesOf,
   readSettingsDocument,
@@ -27,11 +28,50 @@ describe("hook entries", () => {
       hooks: [{ timeout: 10, command: "tack docs review pending", type: "command" }],
     };
     const document = { hooks: { Stop: [reordered, theirs, review] } };
+    const [placed] = handlersOf([{ event: "Stop", group: review }]);
     expect(holdsEntry(document, { event: "Stop", group: review })).toBe(true);
-    expect(countEntry(document, { event: "Stop", group: review })).toBe(2);
-    expect(countEntry(document, { event: "Stop", group: lint })).toBe(0);
+    expect(placed === undefined ? 0 : countHandler(document, placed)).toBe(2);
+    expect(holdsEntry(document, { event: "Stop", group: lint })).toBe(false);
     expect(holdsEntry(document, { event: "Notification", group: review })).toBe(false);
     expect(holdsEntry({}, { event: "Stop", group: review })).toBe(false);
+  });
+
+  it("finds a group's handlers in whatever group of the same matcher holds them now", () => {
+    const pair = {
+      matcher: "Edit",
+      hooks: [
+        { type: "command", command: "lint" },
+        { type: "command", command: "format" },
+      ],
+    };
+    const entry = { event: "PostToolUse", group: pair };
+    // Merged into someone's group of the same matcher, or split into one group per handler.
+    const merged = {
+      hooks: {
+        PostToolUse: [
+          { matcher: "Edit", hooks: [{ type: "command", command: "say" }, ...pair.hooks] },
+        ],
+      },
+    };
+    const split = {
+      hooks: {
+        PostToolUse: pair.hooks.map((handler) => ({ hooks: [handler], matcher: "Edit" })),
+      },
+    };
+    expect(holdsEntry(merged, entry)).toBe(true);
+    expect(holdsEntry(split, entry)).toBe(true);
+    // Under another matcher, or with a handler changed, the group is not Tack's any more.
+    expect(holdsEntry({ hooks: { PostToolUse: [{ ...pair, matcher: "Write" }] } }, entry)).toBe(
+      false,
+    );
+    expect(
+      holdsEntry({ hooks: { PostToolUse: [{ ...pair, hooks: [pair.hooks[0]] }] } }, entry),
+    ).toBe(false);
+    // Removing takes out only Tack's handlers, and a group left without one.
+    expect(withoutEntries(merged, [entry])).toEqual({
+      hooks: { PostToolUse: [{ matcher: "Edit", hooks: [{ type: "command", command: "say" }] }] },
+    });
+    expect(withoutEntries(split, [entry])).toEqual({});
   });
 });
 

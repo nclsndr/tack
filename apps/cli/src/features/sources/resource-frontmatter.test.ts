@@ -290,3 +290,56 @@ it.effect.each([
     expect((yield* Effect.flip(parseHookDocument(encoded))).code).toBe(code);
   }),
 );
+
+// Claude Code drops these keys at its next write, after which the group is no longer Tack's.
+it.effect.each([
+  [
+    { Stop: [{ id: "tack", hooks: [{ type: "command", command: "x" }] }] },
+    "group 1 of Stop has the key id",
+  ],
+  [{ Stop: [{ matcher: "*", hooks: [] }] }, "group 1 of Stop has no list of handlers under hooks"],
+  [
+    { Stop: [{ hooks: [{ type: "shell", command: "x" }] }] },
+    "handler 1 of group 1 of Stop is not one",
+  ],
+  [
+    {
+      Stop: [
+        {
+          hooks: [
+            { type: "command", command: "x" },
+            { type: "command", command: "y", env: {} },
+          ],
+        },
+      ],
+    },
+    "handler 2 of group 1 of Stop has the key env, which Claude Code drops",
+  ],
+  [{ Stop: [{ hooks: [{ type: "prompt", prompt: "x", command: "y" }] }] }, "has the key command"],
+] as const)("refuses a group Claude Code would rewrite: %j", ([hooks, part]) =>
+  Effect.gen(function* () {
+    expect(yield* Effect.flip(parseHookDocument(hookFile({ hooks })))).toMatchObject({
+      code: "hook-file-invalid",
+      message: expect.stringContaining(part),
+    });
+  }),
+);
+
+it.effect("keeps every key Claude Code's schema keeps for each handler type", () =>
+  Effect.gen(function* () {
+    const hooks = {
+      PreToolUse: [
+        {
+          matcher: "Bash",
+          hooks: [
+            { type: "command", command: "x", timeout: 5, async: true, if: "Bash(git *)", args: [] },
+            { type: "http", url: "https://example.com", headers: {}, statusMessage: "Checking" },
+            { type: "mcp_tool", server: "s", tool: "t", input: {}, onFailure: "block" },
+            { type: "agent", prompt: "Check", model: "haiku" },
+          ],
+        },
+      ],
+    };
+    expect(yield* parseHookDocument(hookFile({ hooks }))).toMatchObject({ hooks });
+  }),
+);

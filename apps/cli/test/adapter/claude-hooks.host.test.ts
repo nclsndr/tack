@@ -158,6 +158,57 @@ it.layer(LiveTestLayer)("claude hooks", (hookIt) => {
       ),
   );
 
+  hookIt.effect("keeps its hook through a rewrite of the settings by Claude Code or a person", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        const settings = path.join(world.primaryRoot, ".claude", "settings.local.json");
+        const namespace = ["--project", "workspace"];
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", ...namespace]),
+        );
+        expectSuccess(yield* hostTack(world, ["sync", ...namespace, "--apply"]));
+        // Claude Code saves a permission rule and re-serializes the whole file, keys reordered; the
+        // operator then merges Tack's handler into a group of their own.
+        yield* fs.writeFileString(
+          settings,
+          `${JSON.stringify(
+            {
+              permissions: { allow: ["Bash(npm test)"] },
+              hooks: {
+                UserPromptSubmit: [
+                  {
+                    hooks: [
+                      { command: "say hi", type: "command" },
+                      { command: "tack-review", type: "command" },
+                    ],
+                  },
+                ],
+              },
+            },
+            null,
+            2,
+          )}\n`,
+        );
+        const after = expectSuccess(yield* hostTack(world, ["sync", ...namespace]));
+        expect(after.diagnostics).toEqual([]);
+        expect(flat(yield* humanTack(world, ["sync", ...namespace]))).not.toContain("Hook entries");
+        // Excluding the hook takes out its handler only, and keeps the operator's in their group.
+        expectSuccess(
+          yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", ...namespace]),
+        );
+        expectSuccess(yield* hostTack(world, ["sync", ...namespace, "--apply"]));
+        expect(JSON.parse(yield* fs.readFileString(settings))).toEqual({
+          permissions: { allow: ["Bash(npm test)"] },
+          hooks: { UserPromptSubmit: [{ hooks: [{ command: "say hi", type: "command" }] }] },
+        });
+      }),
+    ),
+  );
+
   hookIt.effect("a profile's preview names the hooks it would write, and writes nothing", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {
