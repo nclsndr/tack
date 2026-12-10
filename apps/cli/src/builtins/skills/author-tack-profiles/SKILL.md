@@ -50,6 +50,10 @@ Everything a profile brings, members and their required dependencies, must hold 
 
 `tack profile save SOURCE NAME --project PROJECT` previews copying the effective user and project selection into a profile, with origins and file and declaration changes; `--apply` saves only the profile. `--input user` or `--input project` narrows the input, and `--edit` updates an existing profile. Read [copy workflows](references/copy-workflows.md) for CI, VPS and team walkthroughs.
 
+## Carry hooks
+
+A hook runs a program on every matching agent event, so it is opt-in: a profile is how a configuration carries one. List it as a member, such as `team:hook:review-batches`. Before anything is written, show the operator what each harness gets: `tack profile apply` without `--apply`, or `tack sync --project PROJECT` after `profile enable`, lists each settings file under `Hook entries`, and any harness that skips the hook. Apply only once they agree.
+
 ## Apply a fixed profile
 
 `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project` (one `--target-root` per registered root) or `--user --target-home /isolated/home` previews a fixed, exact inventory at one complete target; `--apply` writes. Required external sources must already be registered. Existing picks, exclusions, enabled profiles, docs settings or an earlier application need `--force`, which replaces them for good: apply is one-way. Force never bypasses isolation or foreign-content protection. The target then refuses ordinary `pick` and `explore` edits with `profile-fixed-context`. Read [apply](references/apply.md) before any apply.

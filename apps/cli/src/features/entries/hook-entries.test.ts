@@ -44,6 +44,7 @@ const settingsPlan = Effect.gen(function* () {
       },
     ],
     conflicts: [],
+    skipped: [],
   };
   return { fs, path, settingsPath, plan };
 });

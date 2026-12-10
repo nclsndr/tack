@@ -497,6 +497,7 @@ describe("sync view", () => {
             { _tag: "entry-retire", record: record("lint"), reason: "absent" },
           ],
           conflicts: [],
+          skipped: [],
         },
       ],
     };

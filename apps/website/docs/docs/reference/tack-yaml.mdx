@@ -296,35 +296,53 @@ Tack metadata. Hooks are a preview: their shape and delivery may change before t
 }
 ```
 
-Its identity is its file name without `.json`. Tack checks only the outer shape: events, matchers and
-handlers belong to Claude Code and pass through untranslated. A hook runs a program on every matching
+Its identity is its file name without `.json`. Event names, matchers and handler values belong to the
+harness and pass through untranslated. Tack checks the shape Claude Code keeps when it rewrites its
+settings: a group holds `matcher` and a non-empty `hooks` list, and each handler only the keys its
+`type` (`command`, `prompt`, `agent`, `http` or `mcp_tool`) takes in Claude Code's settings schema.
+Claude Code drops any other key at its next write, so a hook with one is refused rather than written
+and lost. A hook runs a program on every matching
 event without being invoked, so it is opt-in: it starts nothing until you pick it, unless its
 metadata sets `activation: default`. A file that breaks a rule is quarantined:
 
-| Code                    | Cause                                                                                                           |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `hook-name-invalid`     | The file name is not a valid name: lowercase letters, digits and hyphens.                                       |
-| `hook-file-invalid`     | The file is not JSON, lacks a non-empty `description` or a `hooks` object of event lists, or holds another key. |
-| `hook-metadata-invalid` | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                 |
+| Code                    | Cause                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hook-name-invalid`     | The file name is not a valid name: lowercase letters, digits and hyphens.                                                                                         |
+| `hook-file-invalid`     | The file is not JSON, lacks a non-empty `description` or a `hooks` object of event lists, holds another key, or a group or handler holds a key Claude Code drops. |
+| `hook-metadata-invalid` | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                                                                   |
 
-Tack does not link a hook. It writes each matcher group, as its own group, into Claude Code's
-settings: `.claude/settings.local.json` in each project root, the file Claude Code keeps for you and
-out of the team's commits, and `~/.claude/settings.json` for you. It never writes the committed
-`.claude/settings.json`. It records each group it wrote, keeps every other key and group of the file,
-and removes only a group the file still holds exactly as recorded. A command finds its program by
-name, on `PATH` or as `tack script run`, since the settings hold no path into the source. An edit in
-the source reaches Claude Code at the next applied `tack sync`. Three warnings leave a file's
-groups as they are:
+Tack does not link a hook. It writes each matcher group, as its own group, into the settings file of
+each harness that reads hooks, and records what it wrote:
 
-| Code                       | What Tack found                                                                                                                         |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings-file-unreadable` | The file is not valid JSON, or its `hooks` is not an object of lists. Tack writes nothing to it.                                        |
-| `settings-entry-drift`     | A group Tack wrote was changed. It stays; `tack sync --force --apply` writes the hook's groups again beside the changed one.            |
-| `settings-entry-foreign`   | A group of the hook is already there and Tack has no record of it. It stays theirs; when it is exactly the hook's, `--force` adopts it. |
+| Adapter  | For you                   | In a project root                                                          |
+| -------- | ------------------------- | -------------------------------------------------------------------------- |
+| `claude` | `~/.claude/settings.json` | `.claude/settings.local.json`, the file Claude Code keeps out of commits   |
+| `codex`  | `~/.codex/hooks.json`     | none: Codex reads only `.codex/hooks.json` there, a file a team may commit |
+
+Tack never writes a file a team commits, such as `.claude/settings.json`. Codex gets a hook only when
+it runs every event the hook names; the preview lists a hook it skips, with the events Codex never
+runs. Codex also runs a new or changed hook only once you trust it in its `/hooks` view. No other
+adapter reads hooks from a settings file: OpenCode runs hooks only as JavaScript plugins.
+
+A command finds its program by name, on `PATH` or as `tack script run`, since the settings hold no
+path into the source. An edit in the source reaches the harness at the next applied `tack sync`.
+
+Harnesses and people rewrite these files: Claude Code re-serializes the whole file when it saves a
+permission or a model. Tack finds its entries handler by handler, under the same event and matcher,
+so it keeps a hook as its own through a new layout or key order, events or groups moved around,
+its handler merged into another group of the same matcher or a group split in two, and a copy
+someone added. It removes only its own handlers, and a group or event they leave empty, and keeps
+every other key and group. Three warnings leave a file's groups as they are:
+
+| Code                       | What Tack found                                                                                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings-file-unreadable` | The file is not valid JSON, or its `hooks` is not an object of lists. Tack writes nothing to it.                                                                              |
+| `settings-entry-drift`     | A handler Tack wrote was changed, moved to another event or matcher, or removed. It stays; `tack sync --force --apply` writes the hook's groups again beside the changed one. |
+| `settings-entry-foreign`   | A group of the hook is already there and Tack has no record of it. It stays theirs; when it is exactly the hook's, `--force` adopts it.                                       |
 
 A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
-the file and Tack's records as they were. Every other adapter gets no hooks; `tack status` lists a
-picked hook as undelivered there with `capability-unsupported`. Removing a source removes its hooks'
+the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with
+`capability-unsupported` where its adapter reads no hooks. Removing a source removes its hooks'
 groups at the next sync; `adapter disable` and `project remove` do not remove them yet.
 
 A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`,

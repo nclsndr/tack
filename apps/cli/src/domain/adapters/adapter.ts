@@ -37,6 +37,28 @@ const adapterTable = {
     userSkillDirectory: [".agents", "skills"],
     // "Codex doesn't merge them; both can appear": https://learn.chatgpt.com/docs/build-skills
     sameName: { skill: "both" },
+    // Codex reads hooks in Claude Code's three levels from `~/.codex/hooks.json`, and in a trusted
+    // project only from `.codex/hooks.json`, a file a team may commit, so Tack writes the user's
+    // only. It runs a new or changed hook once the operator trusts it in `/hooks`:
+    // https://learn.chatgpt.com/docs/hooks
+    userHookSettings: [".codex", "hooks.json"],
+    hookEvents: [
+      "SessionStart",
+      "SessionEnd",
+      "PreToolUse",
+      "PermissionRequest",
+      "PostToolUse",
+      "PreModelRequest",
+      "PostModelRequest",
+      "PreCompact",
+      "PostCompact",
+      "UserPromptSubmit",
+      "SubagentStart",
+      "SubagentStop",
+      "Stop",
+      "Interrupt",
+    ],
+    hookLimit: "runs a new or changed hook only once you trust it in /hooks",
   },
   copilot: {
     projectSkillDirectory: [".github", "skills"],

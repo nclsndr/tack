@@ -280,7 +280,14 @@ describe("planning one settings file", () => {
     actions: unknown;
     conflicts: unknown;
   }>)("$case", ({ input, actions, conflicts }) => {
-    expect(plan(input)).toEqual({ settingsPath, adapter: "claude", target, actions, conflicts });
+    expect(plan(input)).toEqual({
+      settingsPath,
+      adapter: "claude",
+      target,
+      actions,
+      conflicts,
+      skipped: [],
+    });
   });
 });
 
@@ -322,6 +329,25 @@ describe("applying one settings file's plan", () => {
       record("review", "review"),
       { ...record("lint", "lint"), entries: [entry("lint --all")] },
     ]);
+  });
+
+  it("skips a hook naming an event the harness never runs, and removes what it wrote before", () => {
+    const notify = {
+      resource: hook("notify"),
+      entries: [{ event: "Notification", group: group("n") }],
+    };
+    const codex = plan({
+      selected: [review, notify],
+      records: [{ ...record("notify", "n"), entries: notify.entries }],
+      observation: {
+        _tag: "document",
+        document: { hooks: { Notification: [group("n")] } },
+      },
+      events: ["UserPromptSubmit", "Stop"],
+    });
+    expect(codex.skipped).toEqual([{ resource: hook("notify"), events: ["Notification"] }]);
+    expect(codex.actions.map((action) => action._tag)).toEqual(["entry-add", "entry-remove"]);
+    expect(plan({ selected: [notify] }).skipped).toEqual([]);
   });
 
   it("records an adopted hook and writes nothing for it", () => {
