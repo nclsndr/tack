@@ -164,12 +164,12 @@ describe("sync plan view", () => {
     const claude = {
       ...unit,
       adapter: "claude",
-      delivery: { agent: "delivered", skill: "delivered" },
+      delivery: { agent: "delivered", hook: "delivered", skill: "delivered" },
     };
     const kept = {
       ...unit,
       adapter: "codex",
-      delivery: { agent: "unsupported", skill: "delivered" },
+      delivery: { agent: "unsupported", hook: "unsupported", skill: "delivered" },
       keptBy: ["cursor"],
     };
     const { flatText } = render({ plan: { ...plan, units: [claude, kept] } });

@@ -868,7 +868,8 @@ const planUnit = Effect.fnUntraced(function* (
     delivery: {
       agent: delivery("agent"),
       // A kept adapter is disabled: it keeps links another harness reads, and writes no hook.
-      hook: kept === undefined ? kindDelivery(descriptor, target, "hook") : ("unsupported" as const),
+      hook:
+        kept === undefined ? kindDelivery(descriptor, target, "hook") : ("unsupported" as const),
       skill: delivery("skill"),
     } satisfies ReconciliationUnitDelivery,
     ...(kept === undefined ? {} : { keptBy: kept.by }),
