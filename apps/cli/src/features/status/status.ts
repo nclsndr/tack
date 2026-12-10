@@ -260,7 +260,7 @@ const statusNamespace = (
       ? enabledAdapters.map((adapter) => [
           adapter,
           new Set(
-            linkedForUser(desired.filter(isLinkableAddress), userLinks, adapter).map(
+            linkedForUser(desired.filter(isLinkableAddress), userLinks, [adapter]).map(
               resourceAddressIdentity,
             ),
           ),

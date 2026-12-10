@@ -118,4 +118,54 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
         }),
       ),
   );
+
+  // Cline and Copilot CLI read `.claude/skills` in a project but not in the home, so Claude Code's
+  // project folder stays kept while its home folder goes: the reader's own user link still counts.
+  keptIt.effect.each(["cline", "copilot"] as const)(
+    "leaves a user pick out of a project folder that %s keeps and links for the user",
+    (reader) =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* enableAdapters(fixture.options, ["claude", reader]);
+          yield* seedSource(fixture.sourceDirectory, {
+            "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
+          });
+          expectSuccess(
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:second",
+              "--project",
+              "workspace",
+            ]),
+          );
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
+          );
+          expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "claude", "--apply"]));
+
+          const status = expectSuccess(yield* hostTack(fixture, ["status", "--all"]));
+          expect(
+            Schema.decodeUnknownSync(StatusPayloadSchema)(status.result).destinations.filter(
+              (destination) => destination._tag !== "matching",
+            ),
+          ).toEqual([]);
+          const synced = reconciliationPlan(
+            expectSuccess(yield* hostTack(fixture, ["sync", "--all"])).plan,
+          );
+          expect(synced.units.flatMap((unit) => unit.actions)).toEqual([]);
+          const claudeProject = synced.units.find(
+            (unit) => unit.adapter === "claude" && unit.target._tag === "project-root",
+          );
+          expect(claudeProject?.keptBy).toEqual([reader]);
+          expect(claudeProject?.linkedForUser?.map((address) => address.name)).toEqual(["valid"]);
+          expect(
+            yield* fileSystem.exists(path.join(fixture.primaryRoot, ".claude", "skills", "valid")),
+          ).toBe(false);
+        }),
+      ),
+  );
 });

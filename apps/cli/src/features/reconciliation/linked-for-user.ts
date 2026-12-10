@@ -64,19 +64,22 @@ const isNamesake = (left: LinkableAddress, right: LinkableAddress) =>
   resourceAddressIdentity(left) !== resourceAddressIdentity(right);
 
 /**
- * The resources among a project's `selected` ones that `adapter` leaves to the user's link: the
- * ones the same adapter links for the user. A harness would list such a resource twice, once from
- * each folder. A resource whose name another selected resource of its kind needs stays in, so the
- * plan still reports that collision.
+ * The resources among a project's `selected` ones that a unit leaves to the user's link: the ones
+ * one of `readers` links for the user. A harness would list such a resource twice, once from each
+ * folder. A resource whose name another selected resource of its kind needs stays in, so the plan
+ * still reports that collision.
+ *
+ * @param readers - The adapters whose harness reads the unit's folder: its own adapter, and for a
+ *   kept folder the enabled adapters keeping it, whose user link the harness also loads.
  */
 export const linkedForUser = (
   selected: ReadonlyArray<LinkableAddress>,
   userLinks: ReadonlyArray<UserLink>,
-  adapter: AdapterId,
+  readers: ReadonlyArray<AdapterId>,
 ): ReadonlyArray<LinkableAddress> => {
   const linked = new Set(
     userLinks.flatMap((link) =>
-      link.adapter === adapter ? [resourceAddressIdentity(link.address)] : [],
+      readers.includes(link.adapter) ? [resourceAddressIdentity(link.address)] : [],
     ),
   );
   const sharesName = (address: LinkableAddress) =>

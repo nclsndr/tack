@@ -563,6 +563,7 @@ const planKind = Effect.fnUntraced(function* (
   { generated, resolution, target }: TargetInput,
   input: PlanReconciliationInput,
   kind: LinkableAddress["kind"],
+  readers: ReadonlyArray<AdapterId>,
 ): Effect.fn.Return<KindPlan, never, Destination | Path.Path> {
   const path = yield* Path.Path;
   const resourceDirectory = adapterResourceDirectory(descriptor.id, target, kind);
@@ -618,7 +619,7 @@ const planKind = Effect.fnUntraced(function* (
       ? linkedForUser(
           selectedEntries.map((entry) => entry.address),
           input.userLinks ?? [],
-          descriptor.id,
+          readers,
         )
       : [];
   const forUserIdentities = new Set(forUser.map(resourceAddressIdentity));
@@ -872,7 +873,11 @@ const planUnit = Effect.fnUntraced(function* (
     target,
   };
   const kindPlans = yield* Effect.forEach(linkableKinds, (kind) =>
-    plans(kind) ? planKind(descriptor, targetInput, input, kind) : Effect.succeed(emptyKindPlan),
+    plans(kind)
+      ? // A kept folder's harnesses include its keepers: a resource one of them links for the user
+        // stays out of it, as it does out of the keeper's own folder.
+        planKind(descriptor, targetInput, input, kind, [descriptor.id, ...(kept?.by ?? [])])
+      : Effect.succeed(emptyKindPlan),
   );
   const work = {
     actions: sortAndDedupeBy(

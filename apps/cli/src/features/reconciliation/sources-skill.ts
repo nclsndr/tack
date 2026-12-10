@@ -86,7 +86,7 @@ const linkedSourceIds = (
   const selected = selectedDependencyAddresses(resolution).filter(isLinkableAddress);
   const leftToUser = input.adapters.map(
     (adapter) =>
-      new Set(linkedForUser(selected, input.userLinks, adapter).map(resourceAddressIdentity)),
+      new Set(linkedForUser(selected, input.userLinks, [adapter]).map(resourceAddressIdentity)),
   );
   const linked =
     namespace._tag === "user"
