@@ -4,7 +4,7 @@ import type { ExtensionFailure } from "@tackup/definitions";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
 import { Predicate, Schema } from "effect";
-import { posixPath } from "../../domain/identity/portable.ts";
+import { isPlainObject, posixPath } from "../../domain/identity/portable.ts";
 import { stateFormat } from "../../domain/state/state-format.ts";
 import type { InvocationError } from "../commands/index.ts";
 import type {
@@ -484,8 +484,7 @@ export type ReferenceFailure = {
   readonly error: HostFailure;
 };
 
-const isDetails = (value: Schema.Json | undefined): value is Details =>
-  Predicate.isObject(value) && !Array.isArray(value);
+const isDetails = (value: Schema.Json | undefined): value is Details => isPlainObject(value);
 
 /** A copy of `record` with `key` set to `value`. */
 const withEntry = (record: Details, key: string, value: Schema.Json): Details =>

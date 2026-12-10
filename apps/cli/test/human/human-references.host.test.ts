@@ -97,7 +97,7 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
       const { tack } = yield* fixture;
       const output = yield* tack(["pick", "include", "review", "--project", "workspace"]);
       expect(output.replace(/\n\s+/g, " ")).toContain(
-        "review is not a resource reference. Write source:kind:name, where kind is skill or agent, such as tools:skill:review. Did you mean me:skill:review or team:skill:review? Run tack catalog to list each resource's reference.",
+        "review is not a resource reference. Write source:kind:name, where kind is skill, agent, or hook, such as tools:skill:review. Did you mean me:skill:review or team:skill:review? Run tack catalog to list each resource's reference.",
       );
       expect(output).toMatch(/^Next\n {2}tack catalog$/m);
       expect(output).not.toMatch(uuid);

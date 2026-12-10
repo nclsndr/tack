@@ -33,6 +33,8 @@ export type ReconcilePlanningRequest = SyncFlags & {
   readonly selector: Selector;
   /** A source, by its label, registration ID or folder, that limits the plan to that source's links and docs mounts. */
   readonly source?: string;
+  /** Write again the hook entries changed outside Tack, and adopt identical unrecorded ones. */
+  readonly force?: boolean;
 };
 
 /** The request of each command built with the command builder: its tag and its decoded input. */

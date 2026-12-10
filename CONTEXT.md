@@ -126,7 +126,7 @@ text, and never a global skill, even though `sync --user` links it at user level
 _Avoid_: mandatory skill, always-loaded skill, global skill
 
 **Kind**:
-The category of a resource: skill, agent, script, or docs. Each kind has its own
+The category of a resource: skill, agent, hook, script, or docs. Each kind has its own
 identity, selection, and delivery rules.
 _Avoid_: source
 
@@ -296,9 +296,19 @@ Tack links it untranslated, so only an adapter with a folder for agents delivers
 could mean the AI that works in a session, say "agent definition".
 _Avoid_: subagent as the kind's name (it is Claude Code's word for what the file defines), persona, mode
 
+**Hook**:
+A resource of kind `hook`: one JSON file in Claude Code's plugin hooks format, with a `description`,
+a `hooks` object of event names, each with a list of matcher groups, and optional Tack metadata. Its
+identity is its filename without the extension. Tack writes its matcher groups untranslated as
+settings entries, so only an adapter with a settings file for hooks delivers it. A hook runs a
+program on every matching event without being invoked, so it is opt-in by default. It is not the
+general sense of a place where code is called: that is a slot.
+_Avoid_: hook script, hook command as the kind's name
+
 **Activation**:
-A skill or agent's default selection policy for one namespace. Project and user activation are
-independent, and explicit choices and enabled profiles can override them.
+A skill, agent or hook's default selection policy for one namespace. Project and user
+activation are independent, and explicit choices and enabled profiles can override them. Metadata that
+sets none leaves the default of the kind: `default`, or `opt-in` for a hook.
 _Avoid_: loading, invocation, installed state
 
 **Project compatibility**:
@@ -369,9 +379,26 @@ _Avoid_: agent (the AI that works in a session), coding agent, host, client
 **Adapter**:
 Tack's known mapping between resource kinds and the destinations one harness prefers, which other
 harnesses may read too. What it delivers follows from those destinations: a kind it has no
-directory for is not delivered. Enabling an adapter is an operator decision, independent of
-installed-harness detection.
+directory or settings file for is not delivered. Enabling an adapter is an operator decision,
+independent of installed-harness detection.
 _Avoid_: agent adapter, detected harness, harness installation
+
+**Harness kind**:
+A kind an adapter delivers into a harness: a skill or agent as a managed link, a hook as
+settings entries.
+_Avoid_: linkable kind (only the kinds delivered as links)
+
+**Settings file**:
+A configuration file a harness reads and its operator edits too, such as Claude Code's
+`~/.claude/settings.json` or a project root's `.claude/settings.local.json`, where an adapter
+delivers a kind that is not a file of its own. Tack never writes a project's committed settings.
+_Avoid_: config, settings folder
+
+**Settings entry**:
+One part of a settings file that Tack wrote for a selected resource, such as one matcher group of a
+hook under one event. Tack writes it untranslated, adds no marker to it and finds it again by its
+whole content. Every other part of the file stays the operator's.
+_Avoid_: entry alone (a `tack.yaml`, catalog or journal entry), managed entry, owned key
 
 **Extension**:
 One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. While it is off, its commands and flags are absent from help and refused with `extension-disabled`, and a registered source that declares what it handles makes it needed: Tack warns with `extension-needed`. Its state slice stays whatever the switch.
@@ -458,16 +485,24 @@ requested by the operator.
 _Avoid_: config, desired state
 
 **Ownership evidence**:
-The exact destination, source, adapter and target facts retained when Tack creates a link. These
-facts authorize removal even after a source or project is gone.
+The exact destination, source, adapter and target facts retained when Tack creates a link, and the
+settings entries retained when it writes them. These facts authorize removal even after a source or
+project is gone.
 _Avoid_: link list, installed skills
+
+**Settings entry record**:
+The one record of the settings entries Tack wrote for one resource into one settings file, with the
+adapter and target that place the file. Tack removes an entry only while the file holds it exactly as
+recorded; a changed entry is reported as drift and stays. State format 1 keeps these records in the
+optional `settingsEntries` collection.
+_Avoid_: link record (one per link destination), entry list
 
 **Link record**:
 The one record for a physical managed-link destination, of either delivery kind, with its stored destination, ownership evidence, its owner when an extension asked for it, and any pending removal.
 _Avoid_: managed-link entry, membership
 
 **Delivery kind**:
-How a link delivers its resource: `harness`, a harness link that puts a resource in a harness's folders through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (harness links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is. States written before the rename store `agent` for `harness`; Tack still reads them and writes `harness` back.
+How a link delivers its resource: `harness`, a harness link that puts a resource in a harness's folders through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (harness links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is. States written before the rename store `agent` for `harness`; Tack still reads them and writes `harness` back. A settings entry is no link and has no delivery kind: its record is a settings entry record.
 _Avoid_: link type, engine, adapter
 
 **Owner**:

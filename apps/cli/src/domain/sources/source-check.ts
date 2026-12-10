@@ -17,6 +17,7 @@ export type SourceFinding = typeof SourceFindingSchema.Type;
 const SourceCountsSchema = Schema.Struct({
   skill: Schema.Number,
   agent: Schema.Number,
+  hook: Schema.Number,
   script: Schema.Number,
   docs: Schema.Number,
 });

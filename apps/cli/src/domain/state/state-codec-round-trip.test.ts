@@ -188,6 +188,28 @@ const agents: Data = {
   harnessLinks: [agentLink],
 };
 
+const reviewHook = { kind: "hook", name: "review-batches", sourceRegistrationId: sourceA } as const;
+
+/** A hook picked for the user, its matcher group recorded in Claude Code's user settings. */
+const hookEntries: Data = {
+  ...registrations,
+  choices: [{ address: reviewHook, decision: "include", namespace: { _tag: "user" } }],
+  settingsEntries: [
+    {
+      settingsPath: `${home}/.claude/settings.json`,
+      adapter: "claude",
+      target: { _tag: "user", canonicalPath: home },
+      resource: reviewHook,
+      entries: [
+        {
+          event: "UserPromptSubmit",
+          group: { hooks: [{ type: "command", command: "tack docs review pending", timeout: 10 }] },
+        },
+      ],
+    },
+  ],
+};
+
 const docsLinks: Data = {
   projects,
   docsLinks: [mountLink("guide"), mountLink("handbook")],
@@ -255,6 +277,7 @@ const fixtureNames = [
   "linkRemoveJournal",
   "realSized",
   "agents",
+  "hookEntries",
 ] as const;
 
 /** One representative runtime state per persisted section, plus one combining every section. */
@@ -271,6 +294,7 @@ const fixtures: Record<(typeof fixtureNames)[number], Data> = {
   linkRemoveJournal,
   realSized,
   agents,
+  hookEntries,
   full: {
     ...registrations,
     ...choices,
@@ -319,6 +343,9 @@ const permute = (state: State, seed: number): State => {
       })),
       userChoices: shuffle(data.userChoices, seed + 2),
       links: shuffle(data.links, seed + 3),
+      ...(data.settingsEntries === undefined
+        ? {}
+        : { settingsEntries: shuffle(data.settingsEntries, seed + 6) }),
     },
   };
 };

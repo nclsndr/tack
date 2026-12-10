@@ -59,7 +59,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
               actions: expect.arrayContaining([
                 { _tag: "directory-create", directoryPath: claudeDirectory },
               ]),
-              delivery: { agent: "delivered", skill: "delivered" },
+              delivery: { agent: "delivered", hook: "delivered", skill: "delivered" },
             },
           ]);
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeDryRun);

@@ -466,4 +466,81 @@ describe("sync view", () => {
       "Sources skills wrote tack-sources · project shop wrote tack-sources · project wiki",
     );
   });
+
+  it("names each hook a sync writes into a settings file, and counts it in the statement", () => {
+    // A plan whose links are all up to date, so only the hook entries are work.
+    const resources = humanFixture("plan-after").plan;
+    const record = (name: string) => ({
+      settingsPath: "/Users/ada/.claude/settings.json",
+      adapter: "claude",
+      target: { _tag: "user", canonicalPath: "/Users/ada" },
+      resource: {
+        kind: "hook",
+        name,
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: name }] } }],
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources,
+      mounts: [],
+      settingsEntries: [
+        {
+          ...record("unused"),
+          actions: [
+            {
+              _tag: "entry-add",
+              resource: record("review").resource,
+              entries: record("review").entries,
+            },
+            { _tag: "entry-retire", record: record("lint"), reason: "absent" },
+          ],
+          conflicts: [],
+        },
+      ],
+    };
+    const rendered = (applied?: unknown) =>
+      flat(
+        renderDedicated(
+          envelopeOf({ command: "sync", plan, ...(applied === undefined ? {} : { applied }) }),
+          plainStyle,
+        ) ?? "",
+      );
+    const preview = rendered();
+    expect(preview).toContain(
+      "Hook entries /Users/ada/.claude/settings.json · claude write review forget lint · absent",
+    );
+    expect(preview).toContain("Next tack sync");
+    const application = (file: Record<string, string>) => ({
+      kind: "sync-application",
+      resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+      mounts: [],
+      settingsEntries: [{ settingsPath: "/Users/ada/.claude/settings.json", ...file }],
+    });
+    const applied = rendered(application({ _tag: "applied" }));
+    expect(applied).toContain("No link changed; 2 other changes applied.");
+    expect(applied).toContain("wrote review forgot lint · absent");
+    // A file applying left unwritten claims no change, and keeps the words of a preview.
+    const failed = rendered(application({ _tag: "failed", issue: "cannot-write" }));
+    expect(failed).toContain("Nothing was applied; 1 item needs attention.");
+    expect(failed).toContain(
+      "/Users/ada/.claude/settings.json · claude · not written write review forget lint · absent",
+    );
+    // Links and settings entries applied by one sync are counted in one statement.
+    const linked = humanFixture("reconcile-apply");
+    const withLinks = flat(
+      renderDedicated(
+        envelopeOf({
+          command: "sync",
+          plan: { ...plan, resources: linked.plan },
+          applied: { ...application({ _tag: "applied" }), resources: linked.applied },
+        }),
+        plainStyle,
+      ) ?? "",
+    );
+    expect(withLinks).toContain(
+      "Applied 2 units: 14 actions applied, 0 failed, 0 skipped. 2 other changes applied.",
+    );
+  });
 });

@@ -1,5 +1,9 @@
 import { Effect, FileSystem, Path } from "effect";
-import { parseAgentDocument, parseSkillDocument } from "./resource-frontmatter.ts";
+import {
+  parseAgentDocument,
+  parseHookDocument,
+  parseSkillDocument,
+} from "./resource-frontmatter.ts";
 import { discoverSource, catalogQuarantine, type ResourceCandidate } from "./catalog-discovery.ts";
 import {
   declarationFacts,
@@ -48,11 +52,11 @@ type CandidateParser<Candidate extends ResourceCandidate> = (
 ) => Effect.Effect<CatalogEntry | CatalogQuarantine, never, FileSystem.FileSystem | Path.Path>;
 
 /**
- * Reads a skill or agent document and parses it, or quarantines the candidate under the given
+ * Reads a skill, agent or hook document and parses it, or quarantines the candidate under the given
  * code when the document cannot be read.
  */
 const parseDocument = Effect.fnUntraced(function* (
-  candidate: CandidateOf<"skill"> | CandidateOf<"agent">,
+  candidate: Exclude<ResourceCandidate, CandidateOf<"script">>,
   common: EntryCommon,
   unreadable: CatalogQuarantine["code"],
   parse: (encoded: string) => Effect.Effect<CatalogEntry | CatalogQuarantine>,
@@ -142,6 +146,26 @@ const candidateParsers: {
               filePath,
             })),
             Effect.catch((error) => Effect.succeed(quarantine(error))),
+          ),
+    );
+  },
+  hook: (candidate, common) => {
+    const { source, filePath, address } = candidate;
+    const quarantine = (code: CatalogQuarantine["code"], message: string) =>
+      catalogQuarantine(source, common.directoryPath, code, message, address, filePath, "hook");
+    return parseDocument(candidate, common, "resource-unreadable", (encoded) =>
+      address === undefined
+        ? Effect.succeed(
+            quarantine("hook-name-invalid", "A hook filename must have a valid portable name."),
+          )
+        : parseHookDocument(encoded).pipe(
+            Effect.map((metadata): CatalogEntry => ({
+              ...common,
+              ...metadata,
+              address: { kind: "hook", name: address.name, sourceRegistrationId: source.id },
+              filePath,
+            })),
+            Effect.catch((error) => Effect.succeed(quarantine(error.code, error.message))),
           ),
     );
   },

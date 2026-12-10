@@ -18,6 +18,7 @@ const entries = {
 const resourceLists = {
   skills: Schema.optionalKey(Schema.Array(entries.folder)),
   agents: Schema.optionalKey(Schema.Array(entries.folder)),
+  hooks: Schema.optionalKey(Schema.Array(entries.folder)),
   scripts: Schema.optionalKey(Schema.Array(entries.script)),
   docs: Schema.optionalKey(Schema.Array(entries.docs)),
 };

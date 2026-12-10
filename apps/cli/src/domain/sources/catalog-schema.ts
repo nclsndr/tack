@@ -43,6 +43,12 @@ export const AgentAddressSchema = Schema.Struct({
   name: SkillNameSchema,
   sourceRegistrationId: SourceRegistrationIdSchema,
 });
+/** The filename identity of one discovered hook. */
+export const HookAddressSchema = Schema.Struct({
+  kind: Schema.Literal("hook"),
+  name: SkillNameSchema,
+  sourceRegistrationId: SourceRegistrationIdSchema,
+});
 /** The source-local identity of a declared document directory. */
 export const DocsAddressSchema = Schema.Struct({
   kind: Schema.Literal("docs"),
@@ -51,7 +57,11 @@ export const DocsAddressSchema = Schema.Struct({
 });
 
 /** Resources that may participate in namespace selection. */
-export const SelectableAddressSchema = Schema.Union([SkillAddressSchema, AgentAddressSchema]);
+export const SelectableAddressSchema = Schema.Union([
+  SkillAddressSchema,
+  AgentAddressSchema,
+  HookAddressSchema,
+]);
 export type SelectableAddress = typeof SelectableAddressSchema.Type;
 
 /** Resources that adapters can deliver as managed symbolic links. */
@@ -72,6 +82,7 @@ export const isLinkableAddress = <Address extends { readonly kind: ResourceKind 
 export const ResourceAddressSchema = Schema.Union([
   SkillAddressSchema,
   AgentAddressSchema,
+  HookAddressSchema,
   ScriptAddressSchema,
   DocsAddressSchema,
 ]);
@@ -164,6 +175,9 @@ export const CatalogQuarantineReasonSchema = Schema.Literals([
   "agent-frontmatter-invalid",
   "agent-name-mismatch",
   "agent-metadata-invalid",
+  "hook-name-invalid",
+  "hook-file-invalid",
+  "hook-metadata-invalid",
   "skill-directory-unreadable",
   "skill-file-unreadable",
   "skill-frontmatter-missing",
@@ -250,6 +264,43 @@ const AgentCatalogEntrySchema = Schema.Struct({
   sourceRegistrationId: SourceRegistrationIdSchema,
 }).check(Schema.makeFilter(entrySourceAgreement));
 
+/** One matcher group of a hook: an object whose keys belong to the harness that runs it. */
+export const HookGroupSchema = Schema.JsonObject;
+/** A hook's own value, untranslated: each harness event name with its non-empty matcher groups. */
+export const HookEventsSchema = Schema.Record(
+  Schema.String.check(Schema.isMinLength(1)),
+  Schema.NonEmptyArray(HookGroupSchema),
+).check(
+  Schema.makeFilter((events) =>
+    Object.keys(events).length === 0 ? ["A hook names at least one event."] : [],
+  ),
+);
+/** A hook's events, each with the matcher groups Tack writes into a harness's settings file. */
+export type HookEvents = typeof HookEventsSchema.Type;
+
+/**
+ * A hook: one JSON file in Claude Code's hooks format, with a description, its `hooks` object and
+ * optional Tack metadata. Only `hooks` reaches a harness; Tack checks its outer shape and passes
+ * every event, matcher and handler through untranslated.
+ */
+const HookCatalogEntrySchema = Schema.Struct({
+  ...builtinOrigin,
+  ...declaredByField,
+  activation: SkillActivationSchema,
+  userActivation: Schema.optionalKey(SkillActivationSchema),
+  address: HookAddressSchema,
+  dependencies: Schema.Array(ResourceDependencySchema),
+  description: Schema.String,
+  hooks: HookEventsSchema,
+  projects: Schema.Array(ProjectNameSchema),
+  directoryPath: CanonicalPathSchema,
+  filePath: CanonicalPathSchema,
+  sourcePath: CanonicalPathSchema,
+  sourceRegistrationId: SourceRegistrationIdSchema,
+}).check(Schema.makeFilter(entrySourceAgreement));
+/** A hook as the catalog holds it. */
+export type HookCatalogEntry = typeof HookCatalogEntrySchema.Type;
+
 /** A declared TypeScript entrypoint, without executable-contract validation. */
 const ScriptCatalogEntrySchema = Schema.Struct({
   ...builtinOrigin,
@@ -278,6 +329,7 @@ export type DocsCatalogEntry = typeof DocsCatalogEntrySchema.Type;
 const SelectableCatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   AgentCatalogEntrySchema,
+  HookCatalogEntrySchema,
 ]);
 export type SelectableCatalogEntry = typeof SelectableCatalogEntrySchema.Type;
 
@@ -289,6 +341,7 @@ export type LinkableCatalogEntry = typeof LinkableCatalogEntrySchema.Type;
 const CatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   AgentCatalogEntrySchema,
+  HookCatalogEntrySchema,
   ScriptCatalogEntrySchema,
   DocsCatalogEntrySchema,
 ]);
@@ -368,6 +421,7 @@ export const catalogLinkableEntries = (catalog: {
 export const entryRootPath = byEntryKind<[], string>({
   skill: (entry) => entry.directoryPath,
   agent: (entry) => entry.filePath,
+  hook: (entry) => entry.filePath,
   script: (entry) => entry.filePath,
   docs: (entry) => entry.directoryPath,
 });

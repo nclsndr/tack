@@ -4,7 +4,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { inspectBundle, runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
-import { agentText, bareSkillText } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, hookText } from "#test/support/source-tree.ts";
 
 /** Exports tools:ci to a fresh file and reports whether it was written and the findings. */
 const exportCi = (f: Effect.Success<typeof profileFixture>, name: string) =>
@@ -127,28 +127,36 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
       }),
   );
 
-  test.effect("an agent exports with its file and an agents entry of its own", () =>
+  test.effect("an agent or a hook exports with its file and an entry of its own kind", () =>
     Effect.gen(function* () {
-      const f = yield* profileFixture;
-      yield* f.write(
-        "source/tack.yaml",
-        "version: 1\nname: tools\nagents: [{path: agents}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
-      );
-      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:agent:reviewer]\n");
-      yield* f.write("source/agents/reviewer.md", agentText("reviewer"));
-      const exported = yield* exportCi(f, "agent");
-      expect(exported).toMatchObject({ exported: true, written: true, findings: [] });
-      const archive = yield* inspectBundle(exported.output);
-      expect(
-        archive.manifest.sources[0]?.resources.map((resource) => [resource.kind, resource.name]),
-      ).toEqual([["agent", "reviewer"]]);
-      const declaration = archive.entries.find(
-        (entry) => entry.path === "sources/source-0/tack.yaml",
-      );
-      expect(new TextDecoder().decode(declaration?.bytes)).toContain("agents:");
-      expect(archive.manifest.files.map((file) => file.path)).toContain(
-        "sources/source-0/agents/reviewer.md",
-      );
+      for (const { kind, key, file, text } of [
+        { kind: "agent", key: "agents", file: "agents/reviewer.md", text: agentText("reviewer") },
+        { kind: "hook", key: "hooks", file: "hooks/reviewer.json", text: hookText("review") },
+      ]) {
+        const f = yield* profileFixture;
+        yield* f.write(
+          "source/tack.yaml",
+          `version: 1\nname: tools\n${key}: [{path: ${key}}]\nprofiles: [{name: ci, path: ci.yaml}]\n`,
+        );
+        yield* f.write(
+          "source/ci.yaml",
+          `version: 1\nname: ci\nmembers: [tools:${kind}:reviewer]\n`,
+        );
+        yield* f.write(`source/${file}`, text);
+        const exported = yield* exportCi(f, kind);
+        expect(exported, kind).toMatchObject({ exported: true, written: true, findings: [] });
+        const archive = yield* inspectBundle(exported.output);
+        expect(
+          archive.manifest.sources[0]?.resources.map((resource) => [resource.kind, resource.name]),
+        ).toEqual([[kind, "reviewer"]]);
+        const declaration = archive.entries.find(
+          (entry) => entry.path === "sources/source-0/tack.yaml",
+        );
+        expect(new TextDecoder().decode(declaration?.bytes)).toContain(`${key}:`);
+        expect(archive.manifest.files.map((each) => each.path)).toContain(
+          `sources/source-0/${file}`,
+        );
+      }
     }),
   );
 

@@ -11,7 +11,7 @@ import {
   type ReconciliationUnitPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { linkableKinds, type LinkableKind } from "../../domain/resources/kinds.ts";
+import { deliveryVerb, harnessKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import {
   resourceAddressIdentity,
   type LinkableAddress,
@@ -379,7 +379,7 @@ export const unitSections = (
 };
 
 /**
- * Why a selected agent is missing from a harness's folder: only some adapters link each kind.
+ * Why a selected agent or hook is missing from a harness: only some adapters deliver each kind.
  * Nothing is said when every selected kind arrives.
  */
 export const reachLines = (
@@ -391,7 +391,7 @@ export const reachLines = (
       selectedDependencyAddresses(resolution).map(({ kind }) => kind),
     ),
   );
-  const adapters = (kind: LinkableKind, delivery: "delivered" | "unsupported") => [
+  const adapters = (kind: HarnessKind, delivery: "delivered" | "unsupported") => [
     ...new Set(
       // A kept unit's adapter is off: it is maintained for its folder's readers, not reached.
       plan.units
@@ -399,14 +399,14 @@ export const reachLines = (
         .map((unit) => unit.adapter),
     ),
   ];
-  const notes = linkableKinds
+  const notes = harnessKinds
     .filter((kind) => kinds.has(kind) === true)
     .flatMap((kind) => {
       const without = adapters(kind, "unsupported");
       const reach = adapters(kind, "delivered");
       return without.length > 0
         ? [
-            `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link ${kindPlurals[kind]} for ${without.join(", ")}.`,
+            `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not ${deliveryVerb(kind)} ${kindPlurals[kind]} for ${without.join(", ")}.`,
           ]
         : [];
     });
@@ -424,19 +424,27 @@ const scopeText = ({ selection }: typeof ReconciliationCommandPlanSchema.Type) =
         : "all projects and user";
 };
 
-const appliedStatement = (applied: ReconciliationApplyResult): string => {
+const appliedStatement = (
+  applied: ReconciliationApplyResult,
+  otherChanges: number,
+  otherAttention: number,
+): string => {
   const outcomes = applied.units.flatMap((unit) => unit.actions);
   const count = (tag: ReconciliationActionOutcome["_tag"]) =>
     outcomes.filter((outcome) => outcome._tag === tag).length;
-  return outcomes.length === 0
+  if (outcomes.length > 0)
+    return `Applied ${plural(applied.units.length, "unit")}: ${plural(count("applied"), "action")} applied, ${count("failed")} failed, ${count("skipped")} skipped.${otherChanges === 0 ? "" : ` ${plural(otherChanges, "other change")} applied.`}`;
+  if (otherChanges > 0) return `No link changed; ${plural(otherChanges, "other change")} applied.`;
+  return otherAttention === 0
     ? "Nothing was applied: no change was planned."
-    : `Applied ${plural(applied.units.length, "unit")}: ${plural(count("applied"), "action")} applied, ${count("failed")} failed, ${count("skipped")} skipped.`;
+    : `Nothing was applied; ${needAttention(otherAttention, "item")}.`;
 };
 
 /**
  * Renders the harness-link plan of `sync`, preview or apply, or `undefined` for an unreadable payload.
- * `extra` holds the docs part of the same sync: its sections follow the units, and its hints join
- * the one Next block.
+ * `extra` holds the other parts of the same sync, such as docs mounts and hook entries: its sections
+ * follow the units, its hints join the one Next block, and its changes and conflicts count in the
+ * statement.
  */
 export const renderPlan = (
   envelope: PublicEnvelope,
@@ -445,6 +453,10 @@ export const renderPlan = (
   extra: {
     readonly body: ReadonlyArray<ReadonlyArray<string>>;
     readonly hints: ReadonlyArray<string>;
+    /** The changes the other parts plan, which the statement counts with the links'. */
+    readonly pending?: number;
+    /** The conflicts the other parts meet, which the statement counts with the links'. */
+    readonly attention?: number;
   } = { body: [], hints: [] },
 ): string | undefined =>
   Option.match(decodePlan(envelope.plan), {
@@ -453,11 +465,13 @@ export const renderPlan = (
       const applied = Option.getOrUndefined(decodeApplied(envelope.applied));
       // A reconcile that was asked to apply but whose result cannot be read is not a preview.
       if (envelope.applied !== null && applied === undefined) return undefined;
-      const pending = plan.units.reduce((total, unit) => total + workOf(unit), 0);
-      const attention = plan.units.reduce(
-        (total, { summary }) => total + summary.conflict + summary.collision + summary.blocked,
-        0,
-      );
+      const pending =
+        plan.units.reduce((total, unit) => total + workOf(unit), 0) + (extra.pending ?? 0);
+      const attention =
+        plan.units.reduce(
+          (total, { summary }) => total + summary.conflict + summary.collision + summary.blocked,
+          0,
+        ) + (extra.attention ?? 0);
       const statement =
         applied === undefined
           ? [
@@ -465,7 +479,7 @@ export const renderPlan = (
                 pending > 0 ? ` ${plural(pending, "change")} planned.` : " No change is planned."
               }${attention > 0 ? ` ${needAttention(attention, "item")}.` : pending === 0 ? " Everything is up to date." : ""}`,
             ]
-          : [appliedStatement(applied)];
+          : [appliedStatement(applied, extra.pending ?? 0, extra.attention ?? 0)];
       const units = unitSections(plan, applied, style);
       return sections(
         headerLines(envelope, scopeText(plan), style),

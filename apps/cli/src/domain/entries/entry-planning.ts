@@ -1,0 +1,214 @@
+import type { AdapterId } from "../adapters/adapter-schema.ts";
+import type { ManagedLinkTarget } from "../links/managed-link-schema.ts";
+import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
+import type {
+  SettingsEntryAction,
+  SettingsEntryConflict,
+  SettingsFilePlan,
+} from "./entry-plan-schema.ts";
+import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./entry-record-schema.ts";
+import { deepStrictEqual } from "../identity/portable.ts";
+import {
+  countEntry,
+  holdsEntry,
+  withEntries,
+  withoutEntries,
+  type HookEntry,
+  type SettingsDocument,
+  type SettingsIssue,
+} from "./settings-entries.ts";
+
+/** One selected hook, with the entries it writes. */
+export type SelectedHook = {
+  readonly resource: SettingsEntryRecord["resource"];
+  readonly entries: SettingsEntryRecord["entries"];
+};
+
+/** What Tack found at a settings file before planning it. */
+export type SettingsObservation =
+  | { readonly _tag: "absent" }
+  | { readonly _tag: "document"; readonly document: SettingsDocument }
+  | { readonly _tag: "unreadable"; readonly issue: SettingsIssue };
+
+/** Everything that decides one settings file's plan. */
+export type SettingsFileInput = {
+  readonly settingsPath: string;
+  readonly adapter: AdapterId;
+  readonly target: ManagedLinkTarget;
+  /** The hooks the target's namespace selects, of the sources this sync covers. */
+  readonly selected: ReadonlyArray<SelectedHook>;
+  /** Tack's records of this file, of the sources this sync covers. */
+  readonly records: ReadonlyArray<SettingsEntryRecord>;
+  /** Every entry Tack's records of this file hold, of any source: groups the file holds for them. */
+  readonly ownedEntries: ReadonlyArray<HookEntry>;
+  readonly observation: SettingsObservation;
+  /** Write again a selected hook's groups that were changed, and adopt identical ones. */
+  readonly force: boolean;
+};
+
+const holdsAll = (document: SettingsDocument, entries: ReadonlyArray<HookEntry>) =>
+  entries.every((entry) => holdsEntry(document, entry));
+
+/**
+ * Whether the file holds the entry beyond the groups Tack's records account for: a group equal to
+ * it that someone else wrote.
+ */
+const holdsUnowned = (
+  document: SettingsDocument,
+  owned: ReadonlyArray<HookEntry>,
+  entry: HookEntry,
+) => countEntry(document, entry) > owned.filter((each) => deepStrictEqual(each, entry)).length;
+
+type Decision = {
+  readonly action?: SettingsEntryAction;
+  readonly conflict?: SettingsEntryConflict;
+};
+
+/** What a selected hook Tack has no record of needs: its groups written, adopted, or a conflict. */
+const decideUnrecorded = (
+  hook: SelectedHook,
+  document: SettingsDocument,
+  input: SettingsFileInput,
+): Decision => {
+  const unowned = hook.entries.map((entry) => holdsUnowned(document, input.ownedEntries, entry));
+  if (unowned.every((held) => held === false))
+    return { action: { _tag: "entry-add", resource: hook.resource, entries: hook.entries } };
+  return input.force === true && unowned.every((held) => held === true)
+    ? { action: { _tag: "entry-adopt", resource: hook.resource, entries: hook.entries } }
+    : { conflict: { _tag: "settings-entry-foreign", resource: hook.resource } };
+};
+
+/** What one selected hook needs: nothing, its groups written, replaced, adopted, or a conflict. */
+const decideSelected = (
+  hook: SelectedHook,
+  record: SettingsEntryRecord | undefined,
+  document: SettingsDocument,
+  input: SettingsFileInput,
+): Decision => {
+  if (record === undefined) return decideUnrecorded(hook, document, input);
+  if (holdsAll(document, record.entries) === false)
+    return input.force === true
+      ? { action: { _tag: "entry-replace", record, entries: hook.entries } }
+      : { conflict: { _tag: "settings-entry-drift", record, entries: hook.entries } };
+  return deepStrictEqual(record.entries, hook.entries)
+    ? {}
+    : { action: { _tag: "entry-replace", record, entries: hook.entries } };
+};
+
+/** What a record of a hook no longer selected needs: its groups removed, or its record forgotten. */
+const decideDeselected = (
+  record: SettingsEntryRecord,
+  document: SettingsDocument,
+): SettingsEntryAction => {
+  if (holdsAll(document, record.entries)) return { _tag: "entry-remove", record };
+  return {
+    _tag: "entry-retire",
+    record,
+    reason: record.entries.some((entry) => holdsEntry(document, entry)) ? "released" : "absent",
+  };
+};
+
+/**
+ * Plans one settings file: what each selected hook and each record of a hook no longer selected
+ * needs. A file Tack cannot read gets one conflict and no action, so nothing in it is touched.
+ */
+export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => {
+  const base = { settingsPath: input.settingsPath, adapter: input.adapter, target: input.target };
+  if (input.observation._tag === "unreadable")
+    return {
+      ...base,
+      actions: [],
+      conflicts: [{ _tag: "settings-file-unreadable", issue: input.observation.issue }],
+    };
+  const document = input.observation._tag === "document" ? input.observation.document : {};
+  const recordOf = new Map(
+    input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
+  );
+  const selected = new Set(input.selected.map((hook) => resourceAddressIdentity(hook.resource)));
+  const decisions = [
+    ...input.selected.map((hook) =>
+      decideSelected(hook, recordOf.get(resourceAddressIdentity(hook.resource)), document, input),
+    ),
+    ...input.records
+      .filter((record) => selected.has(resourceAddressIdentity(record.resource)) === false)
+      .map((record): Decision => ({ action: decideDeselected(record, document) })),
+  ];
+  return {
+    ...base,
+    actions: decisions.flatMap(({ action }) => (action === undefined ? [] : [action])),
+    conflicts: decisions.flatMap(({ conflict }) => (conflict === undefined ? [] : [conflict])),
+  };
+};
+
+/** The entries an action takes out of the file. */
+const removedBy = (action: SettingsEntryAction): ReadonlyArray<HookEntry> =>
+  action._tag === "entry-remove" || action._tag === "entry-replace" ? action.record.entries : [];
+
+/** The entries an action writes into the file. */
+const addedBy = (action: SettingsEntryAction): ReadonlyArray<HookEntry> =>
+  action._tag === "entry-add" || action._tag === "entry-replace" ? action.entries : [];
+
+/** The document after a file's actions: every removal first, then every addition. */
+export const documentAfter = (
+  document: SettingsDocument,
+  actions: ReadonlyArray<SettingsEntryAction>,
+): SettingsDocument =>
+  withEntries(withoutEntries(document, actions.flatMap(removedBy)), actions.flatMap(addedBy));
+
+/** The record an action leaves for its hook in its file, or none. */
+const recordAfter = (
+  plan: SettingsFilePlan,
+  action: SettingsEntryAction,
+): SettingsEntryRecord | undefined => {
+  switch (action._tag) {
+    case "entry-add":
+    case "entry-adopt":
+      return {
+        settingsPath: plan.settingsPath,
+        adapter: plan.adapter,
+        target: plan.target,
+        resource: action.resource,
+        entries: action.entries,
+      };
+    case "entry-replace":
+      return { ...action.record, entries: action.entries };
+    case "entry-remove":
+    case "entry-retire":
+      return undefined;
+    // Coverage skip: the exhaustive never guard cannot run for a well-typed action.
+    /* v8 ignore next -- @preserve */
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+};
+
+/** The hook an action concerns, which identifies its record in its file. */
+export const actionResource = (action: SettingsEntryAction) =>
+  "record" in action ? action.record.resource : action.resource;
+
+/**
+ * The entry records after applying a file's actions: each action's hook gets the record it leaves,
+ * or loses its record. Every other record stays as it was.
+ */
+export const recordsAfter = (
+  records: ReadonlyArray<SettingsEntryRecord>,
+  plan: SettingsFilePlan,
+): ReadonlyArray<SettingsEntryRecord> => {
+  const touched = new Set(
+    plan.actions.map((action) =>
+      settingsEntryRecordIdentity({
+        settingsPath: plan.settingsPath,
+        resource: actionResource(action),
+      }),
+    ),
+  );
+  return [
+    ...records.filter((record) => touched.has(settingsEntryRecordIdentity(record)) === false),
+    ...plan.actions.flatMap((action) => {
+      const record = recordAfter(plan, action);
+      return record === undefined ? [] : [record];
+    }),
+  ];
+};

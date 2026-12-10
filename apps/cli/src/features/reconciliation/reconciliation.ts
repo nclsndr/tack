@@ -1,6 +1,6 @@
 import { Effect, Path } from "effect";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
-import { linkableKinds } from "../../domain/resources/kinds.ts";
+import { linkableKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
@@ -850,7 +850,7 @@ const unitSummary = (
 const kindDelivery = (
   descriptor: AdapterDescriptor,
   target: ManagedLinkTarget,
-  kind: LinkableAddress["kind"],
+  kind: HarnessKind,
 ) => (deliversKind(descriptor, target, kind) ? ("delivered" as const) : ("unsupported" as const));
 
 const planUnit = Effect.fnUntraced(function* (
@@ -867,6 +867,8 @@ const planUnit = Effect.fnUntraced(function* (
     adapter: descriptor.id,
     delivery: {
       agent: delivery("agent"),
+      // A kept adapter is disabled: it keeps links another harness reads, and writes no hook.
+      hook: kept === undefined ? kindDelivery(descriptor, target, "hook") : ("unsupported" as const),
       skill: delivery("skill"),
     } satisfies ReconciliationUnitDelivery,
     ...(kept === undefined ? {} : { keptBy: kept.by }),

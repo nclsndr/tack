@@ -1,0 +1,116 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path } from "effect";
+import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import type { SettingsFilePlan } from "../../domain/entries/entry-plan-schema.ts";
+import { emptyState } from "../../domain/state/state-schema.ts";
+import type { StateCheckpointWriter } from "../../services/state-store.ts";
+import { applyHookEntries } from "./hook-entries.ts";
+
+/** A writer that counts its checkpoints and keeps no state. */
+const countingWriter = () => {
+  const checkpoints: Array<unknown> = [];
+  const writer: StateCheckpointWriter = {
+    current: emptyState,
+    checkpoint: (mutate) =>
+      Effect.map(mutate(emptyState()), ({ state, value }) => {
+        checkpoints.push(state.data.settingsEntries);
+        return value;
+      }),
+    deleteState: () => Effect.void,
+    stateExists: () => true,
+  };
+  return { writer, checkpoints };
+};
+
+const settingsPlan = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "tack-hooks-" }));
+  const settingsPath = path.join(home, ".claude", "settings.json");
+  const plan: SettingsFilePlan = {
+    settingsPath,
+    adapter: "claude",
+    target: { _tag: "user", canonicalPath: home },
+    actions: [
+      {
+        _tag: "entry-add",
+        resource: {
+          kind: "hook",
+          name: "review",
+          sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+        },
+        entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: "review" }] } }],
+      },
+    ],
+    conflicts: [],
+  };
+  return { fs, path, settingsPath, plan };
+});
+
+it.layer(LiveTestLayer)("applying hook entries", (test) => {
+  test.effect("writes nothing and records nothing when the file broke after the plan", () =>
+    Effect.gen(function* () {
+      const { fs, path, settingsPath, plan } = yield* settingsPlan;
+      yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+      yield* fs.writeFileString(settingsPath, "{ broken");
+      const { writer, checkpoints } = countingWriter();
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([
+        {
+          settingsPath,
+          _tag: "failed",
+          issue: "not-json",
+        },
+      ]);
+      expect(yield* fs.readFileString(settingsPath)).toBe("{ broken");
+      expect(checkpoints).toEqual([]);
+    }),
+  );
+
+  test.effect("records nothing and leaves no staged file when the file cannot be written", () =>
+    Effect.gen(function* () {
+      const { fs, settingsPath, plan } = yield* settingsPlan;
+      const { writer, checkpoints } = countingWriter();
+      const failing = yield* faultyFileSystem({
+        rename: (_from, to) => (to === settingsPath ? platformTestError("rename", to) : undefined),
+      });
+      const applied = yield* applyHookEntries(writer, [plan]).pipe(
+        Effect.provideService(FileSystem.FileSystem, failing),
+      );
+      expect(applied).toEqual([
+        {
+          settingsPath,
+          _tag: "failed",
+          issue: "cannot-write",
+        },
+      ]);
+      expect(checkpoints).toEqual([]);
+      expect(yield* fs.exists(`${settingsPath}.tack-new`)).toBe(false);
+    }),
+  );
+
+  test.effect("writes through a settings link whose target does not exist yet", () =>
+    Effect.gen(function* () {
+      const { fs, path, settingsPath, plan } = yield* settingsPlan;
+      const target = path.join(path.dirname(path.dirname(settingsPath)), "dotfiles", "claude.json");
+      yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+      yield* fs.symlink(target, settingsPath);
+      const { writer } = countingWriter();
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* fs.readLink(settingsPath)).toBe(target);
+      expect(JSON.parse(yield* fs.readFileString(target))).toMatchObject({ hooks: {} });
+    }),
+  );
+
+  test.effect("writes a new file, then records what it wrote", () =>
+    Effect.gen(function* () {
+      const { fs, settingsPath, plan } = yield* settingsPlan;
+      const { writer, checkpoints } = countingWriter();
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(JSON.parse(yield* fs.readFileString(settingsPath))).toEqual({
+        hooks: { Stop: [{ hooks: [{ type: "command", command: "review" }] }] },
+      });
+      expect(checkpoints).toHaveLength(1);
+    }),
+  );
+});

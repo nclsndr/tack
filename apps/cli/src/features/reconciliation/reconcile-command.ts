@@ -65,6 +65,8 @@ export type ReconcileCommandOptions = {
    * skills, and reports only the causes that concern it. Absent, every source is planned.
    */
   readonly source?: string;
+  /** Write again the hook entries changed outside Tack, and adopt identical unrecorded ones. */
+  readonly force?: boolean;
 };
 
 export type PreparedReconciliation = {

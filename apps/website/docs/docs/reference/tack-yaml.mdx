@@ -57,6 +57,7 @@ docs:
 | `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                     |
 | `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                        |
 | `agents`         | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is an agent. See [Agents](#agents).                                                                                                                                                                                         |
+| `hooks`          | Entries with a `path` to a folder or one `.json` file, and optional patterns. Every `.json` file below a declared folder is a hook. See [Hooks](#hooks).                                                                                                                                                                                         |
 | `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [tack script](./commands/script).                                                                                                                                                                                                                                     |
 | `profiles`       | `{ name, path }` declarations of profiles. See [Profile and bundle files](./profiles).                                                                                                                                                                                                                                                           |
 | `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profile and bundle files](./profiles#bundle-support).                                                                                                                                                                                      |
@@ -276,6 +277,59 @@ A Tack release older than the `agents` key refuses the whole source with
 `declaration-schema-invalid`, and its next applied `tack sync` removes the links it made from that
 source. Upgrade every machine that links the source before you add the key. The same holds for a
 profile with a `kind: agent` member.
+
+## Hooks
+
+A hook is a resource of kind `hook`: one JSON file in Claude Code's plugin hooks format, a
+`description`, a `hooks` object of event names, each with a list of matcher groups, and optional
+Tack metadata. Hooks are a preview: their shape and delivery may change before they are stable.
+
+```json
+{
+  "description": "Adds the pending docs review batches to the next turn.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "tack-review", "timeout": 10 }] }
+    ]
+  },
+  "metadata": { "tack": "version: 1\nprojects: [app]\n" }
+}
+```
+
+Its identity is its file name without `.json`. Tack checks only the outer shape: events, matchers and
+handlers belong to Claude Code and pass through untranslated. A hook runs a program on every matching
+event without being invoked, so it is opt-in: it starts nothing until you pick it, unless its
+metadata sets `activation: default`. A file that breaks a rule is quarantined:
+
+| Code                    | Cause                                                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `hook-name-invalid`     | The file name is not a valid name: lowercase letters, digits and hyphens.                                       |
+| `hook-file-invalid`     | The file is not JSON, lacks a non-empty `description` or a `hooks` object of event lists, or holds another key. |
+| `hook-metadata-invalid` | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                 |
+
+Tack does not link a hook. It writes each matcher group, as its own group, into Claude Code's
+settings: `.claude/settings.local.json` in each project root, the file Claude Code keeps for you and
+out of the team's commits, and `~/.claude/settings.json` for you. It never writes the committed
+`.claude/settings.json`. It records each group it wrote, keeps every other key and group of the file,
+and removes only a group the file still holds exactly as recorded. A command finds its program by
+name, on `PATH` or as `tack script run`, since the settings hold no path into the source. An edit in
+the source reaches Claude Code at the next applied `tack sync`. Three warnings leave a file's
+groups as they are:
+
+| Code                       | What Tack found                                                                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings-file-unreadable` | The file is not valid JSON, or its `hooks` is not an object of lists. Tack writes nothing to it.                                        |
+| `settings-entry-drift`     | A group Tack wrote was changed. It stays; `tack sync --force --apply` writes the hook's groups again beside the changed one.            |
+| `settings-entry-foreign`   | A group of the hook is already there and Tack has no record of it. It stays theirs; when it is exactly the hook's, `--force` adopts it. |
+
+A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
+the file and Tack's records as they were. Every other adapter gets no hooks; `tack status` lists a
+picked hook as undelivered there with `capability-unsupported`. Removing a source removes its hooks'
+groups at the next sync; `adapter disable` and `project remove` do not remove them yet.
+
+A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`,
+and reports a state that records a settings entry as written by a newer Tack. Upgrade every machine that
+links the source before you add the key.
 
 ## Skill metadata
 

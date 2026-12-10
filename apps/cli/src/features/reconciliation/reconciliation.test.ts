@@ -130,9 +130,11 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         ];
         const skillsOnly = {
           agent: "unsupported",
+          hook: "unsupported",
           skill: "delivered",
         } as const;
-        const skillsAndAgents = { ...skillsOnly, agent: "delivered" } as const;
+        // Claude Code reads agents from a folder and hooks from its settings.
+        const skillsAndAgents = { ...skillsOnly, agent: "delivered", hook: "delivered" } as const;
         expect(
           plan.units.map((unit) => [unit.target.canonicalPath, unit.adapter, unit.delivery]),
         ).toEqual([
@@ -954,7 +956,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           {
             actions: [],
             adapter: "cursor",
-            delivery: { agent: "unsupported", skill: "delivered" },
+            delivery: { agent: "unsupported", hook: "unsupported", skill: "delivered" },
           },
         ]);
       }),

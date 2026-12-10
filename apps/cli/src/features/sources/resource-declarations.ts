@@ -221,7 +221,7 @@ type FoundFile = {
   readonly filePath: string;
 };
 
-/** The address a skill or agent name spells, or undefined when no address can spell it. */
+/** The address a skill, agent or hook name spells, or undefined when no address can spell it. */
 const portableAddress = <Kind extends FolderKind>(
   kind: Kind,
   source: SourceRegistration,
@@ -283,23 +283,29 @@ type FolderKindRules = {
   readonly discoverOne: (declared: FolderDeclared, discovery: Discovery) => Effect.Effect<void>;
 };
 
-/** A Markdown file kind: a folder of `.md` files, or one of them, each named by its filename. */
-const markdownFileKind = (kind: Exclude<FolderKind, "skill">): FolderKindRules => ({
+/**
+ * A file kind: a folder of files with one extension, or one of them, each named by its filename
+ * without the extension.
+ */
+const fileKind = (
+  kind: Exclude<FolderKind, "skill">,
+  extension: ".md" | ".json",
+): FolderKindRules => ({
   misnamed: (type, resolved) =>
     type === "Directory"
       ? undefined
       : type !== "File"
         ? "a folder or one file"
-        : resolved.endsWith(".md")
+        : resolved.endsWith(extension)
           ? undefined
-          : "a folder or one .md file",
+          : `a folder or one ${extension} file`,
   one: "file",
   skillFolders: false,
   unreadableFolder: "resource-unreadable",
   fileCandidate: ({ source, path }, { declared, filePath }) => {
     const fileName = path.basename(filePath);
-    if (fileName.endsWith(".md") === false) return undefined;
-    const address = portableAddress(kind, source, fileName.slice(0, -3));
+    if (fileName.endsWith(extension) === false) return undefined;
+    const address = portableAddress(kind, source, fileName.slice(0, -extension.length));
     return {
       source,
       kind,
@@ -333,7 +339,9 @@ const folderKinds: { readonly [K in FolderKind]: FolderKindRules } = {
       yield* discovery.walk(declared, true);
     }),
   },
-  agent: markdownFileKind("agent"),
+  agent: fileKind("agent", ".md"),
+  // A hook is one JSON file in Claude Code's hooks format.
+  hook: fileKind("hook", ".json"),
 };
 
 /**

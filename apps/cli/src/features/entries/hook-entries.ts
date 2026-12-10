@@ -1,0 +1,198 @@
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { hookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
+import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
+import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
+import type {
+  SettingsFileApplication,
+  SettingsFilePlan,
+} from "../../domain/entries/entry-plan-schema.ts";
+import {
+  documentAfter,
+  planSettingsFile,
+  recordsAfter,
+  type SelectedHook,
+  type SettingsObservation,
+} from "../../domain/entries/entry-planning.ts";
+import {
+  hookEntriesOf,
+  readSettingsDocument,
+  settingsText,
+} from "../../domain/entries/settings-entries.ts";
+import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
+import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
+import type { ReconciliationPlan } from "../../domain/reconciliation/reconciliation-schema.ts";
+import {
+  isEntryOfKind,
+  resourceAddressIdentity,
+  type Catalog,
+  type HookCatalogEntry,
+} from "../../domain/sources/catalog-schema.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import type { StateCheckpointWriter } from "../../services/state-store.ts";
+import { writeFileStaged } from "../file-access.ts";
+
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+/** Reads a settings file: absent, a document Tack can write into, or the issue that stops it. */
+const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const read = yield* fileSystem.readFileString(settingsPath).pipe(
+    Effect.map((text) => ({ _tag: "text", text }) as const),
+    Effect.catch((error) =>
+      Effect.succeed(
+        error.reason._tag === "NotFound"
+          ? ({ _tag: "absent" } as const)
+          : ({ _tag: "unreadable", issue: "cannot-read" } as const),
+      ),
+    ),
+  );
+  if (read._tag !== "text") return { observation: read, text: undefined };
+  const parsed = yield* decodeJson(read.text).pipe(
+    Effect.map(readSettingsDocument),
+    Effect.orElseSucceed(() => ({ issue: "not-json" }) as const),
+  );
+  const observation: SettingsObservation =
+    "document" in parsed
+      ? { _tag: "document", document: parsed.document }
+      : { _tag: "unreadable", issue: parsed.issue };
+  return { observation, text: read.text };
+});
+
+/** Planning options a sync passes through. */
+export type HookEntryOptions = {
+  /** The one source a sync covers; every record and hook of another source is left as it is. */
+  readonly sourceRegistrationId?: string;
+  /** Write again a selected hook's groups that were changed, and adopt identical ones. */
+  readonly force: boolean;
+};
+
+/** Whether a settings file's plan has something to write or record. */
+const hasActions = (plan: SettingsFilePlan) => plan.actions.length > 0;
+
+/**
+ * Plans the settings entries of every unit of a reconciliation plan whose adapter writes hooks: for
+ * its settings file, the hooks its namespace selects against Tack's records of that file. A file
+ * with nothing to do and no conflict is left out, and so is a unit whose namespace has no
+ * resolution: Tack removes nothing it cannot decide about.
+ */
+export const planHookEntries = Effect.fnUntraced(function* (
+  state: State,
+  catalog: Pick<Catalog, "entries">,
+  plan: ReconciliationPlan,
+  options: HookEntryOptions,
+) {
+  const inScope = (address: { readonly sourceRegistrationId: string }) =>
+    options.sourceRegistrationId === undefined ||
+    address.sourceRegistrationId === options.sourceRegistrationId;
+  const hooks = new Map(
+    catalog.entries
+      .filter((entry): entry is HookCatalogEntry => isEntryOfKind(entry, "hook"))
+      .map((entry) => [resourceAddressIdentity(entry.address), entry]),
+  );
+  const units = plan.units.flatMap((unit) => {
+    const settingsPath = hookSettingsPath(unit.adapter, unit.target);
+    const namespace = choiceNamespaceIdentity(managedLinkTargetNamespace(unit.target));
+    const resolution = plan.namespaceResolutions.find(
+      (each) => choiceNamespaceIdentity(each.namespace) === namespace,
+    )?.resolution;
+    return settingsPath === undefined || resolution === undefined
+      ? []
+      : [{ ...unit, settingsPath, resolution }];
+  });
+  const plans = yield* Effect.forEach(units, (unit) =>
+    Effect.gen(function* () {
+      const selected = selectedDependencyAddresses(unit.resolution).flatMap(
+        (address): ReadonlyArray<SelectedHook> => {
+          const hook = hooks.get(resourceAddressIdentity(address));
+          return hook === undefined || inScope(address) === false
+            ? []
+            : [{ resource: hook.address, entries: hookEntriesOf(hook.hooks) }];
+        },
+      );
+      const fileRecords = (state.data.settingsEntries ?? []).filter(
+        (record) =>
+          physicalDestinationIdentity(record.settingsPath) ===
+          physicalDestinationIdentity(unit.settingsPath),
+      );
+      const { observation } = yield* observeSettings(unit.settingsPath);
+      return planSettingsFile({
+        settingsPath: unit.settingsPath,
+        adapter: unit.adapter,
+        target: unit.target,
+        selected,
+        records: fileRecords.filter((record) => inScope(record.resource)),
+        ownedEntries: fileRecords.flatMap((record) => record.entries),
+        observation,
+        force: options.force,
+      });
+    }),
+  );
+  return plans.filter((file) => hasActions(file) || file.conflicts.length > 0);
+});
+
+/**
+ * Writes a settings file through a staged file beside the file it resolves to. A settings file that
+ * is a symbolic link, as a dotfiles setup makes, even one whose target is missing, is written where
+ * it points, so the link stays. A file keeps its permissions.
+ */
+const writeSettings = Effect.fnUntraced(function* (settingsPath: string, text: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const linked = yield* fileSystem.readLink(settingsPath).pipe(Effect.option);
+  const real =
+    linked._tag === "Some" ? path.resolve(path.dirname(settingsPath), linked.value) : settingsPath;
+  const exists = yield* fileSystem.exists(real);
+  if (exists === false) yield* fileSystem.makeDirectory(path.dirname(real), { recursive: true });
+  const mode = exists === true ? (yield* fileSystem.stat(real)).mode & 0o777 : undefined;
+  // A sync applies under the state's writer lock, so no other Tack writes this name meanwhile.
+  yield* writeFileStaged(real, text, mode);
+});
+
+/**
+ * Applies one settings file's plan: reads the file again, makes every removal then every
+ * addition, writes it once, then records what it now owns. The file is written before the record,
+ * so a crash between the two leaves entries that a later sync reports as foreign, never a record of
+ * entries that are not there.
+ */
+const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan) =>
+  Effect.gen(function* () {
+    const { observation, text } = yield* observeSettings(plan.settingsPath);
+    if (observation._tag === "unreadable")
+      return {
+        _tag: "failed",
+        settingsPath: plan.settingsPath,
+        issue: observation.issue,
+      } satisfies SettingsFileApplication;
+    const document = observation._tag === "document" ? observation.document : {};
+    yield* writeSettings(
+      plan.settingsPath,
+      settingsText(documentAfter(document, plan.actions), text),
+    );
+    yield* writer.checkpoint((state) =>
+      Effect.succeed({
+        state: {
+          ...state,
+          data: {
+            ...state.data,
+            settingsEntries: recordsAfter(state.data.settingsEntries ?? [], plan),
+          },
+        },
+        value: undefined,
+      }),
+    );
+    return { _tag: "applied", settingsPath: plan.settingsPath } satisfies SettingsFileApplication;
+  }).pipe(
+    Effect.catchTag("PlatformError", () =>
+      Effect.succeed({
+        _tag: "failed",
+        settingsPath: plan.settingsPath,
+        issue: "cannot-write",
+      } satisfies SettingsFileApplication),
+    ),
+  );
+
+/** Applies the plan of every settings file that has an action, one file after the other. */
+export const applyHookEntries = (
+  writer: StateCheckpointWriter,
+  plans: ReadonlyArray<SettingsFilePlan>,
+) => Effect.forEach(plans.filter(hasActions), (plan) => applySettingsFile(writer, plan));

@@ -1,4 +1,23 @@
-import type { PlatformError } from "effect";
+import { Effect, FileSystem, type PlatformError } from "effect";
+
+/**
+ * Replaces a file's content through a staged file beside it, renamed over it, so a reader never
+ * sees a half-written file. `mode` sets the staged file's permissions before the rename. When a
+ * step fails, the staged file is removed and the failure is returned.
+ */
+export const writeFileStaged = Effect.fnUntraced(function* (
+  filePath: string,
+  text: string,
+  mode?: number,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const staging = `${filePath}.tack-new`;
+  yield* Effect.gen(function* () {
+    yield* fileSystem.writeFileString(staging, text);
+    if (mode !== undefined) yield* fileSystem.chmod(staging, mode);
+    yield* fileSystem.rename(staging, filePath);
+  }).pipe(Effect.onError(() => fileSystem.remove(staging, { force: true }).pipe(Effect.ignore)));
+});
 
 /** What one failed filesystem call touched and why it failed, in terms an operator can act on. */
 export type FileAccessFailure = {

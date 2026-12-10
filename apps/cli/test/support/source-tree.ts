@@ -40,6 +40,21 @@ export const bareSkillText = (name: string, options: SkillTextOptions = {}) =>
 export const agentText = (name: string, options: SkillTextOptions = {}) =>
   skillText(name, { description: `The ${name} agent`, body: `You are ${name}.\n`, ...options });
 
+/**
+ * A hook file in Claude Code's hooks format: its description, one `UserPromptSubmit` matcher group
+ * that runs `command`, and any other field given.
+ */
+export const hookText = (command: string, fields: Readonly<Record<string, unknown>> = {}) =>
+  `${JSON.stringify(
+    {
+      description: `Runs ${command} before each prompt.`,
+      hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command }] }] },
+      ...fields,
+    },
+    null,
+    2,
+  )}\n`;
+
 /** A version-1 declaration of the source `name`, followed by the given lines. */
 export const declare = (name: string, ...lines: ReadonlyArray<string>) =>
   ["version: 1", `name: ${name}`, ...lines, ""].join("\n");
