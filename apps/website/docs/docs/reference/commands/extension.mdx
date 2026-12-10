@@ -87,7 +87,7 @@ the run is partial (exit 1), with the extension on: run the command again to ret
 whatever the profile holds; a link the profile made is left, and reported with
 `extension-skill-not-linked`.
 
-A switch also rewrites the sources skills it would otherwise leave stale, of each project, unless
+A switch also rewrites the generated skills it would otherwise leave stale, of each project, unless
 another pending change outdated them already. It writes and links the
 [guidance skill](../selection#guidance-skills) of the extension's built-in source for the user, such
 as `tack-docs-guidance`, except under a fixed user profile, and `disable` removes that link. When a project still needs a sync, such as to make its
@@ -125,8 +125,8 @@ tack extension disable docs
 removed links under `unlinked` and the mounts it keeps under `kept`. Several IDs switch together or
 not at all. A link it cannot remove is listed under `failures` with the warning
 `extension-skill-not-unlinked`, and the run is partial (exit 1), which leaves the extension on: run
-the command again to retry. The switch also rewrites the sources skills of each project and of the
-user. An off extension keeps what it made, as [Extensions](../setup#extensions) says.
+the command again to retry. The switch also rewrites the generated skills of each project and of
+the user. An off extension keeps what it made, as [Extensions](../setup#extensions) says.
 
 ## Next
 

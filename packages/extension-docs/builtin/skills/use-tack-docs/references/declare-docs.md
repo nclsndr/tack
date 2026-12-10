@@ -67,6 +67,6 @@ Two sources may each declare docs named `handbook`. A bare `handbook` is then am
 
 Two sources with the same label, such as two checkouts of one source, would mount the same name at one path. `tack docs attach` refuses the second with `docs-mount-path-clash`, and a sync that meets such a pair mounts neither and keeps their existing links: remove the duplicate with `tack source remove`, or change one source's `name`. A source whose label is reserved has no mount path (`docs-source-unlabeled`).
 
-## The sources skill
+## The guidance skill
 
-The `tack-sources` skill that `tack sync` writes for each project lists a source whose only linked resource is docs, and names each docs mount of a source by path. While docs is off, it lists no mounted folders.
+A source with `guidance` gets a `LABEL-guidance` skill in each project that mounts its docs, even when docs are all the project links from it. The skill names each docs mount of the source by path, its description says the guidance covers docs, and it says how to search the mounts, which `find -type f`, `grep -r` and `git ls-files` do not enter. While docs is off, it names no mounted folders.

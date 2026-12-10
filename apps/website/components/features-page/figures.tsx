@@ -127,8 +127,8 @@ function FileBox({ index, file }: { readonly index: number; readonly file: FlowF
 }
 
 /**
- * A source's `tack.yaml`, then the sync, then the part of the project's `tack-sources` skill that
- * the sync writes from it: what the author declares, and what the agents read.
+ * A source's `tack.yaml`, then the sync, then the part of the source's guidance skill that the
+ * sync writes from it in the project: what the author declares, and what the agents read.
  */
 function SourceFigure() {
   return (
