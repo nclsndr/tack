@@ -304,6 +304,17 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     },
     useInstead: "Build it with `scriptText` of `@tackup/test-kit/texts`.",
   },
+  {
+    writes:
+      'a plain-object test by hand (`typeof value === "object" && value !== null && Array.isArray(value) === false`)',
+    pattern:
+      /typeof (\w+) === "object" &&\s*\1 !== null &&\s*(?:!Array\.isArray\(\1\)|Array\.isArray\(\1\) === false)/g,
+    // The CLI's helper; the packages cannot import it.
+    files: ["apps/cli/src/**/*.{ts,tsx}"],
+    home: "apps/cli/src/domain/identity/portable.ts",
+    allowed: {},
+    useInstead: "Use `isPlainObject` of `apps/cli/src/domain/identity/portable.ts`.",
+  },
 ];
 
 /** The line of each site where a row's pattern appears, by repository-relative file. */
