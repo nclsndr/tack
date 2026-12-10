@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { deepStrictEqual, isPlainObject } from "../identity/portable.ts";
+import { orList } from "../word-lists.ts";
 import { HookGroupSchema, type HookEvents } from "../sources/catalog-schema.ts";
 
 /**
@@ -89,7 +90,7 @@ export const unkeptHookPart = (events: HookEvents): string | undefined =>
             ? handlerKeys.get(String(handler["type"]))
             : undefined;
           if (keys === undefined || isPlainObject(handler) === false)
-            return [`${at} is not one of the types command, prompt, agent, http or mcp_tool`];
+            return [`${at} is not one of the types ${orList(handlerKeys.keys())}`];
           const key = Object.keys(handler).find((each) => keys.has(each) === false);
           return key === undefined ? [] : [`${at} has the key ${key}, which Claude Code drops`];
         });
@@ -153,18 +154,36 @@ export type PlacedHandler = {
   readonly handler: unknown;
 };
 
-/** A matcher group's keys other than `hooks`, and its handlers, or nothing for a value no group is. */
-const groupParts = (group: unknown) => {
-  if (isPlainObject(group) === false) return undefined;
+/** A matcher group's keys other than `hooks`, and its handlers. */
+const splitGroup = (group: Readonly<Record<string, unknown>>) => {
   const { hooks, ...scope } = group;
-  return { group, scope, handlers: Array.isArray(hooks) ? hooks : [] };
+  return { scope, handlers: Array.isArray(hooks) ? hooks : [] };
 };
+
+/** A value of an event's list split as a matcher group, or nothing for a value no group is. */
+const groupParts = (group: unknown) =>
+  isPlainObject(group) ? { group, ...splitGroup(group) } : undefined;
 
 /** The handlers of entries, each with its event and its group's other keys. */
 export const handlersOf = (entries: ReadonlyArray<HookEntry>): ReadonlyArray<PlacedHandler> =>
   entries.flatMap(({ event, group }) => {
-    const { hooks, ...scope } = group;
-    return (Array.isArray(hooks) ? hooks : []).map((handler) => ({ event, scope, handler }));
+    const { scope, handlers } = splitGroup(group);
+    return handlers.map((handler) => ({ event, scope, handler }));
+  });
+
+/**
+ * Each group of the handler's event whose other keys are its scope and that holds it: where the
+ * group is, its parts, the index of the handler's first copy in it, and how many copies it holds.
+ */
+const holdersOf = (hooks: SettingsHooks, placed: PlacedHandler) =>
+  (hooks[placed.event] ?? []).flatMap((group, at) => {
+    const parts = groupParts(group);
+    if (parts === undefined || deepStrictEqual(parts.scope, placed.scope) === false) return [];
+    const copies = parts.handlers.flatMap((handler, index) =>
+      deepStrictEqual(handler, placed.handler) ? [index] : [],
+    );
+    const [first] = copies;
+    return first === undefined ? [] : [{ at, parts, first, count: copies.length }];
   });
 
 /** Whether two placed handlers are the same handler in the same place. */
@@ -175,12 +194,7 @@ export const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
 
 /** How many times the document holds the handler: under its event, in a group of the same scope. */
 export const countHandler = (document: SettingsDocument, placed: PlacedHandler) =>
-  (document.hooks?.[placed.event] ?? []).reduce<number>((count, group) => {
-    const parts = groupParts(group);
-    return parts === undefined || deepStrictEqual(parts.scope, placed.scope) === false
-      ? count
-      : count + parts.handlers.filter((handler) => deepStrictEqual(handler, placed.handler)).length;
-  }, 0);
+  holdersOf(document.hooks ?? {}, placed).reduce((total, { count }) => total + count, 0);
 
 /** Whether the document holds every handler of the entry, in whatever group of its scope. */
 export const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
@@ -205,14 +219,9 @@ const withHooks = (document: SettingsDocument, hooks: SettingsHooks): SettingsDo
  */
 const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHooks => {
   const groups = hooks[placed.event] ?? [];
-  const found = groups.flatMap((group, at) => {
-    const parts = groupParts(group);
-    if (parts === undefined || deepStrictEqual(parts.scope, placed.scope) === false) return [];
-    const index = parts.handlers.findIndex((handler) => deepStrictEqual(handler, placed.handler));
-    return index === -1 ? [] : [{ at, parts, index }];
-  })[0];
+  const found = holdersOf(hooks, placed)[0];
   if (found === undefined) return hooks;
-  const rest = found.parts.handlers.toSpliced(found.index, 1);
+  const rest = found.parts.handlers.toSpliced(found.first, 1);
   const left =
     rest.length === 0
       ? groups.toSpliced(found.at, 1)
