@@ -250,7 +250,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           for (const file of files) yield* write(file, JSON.stringify({ hooks: { Stop: [own] } }));
           const preview = flat(yield* humanTack(world, ["sync", "--user", "--force"]));
           expect(preview).toContain(
-            "writes beside `user-own-stop` under Stop, which Tack never wrote",
+            "writes beside `user-own-stop` under Stop, which does not run Tack's command",
           );
           expect(preview).not.toContain("replaces `user-own-stop`");
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
@@ -297,7 +297,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             yield* write(file, JSON.stringify({ hooks: { PostToolUse: [own] } }));
           const preview = flat(yield* humanTack(world, ["sync", "--user", "--force"]));
           expect(preview).toContain(
-            "writes beside `user-prettier` under PostToolUse `Edit|Write`, which Tack never wrote",
+            "writes beside `user-prettier` under PostToolUse `Edit|Write`, which does not run Tack's command",
           );
           expect(preview).not.toContain("replaces `user-prettier`");
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));

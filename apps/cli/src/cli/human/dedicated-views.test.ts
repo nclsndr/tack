@@ -608,7 +608,7 @@ describe("sync view", () => {
         ) ?? "",
       );
     expect(rendered()).toContain(
-      "rewrite fmt · replaces `lab-fmt --all` under PostToolUse `Edit|Write` · writes beside: cannot tell which handler was `lab-lint` under PostToolUse `Edit|Write` · writes beside `user-own` under PostToolUse `Edit|Write`, which Tack never wrote",
+      "rewrite fmt · replaces `lab-fmt --all` under PostToolUse `Edit|Write` · writes beside: cannot tell which handler was `lab-lint` under PostToolUse `Edit|Write` · writes beside `user-own` under PostToolUse `Edit|Write`, which does not run Tack's command",
     );
     expect(rendered()).toContain(
       "remove lint · leaves `lab-lint --all` under PostToolUse `Edit|Write`: changed outside Tack",
@@ -620,7 +620,7 @@ describe("sync view", () => {
       settingsEntries: [{ _tag: "applied", settingsPath: record.settingsPath }],
     });
     expect(applied).toContain(
-      "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write` · wrote beside `user-own` under PostToolUse `Edit|Write`, which Tack never wrote",
+      "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write` · wrote beside `user-own` under PostToolUse `Edit|Write`, which does not run Tack's command",
     );
     expect(applied).toContain(
       "removed lint · left `lab-lint --all` under PostToolUse `Edit|Write`: changed outside Tack",

@@ -326,11 +326,11 @@ describe("hook entries of a sync", () => {
     expect(outcome.diagnostics.map(({ code, message }) => [code, message])).toEqual([
       [
         "settings-entry-drift",
-        `The hook fmt in ${settingsPath} was changed outside Tack: its handler \`lab-fmt --changed\` under PostToolUse \`Edit|Write\` is no longer as Tack wrote it, so Tack keeps the file as it is. Run \`tack sync --force --apply\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`,
+        `The hook fmt in ${settingsPath} was changed outside Tack: its handler \`lab-fmt --changed\` under PostToolUse \`Edit|Write\` is no longer as Tack wrote it, so Tack keeps the file as it is. Run \`tack sync --force --apply\` to write the hook's entries again: it replaces a changed handler that still runs Tack's command, and writes the hook's beside any other; its preview names each.`,
       ],
       [
         "settings-entry-drift",
-        `The hook lint in ${settingsPath} was changed outside Tack: its handlers \`lab-lint\` under PostToolUse and \`lab-lint --fix\` under PostToolUse are no longer as Tack wrote them, so Tack keeps the file as it is. Run \`tack sync --force --apply\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`,
+        `The hook lint in ${settingsPath} was changed outside Tack: its handlers \`lab-lint\` under PostToolUse and \`lab-lint --fix\` under PostToolUse are no longer as Tack wrote them, so Tack keeps the file as it is. Run \`tack sync --force --apply\` to write the hook's entries again: it replaces a changed handler that still runs Tack's command, and writes the hook's beside any other; its preview names each.`,
       ],
       [
         "settings-entry-foreign",

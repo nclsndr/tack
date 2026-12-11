@@ -324,7 +324,7 @@ const entryConflictMessage = (
   switch (conflict._tag) {
     case "settings-entry-drift": {
       const { noun, verb, pronoun } = handlerWords(conflict.missing);
-      return `The hook ${conflict.record.resource.name} in ${file.settingsPath} was changed outside Tack: its ${noun} ${handlersText(conflict.missing)} ${verb} no longer as Tack wrote ${pronoun}, so Tack keeps the file as it is. Run \`${forceCommand(syncFlags)}\` to write the hook's entries again in place of the changed ones; its preview names each handler it replaces.`;
+      return `The hook ${conflict.record.resource.name} in ${file.settingsPath} was changed outside Tack: its ${noun} ${handlersText(conflict.missing)} ${verb} no longer as Tack wrote ${pronoun}, so Tack keeps the file as it is. Run \`${forceCommand(syncFlags)}\` to write the hook's entries again: it replaces a changed handler that still runs Tack's command, and writes the hook's beside any other; its preview names each.`;
     }
     case "settings-entry-foreign":
       return `${file.settingsPath} already holds an entry of the hook ${conflict.resource.name} that Tack has no record of, so Tack leaves it to whoever wrote it. When it is exactly the hook's, \`${forceCommand(syncFlags)}\` records it as Tack's.`;

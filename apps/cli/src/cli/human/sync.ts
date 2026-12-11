@@ -113,7 +113,8 @@ export const settingsEntryCounts = (
 /**
  * What a hook entry action says beyond its verb, in a preview or once `done`: why a record is
  * forgotten, each edited handler a removal leaves running, and each edited handler a rewrite
- * replaces, or writes beside as it cannot tell which handler was Tack's or as Tack never wrote it.
+ * replaces, or writes beside as it cannot tell which handler was Tack's or as the handler does not
+ * run Tack's command.
  */
 const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyArray<string> => {
   switch (action._tag) {
@@ -130,7 +131,7 @@ const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyA
         ),
         ...action.beside.map(
           (placed) =>
-            `${done ? "wrote beside" : "writes beside"} ${placedHandlerText(placed)}, which Tack never wrote`,
+            `${done ? "wrote beside" : "writes beside"} ${placedHandlerText(placed)}, which does not run Tack's command`,
         ),
       ];
     case "entry-remove":
