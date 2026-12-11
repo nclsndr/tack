@@ -390,6 +390,12 @@ export type Catalog = {
   >;
 };
 
+/** What one source's declarations contribute, in the order of its `tack.yaml`; none when unknown. */
+export const sourceDeclarations = (
+  catalog: Pick<Catalog, "declarations">,
+  sourceRegistrationId: string,
+) => catalog.declarations?.[sourceRegistrationId] ?? [];
+
 /** Returns all resources eligible for namespace selection. */
 export const catalogSelectableEntries = (catalog: {
   readonly entries: ReadonlyArray<CatalogEntry>;
