@@ -1,0 +1,18 @@
+{
+  "seed": 42,
+  "profiles": [
+    { "driver": "copilot", "model": "mai-code-2", "effort": "low" },
+    { "driver": "copilot", "model": "gemini-4-neon", "effort": "low" },
+    { "driver": "copilot", "model": "fusion", "effort": "standard" }
+  ],
+  "repetitions": 1,
+  "limits": { "trials": 18 },
+  "families": {
+    "example": { "maxTurns": null, "budgetUsd": null, "aiCredits": 30 },
+    "day-two": { "maxTurns": null, "budgetUsd": null, "aiCredits": 100 }
+  },
+  "stages": [
+    { "id": "smoke", "taskIds": ["report-version"] },
+    { "id": "day-two", "tags": ["day-two"] }
+  ]
+}

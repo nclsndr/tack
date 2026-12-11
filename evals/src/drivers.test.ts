@@ -207,6 +207,7 @@ it("frames the single Codex prompt with the environment and forwards only the br
     followUps: false,
     maxTurns: false,
     budgetUsd: false,
+    aiCredits: false,
     profileBundle: false,
   });
 });
@@ -222,4 +223,171 @@ it("keeps native Codex sandboxing by default and disables it only for an explici
 
 it("treats an unreadable Claude auth status as not signed in", () => {
   expect(drivers.claude.authenticated("Not logged in")).toBe(false);
+});
+
+describe("Copilot conversation", () => {
+  const copilot = { driver: "copilot", model: "mai-code-2", effort: "low" } as const;
+  const run = (exitCode: number, usage: unknown = null) =>
+    JSON.stringify({ type: "tack.turn", exitCode, usage });
+  const message = (content: string, fields: Record<string, unknown> = {}) =>
+    JSON.stringify({ type: "assistant.message", data: { content }, ...fields });
+  const usage = (totalNanoAiu: number) => ({
+    totalNanoAiu,
+    modelMetrics: {
+      "mai-code-2": {
+        usage: {
+          inputTokens: 120,
+          cacheReadTokens: 80,
+          cacheWriteTokens: 10,
+          outputTokens: 7,
+          reasoningTokens: 3,
+        },
+      },
+      "gemini-4-neon": {
+        usage: { inputTokens: 30, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 2 },
+      },
+    },
+  });
+
+  it("frames the first message, keeps only the task tool and passes the AI credit cap", () => {
+    const { argv, stdin } = drivers.copilot.invocation({
+      profile: copilot,
+      limits: { ...limits, aiCredits: 60 },
+      system: "Environment frame",
+      messages: ["Find it"],
+    });
+
+    expect(stdin).toBe(`${JSON.stringify("Environment frame\n\nFind it")}\n`);
+    expect(argv).toEqual([
+      "--output-format",
+      "json",
+      "--stream",
+      "off",
+      "--model",
+      "mai-code-2",
+      "--reasoning-effort",
+      "low",
+      "--max-ai-credits",
+      "60",
+      "--additional-mcp-config",
+      JSON.stringify({
+        mcpServers: {
+          task: {
+            type: "local",
+            command: "node",
+            args: ["/opt/evals/mcp-client.mjs"],
+            tools: ["exec"],
+          },
+        },
+      }),
+      "--allow-tool",
+      "task(exec)",
+      ...["shell", "read", "write", "url", "memory"].flatMap((tool) => ["--deny-tool", tool]),
+      "--disable-builtin-mcps",
+      "--no-custom-instructions",
+      "--no-ask-user",
+      "--disallow-temp-dir",
+      "--no-auto-update",
+      "--disable-client-telemetry",
+      "--no-color",
+      "--log-dir",
+      "/tmp/copilot-logs",
+    ]);
+  });
+
+  it("gives Copilot Fusion its tier in place of a reasoning effort, and no cap without a limit", () => {
+    const { argv } = drivers.copilot.invocation({
+      profile: { ...copilot, model: "fusion", effort: "standard" },
+      limits,
+      system: "",
+      messages: ["x"],
+    });
+
+    expect(argv.join(" ")).toContain("--model fusion --fusion-tier standard");
+    expect(argv).not.toContain("--reasoning-effort");
+    expect(argv).not.toContain("--max-ai-credits");
+  });
+
+  it("sends each follow-up after a successful run, then closes the input", () => {
+    const { respond } = drivers.copilot.invocation({
+      profile: copilot,
+      limits,
+      system: "",
+      messages: ["Hello", "Yes"],
+    });
+
+    expect(respond?.(message("Done"))).toBe(undefined);
+    expect(respond?.("not json")).toBe(undefined);
+    expect(respond?.(run(0))).toBe(`${JSON.stringify("Yes")}\n`);
+    expect(respond?.(run(0))).toBe(null);
+  });
+
+  it("closes the input instead of sending a follow-up after a failed run", () => {
+    const { respond } = drivers.copilot.invocation({
+      profile: copilot,
+      limits,
+      system: "",
+      messages: ["Hello", "Yes"],
+    });
+
+    expect(respond?.(run(1))).toBe(null);
+  });
+
+  it("takes the conversation's usage from the last run and the answer from the main agent", () => {
+    const events = [
+      message("First"),
+      JSON.stringify({ type: "assistant.turn_end", data: { turnId: "1" } }),
+      run(0, usage(2e9)),
+      message("Sub-agent note", { agentId: "helper" }),
+      JSON.stringify({ type: "assistant.turn_end", agentId: "helper", data: { turnId: "2" } }),
+      message("Final"),
+      JSON.stringify({ type: "assistant.turn_end", data: { turnId: "3" } }),
+      run(0, usage(5e9)),
+    ];
+
+    expect(normalize("copilot", events.join("\n"), 2)).toEqual({
+      finalAnswer: "Final",
+      completed: true,
+      userTurns: 2,
+      nativeTurns: 2,
+      limitReached: false,
+      malformed: 0,
+      observedModel: "gemini-4-neon, mai-code-2",
+      usage: {
+        input: 150,
+        cachedInput: 80,
+        cacheWriteInput: 10,
+        output: 9,
+        // One model reported no reasoning tokens: unknown, not zero.
+        reasoningOutput: null,
+        costUsd: null,
+        aiCredits: 5,
+        complete: true,
+      },
+    });
+  });
+
+  it("marks a failed, unanswered or capped conversation without inventing usage", () => {
+    expect(normalize("copilot", [message("x"), run(1)].join("\n"))).toMatchObject({
+      completed: false,
+      userTurns: 0,
+      observedModel: null,
+      usage: { input: null, aiCredits: null, complete: false },
+    });
+    expect(normalize("copilot", run(0), 2).completed).toBe(false);
+    expect(
+      normalize(
+        "copilot",
+        [JSON.stringify({ type: "session_limits_exhausted.requested", data: {} }), run(1)].join(
+          "\n",
+        ),
+      ).limitReached,
+    ).toBe(true);
+    expect(normalize("copilot", `${run(0)}\nnot json`).malformed).toBe(1);
+  });
+
+  it("reads a sign-in only from the status probe's own word", () => {
+    expect(drivers.copilot.authenticated("signed-in\n")).toBe(true);
+    expect(drivers.copilot.authenticated("")).toBe(false);
+  });
 });

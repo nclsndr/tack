@@ -12,7 +12,7 @@ import type {
   TrialLimits,
 } from "./contract.ts";
 
-export const driverIds = ["claude", "codex"] as const;
+export const driverIds = ["claude", "codex", "copilot"] as const;
 export type DriverId = (typeof driverIds)[number];
 export type ModelProfile = { driver: DriverId; model: string; effort: string };
 /** Text the agent receives, where it came from and its SHA-256. */
@@ -42,6 +42,7 @@ export type DriverCapabilities = {
   followUps: boolean;
   maxTurns: boolean;
   budgetUsd: boolean;
+  aiCredits: boolean;
   profileBundle: boolean;
 };
 export type CampaignPlan = {
@@ -53,6 +54,8 @@ export type CampaignPlan = {
     inputTokens: { low: number; high: number; calibrated: false };
     /** The sum of every trial's `budgetUsd`, or `null` when a trial has none. */
     trialBudgetsUsd: number | null;
+    /** The sum of every trial's `aiCredits`, or `null` when a trial has none. */
+    trialAiCredits: number | null;
   };
 };
 /** The operator's narrowing of a campaign: a trial must match every list that is given. */
@@ -131,34 +134,44 @@ const limitCeilings = {
   outputBytes: 64 * 1024 * 1024,
   maxTurns: 500,
   budgetUsd: 50,
+  aiCredits: 5000,
 } as const satisfies Record<keyof TrialLimits, number>;
 const limitKeys = Object.keys(limitCeilings);
+/** The lowest AI credit cap Copilot CLI accepts: a smaller one is refused at launch. */
+const aiCreditsFloor = 30;
 const limitValue = (key: string, value: unknown, ceiling: number): number => {
   if (
     typeof value !== "number" ||
     Number.isFinite(value) === false ||
     value <= 0 ||
     value > ceiling ||
-    (key !== "budgetUsd" && Number.isSafeInteger(value) === false)
+    (key !== "budgetUsd" && Number.isSafeInteger(value) === false) ||
+    (key === "aiCredits" && value < aiCreditsFloor)
   )
     throw new Error(`Invalid limit ${key}`);
   return value;
 };
-/** Validate a family's complete limits, or a campaign's partial change to them. */
+/**
+ * Validate a family's complete limits, or a campaign's partial change to them. In a change, `null`
+ * drops an optional limit, so a driver that cannot enforce it can run the family.
+ */
 function trialLimits(value: unknown, base?: TrialLimits): TrialLimits {
   const input = record(value);
   onlyKeys(input, limitKeys, "limit");
   const merged: Record<string, unknown> = { ...base, ...input };
   const required = (key: "wallSeconds" | "toolCalls" | "outputBytes") =>
     limitValue(key, merged[key], limitCeilings[key]);
-  const optional = (key: "maxTurns" | "budgetUsd") =>
-    merged[key] === undefined ? {} : { [key]: limitValue(key, merged[key], limitCeilings[key]) };
+  const optional = (key: "maxTurns" | "budgetUsd" | "aiCredits") =>
+    merged[key] === undefined || (base !== undefined && merged[key] === null)
+      ? {}
+      : { [key]: limitValue(key, merged[key], limitCeilings[key]) };
   return {
     wallSeconds: required("wallSeconds"),
     toolCalls: required("toolCalls"),
     outputBytes: required("outputBytes"),
     ...optional("maxTurns"),
     ...optional("budgetUsd"),
+    ...optional("aiCredits"),
   };
 }
 
@@ -279,6 +292,11 @@ const findFamily = (families: readonly TaskFamily[], id: string): TaskFamily => 
   if (family === undefined) throw new Error(`Unknown family ${id}`);
   return family;
 };
+/** The sum of one optional limit over every trial, or `null` when a trial has none. */
+const limitSum = (trials: readonly PlannedTrial[], key: "budgetUsd" | "aiCredits") =>
+  trials.every((trial) => trial.limits[key] !== undefined)
+    ? trials.reduce((sum, trial) => sum + (trial.limits[key] ?? 0), 0)
+    : null;
 /** Input tokens one user turn may take, before any measured calibration. */
 const inputTokensPerUserTurn = { low: 30000, high: 150000 } as const;
 /** Fixture setup, oracle and grading time a campaign allows each trial beyond its own wall time. */
@@ -388,6 +406,9 @@ export function planCampaign(
                 ...(limits.budgetUsd !== undefined && can.budgetUsd === false
                   ? ["cannot enforce budgetUsd"]
                   : []),
+                ...(limits.aiCredits !== undefined && can.aiCredits === false
+                  ? ["cannot enforce aiCredits"]
+                  : []),
               ];
               if (missing.length > 0)
                 throw new Error(`${task.taskId}: ${profile.driver} ${missing.join(", ")}`);
@@ -439,9 +460,8 @@ export function planCampaign(
       high: userTurns * inputTokensPerUserTurn.high,
       calibrated: false,
     },
-    trialBudgetsUsd: trials.every((trial) => trial.limits.budgetUsd !== undefined)
-      ? trials.reduce((sum, trial) => sum + (trial.limits.budgetUsd ?? 0), 0)
-      : null,
+    trialBudgetsUsd: limitSum(trials, "budgetUsd"),
+    trialAiCredits: limitSum(trials, "aiCredits"),
   } as const;
   const tasks = [...new Set(trials.map((trial) => trial.taskId))].map((id) => findTask(id));
   return {

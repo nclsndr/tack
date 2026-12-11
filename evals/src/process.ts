@@ -205,6 +205,11 @@ export function profileContainerArgs(
     target,
   ];
 }
+/**
+ * The name of the container that signs a CLI in or runs its trial. Docker refuses a second
+ * container of the same name, so a sign-in and a trial of one CLI never share its auth volume.
+ */
+export const authLockName = (driver: DriverId) => `tack-evals-auth-lock-${driver}`;
 /** Build a separate control container; only its dedicated eval auth volume is persistent. */
 export function agentContainerArgs(
   name: string,

@@ -14,6 +14,7 @@ import {
   successful,
   taskContainerArgs,
   agentContainerArgs,
+  authLockName,
   profileContainerArgs,
   type ProcessOptions,
 } from "./process.ts";
@@ -75,7 +76,7 @@ export async function checkAuth(image: string, driver: DriverId): Promise<void> 
     XDG_CACHE_HOME: "/tmp/cache",
   });
   args.splice(1, 0, "--rm");
-  const result = await docker([...args, native.executable, ...native.authStatus]);
+  const result = await docker([...args, ...native.authStatus]);
   if (result.exitCode !== 0)
     throw new Error(`auth-required: run bun run evals auth ${driver} --image ${image}`);
   if (native.authenticated(result.stdout, result.stderr) === false)
@@ -149,7 +150,7 @@ async function verifyTaskIsolation(context: TaskContext): Promise<void> {
     argv: [
       "bash",
       "-c",
-      `set -eu; test ! -S /var/run/docker.sock; test ! -f /auth/codex/auth.json; test ! -f /auth/claude/.credentials.json; test ! -e /build/apps/cli/src; touch /world/.write-canary; if touch /opt/.denied 2>/dev/null; then exit 41; fi; node -e 'const n=require("node:net");const s=n.connect({host:"1.1.1.1",port:443});s.on("connect",()=>process.exit(42));s.on("error",()=>process.exit(0));setTimeout(()=>process.exit(0),500)'; ${person}; curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-connrefused --output /dev/null "$npm_config_registry/@tackup%2fcli"`,
+      `set -eu; test ! -S /var/run/docker.sock; test ! -f /auth/codex/auth.json; test ! -f /auth/claude/.credentials.json; test ! -f /auth/copilot/config.json; test ! -e /build/apps/cli/src; touch /world/.write-canary; if touch /opt/.denied 2>/dev/null; then exit 41; fi; node -e 'const n=require("node:net");const s=n.connect({host:"1.1.1.1",port:443});s.on("connect",()=>process.exit(42));s.on("error",()=>process.exit(0));setTimeout(()=>process.exit(0),500)'; ${person}; curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-connrefused --output /dev/null "$npm_config_registry/@tackup%2fcli"`,
     ],
   });
   if (result.exitCode !== 0) throw new Error(`Task containment check failed: ${result.stderr}`);
@@ -360,7 +361,7 @@ export function dockerBackend(options: {
         XDG_CACHE_HOME: "/tmp/cache",
       };
       const args = agentContainerArgs(
-        `tack-evals-auth-lock-${trial.profile.driver}`,
+        authLockName(trial.profile.driver),
         options.image.id,
         trial.profile.driver,
         environment,

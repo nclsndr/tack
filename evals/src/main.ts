@@ -17,7 +17,13 @@ import {
   type PlanFilters,
 } from "./plan.ts";
 import { loadCampaign } from "./campaign-file.ts";
-import { docker, successful, agentContainerArgs, taskContainerArgs } from "./process.ts";
+import {
+  agentContainerArgs,
+  authLockName,
+  docker,
+  successful,
+  taskContainerArgs,
+} from "./process.ts";
 import { taskMachine } from "./machine.ts";
 import { drivers, type CodexSandboxMode } from "./drivers.ts";
 import { checkAuth, dockerBackend, inspectImage, verifyAgentIsolation } from "./docker-backend.ts";
@@ -71,7 +77,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
   const codexSandbox: CodexSandboxMode = selectedSandbox;
   if (command === undefined || command === "help") {
     console.log(
-      `Tack evals (internal, Docker only)\n\n  bun run evals image [--image tack-evals:p1]\n  bun run evals auth <claude|codex> [--image tack-evals:p1]\n  bun run evals doctor [campaign.json] [--image tack-evals:p1]\n  bun run evals list\n  bun run evals plan <campaign.json> [filters] [--json] [--image tack-evals:p1]\n  bun run evals run <campaign.json> [filters] [--image tack-evals:p1] [--confirm <plan token>] [--output <absolute new directory>] [--codex-sandbox native|off-in-container]\n  bun run evals report <campaign directory>\n  bun run evals regrade <campaign directory>\n\nFilters narrow a campaign: --stage <id>, --tag <tag> and --task <id>, each repeatable or comma-separated. Plan is the dry run: it prints every trial and the estimate, runs nothing, and ends with the run command that launches that exact plan.\nNo scheduler, API keys, host credential copies or automatic retries. Auth signs in inside dedicated eval-only Docker volumes. Run always prints the complete plan and requires explicit confirmation.\n--codex-sandbox defaults to native. off-in-container is an explicit, per-invocation Docker-only mode for doctor, plan and run; it never changes normal CLI configuration.`,
+      `Tack evals (internal, Docker only)\n\n  bun run evals image [--image tack-evals:p1]\n  bun run evals auth <${driverIds.join("|")}> [--image tack-evals:p1]\n  bun run evals doctor [campaign.json] [--image tack-evals:p1]\n  bun run evals list\n  bun run evals plan <campaign.json> [filters] [--json] [--image tack-evals:p1]\n  bun run evals run <campaign.json> [filters] [--image tack-evals:p1] [--confirm <plan token>] [--output <absolute new directory>] [--codex-sandbox native|off-in-container]\n  bun run evals report <campaign directory>\n  bun run evals regrade <campaign directory>\n\nFilters narrow a campaign: --stage <id>, --tag <tag> and --task <id>, each repeatable or comma-separated. Plan is the dry run: it prints every trial and the estimate, runs nothing, and ends with the run command that launches that exact plan.\nNo scheduler, API keys, host credential copies or automatic retries. Auth signs in inside dedicated eval-only Docker volumes. Run always prints the complete plan and requires explicit confirmation.\n--codex-sandbox defaults to native. off-in-container is an explicit, per-invocation Docker-only mode for doctor, plan and run; it never changes normal CLI configuration.`,
     );
   } else if (command === "image") {
     const commit = successful(await dockerGit(["rev-parse", "HEAD"]));
@@ -103,9 +109,16 @@ export async function runCli(cliArgs: string[]): Promise<void> {
     console.log(JSON.stringify(await inspectImage(imageTag), null, 2));
   } else if (command === "auth") {
     const driver = driverIds.find((id) => id === argument);
-    if (driver === undefined) throw new Error("Choose claude or codex");
+    if (driver === undefined) throw new Error(`Choose ${driverIds.join(", ")}`);
     const native = drivers[driver];
-    const args = agentContainerArgs(`tack-evals-auth-lock-${driver}`, imageTag, driver, {
+    const lock = authLockName(driver);
+    // A sign-in or a trial of this CLI holds the lock container's name: Docker would refuse a second.
+    const held = await docker(["container", "inspect", "--format", "{{.State.Status}}", lock]);
+    if (held.exitCode === 0)
+      throw new Error(
+        `Another ${driver} sign-in or eval trial holds the container ${lock} (${held.stdout.trim()}). Wait until it ends, then run this command again.`,
+      );
+    const args = agentContainerArgs(lock, imageTag, driver, {
       XDG_CONFIG_HOME: "/session/.config",
       XDG_CACHE_HOME: "/tmp/cache",
     });
@@ -410,8 +423,8 @@ function renderPlan(
   return [
     `Campaign plan: ${plan.trials.length} trials (${stages.join(", ")}). Nothing has run.`,
     "",
-    "| Trial | Task | Agent | Model | Effort | Arm | Seed | Prompt | Delivered | User turns | Wall s | Tool calls | Max turns | Budget |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Trial | Task | Agent | Model | Effort | Arm | Seed | Prompt | Delivered | User turns | Wall s | Tool calls | Max turns | Budget | AI credits |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...plan.trials.map(
       (trial) =>
         `| ${[
@@ -435,10 +448,16 @@ function renderPlan(
           trial.limits.toolCalls,
           trial.limits.maxTurns ?? "none",
           money(trial.limits.budgetUsd ?? null),
+          trial.limits.aiCredits ?? "none",
         ].join(" | ")} |`,
     ),
     "",
     `Estimate: ${plan.estimate.userTurns} user turns, ${thousands(plan.estimate.inputTokens.low)}–${thousands(plan.estimate.inputTokens.high)} input tokens (uncalibrated: 30k–150k per user turn). Per-trial budgets sum to ${money(plan.estimate.trialBudgetsUsd)}; the campaign budget is ${money(plan.limits.budgetUsd)}.`,
+    ...(plan.estimate.trialAiCredits === null
+      ? []
+      : [
+          `Per-trial AI credit caps sum to ${plan.estimate.trialAiCredits}. Copilot enforces each cap softly: one model call can pass it.`,
+        ]),
     `Limits: ${plan.limits.trials} trials, ${plan.limits.wallSeconds} s of campaign wall time, one trial at a time, no retries. API-equivalent USD is not subscription allowance.`,
     `Image ${identity.imageId}, suite ${identity.suiteDigest.slice(0, 12)}, Codex sandbox ${identity.codexSandbox}. Task network: none. Auth: dedicated eval volumes only.`,
     `Confirmation token: ${plan.confirmation}`,

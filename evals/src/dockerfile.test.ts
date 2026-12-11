@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { drivers } from "./drivers.ts";
 
 const root = join(import.meta.dirname, "../..");
 const dockerfile = readFileSync(join(root, "evals/container/Dockerfile"), "utf8");
@@ -42,4 +43,13 @@ it("copies the package.json of every workspace that a copied workspace depends o
       .filter((needed) => !copied.includes(needed));
   });
   expect([...new Set(missing)]).toEqual([]);
+});
+
+it("copies every container script a driver launches into the image", () => {
+  const launched = Object.values(drivers).flatMap((driver) =>
+    driver.launch.filter((word) => /^\/opt\/evals\/[\w-]+\.mjs$/.test(word)),
+  );
+  expect(launched).toContain("/opt/evals/copilot-turns.mjs");
+  for (const path of launched)
+    expect(dockerfile).toMatch(new RegExp(`^COPY evals/container/\\S+ ${path}$`, "m"));
 });
