@@ -143,14 +143,23 @@ const decideSelected = (
   input: SettingsFileInput,
 ): Decision => {
   if (record === undefined) return decideUnrecorded(hook, document, input);
-  const { missing, replaces, ambiguous } = editedHandlers(
+  const { missing, replaces, ambiguous, beside } = editedHandlers(
     document,
     record.entries,
     handlersOf(input.ownedEntries),
   );
   if (missing.length > 0)
     return input.force === true
-      ? { action: { _tag: "entry-replace", record, entries: hook.entries, replaces, ambiguous } }
+      ? {
+          action: {
+            _tag: "entry-replace",
+            record,
+            entries: hook.entries,
+            replaces,
+            ambiguous,
+            beside,
+          },
+        }
       : { conflict: { _tag: "settings-entry-drift", record, entries: hook.entries, missing } };
   return deepStrictEqual(record.entries, hook.entries)
     ? {}
@@ -161,6 +170,7 @@ const decideSelected = (
           entries: hook.entries,
           replaces: [],
           ambiguous: [],
+          beside: [],
         },
       };
 };
@@ -181,7 +191,8 @@ const decideDeselected = (
     record.entries,
     handlersOf(input.ownedEntries),
   );
-  if (missing.length < handlersOf(record.entries).length) return { _tag: "entry-remove", record };
+  if (missing.length < handlersOf(record.entries).length)
+    return { _tag: "entry-remove", record, left: replaces };
   return replaces.length === 0
     ? { _tag: "entry-retire", record, reason: "absent", left: [] }
     : { _tag: "entry-retire", record, reason: "changed", left: replaces };

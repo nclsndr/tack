@@ -545,7 +545,7 @@ describe("sync view", () => {
     );
   });
 
-  it("names each edited handler a forced rewrite replaces, or writes beside", () => {
+  it("names each edited handler a forced rewrite replaces, or writes beside, and each it never wrote", () => {
     const record = {
       settingsPath: "/Users/ada/.claude/settings.json",
       adapter: "claude",
@@ -587,6 +587,12 @@ describe("sync view", () => {
               entries: record.entries,
               replaces: [placed("lab-fmt --all")],
               ambiguous: [placed("lab-lint")],
+              beside: [placed("user-own")],
+            },
+            {
+              _tag: "entry-remove",
+              record: { ...record, resource: { ...record.resource, name: "lint" } },
+              left: [placed("lab-lint --all")],
             },
           ],
           conflicts: [],
@@ -602,17 +608,22 @@ describe("sync view", () => {
         ) ?? "",
       );
     expect(rendered()).toContain(
-      "rewrite fmt · replaces `lab-fmt --all` under PostToolUse `Edit|Write` · writes beside: cannot tell which handler was `lab-lint` under PostToolUse `Edit|Write`",
+      "rewrite fmt · replaces `lab-fmt --all` under PostToolUse `Edit|Write` · writes beside: cannot tell which handler was `lab-lint` under PostToolUse `Edit|Write` · writes beside `user-own` under PostToolUse `Edit|Write`, which Tack never wrote",
     );
-    expect(
-      rendered({
-        kind: "sync-application",
-        resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
-        mounts: [],
-        settingsEntries: [{ _tag: "applied", settingsPath: record.settingsPath }],
-      }),
-    ).toContain(
-      "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write`",
+    expect(rendered()).toContain(
+      "remove lint · leaves `lab-lint --all` under PostToolUse `Edit|Write`: changed outside Tack",
+    );
+    const applied = rendered({
+      kind: "sync-application",
+      resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+      mounts: [],
+      settingsEntries: [{ _tag: "applied", settingsPath: record.settingsPath }],
+    });
+    expect(applied).toContain(
+      "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write` · wrote beside `user-own` under PostToolUse `Edit|Write`, which Tack never wrote",
+    );
+    expect(applied).toContain(
+      "removed lint · left `lab-lint --all` under PostToolUse `Edit|Write`: changed outside Tack",
     );
     // A drift warning's details are flat text: the view prints them as they are, not as JSON.
     const drift = renderDedicated(

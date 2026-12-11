@@ -60,6 +60,8 @@ const timed = (timeout: number) => ({
   event: "UserPromptSubmit",
   group: { hooks: [{ type: "command", command: "review", timeout }] },
 });
+/** `timed(30)`'s handler with its command edited: it keeps the timeout, so it is an edited copy. */
+const edited = { type: "command", command: "mine", timeout: 30 };
 /** A record of two groups, the second of which someone changed to `review --mine`. */
 const partlyChanged = {
   ...record("review", "review"),
@@ -98,6 +100,7 @@ describe("planning one settings file", () => {
           entries: [entry("review --all")],
           replaces: [],
           ambiguous: [],
+          beside: [],
         },
       ],
       conflicts: [],
@@ -123,9 +126,33 @@ describe("planning one settings file", () => {
     {
       case: "replaces with --force the one handler of the type in the scope, whose command was edited",
       input: {
+        selected: [{ resource: hook("review"), entries: [timed(30)] }],
+        records: [{ ...record("review", "review"), entries: [timed(30)] }],
+        observation: {
+          _tag: "document",
+          document: { hooks: { UserPromptSubmit: [{ hooks: [edited] }] } },
+        },
+        force: true,
+      },
+      actions: [
+        {
+          _tag: "entry-replace",
+          record: { ...record("review", "review"), entries: [timed(30)] },
+          entries: [timed(30)],
+          replaces: [{ ...placed("mine"), handler: edited }],
+          ambiguous: [],
+          beside: [],
+        },
+      ],
+      conflicts: [],
+    },
+    {
+      // A handler that shares only its type with Tack's may predate Tack: Tack writes beside it.
+      case: "never replaces with --force a handler Tack never wrote, in the place of one it deleted",
+      input: {
         selected: [review],
         records: [record("review", "review")],
-        observation: holding("mine"),
+        observation: holding("user-own"),
         force: true,
       },
       actions: [
@@ -133,8 +160,9 @@ describe("planning one settings file", () => {
           _tag: "entry-replace",
           record: record("review", "review"),
           entries: [entry("review")],
-          replaces: [placed("mine")],
+          replaces: [],
           ambiguous: [],
+          beside: [placed("user-own")],
         },
       ],
       conflicts: [],
@@ -157,6 +185,7 @@ describe("planning one settings file", () => {
           entries: [timed(30)],
           replaces: [{ ...placed("review"), handler: timed(60).group.hooks[0] }],
           ambiguous: [],
+          beside: [],
         },
       ],
       conflicts: [],
@@ -181,6 +210,7 @@ describe("planning one settings file", () => {
           entries: [entry("review")],
           replaces: [placed("review", { matcher: "x" })],
           ambiguous: [],
+          beside: [],
         },
       ],
       conflicts: [],
@@ -200,6 +230,7 @@ describe("planning one settings file", () => {
           entries: [pairEntry],
           replaces: [],
           ambiguous: [],
+          beside: [],
         },
       ],
       conflicts: [],
@@ -207,18 +238,24 @@ describe("planning one settings file", () => {
     {
       case: "replaces nothing with --force when the scope holds several handlers it could be",
       input: {
-        selected: [review],
-        records: [record("review", "review")],
-        observation: holding("mine", "theirs"),
+        selected: [{ resource: hook("review"), entries: [timed(30)] }],
+        records: [{ ...record("review", "review"), entries: [timed(30)] }],
+        observation: {
+          _tag: "document",
+          document: {
+            hooks: { UserPromptSubmit: [{ hooks: [edited, { ...edited, command: "theirs" }] }] },
+          },
+        },
         force: true,
       },
       actions: [
         {
           _tag: "entry-replace",
-          record: record("review", "review"),
-          entries: [entry("review")],
+          record: { ...record("review", "review"), entries: [timed(30)] },
+          entries: [timed(30)],
           replaces: [],
-          ambiguous: [placed("review")],
+          ambiguous: [{ ...placed("review"), handler: timed(30).group.hooks[0] }],
+          beside: [],
         },
       ],
       conflicts: [],
@@ -238,6 +275,7 @@ describe("planning one settings file", () => {
           entries: [entry("review")],
           replaces: [],
           ambiguous: [],
+          beside: [],
         },
       ],
       conflicts: [],
@@ -287,7 +325,7 @@ describe("planning one settings file", () => {
     {
       case: "removes a deselected hook the file holds as recorded",
       input: { records: [record("review", "review")], observation: holding("review", "theirs") },
-      actions: [{ _tag: "entry-remove", record: record("review", "review") }],
+      actions: [{ _tag: "entry-remove", record: record("review", "review"), left: [] }],
       conflicts: [],
     },
     {
@@ -303,13 +341,19 @@ describe("planning one settings file", () => {
     },
     {
       case: "forgets as changed a deselected hook whose handler someone edited, which stays",
-      input: { records: [record("review", "review")], observation: holding("review --all") },
+      input: {
+        records: [{ ...record("review", "review"), entries: [timed(30)] }],
+        observation: {
+          _tag: "document",
+          document: { hooks: { UserPromptSubmit: [{ hooks: [edited] }] } },
+        },
+      },
       actions: [
         {
           _tag: "entry-retire",
-          record: record("review", "review"),
+          record: { ...record("review", "review"), entries: [timed(30)] },
           reason: "changed",
-          left: [placed("review --all")],
+          left: [{ ...placed("mine"), handler: edited }],
         },
       ],
       conflicts: [],
@@ -324,7 +368,7 @@ describe("planning one settings file", () => {
           document: { hooks: { UserPromptSubmit: [{ matcher: "", ...group("review") }] } },
         },
       },
-      actions: [{ _tag: "entry-remove", record: record("review", "review") }],
+      actions: [{ _tag: "entry-remove", record: record("review", "review"), left: [] }],
       conflicts: [],
     },
     {
@@ -343,7 +387,26 @@ describe("planning one settings file", () => {
     {
       case: "removes what a deselected hook still holds as recorded when someone changed the rest",
       input: { records: [partlyChanged], observation: holding("review", "review --mine") },
-      actions: [{ _tag: "entry-remove", record: partlyChanged }],
+      actions: [{ _tag: "entry-remove", record: partlyChanged, left: [] }],
+      conflicts: [],
+    },
+    {
+      // As when every handler was edited, the edited copy left running is named.
+      case: "names the edited copy a deselected hook leaves running when someone changed part of it",
+      input: {
+        records: [{ ...record("review", "review"), entries: [entry("lint"), timed(30)] }],
+        observation: {
+          _tag: "document",
+          document: { hooks: { UserPromptSubmit: [group("lint"), { hooks: [edited] }] } },
+        },
+      },
+      actions: [
+        {
+          _tag: "entry-remove",
+          record: { ...record("review", "review"), entries: [entry("lint"), timed(30)] },
+          left: [{ ...placed("mine"), handler: edited }],
+        },
+      ],
       conflicts: [],
     },
     {
@@ -621,25 +684,40 @@ describe("applying one settings file's plan", () => {
   });
 
   it.each([
-    ["a command", group("review --all")],
-    ["a matcher", { matcher: "x", ...group("review") }],
+    ["a command", timed(30), { hooks: [edited] }],
+    ["a matcher", entry("review"), { matcher: "x", ...group("review") }],
   ])(
     "writes with --force a hook whose %s someone edited in place of the edited handler",
-    (_label, edited) => {
+    (_label, recorded, editedGroup) => {
       // The operator's own handler runs under another matcher, so it is not the edited one.
       const theirs = { matcher: "Edit", ...group("theirs") };
-      const document = { hooks: { UserPromptSubmit: [theirs, edited] } };
+      const document = { hooks: { UserPromptSubmit: [theirs, editedGroup] } };
       const forced = plan({
-        selected: [review],
-        records: [record("review", "review")],
+        selected: [{ resource: hook("review"), entries: [recorded] }],
+        records: [{ ...record("review", "review"), entries: [recorded] }],
         observation: { _tag: "document", document },
         force: true,
       });
       expect(documentAfter(document, forced.actions)).toEqual({
-        hooks: { UserPromptSubmit: [theirs, group("review")] },
+        hooks: { UserPromptSubmit: [theirs, recorded.group] },
       });
     },
   );
+
+  it("writes with --force beside a handler Tack never wrote, in the place of one it deleted", () => {
+    // The user's own Stop handler predates Tack's, which the user then deleted.
+    const own = group("user-own-stop");
+    const document = { hooks: { UserPromptSubmit: [own] } };
+    const forced = plan({
+      selected: [review],
+      records: [record("review", "review")],
+      observation: { _tag: "document", document },
+      force: true,
+    });
+    expect(documentAfter(document, forced.actions)).toEqual({
+      hooks: { UserPromptSubmit: [own, group("review")] },
+    });
+  });
 
   it("records an adopted hook and writes nothing for it", () => {
     const adopted = plan({ selected: [review], observation: holding("review"), force: true });

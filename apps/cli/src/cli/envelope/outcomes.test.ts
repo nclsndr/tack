@@ -376,6 +376,28 @@ describe("hook entries of a sync", () => {
     });
   });
 
+  it("names the edited copy a removal leaves running, as for a hook whose every handler changed", () => {
+    const removal = {
+      ...filePlan,
+      actions: [
+        { _tag: "entry-remove", record: record("fmt"), left: [placed("lab-fmt --all", {})] },
+        { _tag: "entry-remove", record: record("lint"), left: [] },
+      ],
+      conflicts: [],
+    } as const;
+    const outcome = syncOutcome({ plan: { ...plan, settingsEntries: [removal] } }, undefined);
+    expect(outcome.diagnostics).toMatchObject([
+      {
+        code: "settings-entry-left",
+        message: expect.stringContaining(
+          "The hook fmt is no longer selected, but " +
+            `${settingsPath} holds a changed copy of its handler \`lab-fmt --all\` under PostToolUse`,
+        ),
+        details: { settingsPath, hook: "fmt", handlers: "`lab-fmt --all` under PostToolUse" },
+      },
+    ]);
+  });
+
   it("reports a file that broke between the plan and the write as unreadable", () => {
     expect(sync("event-not-a-list").diagnostics.at(-1)).toMatchObject({
       code: "settings-file-unreadable",

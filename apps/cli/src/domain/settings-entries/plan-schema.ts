@@ -17,12 +17,14 @@ import {
  * - `entry-adopt` records as Tack's a selected hook's groups that the file already holds exactly,
  *   and writes nothing; only `sync --force` adopts.
  * - `entry-remove` removes the handlers of a hook no longer selected that the file still holds as
- *   recorded, and forgets its record. A changed handler is no longer Tack's, so it stays.
+ *   recorded, and forgets its record. A changed handler is no longer Tack's, so it stays: `left`
+ *   lists the edited copies the file holds, which keep running.
  * - `entry-replace` removes the recorded handlers the file still holds and writes the hook's current
  *   groups: its source changed them, or `sync --force` writes again the groups someone changed.
  *   `replaces` lists the edited copy of each changed handler, which it removes too; `ambiguous`
  *   lists each changed handler with several possible copies, which all stay, so its group is
- *   written beside them.
+ *   written beside them; `beside` lists the handlers in a changed handler's place that Tack never
+ *   wrote, which stay too.
  * - `entry-retire` forgets the record of a hook no longer selected when the file holds none of its
  *   handlers as recorded any more, and leaves the file as it is. They are `absent`, or `changed`
  *   when the file holds an edited copy of one: `left` lists those, which keep running.
@@ -30,12 +32,16 @@ import {
 const SettingsEntryActionSchema = Schema.Union([
   Schema.TaggedStruct("entry-add", { resource: HookAddressSchema, entries: HookEntriesSchema }),
   Schema.TaggedStruct("entry-adopt", { resource: HookAddressSchema, entries: HookEntriesSchema }),
-  Schema.TaggedStruct("entry-remove", { record: SettingsEntryRecordSchema }),
+  Schema.TaggedStruct("entry-remove", {
+    record: SettingsEntryRecordSchema,
+    left: Schema.Array(PlacedHandlerSchema),
+  }),
   Schema.TaggedStruct("entry-replace", {
     record: SettingsEntryRecordSchema,
     entries: HookEntriesSchema,
     replaces: Schema.Array(PlacedHandlerSchema),
     ambiguous: Schema.Array(PlacedHandlerSchema),
+    beside: Schema.Array(PlacedHandlerSchema),
   }),
   Schema.TaggedStruct("entry-retire", {
     record: SettingsEntryRecordSchema,

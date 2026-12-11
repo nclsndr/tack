@@ -89,8 +89,8 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             ],
           });
 
-          // Someone changes Tack's group in both files: Tack keeps them and says so, until --force.
-          const changed = { hooks: [{ type: "command", command: "tack-review --all" }] };
+          // Someone gives Tack's handler a timeout in both files: Tack keeps it and says so, until --force.
+          const changed = { hooks: [{ type: "command", command: "tack-review", timeout: 60 }] };
           yield* fs.writeFileString(
             dotfiles,
             JSON.stringify({
@@ -131,7 +131,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           ]);
           // --force writes the hook again in place of the edited handler, and says so.
           expect(flat(yield* humanTack(world, ["sync", "--user", "--force"]))).toContain(
-            "rewrite review-batches · replaces `tack-review --all` under UserPromptSubmit",
+            "rewrite review-batches · replaces `tack-review` under UserPromptSubmit",
           );
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(dotfiles))).toEqual({
@@ -216,6 +216,48 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             JSON.parse(yield* fs.readFileString(path.join(claude, "settings.local.json"))),
           ).toEqual({ hooks: { UserPromptSubmit: [reviewGroup] } });
           expect(yield* fs.exists(path.join(claude, "settings.json"))).toBe(false);
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "never replaces with --force a handler Tack never wrote, in the place of one someone deleted",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world, {
+            "hooks/guard.json": JSON.stringify({
+              description: "Checks the work before the agent stops.",
+              hooks: { Stop: [{ hooks: [{ type: "command", command: "lab-guard stop" }] }] },
+            }),
+          });
+          expectSuccess(
+            yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]),
+          );
+          // The user's own Stop handler predates Tack, in both harnesses.
+          const own = { hooks: [{ type: "command", command: "user-own-stop" }] };
+          const guard = { hooks: [{ type: "command", command: "lab-guard stop" }] };
+          const files = [
+            path.join(world.homeDirectory, ".claude", "settings.json"),
+            path.join(world.homeDirectory, ".codex", "hooks.json"),
+          ];
+          for (const file of files) yield* write(file, JSON.stringify({ hooks: { Stop: [own] } }));
+          expectSuccess(yield* hostTack(world, ["pick", "include", "team:hook:guard", "--user"]));
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          // The user deletes Tack's group, which leaves their own handler alone in its place.
+          for (const file of files) yield* write(file, JSON.stringify({ hooks: { Stop: [own] } }));
+          const preview = flat(yield* humanTack(world, ["sync", "--user", "--force"]));
+          expect(preview).toContain(
+            "writes beside `user-own-stop` under Stop, which Tack never wrote",
+          );
+          expect(preview).not.toContain("replaces `user-own-stop`");
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
+          for (const file of files)
+            expect(JSON.parse(yield* fs.readFileString(file)), file).toEqual({
+              hooks: { Stop: [own, guard] },
+            });
         }),
       ),
   );

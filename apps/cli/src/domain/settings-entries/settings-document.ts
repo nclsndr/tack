@@ -267,15 +267,33 @@ export const placedHandlerText = (placed: PlacedHandler) => {
 };
 
 /**
+ * Whether a handler that runs something else than a recorded one is still an edited copy of it: it
+ * keeps every key of the recorded one but one, and at least one of the kept keys besides `type`,
+ * such as a timeout. A handler that shares only its type with the recorded one may as well be one
+ * Tack never wrote, so it is never taken for Tack's.
+ */
+const keepsRecorded = (candidate: unknown, recorded: unknown) => {
+  // Coverage skip: both are handlers of a known type already, so both are objects; this narrows them.
+  /* v8 ignore next -- @preserve */
+  if (isPlainObject(candidate) === false || isPlainObject(recorded) === false) return false;
+  const keys = [...new Set([...Object.keys(candidate), ...Object.keys(recorded)])];
+  const kept = keys.filter((key) => deepStrictEqual(candidate[key], recorded[key]));
+  return keys.length - kept.length === 1 && kept.some((key) => key !== "type");
+};
+
+/**
  * What became of the handlers of recorded entries that the document no longer holds as recorded:
  *
  * - `missing`: each recorded handler the document does not hold under its event and scope.
  * - `replaces`: the edited copy of a missing handler, which none of Tack's `owned` handlers is. It
  *   is the one handler of its event that runs the same thing as the recorded one, its timeout,
  *   matcher or another field edited; or else, when the event has none, the one handler of the same
- *   type in the recorded scope, its command or prompt edited.
+ *   type in the recorded scope that keeps every key of the recorded one but one, its command or
+ *   prompt edited.
  * - `ambiguous`: each missing handler for which the document holds several such handlers, so Tack
  *   cannot tell which one was its own.
+ * - `beside`: the handlers of the same type in a missing handler's scope that are no copy of it:
+ *   Tack never wrote them, so it never removes them, and writes its own beside them.
  *
  * A missing handler with no such handler was removed.
  */
@@ -303,19 +321,24 @@ export const editedHandlers = (
   });
   // A handler that runs the same thing as one recorded handler is that one's, not another's.
   const taken = new Set(runs.flatMap(({ sameRun }) => (sameRun.length === 1 ? sameRun : [])));
-  const found = runs.map(({ recorded, run, sameRun }) => ({
-    recorded,
-    candidates:
-      sameRun.length > 0 || run === undefined
-        ? sameRun
-        : unowned.filter(
-            (placed) =>
-              taken.has(placed) === false &&
-              placed.event === recorded.event &&
-              sameScope(placed.scope, recorded.scope) &&
-              runOf(placed.handler)?.type === run.type,
-          ),
-  }));
+  const found = runs.map(({ recorded, run, sameRun }) => {
+    if (sameRun.length > 0 || run === undefined)
+      return { recorded, candidates: sameRun, beside: [] };
+    const sameType = unowned.filter(
+      (placed) =>
+        taken.has(placed) === false &&
+        placed.event === recorded.event &&
+        sameScope(placed.scope, recorded.scope) &&
+        runOf(placed.handler)?.type === run.type,
+    );
+    return {
+      recorded,
+      candidates: sameType.filter((placed) => keepsRecorded(placed.handler, recorded.handler)),
+      beside: sameType.filter(
+        (placed) => keepsRecorded(placed.handler, recorded.handler) === false,
+      ),
+    };
+  });
   return {
     missing,
     replaces: [
@@ -324,6 +347,7 @@ export const editedHandlers = (
     ambiguous: found.flatMap(({ recorded, candidates }) =>
       candidates.length > 1 ? [recorded] : [],
     ),
+    beside: [...new Set(found.flatMap(({ beside }) => beside))],
   };
 };
 

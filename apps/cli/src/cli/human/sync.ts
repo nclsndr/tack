@@ -112,8 +112,8 @@ export const settingsEntryCounts = (
 
 /**
  * What a hook entry action says beyond its verb, in a preview or once `done`: why a record is
- * forgotten, and each edited handler a rewrite replaces, or writes beside as it cannot tell which
- * handler was Tack's.
+ * forgotten, each edited handler a removal leaves running, and each edited handler a rewrite
+ * replaces, or writes beside as it cannot tell which handler was Tack's or as Tack never wrote it.
  */
 const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyArray<string> => {
   switch (action._tag) {
@@ -128,10 +128,18 @@ const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyA
           (placed) =>
             `${done ? "wrote beside: could not" : "writes beside: cannot"} tell which handler was ${placedHandlerText(placed)}`,
         ),
+        ...action.beside.map(
+          (placed) =>
+            `${done ? "wrote beside" : "writes beside"} ${placedHandlerText(placed)}, which Tack never wrote`,
+        ),
       ];
+    case "entry-remove":
+      return action.left.map(
+        (placed) =>
+          `${done ? "left" : "leaves"} ${placedHandlerText(placed)}: changed outside Tack`,
+      );
     case "entry-add":
     case "entry-adopt":
-    case "entry-remove":
       return [];
     // Coverage skip: the exhaustive never guard cannot run for a well-typed action.
     /* v8 ignore next -- @preserve */

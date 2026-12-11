@@ -507,9 +507,11 @@ _Avoid_: link record (one per link destination), entry list
 **Edited handler**:
 A handler in a settings file that is the operator's edit of one Tack recorded and the file no longer
 holds: no record holds it, and under the same event it runs the same command, prompt, URL or MCP
-tool, or else it is the one handler of the same type under the same matcher. `sync --force` replaces
+tool, or else it is the one handler of the same type under the same matcher that keeps every key of
+the recorded one but one, besides its type. A handler that shares only its type with Tack's may
+predate Tack, so it is never taken for an edited one. `sync --force` replaces
 it with the hook's own; a record of a hook no longer selected is retired as `changed` when one is
-left, and the warning `settings-entry-left` names it, as it keeps running. Several candidates are
+left, or a removal leaves one, and the warning `settings-entry-left` names it, as it keeps running. Several candidates are
 none: Tack cannot tell which.
 _Avoid_: counterpart, drifted entry
 
