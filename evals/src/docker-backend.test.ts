@@ -163,6 +163,18 @@ it("refuses API-key auth and accepts only subscription modes without exposing st
   await checkAuth("image", "codex");
   mock.run.mockResolvedValue(success("API key"));
   await expect(checkAuth("image", "codex")).rejects.toThrow("subscription");
+  // Copilot CLI has no status command: the probe reads its sign-in file in the eval volume.
+  mock.run.mockResolvedValue(success("signed-in"));
+  await checkAuth("image", "copilot");
+  expect(mock.calls.at(-1)).toEqual(
+    expect.arrayContaining([
+      "type=volume,source=tack-evals-auth-copilot,target=/auth",
+      "sh",
+      "-c",
+      'test -s "$COPILOT_HOME/config.json" && echo signed-in',
+    ]),
+  );
+  expect(mock.calls.at(-1)).not.toContain("copilot");
 });
 it("saves native evidence, reaps background jobs before grading and removes only owned containers", async () => {
   const directory = await mkdtemp(join(tmpdir(), "tack-eval-backend-test-"));

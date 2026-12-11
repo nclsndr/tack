@@ -123,11 +123,30 @@ it("runs the exact confirmed plan once and publishes inspectable results", async
   expect(output).toHaveBeenCalledWith(expect.stringContaining("Operator identity check skipped"));
 });
 it("uses only the native container sign-in command and refuses unsupported CLI ids", async () => {
+  // No container holds the sign-in lock.
+  mocks.docker.mockResolvedValue({ ...success, exitCode: 1 });
   await runCli(["auth", "codex"]);
   expect(mocks.spawnSync.mock.calls[0]?.[1]).toContain("--device-auth");
-  await expect(runCli(["auth", "unknown"])).rejects.toThrow("Choose");
+  await runCli(["auth", "copilot"]);
+  expect(mocks.spawnSync.mock.calls[1]?.[1]).toEqual(
+    expect.arrayContaining(["tack-evals-auth-lock-copilot", "copilot", "login", "--device-code"]),
+  );
+  await expect(runCli(["auth", "unknown"])).rejects.toThrow("Choose claude, codex, copilot");
   mocks.spawnSync.mockReturnValue({ status: 1 });
   await expect(runCli(["auth", "claude"])).rejects.toThrow("Sign-in exited");
+});
+it("refuses a sign-in while another sign-in or trial holds the CLI's lock", async () => {
+  await expect(runCli(["auth", "copilot"])).rejects.toThrow(
+    "Another copilot sign-in or eval trial holds the container tack-evals-auth-lock-copilot",
+  );
+  expect(mocks.docker).toHaveBeenCalledWith([
+    "container",
+    "inspect",
+    "--format",
+    "{{.State.Status}}",
+    "tack-evals-auth-lock-copilot",
+  ]);
+  expect(mocks.spawnSync).not.toHaveBeenCalled();
 });
 it("builds outside runtime state and refuses uncommitted content unless explicitly requested", async () => {
   await runCli(["image"]);
@@ -443,6 +462,27 @@ it("prints a readable dry run of every trial, its limits and the estimate", asyn
     "Estimate: 1 user turns, 30k–150k input tokens (uncalibrated: 30k–150k per user turn). Per-trial budgets sum to none; the campaign budget is none.",
   );
   expect(printed).toMatch(/Confirmation token: [a-f0-9]{16}/);
+});
+
+it("shows each Copilot trial's AI credit cap and their sum in the dry run", async () => {
+  await writeFile(
+    campaign,
+    JSON.stringify({
+      seed: 1,
+      profiles: [{ driver: "copilot", model: "fusion", effort: "standard" }],
+      families: { quick: { aiCredits: 40 } },
+      stages: [{ id: "smoke", taskIds: ["task-a"] }],
+    }),
+  );
+
+  await runCli(["plan", campaign, "--suite", suite]);
+
+  const printed = String(output.mock.calls.at(-1)?.[0]);
+  expect(printed).toContain("| task-a | copilot | fusion | standard | baseline |");
+  expect(printed).toContain("| none | 1 | 120 | 12 | none | none | 40 |");
+  expect(printed).toContain(
+    "Per-trial AI credit caps sum to 40. Copilot enforces each cap softly: one model call can pass it.",
+  );
 });
 
 it("ends the dry run with a quoted run command that launches the same plan", async () => {

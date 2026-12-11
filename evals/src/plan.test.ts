@@ -39,6 +39,7 @@ const suite: TaskSuite = {
 };
 const claude = { driver: "claude", model: "sonnet", effort: "low" } as const;
 const codex = { driver: "codex", model: "gpt-6-luna", effort: "low" } as const;
+const copilot = { driver: "copilot", model: "mai-code-2", effort: "low" } as const;
 const campaign = { seed: 1, profiles: [claude] };
 const bundle = { path: "/tmp/arm.tar.gz", sha256: digest("bundle") };
 
@@ -211,10 +212,38 @@ describe("campaign planning", () => {
       userTurns: 4,
       inputTokens: { low: 120000, high: 600000, calibrated: false },
       trialBudgetsUsd: 1.5,
+      trialAiCredits: null,
     });
     expect(plan.limits).toEqual({ trials: 12, wallSeconds: 960, budgetUsd: 1.2 });
     expect(planCampaign(campaign, suite, { taskIds: ["task-a"] }).estimate.trialBudgetsUsd).toBe(
       null,
+    );
+  });
+
+  it("lets a campaign drop the limits Copilot cannot enforce and cap its AI credits instead", () => {
+    const plan = planCampaign(
+      {
+        seed: 1,
+        profiles: [copilot],
+        families: { long: { maxTurns: null, budgetUsd: null, aiCredits: 60 } },
+      },
+      suite,
+    );
+
+    expect(plan.trials.map((trial) => [trial.taskId, trial.limits])).toEqual([
+      ["task-a", { wallSeconds: 120, toolCalls: 12, outputBytes: 4194304 }],
+      ["task-b", { wallSeconds: 600, toolCalls: 60, outputBytes: 4194304, aiCredits: 60 }],
+    ]);
+    expect(plan.estimate.trialAiCredits).toBe(null);
+    expect(
+      planCampaign(
+        { seed: 1, profiles: [copilot], families: { quick: { aiCredits: 30 } } },
+        suite,
+        { taskIds: ["task-a"] },
+      ).estimate.trialAiCredits,
+    ).toBe(30);
+    expect(() => planCampaign({ seed: 1, profiles: [copilot] }, suite)).toThrow(
+      "task-b: copilot cannot enforce maxTurns, cannot enforce budgetUsd",
     );
   });
 
@@ -244,6 +273,12 @@ describe("campaign planning", () => {
       { taskIds: ["task-a"] },
       { arms: [{ id: "a", profileBundle: bundle }] },
       "codex cannot take a profile bundle",
+    ],
+    [
+      "an AI credit cap",
+      { taskIds: ["task-a"] },
+      { families: { quick: { aiCredits: 30 } } },
+      "codex cannot enforce aiCredits",
     ],
   ])("refuses a trial whose driver cannot honour its %s", (_case, filters, change, message) => {
     expect(() =>
@@ -307,6 +342,16 @@ describe("campaign planning", () => {
       "Invalid limit wallSeconds",
     ],
     ["a zero budget", { limits: { budgetUsd: 0 } }, "Invalid limit budgetUsd"],
+    [
+      "an AI credit cap below Copilot's floor",
+      { families: { quick: { aiCredits: 29 } } },
+      "Invalid limit aiCredits",
+    ],
+    [
+      "a required limit dropped",
+      { families: { quick: { wallSeconds: null } } },
+      "Invalid limit wallSeconds",
+    ],
     ["an unknown task override", { tasks: { missing: {} } }, "Unknown task missing"],
     [
       "a stage naming one task twice",
@@ -332,6 +377,20 @@ describe("campaign planning", () => {
         families: [{ id: "quick", limits: { wallSeconds: 0, toolCalls: 1, outputBytes: 1 } }],
       },
       "Invalid limit wallSeconds",
+    ],
+    [
+      "an optional limit set to null",
+      {
+        ...suite,
+        // Only a campaign's change may drop a limit; a suite's untyped module could still try.
+        families: [
+          {
+            id: "quick",
+            limits: JSON.parse('{"wallSeconds":1,"toolCalls":1,"outputBytes":1,"maxTurns":null}'),
+          },
+        ],
+      },
+      "Invalid limit maxTurns",
     ],
     [
       "invalid criteria",

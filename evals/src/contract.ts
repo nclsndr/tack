@@ -41,8 +41,8 @@ export type PreparedTask = {
   publicFacts: Readonly<Record<string, string>>;
 };
 /**
- * What one trial may spend. `maxTurns` and `budgetUsd` pass to the native CLI, which enforces
- * them; a driver that cannot enforce one refuses a trial that sets it.
+ * What one trial may spend. `maxTurns`, `budgetUsd` and `aiCredits` pass to the native CLI, which
+ * enforces them; a driver that cannot enforce one refuses a trial that sets it.
  */
 export type TrialLimits = {
   wallSeconds: number;
@@ -54,6 +54,11 @@ export type TrialLimits = {
   maxTurns?: number;
   /** API-equivalent USD the native CLI may spend before it stops. */
   budgetUsd?: number;
+  /**
+   * GitHub Copilot AI credits the native CLI may spend before it stops: a soft cap, as one model
+   * call can pass it before the next is blocked.
+   */
+  aiCredits?: number;
 };
 /**
  * What the task's golden path spends, as its oracle replays it: one bridged tool call per oracle
