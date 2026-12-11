@@ -81,8 +81,8 @@ shows it. It never affects identity, selection, delivery, dependency resolution 
 _Avoid_: editors, reviewers, access list
 
 **Source description**:
-One sentence in a source's declaration, `description`, that says what the source holds, so an
-agent can tell sources apart. Tack shows it in the source's guidance skill and in `tack source --json`.
+A very short sentence in a source's declaration, `description`, that says what the source holds,
+so an agent can tell sources apart. Tack shows it in the source's guidance skill and in `tack source --json`.
 _Avoid_: summary, about
 
 **Source guidance**:
@@ -98,10 +98,11 @@ _Avoid_: rules, policy, contribution guide, source instructions
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
 that declares guidance and has a label of its own, in each namespace that links a resource of it:
 `<label>-guidance-tk`, such as `tack-guidance-tk`. A source whose `<label>-guidance-tk` passes the 64
-characters of a skill name, as a label over 52 characters makes it, gets none, with the warning `source-guidance-name-long`. Its description names the source and each `when` of
-its guidance, so an agent loads it when the guidance applies. Its body holds the source's
-description, real path, maintainers, docs mounts and guidance, then the `tack` commands that tell
-an agent about any other source. It is not a resource: no source declares it, no choice selects
+characters of a skill name, as a label over 52 characters makes it, gets none, with the warning `source-guidance-name-long`. Its description names the source's skills within a budget, says to
+load it before an edit of the source, then gives each `when` of its guidance and the source's
+description, so an agent loads it before an edit and when the guidance applies. Its body holds the
+source's description, real path, maintainers, docs mounts, every skill and agent and guidance,
+then the `tack` commands that tell an agent about any other source. It is not a resource: no source declares it, no choice selects
 it, and its name is reserved: a source skill named like it is the error `skill-name-reserved`, and
 no command links anything until that skill is renamed. `status` reports a copy whose text a sync would change as stale.
 _Avoid_: source skill, per-source map, sources skill

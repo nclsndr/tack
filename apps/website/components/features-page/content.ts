@@ -65,7 +65,8 @@ export const install = {
  * What a source author writes and what an agent then reads: a `tack.yaml` that declares skills
  * and agents with a description, maintainers and guidance, and the part of the source's generated
  * guidance skill that a sync writes from it in the project: an excerpt of what the CLI writes,
- * without its blank lines and the line that introduces the guidance.
+ * without its blank lines, its Skills and agents section and the line that introduces the
+ * guidance.
  */
 export const sourceFigure = {
   declaration: {

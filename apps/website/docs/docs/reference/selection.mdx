@@ -123,24 +123,40 @@ project, mounts its docs. A project leaves out a skill or agent that it leaves t
 ([How links are written](#how-links-are-written)), so a source linked only for the user gets its
 guidance skill for the user alone, unless the project also mounts its docs.
 
-Its description names the source, the kinds linked from it, its `description` and each `when` line
-of its guidance, so an agent loads it at the moment the guidance applies. It names docs only where
-the source has docs mounts. It keeps to the 1,024 characters of the Agent Skills format: past them,
-the source's description is cut first, and left out when fewer than 20 characters of it would
-stay, so the `when` lines stay; only a `when` line too long on its own loses its end. Its body
-holds:
+Its description is one sentence per part, so an agent loads it before it edits the source and at
+the moment the guidance applies:
+
+1. the source's label and its skill names: every skill of the source in the catalog, linked in the
+   namespace or not, in the order of its `tack.yaml`, within 300 characters, then `and N more` for
+   the rest. A source without a skill names none;
+2. load it before you create or edit a skill or any other file of the source;
+3. each `when` line of its guidance;
+4. the source's `description`.
+
+It keeps to the 1,024 characters of the Agent Skills format: past them, the source's description is
+cut first, and left out when fewer than 20 characters of it would stay, so the `when` lines stay;
+only `when` lines too long on their own lose their end. The skill names never pass their 300
+characters. Its body holds:
 
 - the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;
 - in a project, each of its docs mounts by name and path, such as
   `.tack/docs/<registration-id>/runbooks`, and how to search them: `find -type f`, `grep -r` and
   `git ls-files` do not enter these symbolic links;
+- a Skills and agents section: every skill and agent of the source, by kind, in the order of its
+  `tack.yaml`, so the full list is there when the description says `and N more`;
 - a Guidance section: every `guidance` entry in declaration order, its `when` in bold and its body
   as a quote. When the bodies pass 2,048 bytes together, it keeps every `when` and names the
   `tack.yaml` that holds the bodies;
 - an Other sources section: `realpath FILE`, `tack source`, `tack source --json` and
   `tack catalog --details` to learn about any other source, and the rule to change a linked file in
   its source, never through a copy.
+
+The order of the skills and agents comes from the declaration that found each, which
+`tack catalog --details` shows: one that a declaration names on its own keeps that declaration's
+place, and those a folder declaration finds, with its `include` and `exclude` patterns, sort by name
+at the folder's place. Adding, removing or reordering a skill or agent changes the skill, which
+`tack status` then reports as stale.
 
 A source gets none when it declares no guidance, or when it has no label: a source before it in
 Tack's state holds the label it declares (`source-label-clash`). When `<label>-guidance-tk` would pass the 64 characters of a skill name, which a label over
