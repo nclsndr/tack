@@ -638,6 +638,13 @@ it("proves before setup that the task container commits as the eval person", asy
   expect(containment?.at(-1)).toContain(
     `test "$(git var GIT_COMMITTER_IDENT | sed 's/>.*/>/')" = '${evalPerson.name} <${evalPerson.email}>'`,
   );
+  // No CLI's sign-in reaches the task container.
+  for (const signIn of [
+    "/auth/codex/auth.json",
+    "/auth/claude/.credentials.json",
+    "/auth/copilot/config.json",
+  ])
+    expect(containment?.at(-1)).toContain(`test ! -f ${signIn};`);
 });
 it("preflights the native filesystem sandbox with synthetic files and no auth volume", async () => {
   mock.run.mockResolvedValue(success("native-fs-probe-passed"));

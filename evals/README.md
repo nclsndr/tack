@@ -31,9 +31,9 @@ bun run evals auth copilot
 
 `auth copilot` runs `copilot login --device-code` in the eval container: open the URL it prints, enter its code, and accept when it asks to keep the sign-in in a plain-text file, as the container has no system credential store. The sign-in persists in `tack-evals-auth-copilot`, the Copilot home of every trial. Never set `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`. Copilot CLI has no sign-in status command: `doctor` checks that the volume holds the sign-in file, without a model request, so an expired sign-in shows only when a trial starts, as `auth-required`.
 
-[campaigns/copilot.json](campaigns/copilot.json) runs three targets, with model IDs from Copilot CLI's own model list:
+[campaigns/copilot.json](campaigns/copilot.json) runs three models, one profile each, with model IDs from Copilot CLI's own model list:
 
-| Target         | Profile                                                              |
+| Model          | Profile                                                              |
 | -------------- | -------------------------------------------------------------------- |
 | MAI Code 2     | `{ "driver": "copilot", "model": "mai-code-2", "effort": "low" }`    |
 | Gemini Neon    | `{ "driver": "copilot", "model": "gemini-4-neon", "effort": "low" }` |
@@ -48,7 +48,7 @@ bun run evals plan evals/campaigns/copilot.json --stage smoke
 bun run evals run evals/campaigns/copilot.json --stage smoke --confirm 0123456789abcdef
 ```
 
-The campaign's `smoke` stage runs `report-version` once per target; its `day-two` stage runs the [day-two tasks](#day-two-tasks). Copilot CLI enforces neither a turn limit nor a USD budget: it caps a session's spend in AI credits, a soft cap at least 30, as one model call can pass it. The campaign drops `maxTurns` and `budgetUsd` from the families it runs and sets `aiCredits` instead; wall time and tool calls stay enforced. The plan lists each trial's cap and their sum. The caps are starting values: adjust them once the smoke stage reports the AI credits each trial spent.
+The campaign's `smoke` stage runs `report-version` once per model; its `day-two` stage runs the [day-two tasks](#day-two-tasks). Copilot CLI enforces neither a turn limit nor a USD budget: it caps a session's spend in AI credits, a soft cap at least 30, as one model call can pass it. The campaign drops `maxTurns` and `budgetUsd` from the families it runs and sets `aiCredits` instead; wall time and tool calls stay enforced. The plan lists each trial's cap and their sum. The caps are starting values: adjust them once the smoke stage reports the AI credits each trial spent.
 
 Copilot CLI's prompt mode answers one message and exits. The driver keeps one conversation across a task's messages: [container/copilot-turns.mjs](container/copilot-turns.mjs) sends each message as one prompt-mode run of the same session, and the runner sends the next message after a successful run. Copilot CLI has no system prompt flag, so the environment frame opens the first message, as for Codex. The agent's only tool is the task tool: deny rules remove Copilot's shell, file read and write, URL and memory tools, which no allow rule overrides, and its built-in MCP servers and custom instructions are off. Profile arms are not supported.
 

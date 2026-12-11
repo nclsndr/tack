@@ -258,26 +258,41 @@ describe("Copilot conversation", () => {
     });
 
     expect(stdin).toBe(`${JSON.stringify("Environment frame\n\nFind it")}\n`);
-    const joined = argv.join(" ");
-    expect(joined).toContain("--model mai-code-2 --reasoning-effort low");
-    expect(joined).toContain("--max-ai-credits 60");
-    expect(joined).toContain("--output-format json");
-    expect(joined).toContain("--allow-tool task(exec)");
-    for (const tool of ["shell", "read", "write", "url", "memory"])
-      expect(joined).toContain(`--deny-tool ${tool}`);
-    expect(argv).toContain("--disable-builtin-mcps");
-    expect(argv).toContain("--no-custom-instructions");
-    expect(JSON.parse(argv[argv.indexOf("--additional-mcp-config") + 1] ?? "")).toEqual({
-      mcpServers: {
-        task: {
-          type: "local",
-          command: "node",
-          args: ["/opt/evals/mcp-client.mjs"],
-          tools: ["exec"],
+    expect(argv).toEqual([
+      "--output-format",
+      "json",
+      "--stream",
+      "off",
+      "--model",
+      "mai-code-2",
+      "--reasoning-effort",
+      "low",
+      "--max-ai-credits",
+      "60",
+      "--additional-mcp-config",
+      JSON.stringify({
+        mcpServers: {
+          task: {
+            type: "local",
+            command: "node",
+            args: ["/opt/evals/mcp-client.mjs"],
+            tools: ["exec"],
+          },
         },
-      },
-    });
-    expect(joined).not.toContain("GITHUB_TOKEN");
+      }),
+      "--allow-tool",
+      "task(exec)",
+      ...["shell", "read", "write", "url", "memory"].flatMap((tool) => ["--deny-tool", tool]),
+      "--disable-builtin-mcps",
+      "--no-custom-instructions",
+      "--no-ask-user",
+      "--disallow-temp-dir",
+      "--no-auto-update",
+      "--disable-client-telemetry",
+      "--no-color",
+      "--log-dir",
+      "/tmp/copilot-logs",
+    ]);
   });
 
   it("gives Copilot Fusion its tier in place of a reasoning effort, and no cap without a limit", () => {

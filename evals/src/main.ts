@@ -17,7 +17,13 @@ import {
   type PlanFilters,
 } from "./plan.ts";
 import { loadCampaign } from "./campaign-file.ts";
-import { docker, successful, agentContainerArgs, taskContainerArgs } from "./process.ts";
+import {
+  agentContainerArgs,
+  authLockName,
+  docker,
+  successful,
+  taskContainerArgs,
+} from "./process.ts";
 import { taskMachine } from "./machine.ts";
 import { drivers, type CodexSandboxMode } from "./drivers.ts";
 import { checkAuth, dockerBackend, inspectImage, verifyAgentIsolation } from "./docker-backend.ts";
@@ -105,13 +111,12 @@ export async function runCli(cliArgs: string[]): Promise<void> {
     const driver = driverIds.find((id) => id === argument);
     if (driver === undefined) throw new Error(`Choose ${driverIds.join(", ")}`);
     const native = drivers[driver];
-    const lock = `tack-evals-auth-lock-${driver}`;
+    const lock = authLockName(driver);
     // A sign-in or a trial of this CLI holds the lock container's name: Docker would refuse a second.
-    if (
-      (await docker(["container", "inspect", "--format", "{{.State.Status}}", lock])).exitCode === 0
-    )
+    const held = await docker(["container", "inspect", "--format", "{{.State.Status}}", lock]);
+    if (held.exitCode === 0)
       throw new Error(
-        `Another ${driver} sign-in or eval trial holds the container ${lock}. Wait until it ends, then run this command again.`,
+        `Another ${driver} sign-in or eval trial holds the container ${lock} (${held.stdout.trim()}). Wait until it ends, then run this command again.`,
       );
     const args = agentContainerArgs(lock, imageTag, driver, {
       XDG_CONFIG_HOME: "/session/.config",

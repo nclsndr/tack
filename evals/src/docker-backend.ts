@@ -14,6 +14,7 @@ import {
   successful,
   taskContainerArgs,
   agentContainerArgs,
+  authLockName,
   profileContainerArgs,
   type ProcessOptions,
 } from "./process.ts";
@@ -360,7 +361,7 @@ export function dockerBackend(options: {
         XDG_CACHE_HOME: "/tmp/cache",
       };
       const args = agentContainerArgs(
-        `tack-evals-auth-lock-${trial.profile.driver}`,
+        authLockName(trial.profile.driver),
         options.image.id,
         trial.profile.driver,
         environment,

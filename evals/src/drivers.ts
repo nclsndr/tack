@@ -253,8 +253,8 @@ export const drivers = {
     id: "copilot",
     isolation: { probe: null, offProbe: null },
     executable: "copilot",
-    // Prompt mode answers one message and exits: the wrapper sends each message as one run of the
-    // same session, and prints a `tack.turn` line after each run.
+    // Prompt mode answers one message and exits: each user turn is one Copilot process of the
+    // same session, and the wrapper prints a `tack.turn` line after each.
     launch: ["node", "/opt/evals/copilot-turns.mjs", "copilot"],
     login: ["login", "--device-code"],
     // Copilot CLI has no sign-in status command. Without a system credential store, as in the eval
@@ -307,8 +307,8 @@ export const drivers = {
         ],
         // Copilot CLI has no system prompt flag, so the environment frames the first message.
         stdin: `${first}\n`,
-        // Each `tack.turn` line ends one run: send the next message, or close the input after the
-        // last one or after a failed run.
+        // Each `tack.turn` line ends one user turn: send the next message, or close the input after the
+        // last one or after a failed one.
         respond: (line) => {
           const event = jsonObject(line);
           if (event?.["type"] !== "tack.turn") return undefined;
@@ -453,21 +453,21 @@ function parseNative(driver: "claude" | "codex", raw: string, userTurns: number)
 /** Nano AI units in one GitHub Copilot AI credit, as Copilot CLI reports usage. */
 const nanoAiuPerCredit = 1e9;
 /**
- * Copilot CLI prints its session events; after each run the turn wrapper prints a `tack.turn` line
- * with the run's exit code and the usage file the run wrote. A resumed session rebuilds its usage
- * from its checkpoint, so the last run's usage covers the whole conversation. Its input tokens
+ * Copilot CLI prints its session events; after each user turn the wrapper prints a `tack.turn` line
+ * with its exit code and the usage file its Copilot process wrote. A resumed session rebuilds its usage
+ * from its checkpoint, so the last user turn's usage covers the whole conversation. Its input tokens
  * already include cache reads and writes.
  */
 function parseCopilot(raw: string, userTurns: number): NativeResult {
   const { events, malformed } = jsonEvents(raw);
-  const runs = events.filter((event) => event["type"] === "tack.turn");
+  const turns = events.filter((event) => event["type"] === "tack.turn");
   // A sub-agent's events carry its agent id; the main agent's do not.
   const main = events.filter((event) => event["agentId"] === undefined);
   const answers = main.flatMap((event) => {
     const content = object(event["data"])["content"];
     return event["type"] === "assistant.message" && typeof content === "string" ? [content] : [];
   });
-  const usage = object(runs.at(-1)?.["usage"]);
+  const usage = object(turns.at(-1)?.["usage"]);
   const models = object(usage["modelMetrics"]);
   const tokens = Object.values(models).map((metric) => object(object(metric)["usage"]));
   const field = (key: string) => sum(tokens.map((counts) => number(counts[key])));
@@ -477,8 +477,8 @@ function parseCopilot(raw: string, userTurns: number): NativeResult {
   const nativeTurns = main.filter((event) => event["type"] === "assistant.turn_end").length;
   return {
     finalAnswer: answers.at(-1) ?? "",
-    completed: runs.length === userTurns && runs.every((run) => run["exitCode"] === 0),
-    userTurns: runs.filter((run) => run["exitCode"] === 0).length,
+    completed: turns.length === userTurns && turns.every((turn) => turn["exitCode"] === 0),
+    userTurns: turns.filter((turn) => turn["exitCode"] === 0).length,
     nativeTurns: nativeTurns === 0 ? null : nativeTurns,
     limitReached: events.some(
       (event) =>

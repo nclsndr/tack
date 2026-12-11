@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 // Copilot CLI's prompt mode answers one message and exits. This keeps one conversation across the
-// user's messages: each input line is one JSON-encoded message, sent as a prompt-mode run of the
-// same session. After each run, one `tack.turn` line reports the run's exit code and the usage file
-// it wrote, so the runner sends the next message or closes the input. It exits with the last run's
-// code, once the input closes.
+// user's messages: each input line is one JSON-encoded message, and each user turn is one
+// prompt-mode Copilot process of the same session. After each user turn, one `tack.turn` line
+// reports that process's exit code and the usage file it wrote, so the runner sends the next
+// message or closes the input. It exits with the last user turn's code, once the input closes.
 const [executable, ...args] = process.argv.slice(2);
 const session = randomUUID();
 const run = (argv) =>
