@@ -9,6 +9,7 @@ COPY packages/definitions/package.json packages/definitions/package.json
 COPY packages/extension-docs/package.json packages/extension-docs/package.json
 COPY packages/extension-scripts/package.json packages/extension-scripts/package.json
 COPY packages/docs/package.json packages/docs/package.json
+COPY packages/test-kit/package.json packages/test-kit/package.json
 COPY scripts/package.json scripts/package.json
 RUN bun install --frozen-lockfile
 COPY apps/cli/src apps/cli/src
