@@ -155,12 +155,15 @@ describe("the edited copies of recorded handlers", () => {
 
   it("gives a handler that runs the same thing to its own recorded handler, not to another", () => {
     // `lint` had its timeout edited and `fmt` its command: the edited `lint` is not `fmt`'s.
-    const entry = { event: "Stop", group: { hooks: [command("fmt"), command("lint", 30)] } };
-    const document = { hooks: { Stop: [{ hooks: [command("fmt --all"), command("lint", 60)] }] } };
+    const entry = { event: "Stop", group: { hooks: [command("fmt", 10), command("lint", 30)] } };
+    const document = {
+      hooks: { Stop: [{ hooks: [command("fmt --all", 10), command("lint", 60)] }] },
+    };
     expect(editedHandlers(document, [entry], [])).toEqual({
       missing: handlersOf([entry]),
-      replaces: [placedUnder(command("fmt --all")), placedUnder(command("lint", 60))],
+      replaces: [placedUnder(command("fmt --all", 10)), placedUnder(command("lint", 60))],
       ambiguous: [],
+      beside: [],
     });
   });
 
@@ -171,6 +174,7 @@ describe("the edited copies of recorded handlers", () => {
       missing: handlersOf([entry]),
       replaces: [],
       ambiguous: [],
+      beside: [],
     });
   });
 });

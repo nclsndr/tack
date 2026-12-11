@@ -380,7 +380,7 @@ const settingsEntryWarnings = (
   ),
   ...files.flatMap((file) =>
     file.actions.flatMap((action) =>
-      action._tag === "entry-retire" && action.left.length > 0
+      (action._tag === "entry-retire" || action._tag === "entry-remove") && action.left.length > 0
         ? [
             {
               code: "settings-entry-left",
