@@ -166,7 +166,7 @@ describe("the edited copies of recorded handlers", () => {
 
   it("finds no edited copy of a value that is no handler, and takes no such value as one", () => {
     const entry = { event: "Stop", group: { hooks: ["say", command("lint")] } };
-    const document = { hooks: { Stop: [{ hooks: ["shout", { type: "unknown" }] }] } };
+    const document = { hooks: { Stop: ["shout", { hooks: ["shout", { type: "unknown" }] }] } };
     expect(editedHandlers(document, [entry], [])).toEqual({
       missing: handlersOf([entry]),
       replaces: [],
