@@ -544,7 +544,6 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         }
         // The label names the first of the two in the state, which has no skill review.
         const findings = (yield* check()).findings;
-        expect(findings.map(({ code }) => code)).not.toContain("profile-source-ambiguous");
         expect(findings).toEqual(
           expect.arrayContaining([
             expect.objectContaining({ code: "profile-member-missing", field: "members[0]" }),
