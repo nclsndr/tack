@@ -14,7 +14,7 @@ A source is a directory that holds resources. It is the only grouping Tack has: 
 
 ## Before changing a source
 
-Read its `maintainers` and `guidance` and follow them: a linked source with guidance has its own generated `LABEL-guidance` skill that holds both, and `tack source --json` gives them for any source. `maintainers` is descriptive contact information, not an edit permission or a resource grouping. Work within the operator's requested scope. Tack's own built-in source stays as shipped.
+Read its `maintainers` and `guidance` and follow them: a linked source with guidance has its own generated `LABEL-guidance-tk` skill that holds both, and `tack source --json` gives them for any source. `maintainers` is descriptive contact information, not an edit permission or a resource grouping. Work within the operator's requested scope. Tack's own built-in source stays as shipped.
 
 ```sh
 tack source            # each source: label, guidance, maintainers, path, health, declarations
@@ -50,7 +50,7 @@ Skills and agents may carry Tack metadata in the `metadata.tack` YAML string of 
 
 1. Look inside the folder, then ask the person what each folder holds and which ones Tack should serve. `PATH/SKILL.md` makes PATH one skill: offer its parent as a folder of skills, or `tack import add` for a remote repository.
 2. Without `tack.yaml`: preview its declaration with `tack source add PATH --config '<json>'` (or `--config -` from standard input), such as `{"name": "skills", "skills": [{"path": "."}]}`, without `version`: Tack writes it. `tack guide tack-yaml` lists every key. Show the preview, ask once, rerun with `--apply` ([declaration creation](references/tack-yaml.md#declaration-creation)).
-3. Edit an existing `tack.yaml` by hand, then run `tack source check` from inside the source folder, or with its path or label, until clean. A path reads no state; no authored code runs. Errors exit 1.
+3. Edit an existing `tack.yaml` by hand, then run `tack source check` from inside the source folder, or with its path or label, until clean. A path needs no state; no authored code runs. Errors exit 1.
 4. With an existing `tack.yaml`, `tack source add /absolute/path` previews the registration: its name, counts and issues. `--apply` registers it, links its default resources in every project and for the user, and sets up state when Tack has none. `--config` on such a source fails with `declaration-exists`. A repository that is a source and a project takes both `source add` and `project add`: register the source from its main clone, never from a worktree.
 5. Run `tack catalog --details`, fix every issue and repeat. `doctor` and `status` show health. Deliver with `use-tack`.
 

@@ -56,7 +56,7 @@ describe("adapter enable", () => {
   it("previews the adapters it enables and the links it makes on every target", () => {
     const output = render(captured.preview);
     expect(flat(output)).toContain(
-      "Preview only: nothing was written. Enables codex. Plans 15 changes on every target.",
+      "Preview only: nothing was written. Enables codex. Plans 14 changes on every target.",
     );
     expect(flat(output)).toContain("Scope every project and the user target");
     expect(flat(output)).toContain("Enabled adapters none → codex");
@@ -67,7 +67,7 @@ describe("adapter enable", () => {
 
   it("reports what it enabled and linked, and names status everywhere", () => {
     const output = render(captured.applied);
-    expect(flat(output)).toContain("Applied. Enabled codex. Made 15 changes.");
+    expect(flat(output)).toContain("Applied. Enabled codex. Made 14 changes.");
     expect(flat(output)).toContain("Enabled adapters now codex");
     expect(hintsIn(output)).toEqual(["tack status --all"]);
   });

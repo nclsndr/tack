@@ -26,7 +26,6 @@ const docsClassifications: { readonly [code: string]: ExtensionFailure["classifi
   "docs-default-unset": "invalid-configuration",
   "docs-destination-escape": "invalid-configuration",
   "docs-destination-invalid": "invalid-configuration",
-  "docs-mount-path-clash": "invalid-configuration",
   "docs-resource-ambiguous": "invalid-configuration",
   "docs-resource-invalid": "invalid-configuration",
   "docs-resource-not-attached": "invalid-configuration",

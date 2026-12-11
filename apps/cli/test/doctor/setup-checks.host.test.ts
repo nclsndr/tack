@@ -101,7 +101,7 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
           // Git's answer decides: once .gitignore names every link, the warning goes.
           yield* fileSystem.writeFileString(
             path.join(fixture.primaryRoot, ".gitignore"),
-            "/.claude/skills/valid\n/.claude/skills/source-guidance\n",
+            "/.claude/skills/valid\n/.claude/skills/source-guidance-tk\n",
           );
           expect(yield* doctorSetup(fixture)).toMatchObject({ "link-not-ignored": "ok" });
 

@@ -48,6 +48,7 @@ import type {
 import type { SourceRemovalError } from "../../features/removal/source-removal.ts";
 import type { SourceReferenceError } from "../../features/sources/source-reference.ts";
 import type { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
+import type { SkillNameReservedError } from "../../features/sources/catalog.ts";
 import type { ImportError } from "../../features/imports/import-error.ts";
 import type { ImportFetchError } from "../../services/import-remote.ts";
 import type { GitCommandError, GitOutputParseError } from "../../services/git.ts";
@@ -64,6 +65,7 @@ import type { NextCommands } from "../../domain/hints/next-commands.ts";
 import { invocation } from "./command-line.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { oneLine } from "./one-line.ts";
+import { skillNameCollisionReport } from "./source-errors.ts";
 import type { PublicOutcome } from "./public-outcome.ts";
 
 /** Reports host configuration that cannot be resolved before command dispatch. */
@@ -115,6 +117,7 @@ export type HostFailure =
   | ResourceReferenceError
   | RemovalProjectNotFoundError
   | RemovalRootNotFoundError
+  | SkillNameReservedError
   | SourceAddRequestError
   | SourcePathConflictError
   | SourceRegistrationNotFoundError
@@ -146,6 +149,11 @@ type ErrorRule<E> = {
   readonly message?: string | ((error: E) => string);
   readonly details?: (error: E) => Details;
   readonly next?: (error: E) => NextCommands;
+  /**
+   * Several diagnostics in place of the one the other fields word, for a failure about several
+   * subjects, such as one error per skill that collides with a generated one.
+   */
+  readonly diagnostics?: (error: E) => PublicOutcome["diagnostics"];
 };
 
 type ErrorRegistry = {
@@ -347,6 +355,12 @@ export const errorRegistry: ErrorRegistry = {
     message: (error) =>
       `Root ${error.canonicalRoot} is not registered to project "${error.projectName}".`,
   },
+  // The sources' files hold the fix, as for a declaration that does not validate.
+  SkillNameReservedError: {
+    classification: "invalid-configuration",
+    diagnostics: (error) => skillNameCollisionReport(error.collisions).diagnostics,
+    next: (error) => skillNameCollisionReport(error.collisions).next,
+  },
   SourceAddRequestError: {
     classification: "invalid-invocation",
     details: (error) => safeFields(error, ["next"]),
@@ -364,9 +378,8 @@ export const errorRegistry: ErrorRegistry = {
     next: () => [listSources],
   },
   SourceReferenceError: {
-    classification: (error) => (error.code === "source-not-found" ? unresolvedTarget : "domain"),
-    details: (error) => (error.candidates.length === 0 ? {} : { candidates: error.candidates }),
-    next: (error) => (error.code === "source-not-found" ? [listSources] : []),
+    classification: unresolvedTarget,
+    next: () => [listSources],
   },
   SourceRemovalError: { classification: "domain" },
   SourceStorageError: { classification: "persistence", message: storageFailureMessage },
@@ -466,7 +479,7 @@ export const outcomeForError = (error: HostFailure): PublicOutcome => {
   return {
     classification:
       typeof rule.classification === "function" ? rule.classification(error) : rule.classification,
-    diagnostics: [
+    diagnostics: rule.diagnostics?.(error) ?? [
       {
         code: code ?? "internal-error",
         ...(Object.keys(details).length === 0 ? {} : { details }),

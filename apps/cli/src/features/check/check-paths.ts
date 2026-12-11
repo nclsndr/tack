@@ -42,6 +42,8 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
     readonly documentationDetectors?: ReadonlyArray<DocumentRule>;
     /** The registered sources, when a target named one by label or registration ID. */
     readonly registrations?: ReadonlyArray<SourceRegistration>;
+    /** The sources of the state, whose generated skills' names a checked skill must not take. */
+    readonly stateSources?: ReadonlyArray<DeclaredSourceInspection>;
   } = {},
 ) {
   const path = yield* Path.Path;
@@ -184,7 +186,7 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   });
   const observeSource = Effect.fnUntraced(function* (directory: string) {
     if (firstVisit("source", directory) === false) return;
-    const report = yield* checkSource(directory);
+    const report = yield* checkSource(directory, options.stateSources);
     checks.push({
       kind: "source",
       path: directory,

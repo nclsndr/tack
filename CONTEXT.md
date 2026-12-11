@@ -69,7 +69,10 @@ _Avoid_: namespace, category, nested skill, scope
 The short name by which operators and other sources refer to a source. It is the `name` in the
 source's own declaration, which every `tack.yaml` must carry. It never comes from the folder, so
 it is the same on every machine. It names a source's folder in docs mount paths, so a mount path is
-the same for every teammate. It is never stored in state, picks, reader routes or history.
+the same for every teammate. It is never stored in state, picks, reader routes or history. A label
+names one source: when several declare it, the first in Tack's state keeps it, and each other one
+has none, the error `source-label-clash`. `tack source add` refuses a name a registered source
+holds.
 _Avoid_: source ID, registration ID
 
 **Maintainers**:
@@ -94,17 +97,18 @@ _Avoid_: rules, policy, contribution guide, source instructions
 **Guidance skill**:
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
 that declares guidance and has a label of its own, in each namespace that links a resource of it:
-`<label>-guidance`, such as `tack-guidance`. A source whose `<label>-guidance` passes the 64
-characters of a skill name gets none, with the warning `source-guidance-name-long`. Its description names the source and each `when` of
+`<label>-guidance-tk`, such as `tack-guidance-tk`. A source whose `<label>-guidance-tk` passes the 64
+characters of a skill name, as a label over 52 characters makes it, gets none, with the warning `source-guidance-name-long`. Its description names the source and each `when` of
 its guidance, so an agent loads it when the guidance applies. Its body holds the source's
 description, real path, maintainers, docs mounts and guidance, then the `tack` commands that tell
 an agent about any other source. It is not a resource: no source declares it, no choice selects
-it, and its name is reserved. `status` reports a copy whose text a sync would change as stale.
+it, and its name is reserved: a source skill named like it is the error `skill-name-reserved`, and
+no command links anything until that skill is renamed. `status` reports a copy whose text a sync would change as stale.
 _Avoid_: source skill, per-source map, sources skill
 
 **User's resources skill**:
 The skill Tack generates for the user alone, `tack-user-resources`, once the user links a skill or
-agent: it lists each of them by what it does, with its source's label, folder, maintainers and
+agent that is not built in: it lists each of them by what it does, with its source's label, folder, maintainers and
 guidance skill. It holds no guidance body. Like a guidance skill, it is not a resource, and its
 name is reserved.
 _Avoid_: user sources skill, user map
@@ -182,7 +186,7 @@ The operand that names one source, read by its spelling before any lookup. A wor
 starts with `.` or `~`, or ends in `.yaml`, `.yml`, `.md`, `.mdx` or `.tar.gz` is a path; a source
 registration ID names that registration; any other word is a source label, and `label:name` names
 what the source holds, such as the profile `tools:ci`. A label or an ID reads the registrations,
-read-only; a path reads no state. A one-word label that no registration carries falls back to the
+read-only; a path reads no registration. A one-word label that no registration carries falls back to the
 folder of that name in the current folder.
 _Avoid_: source selector (a selector chooses the project or the user), source path
 
@@ -507,7 +511,8 @@ _Avoid_: namespace (one registered project or the user), noun, subcommand
 **Check**:
 The read-only authoring loop of one command group: it reads files on disk, never writes, never runs
 authored code, and reports file:line findings; errors exit 1. A check whose every target is a path
-reads no state, so it runs in CI before any registration.
+needs no state, so it runs in CI before any registration; a source check still reads the
+registered sources of a state that exists, for the names of the skills Tack generates for them.
 _Avoid_: lint, validate, doctor check (the machine-wide health of `doctor`)
 
 **Plan and apply**:
@@ -619,9 +624,8 @@ _Avoid_: resource choice, copied documentation, source registration
 **Docs mount**:
 The managed link, of the mount delivery kind and owned by docs, that makes one attached docs resource readable in
 every active root of a project, at `SOURCE_LABEL/NAME` under the project's docs destination
-(`.tack/docs` unless `docs configure --destination` changes it). Two attached resources whose
-source labels and names match would share a path, so Tack mounts neither and refuses to attach the
-second. When a label changes, the next `sync` moves the mount, and removing a source's last mount
+(`.tack/docs` unless `docs configure --destination` changes it). A source without a label has no
+mount path. When a label changes, the next `sync` moves the mount, and removing a source's last mount
 removes its emptied folder. `sync` plans and applies it with harness links; `--no-docs` and `--no-adapters` narrow
 that.
 _Avoid_: docs copy, attachment (the persisted intent)

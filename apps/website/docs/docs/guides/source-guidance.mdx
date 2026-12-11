@@ -18,13 +18,13 @@ export const projectAddOutput = [
   "Linked in this project:",
   "",
   "claude → app · 2 to link, 1 linked for the user",
-  "  applied  create  .claude/skills/                        directory",
-  "  applied  create  .claude/skills/deploy                  skill team-handbook:deploy",
-  "  applied  create  .claude/skills/team-handbook-guidance  skill generated:team-handbook-guidance",
-  "           skip    skill review                           linked for the user",
+  "  applied  create  .claude/skills/                           directory",
+  "  applied  create  .claude/skills/deploy                     skill team-handbook:deploy",
+  "  applied  create  .claude/skills/team-handbook-guidance-tk  skill generated:team-handbook-guidance-tk",
+  "           skip    skill review                              linked for the user",
   "",
   "Generated skills",
-  "  wrote  team-handbook-guidance · project app",
+  "  wrote  team-handbook-guidance-tk · project app",
   "",
   "Next",
   "  tack catalog",
@@ -43,10 +43,10 @@ export const staleOutput = [
   "  State     ~/.tack",
   "",
   "Warnings",
-  "  ! The team-handbook-guidance skill Tack generated is missing or no longer",
+  "  ! The team-handbook-guidance-tk skill Tack generated is missing or no longer",
   "    matches what it is written from. Run `tack sync` to rewrite it.",
   "    warning generated-skill-stale · project app ·",
-  "    ~/.tack/generated/projects/app/team-handbook-guidance/SKILL.md",
+  "    ~/.tack/generated/projects/app/team-handbook-guidance-tk/SKILL.md",
 ].join("\n");
 
 export const rewriteOutput = [
@@ -58,7 +58,7 @@ export const rewriteOutput = [
   "  skip  skill review  linked for the user",
   "",
   "Generated skills",
-  "  wrote  team-handbook-guidance · project app",
+  "  wrote  team-handbook-guidance-tk · project app",
 ].join("\n");
 
 export const longGuidanceOutput = [
@@ -114,12 +114,12 @@ skills:
 ```
 
 Because the source declares guidance, after the next sync every project that links it has a skill
-named after it, `team-handbook-guidance`. Its description carries the source's description and each
+named after it, `team-handbook-guidance-tk`. Its description carries the source's description and each
 `when` line, so an agent that is about to edit a skill of the source finds it by that moment alone:
 
-```md title="~/code/app/.claude/skills/team-handbook-guidance/SKILL.md"
+```md title="~/code/app/.claude/skills/team-handbook-guidance-tk/SKILL.md"
 ---
-name: team-handbook-guidance
+name: team-handbook-guidance-tk
 description: "Guidance of the Tack source team-handbook, behind the skills and agents linked from it: The team's deploy, incident and review skills. Load it before you edit any skill of this source."
 ---
 
@@ -148,7 +148,7 @@ Every skill, agent and doc that Tack links is a link into a Tack source. Editing
 - `realpath FILE` prints the real file, inside the folder of its source.
 - `tack source` lists every registered source by label, folder and maintainers; `tack source --json` adds each one's `description` and `guidance`.
 - `tack catalog --details` lists every resource with its source and the declaration that found it.
-- A source with guidance has its own `LABEL-guidance` skill, such as this one.
+- A source with guidance has its own `LABEL-guidance-tk` skill, such as this one.
 - The `tack-user-resources` skill, when it is linked, lists the skills and agents linked for the user, by what each does.
 
 Change a linked file in its source, never through a copy. The `manage-tack-sources` skill says how to add one.
@@ -181,15 +181,15 @@ Run the check after each edit. Past a limit, it warns with `source-description-l
 <Terminal commands={["tack source check ~/code/team-handbook"]} output={longGuidanceOutput} />
 
 Past 2,048 bytes, the skill keeps every `when` line and tells the agent to read the bodies in the
-`tack.yaml`. The skill's name is the source's name with `-guidance`, and a skill name takes 64
-characters: past that, the source gets no guidance skill, and the check warns with
+`tack.yaml`. The skill's name is the source's name with `-guidance-tk`, and a skill name takes 64
+characters, so a name over 52 characters is too long: past that, the source gets no guidance skill, and the check warns with
 `source-guidance-name-long`. Shorten the name then, or agents never see the guidance.
 
 ## One skill per source, one for you
 
 | Skill                 | Written for                                      | What it holds                                                         |
 | --------------------- | ------------------------------------------------ | --------------------------------------------------------------------- |
-| `LABEL-guidance`      | Each project and you, where the source is linked | One source's description, path, maintainers and guidance              |
+| `LABEL-guidance-tk`   | Each project and you, where the source is linked | One source's description, path, maintainers and guidance              |
 | `tack-user-resources` | You, in every project                            | Each skill and agent linked for you, by what it does, with its source |
 
 In this example, the project `app` links `deploy` from `team-handbook`, and you picked `review` from
@@ -198,16 +198,16 @@ and skips `review`, which is linked for you:
 
 <Terminal commands={["tack project add app --apply"]} output={projectAddOutput} />
 
-`team-handbook-guidance` is a link like `deploy`, into Tack's state:
+`team-handbook-guidance-tk` is a link like `deploy`, into Tack's state:
 
 ```text
-~/code/app/.claude/skills/deploy                  →  ~/code/team-handbook/skills/deploy
-~/code/app/.claude/skills/team-handbook-guidance  →  ~/.tack/generated/projects/app/team-handbook-guidance
+~/code/app/.claude/skills/deploy                     →  ~/code/team-handbook/skills/deploy
+~/code/app/.claude/skills/team-handbook-guidance-tk  →  ~/.tack/generated/projects/app/team-handbook-guidance-tk
 ```
 
 - `my-skills` declares no guidance, so it gets no guidance skill. It appears in
   `tack-user-resources`, which lists `review` with its source, folder and maintainers.
-- Tack's built-in source appears there too. It declares guidance, so you also get `tack-guidance`:
+- Tack's built-in source appears there too. It declares guidance, so you also get `tack-guidance-tk`:
   do not edit the built-in skills, because the next upgrade replaces them.
 - With the docs extension on, the guidance skill of a source with docs also names each docs mount,
   such as `.tack/docs/<registration-id>/runbooks`, and how to search it: `find -type f`, `grep -r`
@@ -263,9 +263,10 @@ Preview the rewrite with `tack sync --project app`, then apply it:
 - Tack writes these skills in its state directory, never in a source or a project, and links them
   into the skills folder of every enabled adapter.
 - A project gets the guidance skill of each source it links a skill, agent or docs resource from.
-  You get `tack-user-resources` once you link at least one skill or agent.
-- `tack-user-resources` and the `LABEL-guidance` name of each registered source with guidance are
-  reserved: a source skill with one of them is quarantined.
+  You get `tack-user-resources` once you link at least one skill or agent that is not built in.
+- `tack-user-resources`, the built-in sources' guidance skills and the `LABEL-guidance-tk` name of
+  each registered source with guidance are reserved: a source skill with one of them stops every
+  sync until you rename it ([Reserved names](../reference/selection#reserved-names)).
 - When a source drops its guidance, the next sync removes its guidance skill.
 
 ## Next

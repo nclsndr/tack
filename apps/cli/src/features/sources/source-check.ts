@@ -7,9 +7,17 @@ import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { resolveSourceLabels, Source } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
 import { declarationFileName } from "./declaration-file.ts";
+import type { GuidedSource } from "../../domain/generated/guidance-skill.ts";
 
-/** Inspects a directory through catalog discovery without registration, state or network. */
-export const checkSource = Effect.fn("sources.checkSource")(function* (sourcePath: string) {
+/**
+ * Inspects a directory through catalog discovery without registration or network. `reservedFor`
+ * holds the sources of the state, when one exists, whose generated skills' names its skills must
+ * not take, beside the names Tack reserves whatever the state.
+ */
+export const checkSource = Effect.fn("sources.checkSource")(function* (
+  sourcePath: string,
+  reservedFor: ReadonlyArray<GuidedSource> = [],
+) {
   const sourceService = yield* Source;
   const path = yield* Path.Path;
   const source = yield* sourceService.validate(sourcePath).pipe(
@@ -29,7 +37,7 @@ export const checkSource = Effect.fn("sources.checkSource")(function* (sourcePat
       findings: issues.map((issue) => ({ ...issue, code: error.code, severity: "error", file })),
     } satisfies SourceCheckReport;
   }
-  const { entries, findings } = yield* inspectValidatedSource(source.value);
+  const { entries, findings } = yield* inspectValidatedSource(source.value, reservedFor);
   return {
     kind: "source-check",
     sourcePath: source.value.canonicalPath,
@@ -50,10 +58,11 @@ const noResources = { skill: 0, agent: 0, script: 0, docs: 0 };
  */
 export const inspectValidatedSource = Effect.fnUntraced(function* (
   value: Effect.Success<ReturnType<Source["Service"]["validate"]>>,
+  reservedFor: ReadonlyArray<GuidedSource> = [],
 ) {
   const path = yield* Path.Path;
   return {
-    entries: yield* inspectDeclaration(value.canonicalPath, value.declaration),
+    entries: yield* inspectDeclaration(value.canonicalPath, value.declaration, reservedFor),
     findings: [
       ...(yield* checkProfileDeclarations(value.canonicalPath, value.declaration)),
       ...(value.warnings ?? []).map((warning): SourceFinding => ({
@@ -73,12 +82,15 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
 export const inspectDeclaration = Effect.fnUntraced(function* (
   canonicalPath: string,
   declaration: SourceDeclaration,
+  reservedFor: ReadonlyArray<GuidedSource> = [],
 ) {
   const path = yield* Path.Path;
   const registration = { id: "00000000-0000-4000-8000-000000000000", canonicalPath };
-  // With its label and guidance, the catalog reserves the name of the source's guidance skill.
+  // With its label and guidance, the catalog reserves the name of the source's guidance skill, and
+  // with the state's sources, the names of theirs.
   const catalog = yield* resolveCatalog(
     resolveSourceLabels([{ status: "healthy", registration, declaration }]),
+    { reservedFor },
   );
   const declarationFile = path.join(canonicalPath, declarationFileName);
   const rows = catalog.declarations?.[registration.id] ?? [];

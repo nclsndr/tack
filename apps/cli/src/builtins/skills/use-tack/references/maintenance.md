@@ -61,7 +61,7 @@ Loop: write files, run the check of their command group, repeat until clean. Eac
 
 Every operand that names a source is read by its spelling, before any lookup:
 
-- A path holds `/`, starts with `.` or `~`, or ends in `.yaml`, `.yml`, `.md`, `.mdx` or `.tar.gz`: `.`, `./tools`, `~/agent-setup`, `profiles/ci.yaml`. A check of paths reads no state, so CI runs `tack source check .` without `tack init`.
+- A path holds `/`, starts with `.` or `~`, or ends in `.yaml`, `.yml`, `.md`, `.mdx` or `.tar.gz`: `.`, `./tools`, `~/agent-setup`, `profiles/ci.yaml`. A check of paths needs no state, so CI runs `tack source check .` without `tack init`; with a state, a source check reads its sources for the names of the skills Tack generates.
 - A registration ID, as `tack source` lists it, names that registration.
 - Any other word is a reference: a source label, such as `tools`, or `label:name` for what the source holds, such as `tools:ci`. A reference reads the registrations, read-only. A one-word target no registration carries falls back to the folder of that name in the current folder, and the check report says so.
 

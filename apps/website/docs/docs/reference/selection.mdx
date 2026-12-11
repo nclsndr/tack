@@ -117,8 +117,8 @@ says.
 
 ### Guidance skills
 
-Each source that declares `guidance` gets a skill of its own, `<label>-guidance`, such as
-`team-handbook-guidance`, in each namespace that links one of its skills or agents, or, for a
+Each source that declares `guidance` gets a skill of its own, `<label>-guidance-tk`, such as
+`team-handbook-guidance-tk`, in each namespace that links one of its skills or agents, or, for a
 project, mounts its docs. A project leaves out a skill or agent that it leaves to the user's link
 ([How links are written](#how-links-are-written)), so a source linked only for the user gets its
 guidance skill for the user alone, unless the project also mounts its docs.
@@ -142,17 +142,19 @@ holds:
   `tack catalog --details` to learn about any other source, and the rule to change a linked file in
   its source, never through a copy.
 
-A source gets none when it declares no guidance, or when another registered source shares its
-label. When `<label>-guidance` would pass the 64 characters of a skill name, it gets none either,
-and the source check warns with `source-guidance-name-long`. The built-in sources declare guidance,
-so the user gets `tack-guidance`, and `tack-docs-guidance` or `tack-scripts-guidance` while that
-extension is on. [Source format](./tack-yaml#description-and-guidance) describes the keys, and
+A source gets none when it declares no guidance, or when it has no label: a source before it in
+Tack's state holds the label it declares (`source-label-clash`). When `<label>-guidance-tk` would pass the 64 characters of a skill name, which a label over
+52 characters makes it do, it gets none either, and the source check warns with
+`source-guidance-name-long`. The built-in sources declare guidance, so the user gets
+`tack-guidance-tk`, and `tack-docs-guidance-tk` or `tack-scripts-guidance-tk` while that extension is
+on. [Source format](./tack-yaml#description-and-guidance) describes the keys, and
 [Tell agents how to use a source](../guides/source-guidance) shows a whole skill.
 
 ### The user's resources skill
 
-For the user only, once the user links at least one skill or agent of a healthy source, Tack writes
-`tack-user-resources`. Its description is fixed: it asks an agent to load it before it edits, adds
+For the user only, once the user links at least one skill or agent of a healthy source that is not
+built in, Tack writes `tack-user-resources`: the built-in skills alone, which every machine links,
+get none. Once written, it lists the built-in sources too. Its description is fixed: it asks an agent to load it before it edits, adds
 or relies on a skill or agent linked for the user. Its body lists each source of those resources,
 by label, with its folder, its maintainers and its guidance skill, then each of its skills and
 agents on one line with its description. It holds no guidance body: each source's guidance skill
@@ -165,14 +167,34 @@ The plan's `generatedSkills` lists each generated skill with its `namespace`, it
 would write, `stale` when a source, a description, maintainers, guidance or a linked resource
 changed since, and `missing`. `--apply` rewrites each copy that is not current, then links. When a
 source drops its guidance, or the user links nothing more, the sync removes the generated folder
-with its link. Do not edit them: the next sync rewrites them. A source skill named
-`tack-user-resources`, or the `<label>-guidance` name of a registered source with guidance, is
-quarantined with `skill-name-reserved`. Tack does not reserve the `-guidance` suffix itself, so a
-source can still name a skill `writing-guidance`.
+with its link. Do not edit them: the next sync rewrites them.
 
-To keep a hand-made `team-handbook-guidance` folder in a project's agent harness folder, turn the
+### Reserved names
+
+A source skill may not take the name of a skill Tack generates: `tack-user-resources`,
+`tack-guidance-tk`, `tack-docs-guidance-tk` and `tack-scripts-guidance-tk` whether their extensions
+are on or not, and the `<label>-guidance-tk` name of each registered source with guidance. Such a
+skill is an error, `skill-name-reserved`, never a quarantine: its link and the generated skill's
+would take the same place. While one exists:
+
+- every command that links refuses before it plans and writes nothing: `sync`, `init`,
+  `adapter enable`, `extension enable` and `extension disable`, `project add`, `project rename`,
+  `profile apply`, `bundle apply` and the delivery of `source add`. Each diagnostic names the skill,
+  its source and the generated skill, and `Next` names `tack source check` on the source; rename
+  the skill, its folder and its `name`, to fix it;
+- `tack source add` refuses a source, preview and `--apply`, when registering it would make one: a
+  skill of its own with a reserved name, or a registered source's skill named like its guidance
+  skill;
+- `status`, `doctor`, `catalog`, `source` and `source check` report each one as an error and exit 1,
+  with the rest of their report.
+
+`source check` reserves the built-in names even without state, and the names of the registered
+sources' guidance skills when a state exists. Other names stay free, such as `writing-guidance`, or
+`writing-guidance-tk` while no registered source labelled `writing` declares guidance.
+
+To keep a hand-made `team-handbook-guidance-tk` folder in a project's agent harness folder, turn the
 generated skill off for that project with
-`tack pick exclude generated:skill:team-handbook-guidance --project NAME`; for the user,
+`tack pick exclude generated:skill:team-handbook-guidance-tk --project NAME`; for the user,
 `tack pick exclude generated:skill:tack-user-resources --user`. Tack then writes and links no such
 skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
 exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the

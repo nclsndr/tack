@@ -1,3 +1,4 @@
+import { skillNameReservedCode } from "../../domain/sources/catalog-schema.ts";
 import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
 import { compareCodeUnits, plural, skippedCheck, sorted } from "@tackup/definitions";
@@ -143,19 +144,50 @@ export const sourcesCheck = (
     (source) => source.status === "unhealthy" || builtIns.has(source.registration.id) === false,
   );
   const unhealthy = sources.filter((source) => source.status === "unhealthy");
-  const quarantined = status.catalog.issues.filter((issue) => issue.subject._tag === "resource");
+  const resourceIssues = status.catalog.issues.filter((issue) => issue.subject._tag === "resource");
+  // A skill named like a generated one stops every link, so it fails the check like an unhealthy source.
+  const collisions = resourceIssues.filter((issue) => issue.code === skillNameReservedCode);
+  const quarantined = resourceIssues.filter((issue) => issue.code !== skillNameReservedCode);
+  // So does a source that lost its label to one registered before it.
+  const clashes = status.catalog.issues.filter(
+    (issue) => issue.subject._tag === "source" && issue.code === "source-label-clash",
+  );
   const undeclared = unhealthy.flatMap((source) =>
     source.status === "unhealthy" && source.issue.code === "declaration-resources-undeclared"
       ? [source.issue.message]
       : [],
   );
-  if (unhealthy.length > 0)
+  if (unhealthy.length > 0 || collisions.length > 0 || clashes.length > 0)
     return {
       id: "sources",
       outcome: "failed",
-      message: `${plural(unhealthy.length, "registered source")} of ${sources.length} unhealthy; inspect them, then relocate or remove what moved.${undeclared.length === 0 ? "" : ` ${undeclared.join(" ")}`}`,
-      subjects: sorted(unhealthy.map(({ registration }) => registration.canonicalPath)),
-      next: next(["tack", "source"]),
+      message: [
+        ...(unhealthy.length === 0
+          ? []
+          : [
+              `${plural(unhealthy.length, "registered source")} of ${sources.length} unhealthy; inspect them, then relocate or remove what moved.`,
+              ...undeclared,
+            ]),
+        ...collisions.map((issue) => issue.message),
+        ...clashes.map((issue) => issue.message),
+      ].join(" "),
+      subjects: sorted(
+        new Set([
+          ...unhealthy.map(({ registration }) => registration.canonicalPath),
+          ...collisions.map((issue) => issue.subject.sourcePath),
+          ...clashes.map((issue) => issue.subject.sourcePath),
+        ]),
+      ),
+      next: next(
+        unhealthy.length === 0 && collisions.length > 0
+          ? [
+              "tack",
+              "source",
+              "check",
+              ...sorted(new Set(collisions.map((issue) => issue.subject.sourcePath))),
+            ]
+          : ["tack", "source"],
+      ),
     };
   if (quarantined.length > 0) {
     const bySource = Map.groupBy(quarantined, (issue) => issue.subject.sourcePath);

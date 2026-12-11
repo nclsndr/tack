@@ -114,25 +114,31 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
         );
         const byPath = (name: string) =>
           inspections.find((source) => path.basename(source.registration.canonicalPath) === name);
-        expect(byPath("first")).toMatchObject({
+        // The source that comes first in the state, by registration ID, keeps the label; the other
+        // loses it, with an issue that names the first and the fix.
+        const [holder, later] = ["first", "second"]
+          .map((name) => byPath(name))
+          .toSorted((left, right) =>
+            (left?.registration.id ?? "").localeCompare(right?.registration.id ?? ""),
+          );
+        expect(holder).toMatchObject({
           status: "healthy",
           label: "personal-brain",
-          labelOrigin: "clashing",
-          maintainers: ["platform team", "ada"],
-          labelIssues: [{ code: "source-label-clash" }],
+          labelOrigin: "declared",
         });
-        expect(byPath("second")).toMatchObject({
+        expect(holder).not.toHaveProperty("labelIssues");
+        expect(byPath("first")).toMatchObject({ maintainers: ["platform team", "ada"] });
+        expect(later).not.toHaveProperty("label");
+        expect(later).toMatchObject({
           status: "healthy",
-          label: "personal-brain",
           labelOrigin: "clashing",
-          labelIssues: [{ code: "source-label-clash" }],
+          labelIssues: [
+            {
+              code: "source-label-clash",
+              message: `The source label personal-brain belongs to the source at ${holder?.registration.canonicalPath} (registration ${holder?.registration.id}), which comes first in Tack's state, so this source has no label. Rename \`name\` in this source's tack.yaml, or remove this source with \`tack source remove ${later?.registration.id}\`.`,
+            },
+          ],
         });
-        expect(byPath("first")?.labelIssues?.[0]?.message).toContain(
-          byPath("second")?.registration.id,
-        );
-        expect(byPath("second")?.labelIssues?.[0]?.message).toContain(
-          byPath("first")?.registration.id,
-        );
         expect(byPath("local-notes")).toMatchObject({
           status: "healthy",
           label: "local-notes",
@@ -167,7 +173,7 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
         ).toHaveLength(2);
         expect(
           catalogReport(catalog).issues.filter((issue) => issue.code === "source-label-clash"),
-        ).toHaveLength(2);
+        ).toHaveLength(1);
         expect(yield* fs.readFileString(path.join(root, "reserved", "tack.yaml"))).toContain(
           "name: tack",
         );

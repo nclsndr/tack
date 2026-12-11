@@ -122,12 +122,6 @@ export const resolveDestinationSource = Effect.fnUntraced(function* (
       "import-destination-invalid",
       "The built-in source is not a destination. Import into a source you own.",
     );
-  if (matches.length > 1)
-    return yield* importFailure(
-      "import-destination-invalid",
-      `The source label ${sourceText} belongs to several registrations. Use one registration ID: ${matches.map((match) => match.registration.id).join(", ")}.`,
-      { candidates: matches.map((match) => match.registration.id) },
-    );
   const [only] = matches;
   if (only === undefined)
     return yield* importFailure(

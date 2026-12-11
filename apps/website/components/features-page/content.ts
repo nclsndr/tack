@@ -87,7 +87,7 @@ export const sourceFigure = {
   },
   command: "tack sync --project app --apply",
   skill: {
-    file: "~/code/app/.claude/skills/agent-setup-guidance/SKILL.md",
+    file: "~/code/app/.claude/skills/agent-setup-guidance-tk/SKILL.md",
     how: "Tack writes it at each sync; your agents read it (excerpt)",
     code: [
       "# Guidance of the Tack source agent-setup",
@@ -326,19 +326,21 @@ export const previewFigure = {
 Nothing was written. 6 changes planned.
 
 claude → app · 2 to link
-  create  .claude/skills/                      directory
-  create  .claude/skills/agent-setup-guidance  skill
-                                               generated:agent-setup-guidance
-  create  .claude/skills/review                skill agent-setup:review
+  create  .claude/skills/                         directory
+  create  .claude/skills/agent-setup-guidance-tk  skill
+                                                  generated:agent-setup-
+                                                  guidance-tk
+  create  .claude/skills/review                   skill agent-setup:review
 
 codex → app · 2 to link
-  create  .agents/skills/                      directory
-  create  .agents/skills/agent-setup-guidance  skill
-                                               generated:agent-setup-guidance
-  create  .agents/skills/review                skill agent-setup:review
+  create  .agents/skills/                         directory
+  create  .agents/skills/agent-setup-guidance-tk  skill
+                                                  generated:agent-setup-
+                                                  guidance-tk
+  create  .agents/skills/review                   skill agent-setup:review
 
 Generated skills
-  write  agent-setup-guidance · project app · missing
+  write  agent-setup-guidance-tk · project app · missing
 
 Next
   tack sync --project app --apply`,

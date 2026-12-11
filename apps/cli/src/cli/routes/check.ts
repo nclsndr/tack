@@ -71,6 +71,7 @@ const checkTargets = (
     const report = yield* runChecks(inputs, {
       documentationDetectors: rules.flatMap(({ fill }) => fill),
       registrations: resolved.registrations,
+      stateSources: resolved.stateSources,
     });
     const documentOwner = resourceKinds.docs.owner;
     const documents = report.checks.filter((item) => item.kind === "docs").map((item) => item.path);
@@ -82,14 +83,14 @@ const checkTargets = (
     ]);
   });
 
-/** A check whose every target is a path reads no state; one by label or ID reads it, read-only. */
+/** A profile check whose every target is a path reads no state; one by label or ID reads it, read-only. */
 const pathsOnly = ({ targets }: { readonly targets: ReadonlyArray<string> }) =>
   everyTargetIsPath(targets);
 
 /** The check verbs of the source, profile and bundle groups. */
 export const checkCommands = [
+  // A source check reads the state even for paths: a skill must not take a generated skill's name.
   implement(sourceCheck, {
-    stateless: pathsOnly,
     view: renderCheck,
     run: ({ targets }, { stateOptions }) => checkTargets("source", targets, stateOptions),
   }),

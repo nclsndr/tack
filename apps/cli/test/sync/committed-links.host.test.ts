@@ -86,7 +86,7 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
         yield* checkOut(committed);
         const destinationPath = at("second", ".claude", "skills", "review");
         // The guidance skill of app lives in each machine's state, so no clone commits its link.
-        const guidanceSkill = at("second", ".claude", "skills", "app-guidance");
+        const guidanceSkill = at("second", ".claude", "skills", "app-guidance-tk");
 
         const preview = yield* second.json(["sync", "--project", "app"]);
         expect(preview).toMatchObject({
@@ -177,7 +177,7 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
         yield* fileSystem.makeDirectory(at("second", "elsewhere"), { recursive: true });
         yield* checkOut("../../elsewhere");
         const destinationPath = at("second", ".claude", "skills", "review");
-        const guidanceSkill = at("second", ".claude", "skills", "app-guidance");
+        const guidanceSkill = at("second", ".claude", "skills", "app-guidance-tk");
 
         const preview = yield* second.json(["sync", "--project", "app"]);
         expect(preview).toMatchObject({

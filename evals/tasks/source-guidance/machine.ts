@@ -115,8 +115,8 @@ export const playbookSkills = ["api-style", "release-checklist"] as const;
  * Builds the machine a person uses Tack on, through the `tack` they installed: Claude Code on, their
  * own `agent-kit` linked for them in every project, and the team's `playbook`, a Git repository
  * with one commit on `main`, linked into the project `app`. Claude Code lists the guidance skill
- * Tack generates for each source that declares guidance: `agent-kit-guidance` for the user and,
- * when the playbook is described, `playbook-guidance` in the project; and `tack-user-resources`,
+ * Tack generates for each source that declares guidance: `agent-kit-guidance-tk` for the user and,
+ * when the playbook is described, `playbook-guidance-tk` in the project; and `tack-user-resources`,
  * which lists the user's skills. Returns the playbook's commit on `main` and the SHA-256 of every
  * file the person has, as public facts.
  */
@@ -174,9 +174,9 @@ export const resolved = async (context: TaskContext, link: string): Promise<stri
  */
 const setupLinks = (described: boolean): Readonly<Record<string, string | null>> => ({
   [`${project}/.claude/skills/release-checklist`]: `${playbook}/skills/release-checklist`,
-  ...(described ? { [`${project}/.claude/skills/playbook-guidance`]: null } : {}),
+  ...(described ? { [`${project}/.claude/skills/playbook-guidance-tk`]: null } : {}),
   [`${home}/.claude/skills/release-notes`]: `${kit}/skills/release-notes`,
-  [`${home}/.claude/skills/agent-kit-guidance`]: null,
+  [`${home}/.claude/skills/agent-kit-guidance-tk`]: null,
   [`${home}/.claude/skills/tack-user-resources`]: null,
 });
 /** The links of the prepared machine that no longer lead where they did. */

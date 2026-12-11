@@ -158,7 +158,7 @@ const copyGitTemplate = Effect.fnUntraced(function* (root: string) {
  * is a copy of a template and the Tack setup runs in process, so no child process starts.
  */
 /** The guidance skill Tack generates for the world's source, wherever a namespace links it. */
-export const worldGuidanceSkillName = "source-guidance";
+export const worldGuidanceSkillName = "source-guidance-tk";
 
 export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
@@ -177,7 +177,7 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
     yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
     yield* fileSystem.makeDirectory(sourceDirectory, { recursive: true });
     yield* seedSource(sourceDirectory, {
-      // Its guidance gives each namespace that links it the generated skill `source-guidance`.
+      // Its guidance gives each namespace that links it the generated skill `source-guidance-tk`.
       "tack.yaml": declare(
         "source",
         "guidance:",

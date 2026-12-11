@@ -59,7 +59,7 @@ export const userPickOutput = [
 export const userSyncOutput = [
   "tack sync · all projects and user · ✓ success",
   "",
-  "Nothing was written. 6 changes planned.",
+  "Nothing was written. 9 changes planned.",
   "",
   "claude → app · 1 to remove, 1 linked for the user",
   "  remove  .claude/skills/commit-message  skill acme:commit-message ·",
@@ -76,17 +76,23 @@ export const userSyncOutput = [
   "                                         linked-for-user",
   "  skip    skill commit-message           linked for the user",
   "",
-  "claude → user · 1 to link",
-  "  create  .claude/skills/commit-message  skill acme:commit-message",
+  "claude → user · 2 to link",
+  "  create  .claude/skills/commit-message       skill acme:commit-message",
+  "  create  .claude/skills/tack-user-resources  skill",
+  "                                              generated:tack-user-resources",
   "",
-  "codex → user · 1 to link",
-  "  create  .agents/skills/commit-message  skill acme:commit-message",
+  "codex → user · 2 to link",
+  "  create  .agents/skills/commit-message       skill acme:commit-message",
+  "  create  .agents/skills/tack-user-resources  skill",
+  "                                              generated:tack-user-resources",
   "",
-  "cursor → user · 1 to link",
-  "  create  .cursor/skills/commit-message  skill acme:commit-message",
+  "cursor → user · 2 to link",
+  "  create  .cursor/skills/commit-message       skill acme:commit-message",
+  "  create  .cursor/skills/tack-user-resources  skill",
+  "                                              generated:tack-user-resources",
   "",
   "Generated skills",
-  "  write  tack-user-resources · user · stale",
+  "  write  tack-user-resources · user · missing",
   "",
   "Next",
   "  tack sync --all --apply",
@@ -211,7 +217,9 @@ Every agent harness loads it in every project, registered or not:
 
 `tack sync --all` previews your user folders and every project together. A project does not keep a
 link of its own to a skill your user folders already hold, so each agent harness lists it once:
-the preview removes those project links with the reason `linked-for-user`.
+the preview removes those project links with the reason `linked-for-user`. It is the first skill
+of yours linked for you, beside the built-in ones, so the sync also writes and links
+`tack-user-resources`, which lists it.
 
 <Terminal commands={["tack sync --all"]} output={userSyncOutput} />
 

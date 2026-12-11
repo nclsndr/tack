@@ -2,7 +2,7 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, placeSource, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
 import { disableAdapter } from "../../features/removal/adapter-disablement.ts";
@@ -693,10 +693,11 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       yield* editor.apply([toggle(extra, true)]);
       expect(yield* readState(options)).toEqual(unsaved);
 
-      // A source whose label clashes has no reference that names its profile.
+      // A source whose label one before it in the state holds has no reference to its profile.
       const twin = path.join(root, "twin");
       yield* write(path.join(twin, "tack.yaml"), "version: 1\nname: source\nskills: []\n");
-      yield* registerSource(options, { sourcePath: twin });
+      const registered = yield* registerSource(options, { sourcePath: twin });
+      yield* placeSource(options, registered.registration.id, "first");
       expect((yield* load).profiles?.map(({ reference }) => reference)).toEqual([undefined]);
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );

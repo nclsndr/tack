@@ -45,6 +45,7 @@ import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands/declarations.ts";
 import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
+import { isLabelClash } from "./source-errors.ts";
 import type { pickInclude } from "../commands/pick.ts";
 import type { profileList } from "../commands/profiles.ts";
 import type { projectList } from "../commands/projects.ts";
@@ -461,12 +462,15 @@ export const sourcesOutcome = (
               ]
             : [],
         ),
+        // A label clash is an error, which `withSourceErrors` adds.
         ...sources.flatMap((source) =>
-          (source.labelIssues ?? []).map((issue) => ({
-            code: issue.code,
-            details: { sourceRegistrationId: source.registration.id },
-            message: issue.message,
-          })),
+          (source.labelIssues ?? [])
+            .filter((issue) => isLabelClash(issue) === false)
+            .map((issue) => ({
+              code: issue.code,
+              details: { sourceRegistrationId: source.registration.id },
+              message: issue.message,
+            })),
         ),
       ],
     },

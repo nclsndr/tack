@@ -221,8 +221,7 @@ tack profile disable tools:toolbox --user
 `tack profile disable SOURCE:PROFILE --project PROJECT`, or `--user`, turns the layer off at once;
 the next `tack sync` removes the links only it brought. Disable takes the registration ID in place of
 the label when the source is gone or does not read, or the folder name that `tack status` shows for
-it. It reports `profile-layer-not-found` for a reference nothing declares or enables, and
-`profile-layer-ambiguous` for one that names several enabled profiles. It refuses in a fixed project
+it. It reports `profile-layer-not-found` for a reference nothing declares or enables. It refuses in a fixed project
 and for a fixed user (`profile-fixed-context`).
 
 ## tack profile save

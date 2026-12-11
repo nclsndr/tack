@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import { parseAgentDocument, parseSkillDocument } from "./resource-frontmatter.ts";
 import { discoverSource, catalogQuarantine, type ResourceCandidate } from "./catalog-discovery.ts";
 import {
@@ -8,17 +8,23 @@ import {
 } from "../../domain/sources/declaration-facts.ts";
 import {
   catalogEntryPath,
+  isEntryOfKind,
+  SkillNameCollisionSchema,
+  skillNameCollisionMessage,
+  skillNameReservedCode,
   type Catalog,
   type CatalogEntry,
   type CatalogQuarantine,
 } from "../../domain/sources/catalog-schema.ts";
 import { publicSourceInspection } from "./source.ts";
 import {
+  sourceTargetOf,
   type DeclaredSourceInspection,
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { reservedSkillNames } from "../../domain/generated/generated-skill.ts";
+import { skillNameCollisions } from "../../domain/generated/generated-skill.ts";
+import type { GuidedSource } from "../../domain/generated/guidance-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 
@@ -169,6 +175,40 @@ const parseCandidate = Effect.fnUntraced(function* (candidate: ResourceCandidate
 const entryOrder = (left: CatalogEntry, right: CatalogEntry) =>
   compareCodeUnits(left.sourcePath, right.sourcePath) ||
   compareCodeUnits(catalogEntryPath(left), catalogEntryPath(right));
+
+/**
+ * Splits parsed entries into those the catalog keeps and the skills named like a skill Tack
+ * generates for `reservedFor`, each with the collision it causes, named by its source's label.
+ */
+const withoutCollisions = (
+  parsed: ReadonlyArray<CatalogEntry>,
+  reservedFor: ReadonlyArray<GuidedSource>,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+) => {
+  const skills = parsed.filter((entry) => isEntryOfKind(entry, "skill"));
+  const found = skillNameCollisions(
+    reservedFor,
+    inspections.flatMap((inspection) =>
+      skills
+        .filter((entry) => entry.sourceRegistrationId === inspection.registration.id)
+        .map((entry) => ({
+          name: entry.address.name,
+          source: sourceTargetOf(inspection),
+          sourcePath: entry.sourcePath,
+          sourceRegistrationId: entry.sourceRegistrationId,
+          path: entry.directoryPath,
+        })),
+    ),
+  );
+  const collisions = found.flatMap((collision) =>
+    skills
+      .filter((entry) => entry.directoryPath === collision.path)
+      .map((entry) => ({ entry, collision })),
+  );
+  const colliding = new Set<CatalogEntry>(collisions.map(({ entry }) => entry));
+  return { entries: parsed.filter((entry) => colliding.has(entry) === false), collisions };
+};
+
 const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
   compareCodeUnits(
     `${left.sourcePath}\0${left.directoryPath}\0${left.code}`,
@@ -176,38 +216,18 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
   );
 
 /**
- * Quarantines a source skill named like a skill Tack generates: its link would take the place of
- * the generated one in every harness's skills folder. `reserved` maps each such name to what Tack
- * generates it for.
+ * Resolves the unified resource catalog for one validated source-inspection snapshot. A skill named
+ * like a skill Tack generates for `inspections`, or for `reservedFor` when given, is a collision:
+ * the catalog holds it in `collisions` and among its declaration's problems, never as an entry.
  */
-const reserveGeneratedNames = (
-  candidate: ResourceCandidate,
-  parsed: CatalogEntry | CatalogQuarantine,
-  reserved: ReadonlyMap<string, string>,
-): CatalogEntry | CatalogQuarantine => {
-  const generatedFor =
-    "code" in parsed || parsed.address.kind !== "skill"
-      ? undefined
-      : reserved.get(parsed.address.name);
-  return "code" in parsed || generatedFor === undefined
-    ? parsed
-    : catalogQuarantine(
-        candidate.source,
-        parsed.directoryPath,
-        "skill-name-reserved",
-        `Tack reserves the skill name ${parsed.address.name} for the skill it generates for ${generatedFor}. Rename this skill.`,
-        parsed.address,
-        undefined,
-        "skill",
-      );
-};
-
-/** Resolves the unified resource catalog for one validated source-inspection snapshot. */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
+  options: {
+    /** More sources whose generated skills' names count, such as the registered ones for a check. */
+    readonly reservedFor?: ReadonlyArray<GuidedSource>;
+  } = {},
 ): Effect.fn.Return<Catalog, never, FileSystem.FileSystem | Path.Path> {
-  const reserved = reservedSkillNames(inspections);
-  const entries: Array<CatalogEntry> = [];
+  const parsedEntries: Array<CatalogEntry> = [];
   const quarantined: Array<CatalogQuarantine> = [];
   /** The declaration that put each entry in, so counts and problems reach the right row. */
   const declarationOf = new Map<CatalogEntry, DeclarationRecord>();
@@ -225,14 +245,14 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     docs.entries.forEach((entry, index) => {
       const added =
         inspection.origin === undefined ? entry : { ...entry, origin: inspection.origin };
-      entries.push(added);
+      parsedEntries.push(added);
       const record = docs.owners[index];
       if (record !== undefined) declarationOf.set(added, record);
     });
     quarantined.push(...docs.quarantined);
     quarantined.push(...discovery.quarantined);
     for (const candidate of discovery.candidates) {
-      const parsed = reserveGeneratedNames(candidate, yield* parseCandidate(candidate), reserved);
+      const parsed = yield* parseCandidate(candidate);
       if ("code" in parsed) {
         quarantined.push(parsed);
         candidate.record.problems.push({
@@ -243,12 +263,23 @@ export const resolveCatalog = Effect.fnUntraced(function* (
       } else {
         const added: CatalogEntry =
           inspection.origin === undefined ? parsed : { ...parsed, origin: inspection.origin };
-        entries.push(added);
+        parsedEntries.push(added);
         declarationOf.set(added, candidate.record);
       }
     }
     recordsOf.set(inspection.registration.id, [...discovery.records, ...docs.records]);
   }
+  const { entries, collisions } = withoutCollisions(
+    parsedEntries,
+    [...inspections, ...(options.reservedFor ?? [])],
+    inspections,
+  );
+  for (const collision of collisions)
+    declarationOf.get(collision.entry)?.problems.push({
+      code: skillNameReservedCode,
+      message: skillNameCollisionMessage(collision.collision),
+      candidatePath: collision.entry.directoryPath,
+    });
   const groups = entries.reduce((grouped, entry) => {
     const key = JSON.stringify([
       entry.sourceRegistrationId,
@@ -285,6 +316,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
   return {
     entries: entries.filter((entry) => duplicates.has(entry) === false).sort(entryOrder),
     quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
+    ...(collisions.length === 0 ? {} : { collisions: collisions.map((found) => found.collision) }),
     unhealthySources,
     declarations: Object.fromEntries(
       [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
@@ -301,6 +333,36 @@ export const resolveCatalog = Effect.fnUntraced(function* (
       .map((inspection) => publicSourceInspection(inspection)),
   };
 });
+
+/**
+ * A source skill named like a skill Tack generates: no command links anything while one exists,
+ * since its link and the generated skill's would take the same place in every harness folder.
+ */
+export class SkillNameReservedError extends Schema.TaggedError<SkillNameReservedError>()(
+  "SkillNameReservedError",
+  {
+    code: Schema.Literal(skillNameReservedCode),
+    message: Schema.String,
+    collisions: Schema.NonEmptyArray(SkillNameCollisionSchema),
+  },
+) {}
+
+/**
+ * Fails with {@link SkillNameReservedError} when `catalog` holds a collision, before a command plans
+ * or writes any link; a catalog without one passes.
+ */
+export const refuseSkillNameCollisions = (catalog: Pick<Catalog, "collisions">) => {
+  const [first, ...rest] = catalog.collisions ?? [];
+  return first === undefined
+    ? Effect.void
+    : Effect.fail(
+        new SkillNameReservedError({
+          code: skillNameReservedCode,
+          message: [first, ...rest].map(skillNameCollisionMessage).join(" "),
+          collisions: [first, ...rest],
+        }),
+      );
+};
 
 /**
  * Adds what each source's declarations contribute to the catalog's source inspections. It reads

@@ -759,7 +759,10 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         const [main, worktree, other] = ["main", "worktree", "other"].map((name) =>
           path.join(root, name),
         );
-        const generated = catalogEntry("team-guidance", path.join(root, "state", "team-guidance"));
+        const generated = catalogEntry(
+          "team-guidance-tk",
+          path.join(root, "state", "team-guidance-tk"),
+        );
         yield* fileSystem.makeDirectory(generated.directoryPath, { recursive: true });
         const project = { _tag: "project", projectName: "shop" } as const;
 
@@ -791,8 +794,8 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           ]),
         ).toEqual([
           [other, []],
-          [main, ["team-guidance"]],
-          [worktree, ["team-guidance"]],
+          [main, ["team-guidance-tk"]],
+          [worktree, ["team-guidance-tk"]],
         ]);
         expect(plan.namespaceResolutions).not.toContainEqual(
           expect.objectContaining({ generated: expect.anything() }),
@@ -1365,10 +1368,10 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           const left = catalogEntry("left", directory("left"), "private");
           const held = catalogEntry("held", directory("held"), "private");
           const generated = {
-            ...catalogEntry("team-guidance", directory("kept")),
+            ...catalogEntry("team-guidance-tk", directory("kept")),
             address: {
               kind: "skill",
-              name: "team-guidance",
+              name: "team-guidance-tk",
               sourceRegistrationId: generatedSkillRegistrationId,
             },
           } satisfies SkillCatalogEntry;
@@ -1425,14 +1428,14 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
             "evidence-retire left",
             "link-create alpha",
             "link-create beta",
-            "link-create team-guidance",
+            "link-create team-guidance-tk",
           ]);
           // The other source's resources are left as they are, whether linked, selected or blocked;
           // a name both sources want still collides.
           expect(names(plan.units[0])).toEqual([
             "evidence-retire kept",
             "link-create alpha",
-            "link-create team-guidance",
+            "link-create team-guidance-tk",
           ]);
           expect(plan.units[0]?.collisions).toEqual(whole.units[0]?.collisions);
           expect(plan.units[0]?.summary).toEqual({
@@ -1454,7 +1457,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           expect(names(other.units[0])).toEqual([
             "evidence-retire left",
             "link-create beta",
-            "link-create team-guidance",
+            "link-create team-guidance-tk",
           ]);
           expect(other.units[0]?.summary.blocked).toBe(1);
 
@@ -1470,7 +1473,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
             result.units[0]?.actions.some(
               (action) =>
                 action._tag === "evidence-retire" &&
-                action.evidence.address.name === "team-guidance",
+                action.evidence.address.name === "team-guidance-tk",
             );
           expect(retired(yield* planReconciliation(withoutSkill))).toBe(true);
           expect(

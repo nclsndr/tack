@@ -141,9 +141,11 @@ entry in `tack source` and `tack status`, and in the `sources` check of `tack do
 `source-description-long` and `source-guidance-long` for a `description` or `guidance` bodies too long
 to show, and `source-guidance-name-long` for a name too long to name its guidance skill
 ([Description and guidance](./tack-yaml#description-and-guidance)). A warning changes no exit code. A
-source skill named `tack-user-resources`, or `<label>-guidance` after a registered source with
-guidance, is a quarantined candidate with `skill-name-reserved`: Tack generates skills with those
-names.
+source skill named like a skill Tack generates, such as `tack-user-resources` or
+`<label>-guidance-tk` after a registered source with guidance, is the error `skill-name-reserved`,
+with the skill in `details.subject`: every command that links fails with it, classification
+`invalid-configuration`, and the read-only commands report it and exit 1
+([Reserved names](./selection#reserved-names)).
 
 ## Help
 
