@@ -349,7 +349,7 @@ that Tack's records do not hold, under the same event, that runs the same comman
 MCP tool with another timeout, matcher or other field. A handler that runs anything else is never
 replaced, however much else it shares with Tack's, as it may be one you wrote before Tack or after
 deleting Tack's: Tack writes its group beside it, and the preview says ``writes beside `…`, which
-Tack never wrote``. A handler whose command you edited is therefore kept beside Tack's. Its preview names each
+does not run Tack's command``. A handler whose command you edited is therefore kept beside Tack's. Its preview names each
 handler it replaces, such as ``rewrite fmt · replaces `lab-fmt --changed` under PostToolUse
 `Edit|Write` `` for a formatter whose timeout you changed. When several handlers could be the edited one, it replaces none of them, writes the
 hook's group beside them and says it cannot tell which. A handler someone deleted has nothing to
@@ -359,7 +359,8 @@ When a hook is no longer selected, Tack removes the handlers the file still hold
 When it holds none, Tack forgets its record. The sync lists it as `forget` with the reason `absent` when nothing of it is
 left, or `changed` when the file holds an edited copy of a handler, found as `--force` finds one.
 An edited copy keeps running, whether the rest of the hook was removed or not: the warning
-`settings-entry-left` names it, and you remove it by hand if you do not want it.
+`settings-entry-left` names it, and you remove it by hand if you do not want it. A handler whose command was
+changed is no edited copy: removing the hook leaves it running without a warning.
 
 A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
 the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with
