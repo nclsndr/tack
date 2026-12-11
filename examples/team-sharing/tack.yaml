@@ -1,0 +1,12 @@
+version: 1
+name: acme-team
+description: The Acme team's review and release skills, and the reviewer agent.
+guidance:
+  - when: Before you edit any skill or agent of this source.
+    body: Open a pull request on the team repository; never commit on `main`.
+maintainers:
+  - platform-team
+skills:
+  - path: skills
+agents:
+  - path: agents
