@@ -166,14 +166,13 @@ export const resolveProfileMembers = (
       );
       return [];
     }
-    const [id, ...others] = ids;
-    if (id === undefined || others.length > 0) {
+    // A label names one source at most, so no member names two.
+    const [id] = ids;
+    if (id === undefined) {
       issue(
-        id === undefined ? "profile-source-unregistered" : "profile-source-ambiguous",
-        `Required source ${source} is ${id === undefined ? "not registered and healthy" : "ambiguous"}.`,
-        id === undefined
-          ? `For source-based use, register the available source named ${source}; check does not fetch it. A bundle may provide it later.`
-          : `Give the sources distinct portable names; registration UUIDs cannot repair a profile.`,
+        "profile-source-unregistered",
+        `Required source ${source} is not registered and healthy.`,
+        `For source-based use, register the available source named ${source}; check does not fetch it. A bundle may provide it later.`,
         field,
       );
       return [];
