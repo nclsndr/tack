@@ -68,7 +68,7 @@ beforeAll(async () => {
 });
 
 /** The Markdown pages under `root`'s `folders`, by their path from `root`. */
-const pagesUnder = async (root: string, folders: readonly string[]) =>
+const documentsUnder = async (root: string, folders: readonly string[]) =>
   (
     await Promise.all(
       folders.map(async (folder) =>
@@ -116,7 +116,7 @@ describe("rebuildPage", () => {
     const untitled = await fixture({ requireTitle: false });
     const example = await analyzedPages(
       exampleRoot,
-      await pagesUnder(exampleRoot, ["docs", "handbook"]),
+      await documentsUnder(exampleRoot, ["docs", "handbook"]),
     );
 
     // Only the pages that fail by design are left out.

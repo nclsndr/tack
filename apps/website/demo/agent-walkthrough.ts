@@ -79,7 +79,7 @@ const recorded = {
     "docs ~/team-docs/handbook/releases.md",
     "",
     "Notes",
-    "  i The check found 2 docs pages, which the docs extension checks, and it is off",
+    "  i The check found 2 documents, which the docs extension checks, and it is off",
     "    on this machine. Run tack extension enable docs to check their figures,",
     "    icons and components.",
     "",

@@ -48,8 +48,8 @@ describe("the Atlas example docs set", () => {
         join(exampleRoot, path),
       ),
     );
-    const components = report.pages.flatMap((page) =>
-      page.figures.map((figure) => [figure.component, figure.status]),
+    const components = report.documents.flatMap((document) =>
+      document.figures.map((figure) => [figure.component, figure.status]),
     );
 
     expect(report.failing).toBe(0);

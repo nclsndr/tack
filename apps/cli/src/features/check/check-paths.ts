@@ -15,7 +15,7 @@ import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
 import { type CheckInput, documentationFiles } from "./path-discovery.ts";
 import { locateFinding } from "./finding-location.ts";
-import type { PageRule } from "../extensions/slot-contract.ts";
+import type { DocumentRule } from "../extensions/slot-contract.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resolution.ts";
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
@@ -38,8 +38,8 @@ const checkKindOf = {
 export const runChecks = Effect.fn("check.runChecks")(function* (
   inputs: ReadonlyArray<CheckInput>,
   options: {
-    /** The rules of the enabled extensions for each Markdown page; none runs without them. */
-    readonly documentationDetectors?: ReadonlyArray<PageRule>;
+    /** The rules of the enabled extensions for each Markdown document; none runs without them. */
+    readonly documentationDetectors?: ReadonlyArray<DocumentRule>;
     /** The registered sources, when a target named one by label or registration ID. */
     readonly registrations?: ReadonlyArray<SourceRegistration>;
   } = {},

@@ -3,7 +3,7 @@ import type { Root, RootContent } from "mdast";
 import { authoredTree, type ParsedTrees } from "../parsed-source.ts";
 import { iconNameFinding } from "./catalog.ts";
 
-/** One `<Icon>` of a page: its line, and its name when written as a plain string. */
+/** One `<Icon>` of a document: its line, and its name when written as a plain string. */
 export type IconUse = { readonly line: number; readonly name?: string };
 
 /** An `<Icon>` whose name cannot be drawn, with why and the names of the set to use instead. */
@@ -12,7 +12,7 @@ export type IconIssue = IconUse & {
   readonly suggestions: readonly string[];
 };
 
-/** An unusable `<Icon>` of one page file, by path and line. */
+/** An unusable `<Icon>` of one document, by path and line. */
 export type IconFinding = IconIssue & { readonly path: string };
 
 /** The attribute that names an icon: `name` on `Icon`, `icon` on `Callout`. */
@@ -47,13 +47,13 @@ function iconElements(node: Root | RootContent): readonly IconUse[] {
 }
 
 /**
- * Every `<Icon>` of a page, in order. Only MDX renders components, so a `.md` page has
+ * Every `<Icon>` of a document, in order. Only MDX renders components, so a `.md` document has
  * none; code blocks are text, so an `<Icon>` shown in one is not counted. With a load's trees, a
- * page the load already parsed is not parsed again.
+ * document the load already parsed is not parsed again.
  *
- * @param path - The page's path; its extension says whether it is MDX.
+ * @param path - The document's path; its extension says whether it is MDX.
  */
-export function pageIconUses(
+export function documentIconUses(
   source: string,
   path: string,
   trees?: ParsedTrees,
@@ -77,18 +77,18 @@ export function iconIssues(uses: readonly IconUse[]): readonly IconIssue[] {
 }
 
 /**
- * The icon check of one page: every `<Icon>` of its MDX whose name is not in the docs icon set
- * or not a plain string, by file and line, with the closest names of the set. A `.md` page has
- * none. It reads nothing from disk, so any command that holds a page's text can run it.
+ * The icon check of one document: every `<Icon>` of its MDX whose name is not in the docs icon set
+ * or not a plain string, by file and line, with the closest names of the set. A `.md` document has
+ * none. It reads nothing from disk, so any command that holds a document's text can run it.
  *
- * @param path - The page's path; its extension says whether it is MDX.
+ * @param path - The document's path; its extension says whether it is MDX.
  */
-export function checkPageIcons(
+export function checkDocumentIcons(
   source: string,
   path: string,
   trees?: ParsedTrees,
 ): readonly IconFinding[] {
-  return iconIssues(pageIconUses(source, path, trees)).map((issue) => ({ path, ...issue }));
+  return iconIssues(documentIconUses(source, path, trees)).map((issue) => ({ path, ...issue }));
 }
 
 /**

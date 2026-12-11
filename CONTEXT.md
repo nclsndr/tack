@@ -58,7 +58,7 @@ _Avoid_: kind folder, root, area, scope
 Glob patterns of a declaration with a declared folder, matched against paths relative to that
 folder. They narrow which resources the declaration contributes. A folder whose path matches an
 exclude pattern is not entered, so an archive folder is excluded with `**/_*/**`.
-_Avoid_: filters, ignore list, reader content patterns (those choose pages inside one docs resource)
+_Avoid_: filters, ignore list, reader content patterns (those choose documents inside one docs resource)
 
 **Group folder**:
 A folder inside a declared folder that is not a resource. It organizes resources and never changes a
@@ -590,13 +590,13 @@ _Avoid_: dev mode, local binary
 ### Documentation
 
 **Docs resource**:
-An explicitly declared, named directory of pages inside a source. It is attached to projects as a
+An explicitly declared, named directory of documents inside a source. It is attached to projects as a
 whole directory.
 _Avoid_: implicit project docs folder, merged corpus
 
 **Attachment**:
 A project's persisted association with one exact docs resource. It applies to the project's roots
-without pinning a commit of the source or transferring ownership of the pages.
+without pinning a commit of the source or transferring ownership of the documents.
 _Avoid_: resource choice, copied documentation, source registration
 
 **Docs mount**:
@@ -610,26 +610,34 @@ that.
 _Avoid_: docs copy, attachment (the persisted intent)
 
 **Default writing resource**:
-The attached docs resource a project selects as its default destination for authored pages.
+The attached docs resource a project selects as its default destination for new documents.
 _Avoid_: reader corpus, implicit project folder
 
 **Corpus**:
-The saved pages selected from a project's attached docs resources for reading and search.
+The saved documents selected from a project's attached docs resources for reading and search.
 Resource issues can leave a corpus explicitly incomplete.
 _Avoid_: entire source tree, current working directory, copied documentation
 
+**Document**:
+One saved Markdown or MDX file of a docs resource: the source an author or agent writes and checks
+with `tack source check`, that a load reads or fails on (`document-load`), and that search cites by
+its path. Text about writing, checking, loading or citing the file says document. One document
+renders as one page. A state document, a YAML document and a skill document are other things.
+_Avoid_: page (for the file), doc, note
+
 **Page**:
-One saved Markdown or MDX file of a corpus, as the reader shows it at its route
-`/docs/SOURCE_ID/NAME/PATH` and as search cites it. Text an operator reads says page.
-_Avoid_: document
+What the reader renders from one document, at its route `/docs/SOURCE_ID/NAME/PATH`: its entry in
+the navigation, its URL, and the text a person reads, comments on and reviews there. The reader
+shows pages built from documents. Text about the reader, a route, a URL or a review says page.
+_Avoid_: document (for what the reader shows), view, screen
 
 **Block**:
-One top-level part of a page, such as a paragraph, a heading, a list or a figure, with the lines of
-the files it comes from. Comments, copies and citations name blocks.
+One top-level part of a document, as its page shows it: a paragraph, a heading, a list or a figure,
+with the lines of the files it comes from. Comments, copies and citations name blocks.
 _Avoid_: section, node, chunk
 
 **Reader settings**:
-A docs resource's options for the reader: which files are its pages, its archive folders, its source
+A docs resource's options for the reader: which files are its documents, its archive folders, its source
 modules and its metadata vocabulary. They sit inline under `reader` on the docs entry or in a YAML
 file of the source it links, and every path they name stays inside the registered source.
 _Avoid_: reader configuration, reader config
@@ -645,7 +653,7 @@ the reader cache it holds until it stops.
 _Avoid_: server, site
 
 **Revision**:
-The name of one state of the corpus a reader session serves. It changes with each saved page,
+The name of one state of the corpus a reader session serves. It changes with each saved document,
 contributor or resource issue, and with the session's generation, which changes with each session
 and with each change of reader settings or kit sources. A block's or a page's content version
 changes with its own text only. Content version, revision and generation are the reader's version
@@ -664,8 +672,9 @@ when it stops.
 _Avoid_: theme, project cache
 
 **Review batch**:
-What a reader sends from one page to the agent that wrote it, in one go: comments on the lines of
-the page as the reader saw it, every question of the page with its answer, and a note. The reader
+What a reader sends from one page to the agent that wrote its document, in one go: comments on the
+lines of the document as the page showed them, every question of the page with its answer, and a
+note. The reader
 saves it as one JSON file in `extensions/docs/reviews/<project>/pending/` in the state directory; it
 moves to `received/` once an agent receives it. Saving a review removes the batches received over 30
 days ago.

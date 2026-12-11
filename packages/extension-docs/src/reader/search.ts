@@ -11,7 +11,7 @@ import { docsMountPathOf, mountPathOf } from "../docs-resource.ts";
 
 /**
  * Searches the registered project's attached resources with shared completeness and provenance.
- * Each hit names its page's path through the resource's mount, beside the source file.
+ * Each hit names its document's path through the resource's mount, beside the source file.
  */
 export const searchReader = Effect.fn("reader.searchReader")(function* (
   state: StateHandle,

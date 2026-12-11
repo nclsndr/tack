@@ -12,11 +12,11 @@ beforeEach(async () => {
   onClick.mockClear();
   await ui.render(
     createElement(ReaderTooltip, {
-      label: "Hide documents (⌘B)",
+      label: "Hide pages (⌘B)",
       children: createElement("button", {
         ref,
         type: "button",
-        "aria-label": "Hide documents",
+        "aria-label": "Hide pages",
         onClick,
       }),
     }),
@@ -44,9 +44,9 @@ async function hover(target: Element): Promise<void> {
 it("keeps the trigger's own name, ref and handlers, and shows no native title", async () => {
   const button = ref.current;
   if (button === null) throw new Error("Missing trigger");
-  expect(button.getAttribute("aria-label")).toBe("Hide documents");
+  expect(button.getAttribute("aria-label")).toBe("Hide pages");
   expect(button.hasAttribute("title")).toBe(false);
-  expect(button.getAttribute("data-reader-tooltip-trigger")).toBe("Hide documents (⌘B)");
+  expect(button.getAttribute("data-reader-tooltip-trigger")).toBe("Hide pages (⌘B)");
   await act(async () => button.click());
   expect(onClick).toHaveBeenCalledOnce();
   expect(tip()).toBeNull();
@@ -65,7 +65,7 @@ it("shows its label after hovering the trigger and hides it on Escape", async ()
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1);
   });
-  expect(tip()?.textContent).toBe("Hide documents (⌘B)");
+  expect(tip()?.textContent).toBe("Hide pages (⌘B)");
   // pressKey would settle on the real clock, which the fake clock stops.
   await act(async () => {
     button.dispatchEvent(

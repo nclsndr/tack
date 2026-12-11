@@ -53,7 +53,7 @@ These warnings keep `✓ success` and exit 0; each names its fix. Report them to
 
 Loop: write files, run the check of their command group, repeat until clean. Each run gives one file:line report; errors exit 1 and warnings exit 0. The JSON report is not stable.
 
-- `tack source check [SOURCE...]` checks each source: its `tack.yaml`, resources, dependency edges, declared profiles and, with the docs extension on, its pages. Bare, it checks the source of the current folder; a path to a file or folder inside a source checks that whole source.
+- `tack source check [SOURCE...]` checks each source: its `tack.yaml`, resources, dependency edges, declared profiles and, with the docs extension on, its documents. Bare, it checks the source of the current folder; a path to a file or folder inside a source checks that whole source.
 - `tack profile check SOURCE:PROFILE` checks one profile, and `tack profile check SOURCE` every profile of a source. `doctor` names it for a broken declared profile.
 - `tack bundle check FILE` checks a content bundle offline; `tack bundle inspect FILE` only reads it.
 

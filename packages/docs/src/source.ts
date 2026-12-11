@@ -4,7 +4,7 @@ import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
-import { checkPageComponents } from "./authoring/check.ts";
+import { checkDocumentComponents } from "./authoring/check.ts";
 import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { factsOf, rebuildPage, type PagePlace, type ServedFacts } from "./corpus/facts.ts";
 import {
@@ -14,8 +14,8 @@ import {
   type CorpusLoad,
 } from "./corpus/loader.ts";
 import { globMatcher } from "./host.ts";
-import { checkPageIcons, pageIconUses } from "./icons/usage.ts";
-import { pageQuestions } from "./authoring/questions.ts";
+import { checkDocumentIcons, documentIconUses } from "./icons/usage.ts";
+import { documentQuestions } from "./authoring/questions.ts";
 import { pageRoute } from "./model/page-route.ts";
 import { blockId, physicalSlice } from "./source-lines.ts";
 import { contentVersion } from "./content-version.ts";
@@ -217,8 +217,8 @@ function analyzedSource(path: string, text: string, trees?: ParsedTrees): Parsed
 }
 
 /**
- * Parses one authored page. With a load's trees, it reuses the result for a path and text the
- * load parsed before: analysis and contributor resolution of the same saved page share one
+ * Parses one document. With a load's trees, it reuses the result for a path and text the
+ * load parsed before: analysis and contributor resolution of the same saved document share one
  * parse.
  */
 function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSource {
@@ -233,7 +233,7 @@ function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSou
   }
 }
 
-/** Analyzes a saved Markdown page using physical authored-source positions, including frontmatter. */
+/** Analyzes a saved Markdown document into its page, using physical authored-source positions, including frontmatter. */
 export function analyzePage(
   path: string,
   text: string,
@@ -281,7 +281,7 @@ export function analyzePage(
     metadata: normalized,
     blocks: parsed.blocks,
     imports: parsed.imports,
-    questions: pageQuestions(text, absolute, options.trees),
+    questions: documentQuestions(text, absolute, options.trees),
     searchText: [
       normalized.title,
       normalized.type ?? "",
@@ -345,7 +345,7 @@ function resolvePageLinks(
   }
 }
 
-/** Wraps physical source blocks and resolves authored page links against the declared corpus routes. */
+/** Wraps physical source blocks and resolves links between documents against the declared corpus routes. */
 export function remarkSourceBlocks(
   options: {
     sourceRoot?: string | ((path: string) => string);
@@ -723,13 +723,13 @@ export type CorpusLoadOptions = {
   validateMetadata?: boolean;
 };
 
-/** One selected page that failed to load, with the original error for strict callers. */
-export type CorpusPageFailure = { path: string; cause: unknown };
+/** One selected document that failed to load, with the original error for strict callers. */
+export type CorpusDocumentFailure = { path: string; cause: unknown };
 
-/** Every page that loaded, and every selected page that did not. */
+/** Every page that loaded, and every selected document that did not. */
 export type CorpusLoadReport = {
   pages: ReaderPage[];
-  failures: CorpusPageFailure[];
+  failures: CorpusDocumentFailure[];
 };
 
 async function selectedFiles(settings: ReaderSettings, extensions: readonly string[]) {
@@ -815,10 +815,10 @@ const placeOf = (options: CorpusLoadOptions, path: string): PagePlace => ({
 export function servedFacts(path: string, source: string, trees?: ParsedTrees): ServedFacts {
   return {
     links: authoredLinks(authoredTree(path, source, trees)),
-    icons: pageIconUses(source, path, trees).flatMap(({ name }) => name ?? []),
+    icons: documentIconUses(source, path, trees).flatMap(({ name }) => name ?? []),
     checks: {
-      icons: checkPageIcons(source, path, trees),
-      components: checkPageComponents(source, path, trees).findings,
+      icons: checkDocumentIcons(source, path, trees),
+      components: checkDocumentComponents(source, path, trees).findings,
     },
   };
 }
@@ -864,8 +864,8 @@ function loadPage(
 }
 
 /**
- * Reads only explicitly included pages, walking the content roots on every call. Each selected
- * page loads on its own, so one bad page is reported without hiding its healthy siblings.
+ * Reads only explicitly included documents, walking the content roots on every call. Each selected
+ * document loads on its own, so one bad document is reported without hiding its healthy siblings.
  * @param load - The load of a loader that may reuse a page analyzed before; without one, every
  *   page is analyzed.
  */

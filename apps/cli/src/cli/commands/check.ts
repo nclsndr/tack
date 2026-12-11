@@ -9,7 +9,7 @@ import { profileGroup } from "./profiles.ts";
 const checkRow: HelpRow = {
   group: "set-up",
   usage: "source check | profile check [target...]",
-  summary: "check a source with its profiles and pages, or profiles alone",
+  summary: "check a source with its profiles and documents, or profiles alone",
 };
 
 /** Targets that default to the current folder, as a bare check checks it. */
@@ -19,7 +19,7 @@ const targetsArgument = (description: string) =>
 const orCurrentFolder = ({ targets }: { readonly targets: ReadonlyArray<string> }) =>
   Effect.succeed({ targets: targets.length === 0 ? ["."] : targets });
 
-/** `tack source check`: the declaration, resources, edges, profiles and pages of each source. */
+/** `tack source check`: the declaration, resources, edges, profiles and documents of each source. */
 export const sourceCheck = defineCommand({
   tag: "source-check",
   owner: "core",
@@ -35,7 +35,7 @@ export const sourceCheck = defineCommand({
   help: {
     row: checkRow,
     description:
-      "Check each source's tack.yaml, resources, dependency edges, profiles and, with an extension on, its pages. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs",
+      "Check each source's tack.yaml, resources, dependency edges, profiles and, with an extension on, its documents. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs",
     examples: [{ command: "tack source check" }, { command: "tack source check tools ../helpers" }],
   },
 });

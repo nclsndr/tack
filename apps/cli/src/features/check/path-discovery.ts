@@ -118,7 +118,7 @@ const readPath = Effect.fnUntraced(function* (
 
 /**
  * What `source check` reads for a path: the source of a folder that holds a `tack.yaml`, of that
- * `tack.yaml`, or of the nearest folder above that holds one, so a page or a profile checks its
+ * `tack.yaml`, or of the nearest folder above that holds one, so a document or a profile checks its
  * whole source. A folder of skills without a declaration is a source that lacks one.
  */
 export const sourceCheckInput = (input: string) =>

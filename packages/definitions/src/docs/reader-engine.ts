@@ -15,7 +15,7 @@ const ReaderResourceReferenceSchema = Schema.Struct({
 
 /**
  * What the docs reader serves for one project: the project root, each attached docs resource, the
- * issues found while resolving them, and the resource new pages go to by default.
+ * issues found while resolving them, and the resource new documents go to by default.
  */
 export const ReaderProjectInputSchema = Schema.Struct({
   project: ReaderProjectSchema,

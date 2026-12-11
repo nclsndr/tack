@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzePage } from "../source.ts";
-import { optionLetter, pageQuestions } from "./questions.ts";
+import { optionLetter, documentQuestions } from "./questions.ts";
 
 const page = [
   "# Plan",
@@ -17,9 +17,9 @@ const page = [
   '<Question id="name" title="What should the command be called?" />',
 ].join("\n");
 
-describe("pageQuestions", () => {
+describe("documentQuestions", () => {
   it("reads every question of the page in order, with its options and their labels", () => {
-    expect(pageQuestions(page, "/docs/plan.mdx")).toEqual([
+    expect(documentQuestions(page, "/docs/plan.mdx")).toEqual([
       {
         id: "storage",
         number: "1",
@@ -84,7 +84,7 @@ describe("pageQuestions", () => {
       "",
       '<Callout kind="decision"><Question id="second" title="Second?" /></Callout>',
     ].join("\n");
-    const questions = pageQuestions(source, "/docs/plan.mdx");
+    const questions = documentQuestions(source, "/docs/plan.mdx");
     expect(
       questions.map(({ number, id, context, options }) => [
         number,
@@ -130,7 +130,7 @@ describe("pageQuestions", () => {
       "  Both can move later.",
       "</Question>",
     ].join("\n");
-    const [question] = pageQuestions(source, "/docs/plan.mdx");
+    const [question] = documentQuestions(source, "/docs/plan.mdx");
     expect(question?.context).toBe(
       [
         "Two **stores** are possible:",
@@ -160,7 +160,7 @@ describe("pageQuestions", () => {
       '  <Option value="short">Short</Option>',
       "</Question>",
     ].join("\n");
-    expect(pageQuestions(source, "/docs/plan.mdx")[0]).toMatchObject({
+    expect(documentQuestions(source, "/docs/plan.mdx")[0]).toMatchObject({
       context: "Why.",
       options: [
         { value: "long", label: "A long label", recommended: true },
@@ -170,7 +170,7 @@ describe("pageQuestions", () => {
   });
 
   const contextOf = (...lines: readonly string[]) =>
-    pageQuestions(lines.join("\n"), "/docs/plan.mdx")[0]?.context;
+    documentQuestions(lines.join("\n"), "/docs/plan.mdx")[0]?.context;
 
   it.each([
     [
@@ -245,19 +245,19 @@ describe("pageQuestions", () => {
     ["a rule between words", "one\n\n  ---\n\n  two", "one two"],
   ])("reads the label of an option that is %s", (_, label, expected) => {
     const source = `<Question id="q" title="T?">\n\n<Option value="a">\n\n  ${label}\n\n</Option>\n\n<Option value="b">B</Option>\n\n</Question>`;
-    expect(pageQuestions(source, "/docs/plan.mdx")[0]?.options[0]?.label).toBe(expected);
+    expect(documentQuestions(source, "/docs/plan.mdx")[0]?.options[0]?.label).toBe(expected);
   });
 
   it("changes a question's version with what it asks, and not with where it is", () => {
     const version = (title: string, before = "") =>
-      pageQuestions(`${before}<Question id="q" title="${title}" />`, "/docs/plan.mdx").at(-1)
+      documentQuestions(`${before}<Question id="q" title="${title}" />`, "/docs/plan.mdx").at(-1)
         ?.version;
     expect(version("Keep it?", "# Plan\n\n")).toBe(version("Keep it?"));
     expect(version("Delete it?")).not.toBe(version("Keep it?"));
   });
 
   it("gives a question without context none", () => {
-    expect(pageQuestions(page, "/docs/plan.mdx").map(({ context }) => context)).toEqual([
+    expect(documentQuestions(page, "/docs/plan.mdx").map(({ context }) => context)).toEqual([
       undefined,
       undefined,
       undefined,
@@ -265,7 +265,7 @@ describe("pageQuestions", () => {
   });
 
   it("reads no question from Markdown, which renders no components", () => {
-    expect(pageQuestions('<Question id="a" title="A?" />', "/docs/plan.md")).toEqual([]);
+    expect(documentQuestions('<Question id="a" title="A?" />', "/docs/plan.md")).toEqual([]);
   });
 
   it("gives each page its questions, and keeps titles and labels in its search text", () => {

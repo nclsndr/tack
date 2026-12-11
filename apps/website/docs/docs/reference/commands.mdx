@@ -175,7 +175,7 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 | ---------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
 | [`tack source`](./commands/source#tack-source)                   | `(read)` | Register, check, relocate and remove sources.                                                                               |
 | [`tack source add`](./commands/source#tack-source-add)           | `(plan)` | Preview registering a source folder, what it holds and its name.                                                            |
-| [`tack source check`](./commands/source#tack-source-check)       | `(read)` | Check each source's `tack.yaml`, resources, dependency edges, profiles and, with an extension on, its pages.                |
+| [`tack source check`](./commands/source#tack-source-check)       | `(read)` | Check each source's `tack.yaml`, resources, dependency edges, profiles and, with an extension on, its documents.            |
 | [`tack source relocate`](./commands/source#tack-source-relocate) | `(now)`  | Point a registered source at a new directory, keeping its registration ID.                                                  |
 | [`tack source remove`](./commands/source#tack-source-remove)     | `(plan)` | Preview removing a source's links, its picks and attachments in every namespace and the fixed applications of its profiles. |
 
@@ -246,7 +246,7 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 | [`tack docs configure`](./commands/docs#tack-docs-configure)     | `(now)`  | Set a project's docs mount directory or default writing resource.                                                                       |
 | [`tack docs target`](./commands/docs#tack-docs-target)           | `(read)` | Resolve the verified writing target of the default, or a named, attached docs resource.                                                 |
 | [`tack docs search`](./commands/docs#tack-docs-search)           | `(read)` | Search the project's attached documents, citing each source file.                                                                       |
-| [`tack docs serve`](./commands/docs#tack-docs-serve)             | `(read)` | Serve the project's attached documents in the foreground until interrupted, and report the reader URL.                                  |
+| [`tack docs serve`](./commands/docs#tack-docs-serve)             | `(read)` | Serve the pages of the project's attached documents in the foreground until interrupted, and report the reader URL.                     |
 | [`tack docs review wait`](./commands/docs#tack-docs-review-wait) | `(now)`  | Wait until a person sends a review of a page from the docs reader, print it and mark it received, so the next run returns the next one. |
 | [`tack docs icons`](./commands/docs#tack-docs-icons)             | `(read)` | List the Lucide icons a document may draw with \<Icon name\>, by category, with their Lucide version.                                   |
 

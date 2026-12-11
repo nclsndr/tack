@@ -76,7 +76,7 @@ it("keeps the shell after layout failure and recovers on healthy resource select
   };
   await render(sourceModules);
   expect(ui.container.textContent).toContain("broken / docs");
-  expect(ui.container.querySelector('[aria-label="Search documents"]')).not.toBeNull();
+  expect(ui.container.querySelector('[aria-label="Search pages"]')).not.toBeNull();
   expect(ui.container.textContent).toContain("Source presentation failed");
   route.pathname = "/healthy";
   await render(sourceModules);
@@ -119,5 +119,5 @@ it("names a thrown non-error value from a source layout in the presentation erro
     },
   });
   expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain("layout exploded");
-  expect(ui.container.querySelector('[aria-label="Search documents"]')).not.toBeNull();
+  expect(ui.container.querySelector('[aria-label="Search pages"]')).not.toBeNull();
 });

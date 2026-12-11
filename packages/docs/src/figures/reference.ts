@@ -40,7 +40,7 @@ type Contract = {
 };
 
 const architectureMapProps = {
-  id: { required: true, meaning: "Unique on the page. A short lowercase slug." },
+  id: { required: true, meaning: "Unique in the document. A short lowercase slug." },
   title: {
     required: true,
     meaning: `The claim, as a sentence of at least ${minimumClaimWords} words. Never a topic such as "CLI architecture".`,
@@ -126,7 +126,7 @@ const claimProp = {
 const fileTreeProps = {
   id: {
     required: true,
-    meaning: "Unique on the page. A short lowercase slug. On the fence line or on the wrapper.",
+    meaning: "Unique in the document. A short lowercase slug. On the fence line or on the wrapper.",
   },
   title: { ...claimProp, meaning: `${claimProp.meaning} On the fence line or on the wrapper.` },
   summary: {
@@ -181,7 +181,7 @@ const fileTreeExample = `<FileTree
 </FileTree>`;
 
 const figureProps = {
-  id: { required: true, meaning: "Unique on the page. A short lowercase slug." },
+  id: { required: true, meaning: "Unique in the document. A short lowercase slug." },
   title: claimProp,
   kind: {
     required: false,
@@ -237,7 +237,7 @@ const figureExample = `<Figure
 </Figure>`;
 
 const systemProps = {
-  id: { required: true, meaning: "Unique on the page. A short lowercase slug." },
+  id: { required: true, meaning: "Unique in the document. A short lowercase slug." },
   title: claimProp,
   summary: {
     required: false,
@@ -308,7 +308,7 @@ const systemExample = `<System
 />`;
 
 const schemaProps = {
-  id: { required: true, meaning: "Unique on the page. A short lowercase slug." },
+  id: { required: true, meaning: "Unique in the document. A short lowercase slug." },
   title: claimProp,
   summary: {
     required: false,
@@ -394,7 +394,7 @@ const schemaDomainExample = `<Schema
 />`;
 
 const walkthroughProps = {
-  id: { required: true, meaning: "Unique on the page. A short lowercase slug." },
+  id: { required: true, meaning: "Unique in the document. A short lowercase slug." },
   title: claimProp,
   steps: {
     required: true,
@@ -414,7 +414,7 @@ const walkthroughExample = `<Walkthrough
 />`;
 
 const chartProps = {
-  id: { required: true, meaning: "Unique on the page. A short lowercase slug." },
+  id: { required: true, meaning: "Unique in the document. A short lowercase slug." },
   title: claimProp,
   data: {
     required: true,
@@ -747,7 +747,7 @@ const componentPage = (contract: Contract): ReferencePage => ({
     ].flatMap((worked) => [
       worked.name === undefined ? "## Worked example" : `## Worked example: ${worked.name}`,
       "",
-      "The plan, five lines kept out of the page:",
+      "The plan, five lines kept out of the document:",
       "",
       ...worked.plan.map((line, index) => `${index + 1}. ${line}`),
       "",

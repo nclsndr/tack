@@ -10,10 +10,10 @@ import {
   type Element,
 } from "./elements.ts";
 import { authorComponentNames, calloutLabels, type AuthorComponentName } from "./kinds.ts";
-import { nearest, pageQuestions, partsIn, partsOf } from "./questions.ts";
+import { nearest, documentQuestions, partsIn, partsOf } from "./questions.ts";
 
 /**
- * A misused author component of one page, by file and line; `import` for an import of an
+ * A misused author component of one document, by file and line; `import` for an import of an
  * Rspress module the reader does not provide.
  */
 export type ComponentFinding = {
@@ -42,7 +42,7 @@ const rspressModule = (specifier: string): "theme" | "runtime" | undefined =>
   );
 
 /**
- * The imports of Rspress's theme and runtime in one MDX page. The reader is not an Rspress
+ * The imports of Rspress's theme and runtime in one MDX document. The reader is not an Rspress
  * site: it provides `Callout` from `@rspress/core/theme`, and nothing from `@rspress/core/runtime`.
  * Each other name is refused, with the Tack component to use instead when there is one.
  */
@@ -64,7 +64,7 @@ function rspressImports(path: string, tree: Root): readonly ComponentFinding[] {
       if (module === "runtime")
         return [
           finding(
-            `the reader does not provide "${specifier}": a page cannot use Rspress's router or page data; link pages with Markdown links`,
+            `the reader does not provide "${specifier}": a document cannot use Rspress's router or page data; link documents with Markdown links`,
           ),
         ];
       const names = declaration.specifiers.map((item) =>
@@ -93,7 +93,7 @@ function rspressImports(path: string, tree: Root): readonly ComponentFinding[] {
   });
 }
 
-/** What the component check found in one page: how many author components, and the misuses. */
+/** What the component check found in one document: how many author components, and the misuses. */
 export type ComponentCheck = {
   readonly components: number;
   readonly findings: readonly ComponentFinding[];
@@ -127,16 +127,16 @@ const tabsOf = (tabs: Element): readonly Element[] =>
   );
 
 /**
- * The component check of one page: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
+ * The component check of one document: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
  * `Option` of its MDX, and each one used so the reader cannot show it as meant, and each import
  * from Rspress's theme or runtime the reader does not provide. It reads nothing from disk, and
- * parses the page once, or not at all when the load's trees hold it. A `.md` page renders
+ * parses the document once, or not at all when the load's trees hold it. A `.md` document renders
  * no components.
  *
- * @param path - The page's path; its extension says whether it is MDX.
- * @param trees - The trees of the load the page belongs to.
+ * @param path - The document's path; its extension says whether it is MDX.
+ * @param trees - The trees of the load the document belongs to.
  */
-export function checkPageComponents(
+export function checkDocumentComponents(
   source: string,
   path: string,
   trees: ParsedTrees = new Map(),
@@ -166,7 +166,7 @@ export function checkPageComponents(
           : [];
       case "Question":
       case "Option":
-        // Checked below, with the page's whole question set.
+        // Checked below, with the document's whole question set.
         return [];
       default: {
         if (inTabs === false) return finding("Tab", "a Tab only works inside Tabs");
@@ -223,7 +223,7 @@ const partsUnder = (node: RootContent): readonly Element[] =>
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
- * The misuses of the page's question set: a question needs a unique slug `id` and a `title`, and
+ * The misuses of the document's question set: a question needs a unique slug `id` and a `title`, and
  * either no option (a free answer) or at least two, each with a unique `value`; a single-choice
  * question recommends at most one; an `Option`, and a `Question` inside another, stands directly in its
  * `Question`.
@@ -272,13 +272,13 @@ function questionFindings(
         ? finding(
             node.position?.start.line ?? 0,
             name,
-            "a Question goes in the page itself, not in an expression",
+            "a Question goes in the document itself, not in an expression",
           )
         : name === "Option"
           ? finding(
               node.position?.start.line ?? 0,
               name,
-              "an Option goes in the page itself, not in an expression",
+              "an Option goes in the document itself, not in an expression",
             )
           : [],
     ),
@@ -301,7 +301,7 @@ function questionFindings(
         : []),
     ];
   });
-  const questions = pageQuestions(source, path, trees);
+  const questions = documentQuestions(source, path, trees);
   const misused = questions.flatMap((question, index) => {
     const { line } = question;
     const values = question.options.map((option) => option.value);
@@ -311,7 +311,11 @@ function questionFindings(
         ? finding(line, "Question", 'a Question needs a slug id, such as id="storage"')
         : questions.findIndex((other) => other.id === question.id) === index
           ? []
-          : finding(line, "Question", `Question id "${question.id}" is used twice on the page`)),
+          : finding(
+              line,
+              "Question",
+              `Question id "${question.id}" is used twice in the document`,
+            )),
       ...(question.title.trim() === ""
         ? finding(
             line,

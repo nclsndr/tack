@@ -169,7 +169,7 @@ export const docsCommands = (kit: ViewKit) => {
     view: docsDetachView,
   });
 
-  /** `tack docs search`: one-shot search of a project's attached pages. */
+  /** `tack docs search`: one-shot search of a project's attached documents. */
   const searchCommand = implement(docsSearch, {
     run: (input, { stateOptions, outcome }) =>
       withDocsFailures(

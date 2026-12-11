@@ -1,6 +1,6 @@
 ---
 name: use-tack-docs
-description: Attach, search, read and write the docs of a project with Tack's docs extension. Use for any `tack docs` command - list, attach, detach, configure, search, target, icons, serve, review wait - and for `tack source check` on the source of Markdown pages. The `write-reader-figures` skill teaches figures; the `use-tack` skill covers every other `tack` command.
+description: Attach, search, read and write the docs of a project with Tack's docs extension. Use for any `tack docs` command - list, attach, detach, configure, search, target, icons, serve, review wait - and for `tack source check` on the source of Markdown documents. The `write-reader-figures` skill teaches figures; the `use-tack` skill covers every other `tack` command.
 metadata:
   tack: |
     version: 1
@@ -56,10 +56,10 @@ Detach with `tack docs detach handbook --project PROJECT`, then preview and appl
 `docs search` matches every query term, case-insensitively, across content and paths: at most 512 characters, `--limit` 1 to 50 (default 10), and `--type`, `--status` and `--tag` filter on exact metadata. It returns excerpts with line ranges, citing each file through its mount (`.tack/docs/LABEL/NAME/...`, a path to share) with its source path beside it: read the cited files before relying on or editing them. A project with no attached docs is incomplete and names the `tack docs attach` that closes the gap; an incomplete search does not prove absence.
 
 Write documentation only to the verified destination `docs target` resolves. It is the attached source, so other projects attached to it share the change. With no default writing resource, list `docs` and pass `--name SOURCE:NAME`. An absent or redirected mount needs repair first. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL and stays in the foreground until interrupted: run it in the background.
-To link one page, add `--page` with the page's path in its source, docs folder included (`knowledge/oncall.md`, not `oncall.md`), and give the URL printed under Page. Never build a page URL by hand: its path is the page's path inside the docs resource (`oncall`), not on disk, as [review a page](references/review.md) details.
+To link one page, add `--page` with the path of its document in its source, docs folder included (`knowledge/oncall.md`, not `oncall.md`), and give the URL printed under Page. Never build a page URL by hand: its path is the document's path inside the docs resource (`oncall`), not on disk, as [review a page](references/review.md) details.
 
-`tack docs icons [WORD]` lists the Lucide icons a page may draw with `<Icon name>`; a word filters names, categories and old Lucide names. Pick names from it, never from memory.
+`tack docs icons [WORD]` lists the Lucide icons a document may draw with `<Icon name>`; a word filters names, categories and old Lucide names. Pick names from it, never from memory.
 
-## Check pages
+## Check documents
 
-Write files, then run `tack source check SOURCE` until clean. Name the source by its label, or give the path of a page or its folder, which checks the whole source that holds it, without state or a browser. The check covers resources, declared profiles and every page; a folder in no source is refused with `check-not-a-source`. Findings have file:line locations; errors exit 1, warnings exit 0. Page rules run only while docs is on (otherwise an info `extension-needed`): `icon-unknown`, `component-issue` (also an import from `@rspress/core/theme` or `/runtime`: import from `@tackup/docs`), `figure-not-checked` for a computed prop, `check-path-unavailable` for an input it cannot read. The `write-reader-figures` skill teaches figures and page components.
+Write files, then run `tack source check SOURCE` until clean. Name the source by its label, or give the path of a document or its folder, which checks the whole source that holds it, without state or a browser. The check covers resources, declared profiles and every document; a folder in no source is refused with `check-not-a-source`. Findings have file:line locations; errors exit 1, warnings exit 0. Page rules run only while docs is on (otherwise an info `extension-needed`): `icon-unknown`, `component-issue` (also an import from `@rspress/core/theme` or `/runtime`: import from `@tackup/docs`), `figure-not-checked` for a computed prop, `check-path-unavailable` for an input it cannot read. The `write-reader-figures` skill teaches figures and page components.

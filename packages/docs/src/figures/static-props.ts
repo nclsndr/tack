@@ -1,7 +1,7 @@
 /**
- * Reads a figure's props without running the page. Literal data (strings, numbers, arrays,
+ * Reads a figure's props without running the document. Literal data (strings, numbers, arrays,
  * objects, template strings) is evaluated, and so are names bound to literal data in the
- * page or in a local module it imports, such as a generated data file. Anything computed at
+ * document or in a local module it imports, such as a generated data file. Anything computed at
  * runtime (a call, an operator, a package import) is reported as not static, with the reason.
  * No author code runs: modules are transpiled and parsed, never executed.
  */
@@ -19,7 +19,7 @@ import type {
   Statement,
 } from "estree";
 
-/** Why a value cannot be known without running the page. */
+/** Why a value cannot be known without running the document. */
 export class NotStatic extends Error {
   override readonly name = "NotStatic";
 }
@@ -34,14 +34,14 @@ type Binding =
   | { readonly kind: "data"; readonly value: unknown }
   | { readonly kind: "unsupported"; readonly reason: string };
 
-/** The names a page or module binds at its top level, and the names it exports. */
+/** The names a document or module binds at its top level, and the names it exports. */
 export type ModuleScope = {
   readonly path: string;
   readonly bindings: ReadonlyMap<string, Binding>;
   readonly exports: ReadonlyMap<string, Binding>;
 };
 
-/** Every module reachable from a page, loaded once. */
+/** Every module reachable from a document, loaded once. */
 export type ModuleGraph = Map<string, ModuleScope | NotStatic>;
 
 const scriptExtensions = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".mts"] as const;
@@ -246,8 +246,8 @@ async function loadModule(path: string, graph: ModuleGraph, pending: string[]): 
   }
 }
 
-/** Builds the scope of a page from its ESM blocks, and loads every local module it reaches. */
-export async function pageScope(
+/** Builds the scope of a document from its ESM blocks, and loads every local module it reaches. */
+export async function documentScope(
   path: string,
   body: readonly (Statement | ModuleDeclaration)[],
 ): Promise<{ readonly scope: ModuleScope; readonly graph: ModuleGraph }> {

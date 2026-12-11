@@ -16,18 +16,18 @@ import { renderCheck } from "../human/check.ts";
 import { implement } from "./route.ts";
 
 /**
- * Says that the extension owning Markdown pages is off, so the check found pages and ran none of
+ * Says that the extension owning Markdown documents is off, so the check found documents and ran none of
  * its rules on them, and how to turn it on.
  */
-const pageRulesOff = (extension: string, pages: ReadonlyArray<string>) => ({
+const documentRulesOff = (extension: string, documents: ReadonlyArray<string>) => ({
   code: "extension-needed",
   details: {
     extension,
     kinds: ["docs"],
-    paths: [...pages],
+    paths: [...documents],
     next: ["tack", "extension", "enable", extension],
   },
-  message: `The check found ${pages.length === 1 ? "a docs page" : `${pages.length} docs pages`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons and components.`,
+  message: `The check found ${documents.length === 1 ? "a document" : `${documents.length} documents`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons and components.`,
   severity: "info" as const,
 });
 
@@ -42,7 +42,7 @@ const checkedFolder = ({ target, folder }: CheckFallback) => ({
 /** The outcome of one check report: errors exit 1, and each finding's remedy names its next. */
 const reportOutcome = (
   report: CheckReport,
-  diagnostics: ReadonlyArray<ReturnType<typeof pageRulesOff | typeof checkedFolder>>,
+  diagnostics: ReadonlyArray<ReturnType<typeof documentRulesOff | typeof checkedFolder>>,
 ) => ({
   classification: report.summary.errors > 0 ? ("domain" as const) : ("success" as const),
   diagnostics: [...diagnostics],
@@ -72,13 +72,13 @@ const checkTargets = (
       documentationDetectors: rules.flatMap(({ fill }) => fill),
       registrations: resolved.registrations,
     });
-    const pageOwner = resourceKinds.docs.owner;
-    const pages = report.checks.filter((item) => item.kind === "docs").map((item) => item.path);
+    const documentOwner = resourceKinds.docs.owner;
+    const documents = report.checks.filter((item) => item.kind === "docs").map((item) => item.path);
     return reportOutcome(report, [
       ...resolved.fallbacks.map(checkedFolder),
-      ...(enabled.includes(pageOwner) || pages.length === 0
+      ...(enabled.includes(documentOwner) || documents.length === 0
         ? []
-        : [pageRulesOff(pageOwner, pages)]),
+        : [documentRulesOff(documentOwner, documents)]),
     ]);
   });
 

@@ -6,7 +6,7 @@ Answers: In what order do steps or decisions apply, when a reader follows them o
 
 | Prop | Required | Meaning |
 | --- | --- | --- |
-| `id` | Yes | Unique on the page. A short lowercase slug. |
+| `id` | Yes | Unique in the document. A short lowercase slug. |
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "Release layout". |
 | `steps` | Yes | `{ title, body, readable? }` in order. `body` is text or JSX; give `readable` the plain text when `body` is JSX. |
 
@@ -22,7 +22,7 @@ Budget, checked by `tack source check`:
 
 ## Worked example
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: what does a first sync take?
 2. Claim: three commands, and only the last one writes.

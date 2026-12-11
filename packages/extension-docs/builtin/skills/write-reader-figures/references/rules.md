@@ -16,7 +16,7 @@ The timid defaults are three boxes in a row, a figure that restates its table, o
 
 ## Derive, do not type
 
-Relations that exist in code or data come from a script, not from memory. Generate a data module next to the page and import it:
+Relations that exist in code or data come from a script, not from memory. Generate a data module next to the document and import it:
 
 ```mdx
 import { links } from "./cli-imports.ts";

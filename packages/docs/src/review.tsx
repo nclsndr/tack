@@ -1,6 +1,6 @@
 /**
  * Review mode: a reader comments on selected text, a block or a figure, answers the page's
- * questions and sends it all to the agent that wrote the page. Drafts are kept on this machine,
+ * questions and sends it all to the agent that wrote its document. Drafts are kept on this machine,
  * in the project's review folder, until they are sent.
  */
 import { ChevronDown, MessageSquarePlus, Send, X } from "lucide-react";

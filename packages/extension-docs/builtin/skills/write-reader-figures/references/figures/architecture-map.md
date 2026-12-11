@@ -6,7 +6,7 @@ Answers: How is the code organised, what may use what, and which parts does a co
 
 | Prop | Required | Meaning |
 | --- | --- | --- |
-| `id` | Yes | Unique on the page. A short lowercase slug. |
+| `id` | Yes | Unique in the document. A short lowercase slug. |
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "CLI architecture". |
 | `summary` | No | One or two sentences under the caption, in plain text: Markdown is not rendered there. |
 | `rule` | Yes | `{ title, text }`: the one rule that position encodes, such as "Imports point down". |
@@ -37,7 +37,7 @@ Budget, checked by `tack source check`:
 
 ## Worked example
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: where does code belong in this web app, and what may a page touch?
 2. Claim: a page never reads the database; it asks an API route, which owns every query.

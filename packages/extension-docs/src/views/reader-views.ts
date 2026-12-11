@@ -109,30 +109,32 @@ export const readerViews = (kit: ViewKit) => {
     const bullet = " ".repeat(digits + 4);
     const lineRoom = Math.max(10, style.width - bullet.length);
     const hitLines = hits.flatMap((hit, index) => {
-      const { document: page } = hit;
+      const { document } = hit;
       const metadata = [
-        page.metadata.type === undefined ? undefined : `type ${page.metadata.type}`,
-        page.metadata.status === undefined ? undefined : `status ${page.metadata.status}`,
-        page.metadata.tags.length === 0 ? undefined : `tags ${page.metadata.tags.join(", ")}`,
+        document.metadata.type === undefined ? undefined : `type ${document.metadata.type}`,
+        document.metadata.status === undefined ? undefined : `status ${document.metadata.status}`,
+        document.metadata.tags.length === 0
+          ? undefined
+          : `tags ${document.metadata.tags.join(", ")}`,
       ].filter((part): part is string => part !== undefined);
-      // A file of the page itself is cited through the mount, which every teammate shares.
+      // A file of the document itself is cited through the mount, which every teammate shares.
       const cited = (reference: {
         readonly path: string;
         readonly startLine: number;
         readonly endLine: number;
       }) =>
-        page.mountPath !== undefined && reference.path === page.path
-          ? { ...reference, path: page.mountPath }
+        document.mountPath !== undefined && reference.path === document.path
+          ? { ...reference, path: document.mountPath }
           : reference;
       return [
-        `  ${String(index + 1).padStart(digits)}. ${style.bold(truncate(oneLine(page.title), Math.max(10, style.width - digits - 4)))}`,
+        `  ${String(index + 1).padStart(digits)}. ${style.bold(truncate(oneLine(document.title), Math.max(10, style.width - digits - 4)))}`,
         ...wrapText(
-          `${page.mountPath ?? page.relativePath}${page.resource === undefined ? "" : ` · ${resourceText(page.resource, style)}`}`,
+          `${document.mountPath ?? document.relativePath}${document.resource === undefined ? "" : ` · ${resourceText(document.resource, style)}`}`,
           lineRoom,
         ).map((line) => `${bullet}${line}`),
-        ...(page.mountPath === undefined
+        ...(document.mountPath === undefined
           ? []
-          : paragraph(`source ${style.path(page.path)}`, {
+          : paragraph(`source ${style.path(document.path)}`, {
               width: style.width,
               indent: bullet.length,
               paint: style.dim,
@@ -145,7 +147,7 @@ export const readerViews = (kit: ViewKit) => {
               paint: style.dim,
             })),
         ...(hit.matches.length === 0
-          ? [`${bullet}${style.dim(`no matching text; whole file ${style.path(page.path)}`)}`]
+          ? [`${bullet}${style.dim(`no matching text; whole file ${style.path(document.path)}`)}`]
           : hit.matches.flatMap((match) => [
               ...paragraph(referenceText(cited(match.source), style), {
                 width: style.width,
@@ -180,7 +182,7 @@ export const readerViews = (kit: ViewKit) => {
           { width: style.width, indent: 2, hang: 4 },
         ),
         ...paragraph(issue.message, { width: style.width, indent: 4 }),
-        // A page issue's message already names its file, so only resource issues add a path.
+        // A document issue's message already names its file, so only resource issues add a path.
         ...(issue.path === undefined
           ? paragraph(style.path(issue.sourcePath), {
               width: style.width,

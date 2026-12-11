@@ -46,7 +46,7 @@ Registered project docs resources may live in different sources and can contain 
 
 ## Product Principles
 
-- The document is the subject; tooling is present but quiet until called.
+- The page is the subject; tooling is present but quiet until called.
 - Source truth over convenience: never imply a citation the reader cannot verify.
 - Viewing state is shareable and reproducible (URL, readable copy).
 - Explicit over implicit: registered resources, bounded source imports, optional author configuration, no hidden discovery.

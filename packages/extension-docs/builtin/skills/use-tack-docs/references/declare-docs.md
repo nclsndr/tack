@@ -23,7 +23,7 @@ The docs references are `handbook` and `operations`. Projects attach them separa
 
 ## Reader settings
 
-A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes navigation and components (reader settings: https://tackup.dev/docs/reference/docs#reader-settings). Use its `content` settings to filter documents inside a docs resource, since the entry takes no patterns. A component module imports `Icon`, `Callout`, `Tabs`, `Tab` and `Term` from `@tackup/docs`; `Icon` names are typed, and written literally so the reader bundles them. Writing the pages themselves is the `write-reader-figures` skill.
+A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes navigation and components (reader settings: https://tackup.dev/docs/reference/docs#reader-settings). Use its `content` settings to filter documents inside a docs resource, since the entry takes no patterns. A component module imports `Icon`, `Callout`, `Tabs`, `Tab` and `Term` from `@tackup/docs`; `Icon` names are typed, and written literally so the reader bundles them. Writing the documents themselves is the `write-reader-figures` skill.
 
 ## The source folder
 

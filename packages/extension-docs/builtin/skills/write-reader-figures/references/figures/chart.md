@@ -6,7 +6,7 @@ Answers: How much, how many, when comparing sizes is the point?
 
 | Prop | Required | Meaning |
 | --- | --- | --- |
-| `id` | Yes | Unique on the page. A short lowercase slug. |
+| `id` | Yes | Unique in the document. A short lowercase slug. |
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "Release layout". |
 | `data` | Yes | `{ label, value }` per bar, in order. `value` is a finite number; never invent one. |
 | `unit` | No | Shown after every value, such as `s` or `MB`. |
@@ -23,7 +23,7 @@ Budget, checked by `tack source check`:
 
 ## Worked example
 
-The plan, five lines kept out of the page:
+The plan, five lines kept out of the document:
 
 1. Question: what makes a sync slow?
 2. Claim: large folders dominate the time a sync takes.

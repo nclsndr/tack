@@ -63,7 +63,7 @@ describe("check view", () => {
   it("lists the envelope's notes after the checks, one blank line between each part", () => {
     const note = {
       code: "extension-needed",
-      message: "The check found a docs page, which the docs extension checks.",
+      message: "The check found a document, which the docs extension checks.",
       severity: "info",
     } as const;
     const text = renderDedicated(
@@ -83,7 +83,7 @@ describe("check view", () => {
       plainStyle,
     );
     expect(text).toContain(
-      "docs ~/docs/a.md\n\ndocs ~/docs/b.md\n\nNotes\n  i The check found a docs page",
+      "docs ~/docs/a.md\n\ndocs ~/docs/b.md\n\nNotes\n  i The check found a document",
     );
   });
 });

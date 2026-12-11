@@ -121,7 +121,7 @@ the lines for `.gitignore`.
 ## Before anyone uses it
 
 Each command group checks its own files. `tack source check` reads a whole source: its `tack.yaml`,
-its resources, the dependencies between them, its profiles and its docs pages. `tack profile check`
+its resources, the dependencies between them, its profiles and its documents. `tack profile check`
 reads one profile, or every profile of a source, and `tack bundle check` reads a bundle file. Each
 reports every problem by file and line, runs no code, and exits with code `1` on an error:
 
@@ -133,7 +133,7 @@ tack profile check agent-setup:reviewer
 tack bundle check reviewer.tar.gz
 ```
 
-A path, such as `~/agent-setup` or a page inside it, needs no state, so the check works in CI or
+A path, such as `~/agent-setup` or a document inside it, needs no state, so the check works in CI or
 before you register the source; a path to a file checks the whole source that holds it. A label,
 such as `agent-setup`, names a registered source, and `agent-setup:reviewer` one of its profiles.
 [Name a source](../reference/commands#name-a-source) has the rules. Pass companion sources
