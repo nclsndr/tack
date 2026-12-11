@@ -1,10 +1,14 @@
 import { Schema } from "effect";
 import { adapterDescriptor } from "../adapters/adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
+import {
+  deliversKind,
+  hookSettingsPath,
+  managedLinkDestinationPath,
+} from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
 import type { ResourceAddress } from "../sources/catalog-schema.ts";
 import { kindIsOn } from "../extensions/extension-need.ts";
-import { isLinkableKind, resourceKinds } from "../resources/kinds.ts";
+import { deliveryVerb, isHarnessKind, isLinkableKind, resourceKinds } from "../resources/kinds.ts";
 import { type ExtensionId, profileParts } from "@tackup/definitions";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 
@@ -43,6 +47,12 @@ type DeliveryResult =
 const resultText = (result: DeliveryResult) =>
   result._tag === "skipped" ? skipNote(result.skip) : result.text;
 
+/** Each target type, the other one, and how a reason names where the type delivers. */
+const targetTypes = {
+  user: { other: "project-root", where: "for the user" },
+  "project-root": { other: "user", where: "in a project" },
+} as const;
+
 /**
  * Explains each kind's real delivery role without executing or importing resource content. A
  * member an enabled adapter cannot take is skipped for that adapter; delivery is incomplete only when a
@@ -61,8 +71,8 @@ export const profileDelivery = (
   const results = application.inventory.flatMap((address): ReadonlyArray<DeliveryResult> => {
     const name = deliveryMemberName(address);
     const kind = address.kind;
-    // Every kind an adapter does not link belongs to an extension, whose part says how it arrives.
-    if (isLinkableKind(kind) === false) {
+    // Every kind an adapter does not deliver belongs to an extension, whose part says how it arrives.
+    if (isHarnessKind(kind) === false) {
       const { owner } = resourceKinds[kind];
       const part = profileParts[owner];
       if (part.projectOnly !== undefined && application.namespace._tag === "user")
@@ -84,15 +94,25 @@ export const profileDelivery = (
             application.namespace._tag === "user" ? ("user" as const) : ("project-root" as const),
           canonicalPath,
         };
-        return deliversKind(adapterDescriptor(adapter), target, kind)
-          ? {
-              _tag: "note",
-              text: `${name}: ${adapter} → ${managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })}`,
-            }
-          : {
-              _tag: "skipped",
-              skip: { member: name, adapter, reason: `Tack does not link ${kind}s for ${adapter}` },
-            };
+        const descriptor = adapterDescriptor(adapter);
+        if (deliversKind(descriptor, target, kind) === false) {
+          // An adapter that takes the kind for the other target type, as Codex takes hooks for
+          // the user only, is skipped only where it misses it.
+          const { other, where } = targetTypes[target._tag];
+          const only = deliversKind(descriptor, { _tag: other }, kind) ? ` ${where}` : "";
+          return {
+            _tag: "skipped",
+            skip: {
+              member: name,
+              adapter,
+              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}`,
+            },
+          };
+        }
+        const destination = isLinkableKind(kind)
+          ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
+          : hookSettingsPath(adapter, target);
+        return { _tag: "note", text: `${name}: ${adapter} → ${destination}` };
       }),
     );
   });

@@ -52,6 +52,54 @@ beforeAll(async () => {
 
 const render = (envelope: PublicEnvelope, width = 120) => renderView(envelope, { width, views });
 
+/** A payload's JSON object, copied, or a failure when the capture holds none. */
+const objectOf = (value: unknown): Record<string, unknown> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error("The capture holds no object here.");
+  return { ...value };
+};
+
+/** One hook written into Codex's user settings. */
+const hookFile = {
+  settingsPath: "/Users/ada/.codex/hooks.json",
+  adapter: "codex",
+  target: { _tag: "user", canonicalPath: "/Users/ada" },
+  actions: [
+    {
+      _tag: "entry-add",
+      resource: {
+        kind: "hook",
+        name: "review",
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: "review" }] } }],
+    },
+  ],
+  conflicts: [],
+  skipped: [],
+};
+
+/** A captured envelope whose sync also writes the hook, and once applied, wrote it. */
+const withHookFile = (envelope: PublicEnvelope) => {
+  const plan = objectOf(envelope.plan);
+  const applied = envelope.applied === null ? undefined : objectOf(envelope.applied);
+  return envelopeOf({
+    command: "adapter enable",
+    plan: { ...plan, sync: { ...objectOf(plan["sync"]), settingsEntries: [hookFile] } },
+    ...(applied === undefined
+      ? {}
+      : {
+          applied: {
+            ...applied,
+            sync: {
+              ...objectOf(applied["sync"]),
+              settingsEntries: [{ _tag: "applied", settingsPath: hookFile.settingsPath }],
+            },
+          },
+        }),
+  });
+};
+
 describe("adapter enable", () => {
   it("previews the adapters it enables and the links it makes on every target", () => {
     const output = render(captured.preview);
@@ -79,6 +127,20 @@ describe("adapter enable", () => {
     );
     expect(flat(output)).toContain("Enabled adapters already codex");
     expect(hintsIn(output)).toEqual([]);
+  });
+
+  it("counts and lists the hook entries it writes, and offers --apply for them alone", () => {
+    const output = render(withHookFile(captured.again));
+    expect(flat(output)).toContain(
+      "Preview only: nothing was written. Plans 1 change on every target.",
+    );
+    expect(flat(output)).toContain(
+      "Hook entries /Users/ada/.codex/hooks.json · codex write review",
+    );
+    expect(hintsIn(output)).toEqual(["tack adapter enable codex --apply"]);
+    const applied = flat(render(withHookFile(captured.applied)));
+    expect(applied).toContain("Applied. Enabled codex. Made 13 changes.");
+    expect(applied).toContain("Hook entries /Users/ada/.codex/hooks.json · codex wrote review");
   });
 
   it("says that several adapters are already enabled and linked", () => {

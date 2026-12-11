@@ -136,7 +136,7 @@ const ReconciliationUnitSummarySchema = Schema.Struct({
   retire: CountSchema,
 });
 
-/** Whether a unit's adapter delivers one linkable resource kind to the unit's target. */
+/** Whether a unit's adapter delivers one harness resource kind to the unit's target. */
 const KindDeliverySchema = Schema.Literals(["delivered", "unsupported"]);
 
 /**
@@ -145,6 +145,7 @@ const KindDeliverySchema = Schema.Literals(["delivered", "unsupported"]);
  */
 const ReconciliationUnitDeliverySchema = Schema.Struct({
   agent: KindDeliverySchema,
+  hook: KindDeliverySchema,
   skill: KindDeliverySchema,
 });
 

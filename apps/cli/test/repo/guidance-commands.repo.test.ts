@@ -354,6 +354,6 @@ it("decodes standalone metadata examples through the resource parser", () => {
     const frontmatter = Schema.decodeUnknownSync(Schema.Struct({ metadata: Schema.Unknown }))(
       Bun.YAML.parse(encoded),
     );
-    expect(() => Effect.runSync(parseResourceMetadata(frontmatter)), file).not.toThrow();
+    expect(() => Effect.runSync(parseResourceMetadata(frontmatter, "skill")), file).not.toThrow();
   }
 });

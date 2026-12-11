@@ -19,6 +19,7 @@ import {
   linksCheck,
   nameClashWarnings,
   projectsCheck,
+  settingsEntriesCheck,
   setupChecks,
   sourcesCheck,
 } from "./doctor-observations.ts";
@@ -203,6 +204,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           ...identityChecks(status, nextWith),
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
+          settingsEntriesCheck(status, nextWith),
           ...setupChecks(setup, nextWith),
           ...(yield* Effect.forEach(
             yield* filledSlots(snapshot.state.data.enabledExtensions, "doctorChecks"),
@@ -220,6 +222,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         skippedCheck("unregistered-dependency-source", unreadable),
         skippedCheck("projects", unreadable),
         skippedCheck("links", unreadable),
+        skippedCheck("settings-entries", unreadable),
         ...setupWarningCodes.map((id) => skippedCheck(id, unreadable)),
         skippedCheck("extensions", unreadable),
       ];

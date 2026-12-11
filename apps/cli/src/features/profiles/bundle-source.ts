@@ -36,6 +36,7 @@ type KindBundling = {
 const kindBundling: Readonly<Record<ResourceKind, KindBundling>> = {
   skill: { needsSupport: false },
   agent: { needsSupport: false },
+  hook: { needsSupport: false },
   script: {
     needsSupport: true,
     runtime:
@@ -94,9 +95,10 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
   const declarations: {
     skills: Array<{ path: string }>;
     agents: Array<{ path: string }>;
+    hooks: Array<{ path: string }>;
     scripts: Array<{ name: string; path: string; description: string }>;
     docs: Array<typeof docsEntrySchema.Type>;
-  } = { skills: [], agents: [], scripts: [], docs: [] };
+  } = { skills: [], agents: [], hooks: [], scripts: [], docs: [] };
   /** Adds one resource, at its path relative to the source, to the projected `tack.yaml`. */
   const declare = byEntryKind<
     [relative: string],
@@ -109,6 +111,10 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
     agent: (_entry, relative) =>
       Effect.sync(() => {
         declarations.agents.push({ path: relative });
+      }),
+    hook: (_entry, relative) =>
+      Effect.sync(() => {
+        declarations.hooks.push({ path: relative });
       }),
     script: (entry, relative) =>
       Effect.sync(() => {

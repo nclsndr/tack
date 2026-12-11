@@ -1,5 +1,10 @@
 import type { Path } from "effect";
-import { linkableKinds, resourceKinds, type LinkableKind } from "../resources/kinds.ts";
+import {
+  linkableKinds,
+  resourceKinds,
+  type HarnessKind,
+  type LinkableKind,
+} from "../resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "./adapter-schema.ts";
 import { adapterDescriptor, adapterIds } from "./adapter.ts";
 
@@ -21,18 +26,22 @@ export type AdapterLayoutLink = {
 
 type TargetKind = Pick<AdapterLayoutTarget, "_tag">;
 
-/** The descriptor fields that hold each linkable kind's folder, at a project and for the user. */
-const kindDirectoryFields = {
+/**
+ * The descriptor fields that hold where each harness kind is delivered, at a project and for the
+ * user: the folder of a linkable kind, the settings file of a kind delivered as entries.
+ */
+const kindDestinationFields = {
   skill: { project: "projectSkillDirectory", user: "userSkillDirectory" },
   agent: { project: "projectAgentDirectory", user: "userAgentDirectory" },
-} as const satisfies Record<AdapterLayoutKind, Record<"project" | "user", keyof AdapterDescriptor>>;
+  hook: { project: "projectHookSettings", user: "userHookSettings" },
+} as const satisfies Record<HarnessKind, Record<"project" | "user", keyof AdapterDescriptor>>;
 
 const resourceDirectorySegments = (
   descriptor: AdapterDescriptor,
   target: TargetKind,
-  kind: AdapterLayoutKind,
+  kind: HarnessKind,
 ): ReadonlyArray<string> | undefined =>
-  descriptor[kindDirectoryFields[kind][target._tag === "project-root" ? "project" : "user"]];
+  descriptor[kindDestinationFields[kind][target._tag === "project-root" ? "project" : "user"]];
 
 const windowsPathPattern = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
@@ -57,8 +66,20 @@ const joinCanonicalPath = (canonicalPath: string, segments: ReadonlyArray<string
 export const deliversKind = (
   descriptor: AdapterDescriptor,
   target: TargetKind,
-  kind: AdapterLayoutKind,
+  kind: HarnessKind,
 ) => resourceDirectorySegments(descriptor, target, kind) !== undefined;
+
+/**
+ * The settings file where an adapter writes the entries of the hooks it delivers to a target, or
+ * absence when it delivers no hook.
+ */
+export const hookSettingsPath = (
+  adapter: AdapterId,
+  target: AdapterLayoutTarget,
+): string | undefined => {
+  const segments = resourceDirectorySegments(adapterDescriptor(adapter), target, "hook");
+  return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
+};
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */
 export const resourceDirectory = (

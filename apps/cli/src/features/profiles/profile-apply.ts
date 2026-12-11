@@ -10,6 +10,7 @@ import {
 } from "../../domain/state/profile-application-schema.ts";
 import { ProfilePlanFindingSchema } from "../../domain/profiles/profile-schema.ts";
 import { MountApplicationSchema } from "../../domain/links/mount-schema.ts";
+import { SettingsFileApplicationSchema } from "../../domain/settings-entries/plan-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import {
   profileDelivery,
@@ -87,6 +88,7 @@ export type ProfileApplyPlan = typeof ProfileApplyPlanSchema.Type & { readonly s
 export const ProfileDeliveryApplicationSchema = Schema.Struct({
   resources: ReconciliationApplyResultSchema,
   mounts: Schema.Array(MountApplicationSchema),
+  settingsEntries: Schema.optionalKey(Schema.Array(SettingsFileApplicationSchema)),
 });
 
 /** A fixed profile application's plan, and what its delivery did once applied. */

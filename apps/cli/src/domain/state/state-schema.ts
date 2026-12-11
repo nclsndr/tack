@@ -14,6 +14,7 @@ import {
 } from "../links/link-record-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import { stateFormat } from "./state-format.ts";
+import { SettingsEntryRecordsSchema } from "../settings-entries/record-schema.ts";
 import { sortedUnique } from "../identity/ordering.ts";
 
 // Project intent has the same nesting as the persisted document.
@@ -132,6 +133,12 @@ const StateDataSchema = Schema.Struct({
   /** The declared profiles the operator enabled for the user. */
   userProfileLayers: Schema.optionalKey(ProfileLayersSchema),
   links: LinkRecordsSchema,
+  /**
+   * The entries Tack wrote into harness settings files, such as a hook's matcher groups in Claude
+   * Code's settings; absent while it owns none, so a state without them stays readable by a Tack
+   * that predates them.
+   */
+  settingsEntries: Schema.optionalKey(SettingsEntryRecordsSchema),
   journal: Schema.optionalKey(JournalSchema),
   projects: ProjectRegistrationsSchema,
   sources: SourceRegistrationsSchema,

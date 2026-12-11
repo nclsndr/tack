@@ -59,7 +59,7 @@ describe("extensionNeeds", () => {
 
 describe("sourceExtensionNeeds", () => {
   it("reads one source's needs from the resources its check counted", () => {
-    const counts = { skill: 2, agent: 0, script: 1, docs: 0 };
+    const counts = { skill: 2, agent: 0, hook: 0, script: 1, docs: 0 };
     expect(sourceExtensionNeeds("team", counts, [])).toEqual([
       { extension: "scripts", sources: ["team"], kinds: ["scripts"] },
     ]);

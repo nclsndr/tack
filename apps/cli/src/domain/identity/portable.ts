@@ -19,6 +19,10 @@ export const posixPath: Path.Path = Effect.runSync(
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null;
 
+/** Whether a value is a plain JSON object: an object that is not an array. */
+export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  isRecord(value) && Array.isArray(value) === false;
+
 /**
  * Node's `util.isDeepStrictEqual` for the plain data Tack compares (primitives, arrays and plain
  * objects): primitives by `Object.is`, containers by prototype, keys and items.

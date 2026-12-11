@@ -1,6 +1,6 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import { Result } from "effect";
-import { deepStrictEqual } from "../../domain/identity/portable.ts";
+import { deepStrictEqual, isPlainObject } from "../../domain/identity/portable.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { decodeImportRecord, type ImportRecord } from "../../domain/imports/import-record.ts";
 import {
@@ -66,7 +66,7 @@ const parseDocument = (
   if (Result.isFailure(parsed))
     return failure(1, `tack.yaml does not parse as YAML: ${parsed.failure.message}`);
   const value = parsed.success;
-  return typeof value === "object" && value !== null && Array.isArray(value) === false
+  return isPlainObject(value)
     ? Result.succeed(Object.fromEntries(Object.entries(value)))
     : failure(1, "tack.yaml must be a mapping at its top level.");
 };

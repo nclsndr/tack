@@ -1,5 +1,6 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
-import { Effect, FileSystem, Path, Predicate, Result, Schema } from "effect";
+import { Effect, FileSystem, Path, Result, Schema } from "effect";
+import { isPlainObject } from "../../domain/identity/portable.ts";
 import type {
   FetchSession,
   ImportFetchError,
@@ -24,9 +25,7 @@ const textDecoder = new TextDecoder();
 const isSkillName = Schema.is(SkillNameSchema);
 
 const asRecord = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
-  Predicate.isObject(value) && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
-    : undefined;
+  isPlainObject(value) ? Object.fromEntries(Object.entries(value)) : undefined;
 
 /** Reads the identity facts of a SKILL.md without validating them; the catalog validates. */
 const readIdentity = (bytes: Uint8Array): SkillIdentity => {
@@ -119,7 +118,7 @@ const catalogVerdict = (identity: SkillIdentity, files: ReadonlyArray<SkillFile>
         (candidate) =>
           candidate.address.kind === "skill" && candidate.address.name === identity.name,
       );
-      if (entry !== undefined && "activation" in entry && catalog.quarantined.length === 0) {
+      if (entry !== undefined && "frontmatter" in entry && catalog.quarantined.length === 0) {
         const metadata = asRecord(entry.frontmatter["metadata"]);
         return {
           importable: true,

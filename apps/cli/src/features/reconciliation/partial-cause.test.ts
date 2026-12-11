@@ -86,7 +86,7 @@ it("names a link whose relative target cannot be derived with its address and de
               sourceDirectoryPath: "D:/sources/review",
             },
           ],
-          delivery: { agent: "unsupported", skill: "delivered" },
+          delivery: { agent: "unsupported", hook: "unsupported", skill: "delivered" },
           summary: {
             adopt: 0,
             blocked: 0,

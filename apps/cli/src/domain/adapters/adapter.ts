@@ -11,7 +11,9 @@ import type { AdapterId, AdapterDescriptor, AdapterDestinations } from "./adapte
  */
 const adapterTable = {
   // Claude Code reads agents, its subagents, as Markdown files in `agents`. It leaves a skill
-  // with `disable-model-invocation: true` out of the model's list.
+  // with `disable-model-invocation: true` out of the model's list. It reads hooks from the `hooks`
+  // key of its settings files: in a project, the personal `settings.local.json`, never the
+  // `settings.json` a team commits.
   claude: {
     hidesModelDisabledSkills: true,
     projectSkillDirectory: [".claude", "skills"],
@@ -21,6 +23,8 @@ const adapterTable = {
     // Skills, personal over project: https://code.claude.com/docs/en/skills
     // Subagents, project (priority 3) over user (4): https://code.claude.com/docs/en/sub-agents
     sameName: { skill: "user", agent: "project" },
+    projectHookSettings: [".claude", "settings.local.json"],
+    userHookSettings: [".claude", "settings.json"],
   },
   cline: {
     projectSkillDirectory: [".cline", "skills"],
@@ -33,6 +37,31 @@ const adapterTable = {
     userSkillDirectory: [".agents", "skills"],
     // "Codex doesn't merge them; both can appear": https://learn.chatgpt.com/docs/build-skills
     sameName: { skill: "both" },
+    // Codex reads hooks in Claude Code's three levels from `~/.codex/hooks.json`, and in a trusted
+    // project only from `.codex/hooks.json`, a file a team may commit, so Tack writes the user's
+    // only. It runs a new or changed hook once the operator trusts it in `/hooks`. Its command
+    // handlers take `type`, `command`, `timeout`, `statusMessage` and `async`; it skips `prompt` and
+    // `agent` handlers, and does not document its `mcp_tool` fields as Claude Code's:
+    // https://learn.chatgpt.com/docs/hooks
+    userHookSettings: [".codex", "hooks.json"],
+    hookHandlers: { command: ["type", "command", "timeout", "statusMessage", "async"] },
+    hookEvents: [
+      "SessionStart",
+      "SessionEnd",
+      "PreToolUse",
+      "PermissionRequest",
+      "PostToolUse",
+      "PreModelRequest",
+      "PostModelRequest",
+      "PreCompact",
+      "PostCompact",
+      "UserPromptSubmit",
+      "SubagentStart",
+      "SubagentStop",
+      "Stop",
+      "Interrupt",
+    ],
+    hookLimit: "runs a new or changed hook only once you trust it in /hooks",
   },
   copilot: {
     projectSkillDirectory: [".github", "skills"],

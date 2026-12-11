@@ -58,6 +58,22 @@ it("marks docs in a user profile as blocked because docs need a project", () => 
   });
 });
 
+it("says where an adapter that takes a kind for the other target type skips it", () => {
+  const hook = { kind: "hook", name: "review", sourceRegistrationId: source } as const;
+  const inProject = profileDelivery(
+    application({ _tag: "project", projectName: "demo" }, [hook]),
+    on(["codex"]),
+  );
+  expect(inProject.skipped).toEqual([
+    {
+      member: `hook ${source}:review`,
+      adapter: "codex",
+      reason: "Tack does not write hooks for codex in a project",
+    },
+  ]);
+  expect(profileDelivery(application({ _tag: "user" }, [hook]), on(["codex"])).skipped).toEqual([]);
+});
+
 it("skips a member for an adapter that cannot take its kind, without making delivery incomplete", () => {
   const skill = { kind: "skill", name: "review", sourceRegistrationId: source } as const;
   const agent = { kind: "agent", name: "ship", sourceRegistrationId: source } as const;

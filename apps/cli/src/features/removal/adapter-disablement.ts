@@ -15,6 +15,10 @@ import {
   RemovalResultSchema,
 } from "../../domain/reconciliation/removal-schema.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
+import {
+  KeptHookEntriesSchema,
+  keptHookEntries,
+} from "../../domain/settings-entries/record-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 
@@ -34,6 +38,11 @@ export const AdapterDisablementPlanSchema = Schema.Struct({
   kept: Schema.optionalKey(Schema.NonEmptyArray(KeptLinkSchema)),
   kind: Schema.Literal("adapter-disablement-plan"),
   removal: RemovalPlanSchema,
+  /**
+   * The hooks whose settings entries the adapter wrote that stay in each settings file, running,
+   * until the adapter is enabled again and synced; absent when there is none.
+   */
+  hookEntriesKept: Schema.optionalKey(KeptHookEntriesSchema),
   version: Schema.Literal(1),
 });
 
@@ -81,6 +90,10 @@ const planFromState = Effect.fnUntraced(function* (state: State, adapter: Adapte
           : [];
       })
     : [];
+  const hookEntriesKept = keptHookEntries(
+    state.data.settingsEntries ?? [],
+    (record) => record.adapter === adapter,
+  );
   return {
     adapter,
     enabledAdapters: expectedEnabledAdapters.filter((candidate) => candidate !== adapter),
@@ -88,6 +101,7 @@ const planFromState = Effect.fnUntraced(function* (state: State, adapter: Adapte
     ...(first === undefined ? {} : { kept: [first, ...rest] as const }),
     kind: "adapter-disablement-plan",
     removal,
+    ...(hookEntriesKept.length === 0 ? {} : { hookEntriesKept }),
     version: 1,
   } satisfies AdapterDisablementPlan;
 });

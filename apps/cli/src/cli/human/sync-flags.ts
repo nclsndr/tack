@@ -8,11 +8,12 @@ import type { SyncOptions, SyncPlanSchema } from "../../domain/reconciliation/sy
 export const syncFlagWords = (
   plan: Pick<typeof SyncPlanSchema.Type, "resources"> & { readonly options?: SyncOptions },
 ): ReadonlyArray<string> => {
-  const { adapters = [], source, ...flags } = plan.options ?? {};
+  const { adapters = [], source, force, ...flags } = plan.options ?? {};
   return [
     ...adapters.flatMap((adapter) => ["--adapter", adapter]),
     ...(plan.resources === null ? ["--no-adapters"] : []),
     ...syncFlagEntries.flatMap(([key, { name }]) => (flags[key] === true ? [`--${name}`] : [])),
     ...(source === undefined ? [] : ["--source", source]),
+    ...(force === true ? ["--force"] : []),
   ];
 };

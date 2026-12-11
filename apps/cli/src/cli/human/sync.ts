@@ -12,6 +12,15 @@ import type {
 } from "../../domain/reconciliation/sync-schema.ts";
 import { sourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
+import type {
+  SettingsEntryAction,
+  SettingsFileApplication,
+  SettingsFilePlan,
+  SkippedHook,
+} from "../../domain/settings-entries/plan-schema.ts";
+import { orList } from "../../domain/word-lists.ts";
+import { actionResource } from "../../domain/settings-entries/planning.ts";
+import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
 
 /**
  * The docs sections of a sync. A lone part stands as it is; among several parts, or beside the
@@ -67,6 +76,132 @@ const sourcesSkillsSection = (
       ];
 };
 
+/** How each entry action reads in a preview, and once applied. */
+export const entryActionWords = {
+  "entry-add": ["write", "wrote"],
+  "entry-adopt": ["adopt", "adopted"],
+  "entry-remove": ["remove", "removed"],
+  "entry-replace": ["rewrite", "rewrote"],
+  "entry-retire": ["forget", "forgot"],
+} as const satisfies Record<SettingsEntryAction["_tag"], readonly [string, string]>;
+
+/** Whether applying wrote one settings file: absent when nothing was applied yet. */
+const fileApplied = (
+  plan: SettingsFilePlan,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) =>
+  applied === undefined
+    ? undefined
+    : applied.some((file) => file.settingsPath === plan.settingsPath && file._tag === "applied");
+
+/**
+ * The settings entries of a sync: the changes it plans, or once applied, the changes of the files
+ * it wrote. Its conflicts and the files it could not write are what needs attention.
+ */
+export const settingsEntryCounts = (
+  plans: ReadonlyArray<SettingsFilePlan>,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) => ({
+  pending: plans
+    .filter((plan) => fileApplied(plan, applied) !== false)
+    .reduce((total, plan) => total + plan.actions.length, 0),
+  attention:
+    plans.reduce((total, plan) => total + plan.conflicts.length, 0) +
+    (applied ?? []).filter((file) => file._tag === "failed").length,
+});
+
+/**
+ * What a hook entry action says beyond its verb, in a preview or once `done`: why a record is
+ * forgotten, each edited handler a removal leaves running, and each edited handler a rewrite
+ * replaces, or writes beside as it cannot tell which handler was Tack's or as the handler does not
+ * run Tack's command.
+ */
+const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyArray<string> => {
+  switch (action._tag) {
+    case "entry-retire":
+      return [action.reason];
+    case "entry-replace":
+      return [
+        ...action.replaces.map(
+          (placed) => `${done ? "replaced" : "replaces"} ${placedHandlerText(placed)}`,
+        ),
+        ...action.ambiguous.map(
+          (placed) =>
+            `${done ? "wrote beside: could not" : "writes beside: cannot"} tell which handler was ${placedHandlerText(placed)}`,
+        ),
+        ...action.beside.map(
+          (placed) =>
+            `${done ? "wrote beside" : "writes beside"} ${placedHandlerText(placed)}, which does not run Tack's command`,
+        ),
+      ];
+    case "entry-remove":
+      return action.left.map(
+        (placed) =>
+          `${done ? "left" : "leaves"} ${placedHandlerText(placed)}: changed outside Tack`,
+      );
+    case "entry-add":
+    case "entry-adopt":
+      return [];
+    // Coverage skip: the exhaustive never guard cannot run for a well-typed action.
+    /* v8 ignore next -- @preserve */
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+};
+
+/** Why a harness does not get a hook: what of it the harness does not run. */
+export const skipReason = (adapter: string, skipped: SkippedHook) =>
+  [
+    ...(skipped.events.length === 0 ? [] : [`runs no ${orList(skipped.events)} hook`]),
+    ...(skipped.handlerTypes.length === 0
+      ? []
+      : [`runs no ${orList(skipped.handlerTypes)} handler`]),
+    ...(skipped.handlerKeys.length === 0
+      ? []
+      : [`runs no handler with ${orList(skipped.handlerKeys)}`]),
+  ]
+    .map((part) => `${adapter} ${part}`)
+    .join("; ");
+
+/**
+ * The hook entries a sync writes into harness settings files: each file with an action, and under
+ * it each hook it writes, rewrites, adopts or removes, then each selected hook the harness does not
+ * get, with what of it the harness does not run. A file applying left unwritten says so, and keeps its actions
+ * in the words of a preview. Conflicts are the sync's warnings.
+ */
+export const hookEntriesSection = (
+  plans: ReadonlyArray<SettingsFilePlan>,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+  style: Style,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const changed = plans.filter((plan) => plan.actions.length + plan.skipped.length > 0);
+  return changed.length === 0
+    ? []
+    : [
+        [
+          style.bold("Hook entries"),
+          ...changed.flatMap((plan) => {
+            const written = fileApplied(plan, applied);
+            return [
+              `  ${style.path(plan.settingsPath)}${style.dim(` · ${plan.adapter}${written === false ? " · not written" : ""}`)}`,
+              ...plan.actions.map((action) => {
+                const notes = entryActionNotes(action, written === true)
+                  .map((note) => ` · ${note}`)
+                  .join("");
+                return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(notes)}`;
+              }),
+              ...plan.skipped.map(
+                (skipped) =>
+                  `    skip  ${skipped.resource.name}${style.dim(` · ${skipReason(plan.adapter, skipped)}`)}`,
+              ),
+            ];
+          }),
+        ],
+      ];
+};
+
 /** How a delivery's heading names what it delivers: one source everywhere, or one project. */
 const deliveryWords = {
   source: {
@@ -112,6 +247,7 @@ export const deliverySections = (
   const body = [
     ...units,
     ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+    ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
     ...docsSections(parts, true, style),
   ];
   const heading = style.bold("Delivery");
@@ -165,9 +301,11 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
       {
         body: [
           ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+          ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
           ...docsSections(parts, true, style),
         ],
         hints,
+        ...settingsEntryCounts(plan.settingsEntries ?? [], applied?.settingsEntries),
       },
     );
   if (parts.length === 0)

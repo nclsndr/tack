@@ -15,6 +15,7 @@ import { handMadeLines } from "./hand-made.ts";
 import { linkableKinds } from "../../domain/resources/kinds.ts";
 import { attentionOf, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import type { Style } from "./style.ts";
+import { hookEntriesSection, settingsEntryCounts } from "./sync.ts";
 import { cell, wrapText } from "./text.ts";
 import {
   diagnosticLines,
@@ -129,13 +130,20 @@ const linkedText = (applied: ReconciliationApplyResult | null) => {
 };
 
 /** The first sentence: what the run wrote, or that nothing was left to write. */
-const statement = (plan: InitPlan, applied: InitApplication, attention: number, style: Style) => {
+const statement = (
+  plan: InitPlan,
+  applied: InitApplication,
+  counts: { readonly attention: number; readonly entries: number },
+  style: Style,
+) => {
+  const { attention, entries } = counts;
   const done = [
     ...(applied.state === "created" ? [`Created ${style.path(plan.stateDirectory)}.`] : []),
     ...(applied.adaptersEnabled.length === 0
       ? []
       : [`Enabled ${applied.adaptersEnabled.join(", ")}.`]),
     ...linkedText(applied.user.resources),
+    ...(entries === 0 ? [] : [`Applied ${plural(entries, "hook entry change")}.`]),
   ];
   return [
     done.length === 0
@@ -165,8 +173,8 @@ const nextCommands = (plan: InitPlan, applied: InitApplication, attention: numbe
 };
 
 /**
- * `tack init`: what setting up this machine wrote, the harnesses it found, the user links in the same
- * rows as `sync`, the hand-made entries it leaves alone, and what to run next.
+ * `tack init`: what setting up this machine wrote, the harnesses it found, the user links and hook
+ * entries in the same rows as `sync`, the hand-made entries it leaves alone, and what to run next.
  */
 export const renderInit: HumanView<"init"> = (envelope, payloads, style) => {
   if (envelope.plan === null) return withoutPayload(envelope, undefined, style);
@@ -176,16 +184,22 @@ export const renderInit: HumanView<"init"> = (envelope, payloads, style) => {
   const resources = plan.user.resources;
   const units = resources?.units ?? [];
   const work = sum(units, workOf);
-  const attention = sum(units, attentionOf);
+  const linkAttention = sum(units, attentionOf);
+  const settingsEntries = plan.user.settingsEntries ?? [];
+  // The hook entries of the files the run wrote, and its conflicts and files it could not write.
+  const entries = settingsEntryCounts(settingsEntries, applied.user.settingsEntries ?? []);
+  const attention = linkAttention + entries.attention;
   return sections(
     headerLines(envelope, "user", style),
-    wrapText(statement(plan, applied, attention, style), style.width).map((line) =>
-      style.dim(line),
-    ),
+    wrapText(
+      statement(plan, applied, { attention, entries: entries.pending }, style),
+      style.width,
+    ).map((line) => style.dim(line)),
     factRows(adapterRows(plan, applied, style), style),
-    ...(resources === null || (work === 0 && attention === 0)
+    ...(resources === null || (work === 0 && linkAttention === 0)
       ? []
       : unitSections(resources, applied.user.resources ?? undefined, style)),
+    ...hookEntriesSection(settingsEntries, applied.user.settingsEntries ?? [], style),
     handMadeLines(plan.handMade, style),
     diagnosticLines(
       envelope.diagnostics.filter(({ code }) => repeatedByRows.has(code) === false),

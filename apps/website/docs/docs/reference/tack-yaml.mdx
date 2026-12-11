@@ -57,6 +57,7 @@ docs:
 | `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                     |
 | `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                        |
 | `agents`         | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is an agent. See [Agents](#agents).                                                                                                                                                                                         |
+| `hooks`          | Entries with a `path` to a folder or one `.json` file, and optional patterns. Every `.json` file below a declared folder is a hook. See [Hooks](#hooks).                                                                                                                                                                                         |
 | `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [tack script](./commands/script).                                                                                                                                                                                                                                     |
 | `profiles`       | `{ name, path }` declarations of profiles. See [Profile and bundle files](./profiles).                                                                                                                                                                                                                                                           |
 | `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profile and bundle files](./profiles#bundle-support).                                                                                                                                                                                      |
@@ -276,6 +277,111 @@ A Tack release older than the `agents` key refuses the whole source with
 `declaration-schema-invalid`, and its next applied `tack sync` removes the links it made from that
 source. Upgrade every machine that links the source before you add the key. The same holds for a
 profile with a `kind: agent` member.
+
+## Hooks
+
+A hook is a resource of kind `hook`: one JSON file in Claude Code's plugin hooks format, a
+`description`, a `hooks` object of event names, each with a list of matcher groups, and optional
+Tack metadata. Hooks are a preview: their shape and delivery may change before they are stable.
+
+```json
+{
+  "description": "Adds the pending docs review batches to the next turn.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "tack-review", "timeout": 10 }] }
+    ]
+  },
+  "metadata": { "tack": "version: 1\nprojects: [app]\n" }
+}
+```
+
+Its identity is its file name without `.json`. Event names, matchers and handler values belong to the
+harness and pass through untranslated. Tack checks the shape Claude Code keeps when it rewrites its
+settings: a group holds `matcher` and a non-empty `hooks` list, and each handler only the keys its
+`type` (`command`, `prompt`, `agent`, `http` or `mcp_tool`) takes in Claude Code's settings schema.
+Claude Code drops any other key at its next write, so a hook with one is refused rather than written
+and lost. A hook runs a program on every matching
+event without being invoked, so it is opt-in: it starts nothing until you pick it, unless its
+metadata sets `activation: default`. A file that breaks a rule is quarantined:
+
+| Code                    | Cause                                                                                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hook-name-invalid`     | The file name is not a valid name: lowercase letters, digits and hyphens.                                                                                         |
+| `hook-file-invalid`     | The file is not JSON, lacks a non-empty `description` or a `hooks` object of event lists, holds another key, or a group or handler holds a key Claude Code drops. |
+| `hook-metadata-invalid` | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                                                                   |
+
+Tack does not link a hook. It writes each matcher group, as its own group, into the settings file of
+each harness that reads hooks, and records what it wrote:
+
+| Adapter  | For you                   | In a project root                                                          |
+| -------- | ------------------------- | -------------------------------------------------------------------------- |
+| `claude` | `~/.claude/settings.json` | `.claude/settings.local.json`, the file Claude Code keeps out of commits   |
+| `codex`  | `~/.codex/hooks.json`     | none: Codex reads only `.codex/hooks.json` there, a file a team may commit |
+
+Tack never writes a file a team commits, such as `.claude/settings.json`. Codex gets a hook only when
+it runs all of it: every event the hook names, and every handler, which must be a `command` handler
+with no key but `type`, `command`, `timeout`, `statusMessage` and `async`. The preview lists a hook
+it skips, with the events, handler types or keys Codex does not run. Codex also runs a new or
+changed hook only once you trust it in its `/hooks` view. No other
+adapter reads hooks from a settings file: OpenCode runs hooks only as JavaScript plugins.
+
+A command finds its program by name, on `PATH` or as `tack script run`, since the settings hold no
+path into the source. An edit in the source reaches the harness at the next applied `tack sync`.
+
+Harnesses and people rewrite these files: Claude Code re-serializes the whole file when it saves a
+permission or a model. Tack finds its entries handler by handler, under the same event and matcher,
+so it keeps a hook as its own through a new layout or key order, events or groups moved around,
+its handler merged into another group of the same matcher or a group split in two, and a copy
+someone added. A group with no matcher, an empty `matcher` or `"*"` matches every occurrence of its
+event in Claude Code, so Tack counts the three as one matcher. It removes only its own handlers,
+and a group or event they leave empty, and keeps every other key and group. Three warnings leave a
+file's groups as they are:
+
+| Code                       | What Tack found                                                                                                                                                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings-file-unreadable` | The file is not valid JSON, or its `hooks` is not an object of lists. Tack writes nothing to it.                                                                                                                                                         |
+| `settings-entry-drift`     | A handler Tack wrote was changed, moved to another event or matcher, or removed. The warning names each one. It stays; `tack sync --force --apply` writes the hook's groups again in place of each edited handler it can tell apart, as described below. |
+| `settings-entry-foreign`   | A group of the hook is already there and Tack has no record of it. It stays theirs; when it is exactly the hook's, `--force` adopts it.                                                                                                                  |
+
+`--force` takes out the edited copy of each recorded handler the file no longer holds: a handler
+that Tack's records do not hold, under the same event, that runs the same command, prompt, URL or
+MCP tool with another timeout, matcher or other field. A handler that runs anything else is never
+replaced, however much else it shares with Tack's, as it may be one you wrote before Tack or after
+deleting Tack's: Tack writes its group beside it, and the preview says ``writes beside `…`, which
+does not run Tack's command``. A handler whose command you edited is therefore kept beside Tack's. Its preview names each
+handler it replaces, such as ``rewrite fmt · replaces `lab-fmt --changed` under PostToolUse
+`Edit|Write` `` for a formatter whose timeout you changed. When several handlers could be the edited one, it replaces none of them, writes the
+hook's group beside them and says it cannot tell which. A handler someone deleted has nothing to
+replace.
+
+When a hook is no longer selected, Tack removes the handlers the file still holds as it wrote them.
+When it holds none, Tack forgets its record. The sync lists it as `forget` with the reason `absent` when nothing of it is
+left, or `changed` when the file holds an edited copy of a handler, found as `--force` finds one.
+An edited copy keeps running, whether the rest of the hook was removed or not: the warning
+`settings-entry-left` names it, and you remove it by hand if you do not want it. A handler whose command was
+changed is no edited copy: removing the hook leaves it running without a warning.
+
+A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
+the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with
+`capability-unsupported` where its adapter reads no hooks.
+
+`tack status` plans the hook entries of its targets as a sync would, without writing, and reports
+each conflict with the code and the words a sync uses, so a drifted, foreign or unreadable file
+makes it partial. A hook whose entries a sync would write, rewrite or remove is pending work, as a
+link not yet created is: status reports `settings-entry-pending`, which names the sync that
+applies it. `tack doctor` fails its `settings-entries` check on either.
+
+`source remove`, `adapter disable` and `project remove` do not remove hook entries yet: they keep
+running. Each command's preview and result list the hooks whose entries stay, per settings file,
+and say what takes them out. After `source remove`, the next `tack sync --all --apply` removes
+them, and the command names it. After `adapter disable`, they stay until the adapter is enabled
+again and synced; after `project remove`, until the project is registered again. Until then, you
+can remove them from the file by hand.
+
+A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`,
+and reports a state that records a settings entry as written by a newer Tack. Upgrade every machine that
+links the source before you add the key.
 
 ## Skill metadata
 

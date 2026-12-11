@@ -4,6 +4,7 @@ import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";
 import { reachLines, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import { labelLines } from "./removal-rows.ts";
+import { hookEntriesSection, settingsEntryCounts } from "./sync.ts";
 import { paragraph } from "./text.ts";
 import { plural, withoutPayload } from "./view.ts";
 
@@ -12,7 +13,8 @@ const adaptersText = (adapters: ReadonlyArray<string>) =>
 
 /**
  * Shows `adapter enable`: the adapters it enables and, per adapter and target, the links it creates
- * on every target. A preview names its `--apply`; an application names `tack status --all`.
+ * on every target, then the hook entries its sync writes. A preview names its `--apply`; an
+ * application names `tack status --all`.
  */
 export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payloads, style) =>
   Option.match(payloads.plan, {
@@ -32,10 +34,14 @@ export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payload
         });
       const applied = Option.getOrUndefined(payloads.applied);
       const linked = applied?.sync.resources ?? undefined;
-      const pending = resources.units.reduce((total, unit) => total + workOf(unit), 0);
-      const made = (linked?.units.flatMap((unit) => unit.actions) ?? []).filter(
-        (outcome) => outcome._tag === "applied",
-      ).length;
+      const settingsEntries = plan.sync.settingsEntries ?? [];
+      // The hook entries the sync plans, or once applied, the ones it wrote.
+      const entries = settingsEntryCounts(settingsEntries, applied?.sync.settingsEntries).pending;
+      const pending = resources.units.reduce((total, unit) => total + workOf(unit), entries);
+      const made =
+        (linked?.units.flatMap((unit) => unit.actions) ?? []).filter(
+          (outcome) => outcome._tag === "applied",
+        ).length + entries;
       const enabling = plan.toEnable.length === 0 ? "" : adaptersText(plan.toEnable);
       const statement =
         applied === undefined
@@ -84,6 +90,7 @@ export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payload
               ),
             ],
             ...unitSections(resources, linked, style),
+            ...hookEntriesSection(settingsEntries, applied?.sync.settingsEntries, style),
             reachLines(resources, style),
           ],
           hints:

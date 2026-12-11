@@ -26,6 +26,10 @@ const planningFlags = {
   all: allFlag,
   noAdapters: booleanFlag("no-adapters", "Plan without any adapter; not with --adapter"),
   source: optionalStringFlag("source", "Plan only the links of this source"),
+  force: booleanFlag(
+    "force",
+    "Write again hook entries changed outside Tack, in place of each edited handler, and adopt identical ones Tack has no record of",
+  ),
   projectName: projectFlag,
   user: userFlag,
 } as const;
@@ -52,6 +56,7 @@ const decodeSync = ({
   all,
   noAdapters,
   source,
+  force,
   projectName,
   user,
   ...contributed
@@ -78,6 +83,7 @@ const decodeSync = ({
       ...contributed,
       selector,
       ...(source === undefined ? {} : { source }),
+      ...(force === true ? { force } : {}),
     } satisfies ReconcilePlanningRequest & { readonly apply: boolean };
   });
 

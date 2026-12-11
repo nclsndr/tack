@@ -1,7 +1,11 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { parseAgentDocument, parseSkillDocument } from "./resource-frontmatter.ts";
+import {
+  parseAgentDocument,
+  parseHookDocument,
+  parseSkillDocument,
+} from "./resource-frontmatter.ts";
 
 it.effect("reads an agent's name, description, other keys and Tack metadata", () =>
   Effect.gen(function* () {
@@ -240,5 +244,107 @@ it.effect("refuses a key repeated in SKILL.md frontmatter, at both of its lines 
       code: "skill-frontmatter-yaml-malformed",
       message: 'The key "description" appears twice, at lines 3 and 4. Keep one of them.',
     });
+  }),
+);
+
+const hookFile = (fields: Record<string, unknown>) =>
+  JSON.stringify({
+    description: "Adds pending review batches to the next turn.",
+    hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "tack docs review" }] }] },
+    ...fields,
+  });
+
+it.effect("reads a hook untranslated, opt-in until its Tack metadata says otherwise", () =>
+  Effect.gen(function* () {
+    const hooks = {
+      UserPromptSubmit: [{ hooks: [{ type: "command", command: "tack docs review" }] }],
+      AnEventTackDoesNotKnow: [{ matcher: "*", hooks: [{ type: "prompt", prompt: "Check" }] }],
+    };
+    expect(yield* parseHookDocument(hookFile({ hooks }))).toEqual({
+      activation: "opt-in",
+      dependencies: [],
+      description: "Adds pending review batches to the next turn.",
+      hooks,
+      projects: [],
+    });
+    expect(
+      yield* parseHookDocument(
+        hookFile({ metadata: { tack: "version: 1\nactivation: default\nprojects: [app]\n" } }),
+      ),
+    ).toMatchObject({ activation: "default", projects: ["app"] });
+  }),
+);
+
+it.effect.each([
+  { encoded: "{", code: "hook-file-invalid" },
+  { encoded: "[]", code: "hook-file-invalid" },
+  { encoded: hookFile({ description: " " }), code: "hook-file-invalid" },
+  { encoded: hookFile({ hooks: {} }), code: "hook-file-invalid" },
+  { encoded: hookFile({ hooks: { Stop: [] } }), code: "hook-file-invalid" },
+  { encoded: hookFile({ hooks: { Stop: ["say done"] } }), code: "hook-file-invalid" },
+  { encoded: hookFile({ model: "opus" }), code: "hook-file-invalid" },
+  { encoded: hookFile({ metadata: { tack: 3 } }), code: "hook-metadata-invalid" },
+  { encoded: hookFile({ metadata: { tack: "version: 99" } }), code: "hook-metadata-invalid" },
+])("quarantines the hook $encoded as $code", ({ encoded, code }) =>
+  Effect.gen(function* () {
+    expect((yield* Effect.flip(parseHookDocument(encoded))).code).toBe(code);
+  }),
+);
+
+// Claude Code drops these keys at its next write, after which the group is no longer Tack's.
+it.effect.each([
+  [
+    { Stop: [{ id: "tack", hooks: [{ type: "command", command: "x" }] }] },
+    "group 1 of Stop has the key id",
+  ],
+  [{ Stop: [{ matcher: "*", hooks: [] }] }, "group 1 of Stop has no list of handlers under hooks"],
+  [
+    { Stop: [{ hooks: [{ type: "shell", command: "x" }] }] },
+    "handler 1 of group 1 of Stop is not one of the types command, prompt, agent, http, or mcp_tool",
+  ],
+  [
+    {
+      Stop: [
+        {
+          hooks: [
+            { type: "command", command: "x" },
+            { type: "command", command: "y", env: {} },
+          ],
+        },
+      ],
+    },
+    "handler 2 of group 1 of Stop has the key env, which Claude Code drops",
+  ],
+  [{ Stop: [{ hooks: [{ type: "prompt", prompt: "x", command: "y" }] }] }, "has the key command"],
+  [{ Stop: [{ hooks: ["say done"] }] }, "handler 1 of group 1 of Stop is not one of the types"],
+  // A type named like a member every object inherits is no handler type either.
+  [{ Stop: [{ hooks: [{ type: "constructor" }] }] }, "handler 1 of group 1 of Stop is not one"],
+  [{ Stop: [{ hooks: [{ type: "toString" }] }] }, "handler 1 of group 1 of Stop is not one"],
+  [{ Stop: [{ hooks: [{ type: "__proto__" }] }] }, "handler 1 of group 1 of Stop is not one"],
+] as const)("refuses a group Claude Code would rewrite: %j", ([hooks, part]) =>
+  Effect.gen(function* () {
+    expect(yield* Effect.flip(parseHookDocument(hookFile({ hooks })))).toMatchObject({
+      code: "hook-file-invalid",
+      message: expect.stringContaining(part),
+    });
+  }),
+);
+
+it.effect("keeps every key Claude Code's schema keeps for each handler type", () =>
+  Effect.gen(function* () {
+    const hooks = {
+      PreToolUse: [
+        {
+          matcher: "Bash",
+          hooks: [
+            { type: "command", command: "x", timeout: 5, async: true, if: "Bash(git *)", args: [] },
+            { type: "http", url: "https://example.com", headers: {}, statusMessage: "Checking" },
+            { type: "mcp_tool", server: "s", tool: "t", input: {}, onFailure: "block" },
+            { type: "agent", prompt: "Check", model: "haiku" },
+          ],
+        },
+      ],
+    };
+    expect(yield* parseHookDocument(hookFile({ hooks }))).toMatchObject({ hooks });
   }),
 );
