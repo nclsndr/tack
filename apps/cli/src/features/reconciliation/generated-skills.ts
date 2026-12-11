@@ -29,6 +29,7 @@ import {
   type UserResourcesSource,
 } from "../../domain/generated/user-resources-skill.ts";
 import { usableLabelOf } from "../../domain/sources/source-inspection.ts";
+import { inDeclarationOrder } from "../../domain/sources/declaration-facts.ts";
 import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
 import {
   managedLinkTargetNamespace,
@@ -84,6 +85,8 @@ type LinkedSourcesInput = {
   readonly userLinks: ReadonlyArray<UserLink>;
   readonly sources: ReadonlyArray<SourceInspection>;
   readonly entries: ReadonlyArray<LinkableCatalogEntry>;
+  /** What each healthy source's declarations contribute, in the order of its `tack.yaml`. */
+  readonly declarations: NonNullable<Catalog["declarations"]>;
   /** Each enabled extension's folders of one project, by the project's name. */
   readonly sourceMounts: ReadonlyArray<
     (state: State, projectName: string) => ReadonlyArray<SourceMount>
@@ -162,20 +165,36 @@ const excludedIn = (state: State, namespace: Namespace) => {
   );
 };
 
-/** What a guidance skill shows about one healthy source with guidance, with its docs mounts. */
+/**
+ * What a guidance skill shows about one healthy source with guidance: its facts, its docs mounts,
+ * and every skill and agent of it in the catalog, linked in the namespace or not, in the order of
+ * its `tack.yaml`.
+ */
 const skillSource = (
+  input: Pick<LinkedSourcesInput, "entries" | "declarations">,
   inspection: Extract<SourceInspection, { status: "healthy" }>,
   label: string,
   guidance: GuidanceSkillSource["guidance"],
   mounts: ReadonlyArray<{ readonly name: string; readonly path: string }>,
-): GuidanceSkillSource => ({
-  label,
-  ...(inspection.description === undefined ? {} : { description: inspection.description }),
-  path: inspection.registration.canonicalPath,
-  maintainers: inspection.maintainers ?? [],
-  guidance,
-  ...(mounts.length === 0 ? {} : { docs: mounts }),
-});
+): GuidanceSkillSource => {
+  const { id } = inspection.registration;
+  const resources = inDeclarationOrder(
+    input.entries.filter((entry) => entry.sourceRegistrationId === id),
+    input.declarations[id] ?? [],
+  );
+  const named = (kind: LinkableCatalogEntry["address"]["kind"]) =>
+    resources.flatMap(({ address }) => (address.kind === kind ? [address.name] : []));
+  return {
+    label,
+    ...(inspection.description === undefined ? {} : { description: inspection.description }),
+    path: inspection.registration.canonicalPath,
+    maintainers: inspection.maintainers ?? [],
+    guidance,
+    ...(mounts.length === 0 ? {} : { docs: mounts }),
+    skills: named("skill"),
+    agents: named("agent"),
+  };
+};
 
 /** Where the planned skills live: the real state directory, and the path module that joins it. */
 type GeneratedFolders = { readonly path: Path.Path; readonly stateDirectory: string };
@@ -199,6 +218,7 @@ const namespaceGuidanceSkills = (
     const address = generatedSkillAddress(name);
     if (excluded.has(resourceAddressIdentity(address))) return [];
     const source = skillSource(
+      input,
       inspection,
       label,
       guidance,
@@ -369,6 +389,7 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
           ),
     ),
     entries: catalogLinkableEntries(input.catalog),
+    declarations: input.catalog.declarations ?? {},
     path,
     stateDirectory,
   };

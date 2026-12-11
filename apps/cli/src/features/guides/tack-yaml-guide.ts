@@ -21,7 +21,7 @@ const declarationKeys = {
     "`1`, the one version Tack reads. JSON for `source add --config` may leave it out: Tack writes it into the `tack.yaml`.",
   name: `The source label: lowercase letters, digits and single hyphens, at most ${portableNameMaxLength} characters. \`depends-on\` and \`source:kind:name\` references name the source by it on every machine.`,
   description:
-    "One sentence, about 200 characters, that says what the source holds, such as its skills or runbooks. `tack source --json` shows it, and so does the source's `LABEL-guidance-tk` skill when it declares guidance.",
+    "A very short sentence, at most 200 characters, that says what the source holds, such as its skills or runbooks. `tack source --json` shows it, and so does the source's `LABEL-guidance-tk` skill when it declares guidance, last in its description and cut first.",
   maintainers:
     "A list of the people or teams to contact about the source, such as `Ada <ada@example.com>`. It grants no permission.",
   "depends-on": "A list of source names whose resources this source's resources may depend on.",

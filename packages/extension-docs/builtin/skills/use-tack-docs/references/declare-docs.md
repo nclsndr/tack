@@ -69,4 +69,4 @@ A source has no mount path when its label is reserved, or when another source, f
 
 ## The guidance skill
 
-A source with `guidance` gets a `LABEL-guidance-tk` skill in each project that mounts its docs, even when docs are all the project links from it. The skill names each docs mount of the source by path, its description says the guidance covers docs, and it says how to search the mounts, which `find -type f`, `grep -r` and `git ls-files` do not enter. While docs is off, it names no mounted folders.
+A source with `guidance` gets a `LABEL-guidance-tk` skill in each project that mounts its docs, even when docs are all the project links from it. The skill names each docs mount of the source by path, its description asks agents to load it before they edit any file of the source, docs included, and it says how to search the mounts, which `find -type f`, `grep -r` and `git ls-files` do not enter. While docs is off, it names no mounted folders.

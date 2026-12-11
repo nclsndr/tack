@@ -8,6 +8,7 @@ import {
   guidanceSkillSuffix,
   guidanceSkillWarnings,
   renderGuidanceSkill,
+  skillNamesBudget,
   type GuidanceSkillSource,
 } from "./guidance-skill.ts";
 import { partsOf } from "./skill-text.test-support.ts";
@@ -29,6 +30,8 @@ const handbook: GuidanceSkillSource = {
     },
     { when: "Before you read or use any runbook.", body: "Runbooks assume staging." },
   ],
+  skills: ["deploy", "review"],
+  agents: ["reviewer"],
 };
 
 /** The description of the guidance skill of `source`. */
@@ -68,59 +71,101 @@ it("warns about guidance that gets no guidance skill because the name it would t
   ]);
 });
 
-it("describes a guidance skill by its source and each when line, within the description limit", () => {
+it("describes a guidance skill by the source's skills, the edit trigger, each when line, then its description", () => {
   expect(descriptionOf(handbook)).toBe(
-    "Guidance of the Tack source team-handbook, behind the skills and agents linked from it: The team handbook: deploy and review skills, and the runbooks. Load it before you edit any skill or runbook of this source; before you read or use any runbook.",
+    "Tack source team-handbook: skills deploy and review. Load this skill before you create or edit a skill or any other file of this source, and before you edit any skill or runbook of this source; before you read or use any runbook. The team handbook: deploy and review skills, and the runbooks.",
   );
-  // It names docs only where the source has docs mounts.
-  expect(descriptionOf({ ...handbook, docs })).toMatch(
-    /^Guidance of the Tack source team-handbook, behind the skills, agents and docs linked from it: /u,
+  // One skill is one name; agents and docs mounts never enter the description.
+  expect(descriptionOf({ ...handbook, skills: ["deploy"], docs })).toMatch(
+    /^Tack source team-handbook: skill deploy\. Load this skill before /u,
   );
-  expect(descriptionOf({ ...handbook, docs: [] })).toContain("skills and agents");
-  // A when line that opens with an acronym keeps its case, and a source without a description
-  // leaves it out.
+  // A source without a skill names none. A when line that opens with an acronym keeps its case,
+  // and a source without a description leaves it out.
   expect(
     descriptionOf({
       label: "vendor-kit",
       path: "/Users/ada/lib/vendor-kit",
       maintainers: [],
       guidance: [{ when: "API changes need a review.", body: "Ask first." }],
+      skills: [],
+      agents: ["reviewer"],
     }),
   ).toBe(
-    "Guidance of the Tack source vendor-kit, behind the skills and agents linked from it: Load it API changes need a review.",
+    "Tack source vendor-kit. Load this skill before you create or edit a skill or any other file of this source, and API changes need a review.",
   );
+});
+
+/** The names part of a description: what follows `skills ` up to the first period. */
+const namesPart = (description: string) =>
+  /^Tack source [^:]+: skills? ([^.]+)\./u.exec(description)?.[1];
+
+it("names the source's skills within their budget, then how many more it holds", () => {
+  // Ten names whose list is exactly the budget: each is named.
+  const exact = Array.from({ length: 10 }, (_, index) =>
+    String(index).repeat(index === 9 ? 27 : 28),
+  );
+  const whole = namesPart(descriptionOf({ ...handbook, skills: exact }));
+  expect(whole).toHaveLength(skillNamesBudget);
+  expect(whole).toBe(`${exact.slice(0, 9).join(", ")} and ${exact[9]}`);
+  // One character more, and the last name gives way to a count.
+  const over = [...exact.slice(0, 9), "9".repeat(28)];
+  expect(namesPart(descriptionOf({ ...handbook, skills: over }))).toBe(
+    `${exact.slice(0, 9).join(", ")} and 1 more`,
+  );
+  // Twelve names and the count fill the budget exactly; one character more names eleven.
+  const many = (first: number) => [
+    "a".repeat(first),
+    ...Array.from(
+      { length: 19 },
+      (_, index) => `${"b".repeat(18)}${String(index).padStart(2, "0")}`,
+    ),
+  ];
+  const twelve = namesPart(descriptionOf({ ...handbook, skills: many(47) }));
+  expect(twelve).toHaveLength(skillNamesBudget);
+  expect(twelve).toBe(`${many(47).slice(0, 12).join(", ")} and 8 more`);
+  expect(namesPart(descriptionOf({ ...handbook, skills: many(48) }))).toBe(
+    `${many(48).slice(0, 11).join(", ")} and 9 more`,
+  );
+});
+
+it("keeps the description limit by cutting the source's description first, then the when lines", () => {
+  const skills = Array.from({ length: 40 }, (_, index) => `skill-${index}`);
+  const names = namesPart(descriptionOf({ ...handbook, skills })) ?? "";
+  expect(names.length).toBeLessThanOrEqual(skillNamesBudget);
+  expect(names).toMatch(/ and \d+ more$/u);
+  const opening = `Tack source team-handbook: skills ${names}. Load this skill before you create or edit a skill or any other file of this source, and`;
   // Past the limit, the source's description is cut first, and every when line stays.
-  const long = descriptionOf({ ...handbook, description: "handbook-".repeat(130) });
+  const long = descriptionOf({ ...handbook, skills, description: "handbook-".repeat(130) });
   expect(long).toHaveLength(agentSkillLimits.description);
   expect(long).toMatch(
-    /^Guidance of the Tack source team-handbook, behind the skills and agents linked from it: handbook-handbook-.+… Load it before you edit any skill or runbook of this source; before you read or use any runbook\.$/u,
+    /before you edit any skill or runbook of this source; before you read or use any runbook\. handbook-handbook-.+…$/u,
   );
-  // When lines too long on their own leave no room for the description, and lose their end.
+  expect(long.startsWith(opening)).toBe(true);
+  // When lines too long on their own leave no room for the description, and lose their end; the
+  // names stay whole.
   const whens = descriptionOf({
     ...handbook,
+    skills,
     guidance: [{ when: "Before-you-edit-a-file-".repeat(60), body: "Branch first." }],
   });
   expect(whens).toHaveLength(agentSkillLimits.description);
   expect(whens).not.toContain("The team handbook");
+  expect(whens.startsWith(opening)).toBe(true);
   expect(whens).toMatch(/…$/u);
-  // With room for only a few characters, a description that does not fit is left out, and one
-  // that fits stays whole.
-  const opening =
-    "Guidance of the Tack source team-handbook, behind the skills and agents linked from it:";
-  const room = 5;
-  const when = "x".repeat(
-    agentSkillLimits.description - opening.length - "Load it .".length - 2 - room,
-  );
+  // With room for fewer characters than a cut keeps, 20, a description that does not fit is left
+  // out, and one that fits stays whole.
+  const fixed = `Tack source team-handbook: skills deploy and review. Load this skill before you create or edit a skill or any other file of this source, and `;
+  const room = 19;
+  const when = "x".repeat(agentSkillLimits.description - fixed.length - ".".length - 1 - room);
   const crowded = { ...handbook, guidance: [{ when, body: "Branch first." }] };
-  expect(descriptionOf(crowded)).toBe(`${opening} Load it ${when}.`);
-  expect(descriptionOf({ ...crowded, description: "Docs." })).toBe(
-    `${opening} Docs. Load it ${when}.`,
-  );
+  expect(descriptionOf(crowded)).toBe(`${fixed}${when}.`);
+  const short = "Deploy and runbooks";
+  expect(descriptionOf({ ...crowded, description: short })).toBe(`${fixed}${when}. ${short}`);
   // A cut never splits a character in two, wherever it falls.
   for (const description of ["🧭".repeat(600), `x${"🧭".repeat(600)}`]) {
     const emoji = descriptionOf({ ...handbook, description });
     expect(emoji.length).toBeLessThanOrEqual(agentSkillLimits.description);
-    expect(emoji).toMatch(/🧭… Load it before/u);
+    expect(emoji).toMatch(/runbook\. x?🧭+…$/u);
   }
 });
 
@@ -142,6 +187,13 @@ it("renders a guidance skill as its source's facts and guidance, then how to rea
       "",
       "- Path: `/Users/ada/src/team-handbook`",
       "- Maintainers: platform-team, #platform-help",
+      "",
+      "## Skills and agents",
+      "",
+      "Every skill and agent of this source, in the order of its `tack.yaml`:",
+      "",
+      "- Skills: `deploy`, `review`",
+      "- Agents: `reviewer`",
       "",
       "## Guidance",
       "",
@@ -212,11 +264,28 @@ it("records the hash of its inputs, which changes with any input", () => {
     source: { ...handbook, maintainers: ["other-team"] },
   });
   expect(changed.inputs).not.toBe(first.inputs);
+  // The order of the source's skills is an input: a reorder makes the skill stale.
+  const reordered = renderGuidanceSkill({
+    name: "team-handbook-guidance-tk",
+    source: { ...handbook, skills: ["review", "deploy"] },
+  });
+  expect(reordered.inputs).not.toBe(first.inputs);
+  expect(reordered.description).toContain("skills review and deploy.");
+});
+
+it("lists none of a kind the source does not hold", () => {
+  const { body } = partsOf(
+    renderGuidanceSkill({
+      name: "team-handbook-guidance-tk",
+      source: { ...handbook, skills: [], agents: [] },
+    }).text,
+  );
+  expect(body).toContain("- Skills: none\n- Agents: none\n");
 });
 
 it("keeps every generated skill within the limits Tack checks on an authored skill", () => {
-  // The worst case: the longest label that still names a skill, and description, when lines and
-  // characters long enough to pass every limit.
+  // The worst case: the longest label that still names a skill, skills of the longest name, and
+  // description, when lines and characters long enough to pass every limit.
   const label = "a".repeat(portableNameMaxLength - guidanceSkillSuffix.length);
   const guidance = [
     { when: `${"Before you edit a file ".repeat(80)}🧭`, body: "Branch first." },
@@ -230,6 +299,7 @@ it("keeps every generated skill within the limits Tack checks on an authored ski
       ...handbook,
       label,
       guidance,
+      skills: Array.from({ length: 200 }, (_, index) => String(index).padStart(64, "s")),
       ...(description === undefined ? {} : { description }),
     };
     const { frontmatter } = partsOf(renderGuidanceSkill({ name, source }).text);

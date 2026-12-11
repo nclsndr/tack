@@ -76,6 +76,10 @@ export type GuidanceSkillSource = {
   readonly guidance: Guidance;
   /** The docs mounts of the source in a project: each name, and its path from the project root. */
   readonly docs?: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+  /** The name of every skill of the source in the catalog, in the order of its `tack.yaml`. */
+  readonly skills: ReadonlyArray<string>;
+  /** The name of every agent of the source in the catalog, in the order of its `tack.yaml`. */
+  readonly agents: ReadonlyArray<string>;
 };
 
 /** Everything a guidance skill is rendered from: its name and its source. */
@@ -138,6 +142,24 @@ const sourceFacts = (source: GuidanceSkillSource): ReadonlyArray<string> => {
   ];
 };
 
+/** `names` in code spans, or `none`. */
+const namesLine = (names: ReadonlyArray<string>) =>
+  names.length === 0 ? "none" : names.map((name) => `\`${name}\``).join(", ");
+
+/**
+ * The Skills and agents section: every skill and agent of the source, in the order of its
+ * `tack.yaml`, which the description names only within {@link skillNamesBudget}.
+ */
+const resourcesSection = (source: GuidanceSkillSource): ReadonlyArray<string> => [
+  "## Skills and agents",
+  "",
+  "Every skill and agent of this source, in the order of its `tack.yaml`:",
+  "",
+  `- Skills: ${namesLine(source.skills)}`,
+  `- Agents: ${namesLine(source.agents)}`,
+  "",
+];
+
 /**
  * How an agent finds out about every other source behind a link, through the `tack` CLI, and how
  * it changes a linked file.
@@ -163,37 +185,63 @@ const whenClause = (when: string) => {
   return line.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase());
 };
 
+/**
+ * The most characters the skill names of a guidance skill's description take, separators and the
+ * closing `and N more` included. It keeps room under the description limit for the `when` lines,
+ * which say when the guidance applies.
+ */
+export const skillNamesBudget = 300;
+
+/**
+ * `names` as one list within {@link skillNamesBudget}: all of them, `a, b and c`, when they fit,
+ * else as many of the first as fit with the count of the rest, `a, b and 4 more`. The first name
+ * stays, as a skill name is far shorter than the budget.
+ */
+const namesWithinBudget = (names: readonly [string, ...ReadonlyArray<string>]) =>
+  names
+    .map((_, rest) =>
+      rest === 0
+        ? // A skill name holds no comma, so the last one marks the last name.
+          names.join(", ").replace(/, (?=[^,]*$)/u, " and ")
+        : `${names.slice(0, names.length - rest).join(", ")} and ${rest} more`,
+    )
+    // From the fewest names kept to the most, the last list that fits wins.
+    .reduceRight((chosen, list) => (list.length <= skillNamesBudget ? list : chosen));
+
 /** The fewest characters of a source's description that a cut keeps; with less room, it is left out. */
 const shortestDescriptionCut = 20;
 
 /**
- * The description of a source's guidance skill: the source by label, the kinds linked from it, its
- * own description, then each `when` line of its guidance, so an agent loads the skill at the
- * moment the guidance applies. It names docs only where the source has docs mounts, which only the
- * docs extension makes. It keeps to the description limit of the Agent Skills format: past it, the
- * source's description is cut first, and left out when too little of it would stay, so the `when`
- * lines stay, and only `when` lines too long on their own lose their end.
+ * The description of a source's guidance skill, one sentence per part, in the order an agent needs
+ * them: the source's skills by name, within {@link skillNamesBudget}; the moment to load it, before
+ * an edit of the source, and each `when` line of its guidance; then the source's own description.
+ * It keeps to the description limit of the Agent Skills format: past it, the source's description
+ * is cut first, and left out when too little of it would stay, so the `when` lines stay, and only
+ * `when` lines too long on their own lose their end.
  */
 const guidanceSkillDescription = (source: GuidanceSkillSource) => {
   const limit = agentSkillLimits.description;
-  const linked =
-    docsMountsOf(source).length === 0 ? "skills and agents" : "skills, agents and docs";
-  const opening = `Guidance of the Tack source ${source.label}, behind the ${linked} linked from it:`;
-  const load = `Load it ${source.guidance.map((entry) => whenClause(entry.when)).join("; ")}.`;
-  // The characters left for the source's description, between two spaces.
+  const [first, ...others] = source.skills;
+  const opening =
+    first === undefined
+      ? `Tack source ${source.label}.`
+      : `Tack source ${source.label}: ${others.length === 0 ? "skill" : "skills"} ${namesWithinBudget([first, ...others])}.`;
+  const load = `Load this skill before you create or edit a skill or any other file of this source, and ${source.guidance.map((entry) => whenClause(entry.when)).join("; ")}.`;
+  // The characters left for the source's description: the limit less the other two parts and the
+  // space after each.
   const room = limit - opening.length - load.length - 2;
   const own = source.description === undefined ? undefined : oneLine(source.description);
   const description =
     own === undefined || (own.length > room && room < shortestDescriptionCut)
       ? []
       : [capped(own, room)];
-  return capped([opening, ...description, load].join(" "), limit);
+  return capped([opening, load, ...description].join(" "), limit);
 };
 
 /**
  * The `SKILL.md` of a source's guidance skill, its description and the hash of its inputs: the
- * source's facts and guidance, then how to find out about every other source through the `tack`
- * CLI. It records the hash, so the same inputs always render the same text.
+ * source's facts, its skills and agents, and its guidance, then how to find out about every other
+ * source through the `tack` CLI. It records the hash, so the same inputs always render the same text.
  */
 export const renderGuidanceSkill = (
   inputs: GuidanceSkillInputs,
@@ -208,6 +256,7 @@ export const renderGuidanceSkill = (
       writtenLine("the `tack.yaml` of this source", hash),
       "",
       ...sourceFacts(inputs.source),
+      ...resourcesSection(inputs.source),
       ...guidanceSection(inputs.source),
       ...otherSources,
     ]),

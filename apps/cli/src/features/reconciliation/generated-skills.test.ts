@@ -1,4 +1,4 @@
-import { bareSkillText, writeUnder } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -235,6 +235,46 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
       expect(yield* f.fs.readFileString(f.skillFile)).toContain("> Rebase.");
       expect((yield* f.status()).generatedSkills).toMatchObject([{ state: "current" }]);
     }).pipe(Effect.scoped),
+  );
+
+  test.effect(
+    "names every skill of the source in the order of its tack.yaml, and goes stale on a reorder",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const declaration = (skills: ReadonlyArray<string>) =>
+          [
+            ...handbookYaml("Branch first.")
+              .split("\n")
+              .filter((line) => line.startsWith("skills:") === false),
+            "skills:",
+            ...skills.map((path) => `  - path: ${path}`),
+            "agents: [{ path: agents }]",
+            "",
+          ].join("\n");
+        const write = writeUnder(f.handbook);
+        yield* write("tack.yaml", declaration(["extra/onboard", "skills"]));
+        yield* write("extra/onboard/SKILL.md", bareSkillText("onboard"));
+        // An opt-in skill the project does not link is still one of the source's skills.
+        yield* write(
+          "skills/audit/SKILL.md",
+          bareSkillText("audit", { tack: ["activation: opt-in"] }),
+        );
+        yield* write("agents/reviewer.md", agentText("reviewer"));
+        yield* f.sync(true);
+        const text = yield* f.fs.readFileString(f.skillFile);
+        expect(text).toContain(
+          'description: "Tack source team-handbook: skills onboard, audit and deploy. Load this skill before you create or edit a skill or any other file of this source, and before you edit any skill or runbook of this source. The team handbook - deploy skills and runbooks."',
+        );
+        expect(text).toContain("- Skills: `onboard`, `audit`, `deploy`\n- Agents: `reviewer`\n");
+
+        yield* write("tack.yaml", declaration(["skills", "extra/onboard"]));
+        expect((yield* f.status()).generatedSkills).toMatchObject([{ state: "stale" }]);
+        yield* f.sync(true);
+        expect(yield* f.fs.readFileString(f.skillFile)).toContain(
+          "- Skills: `audit`, `deploy`, `onboard`",
+        );
+      }).pipe(Effect.scoped),
   );
 
   // The handbook's skill is the project's only generated skill, so a sync of the handbook alone
