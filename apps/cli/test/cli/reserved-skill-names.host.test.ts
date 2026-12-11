@@ -4,7 +4,7 @@ import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { bareSkillText, declare, seedSource, write } from "#test/support/source-tree.ts";
-import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+import { hostTack, humanTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 /** The message Tack gives the world source's skill named like the user's resources skill. */
 const reservedUse =
@@ -92,6 +92,22 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
             },
           ]);
         }
+        // The text summaries count it apart from quarantined candidates, never call the sources
+        // healthy, and suggest the check its error names, not the sync it stops, even for a link
+        // that is missing.
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* fs.remove(path.join(fixture.primaryRoot, ".claude", "skills", "valid"));
+        const status = (yield* humanTack(fixture, ["status", "--all"])).replaceAll(/\s+/g, " ");
+        expect(status).toContain("1 skill with a reserved name");
+        expect(status).toContain("1 needs attention");
+        expect(status).not.toContain("all healthy");
+        expect(status).not.toContain("quarantined");
+        expect(status).not.toContain("tack sync");
+        expect(status).toContain("Next tack source check");
+        const sources = (yield* humanTack(fixture, ["source"])).replaceAll(/\s+/g, " ");
+        expect(sources).toContain("1 skill with a reserved name");
+        expect(sources).not.toContain("all healthy");
         const check = yield* hostTack(fixture, ["source", "check", fixture.sourceDirectory]);
         expect(check.exitCode).toBe(1);
         expect(decodeEnvelope(check.stdout).result).toMatchObject({

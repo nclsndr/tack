@@ -331,6 +331,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           // Status counts the catalog; `catalog` lists its resources and issues.
           expect(result.catalog).toEqual({
             quarantined: 1,
+            reservedNameUses: 0,
             resources: expect.any(Number),
             unavailable: 1,
           });

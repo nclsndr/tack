@@ -71,6 +71,7 @@
   "result": {
     "catalog": {
       "quarantined": 2,
+      "reservedNameUses": 0,
       "resources": 9,
       "unavailable": 0
     },

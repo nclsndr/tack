@@ -75,6 +75,7 @@ package. Read it before writing a helper.
 - `plural` in `apps/cli/src/cli/human/view.ts`: `1 skill`, `2 skills`.
 - `profileText` in `apps/cli/src/cli/human/view.ts`: Names a profile by its source and its name, as `team/dev`.
 - `sections` in `apps/cli/src/cli/human/view.ts`: Joins non-empty sections with one blank line between them, ending with a newline.
+- `sourceErrorCounts` in `apps/cli/src/cli/human/view.ts`: `1 label clash`, `2 skills with a reserved name`: the source errors a healthy source can carry, each counted when there is one, so a summary never calls such sources healthy.
 - `subjectText` in `apps/cli/src/cli/human/view.ts`: What a diagnostic is about, read from its `details.subject`.
 - `withoutPayload` in `apps/cli/src/cli/human/view.ts`: A dedicated header and diagnostics for an envelope that carries no payload, such as a failure, and the commands its failure names as the fix.
 - `selectorFlags` in `packages/definitions/src/command/command-line.ts`: The flags that select the same place again: `--project NAME` for anything that names a project (a selector, a choice namespace or a link target), `--user`, `--all`, or none for a bare selector.

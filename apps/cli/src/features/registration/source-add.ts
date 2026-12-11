@@ -106,7 +106,7 @@ type AddedSource = { readonly canonicalPath: string; readonly declaration: Sourc
 /**
  * The snapshot of `base` with a source staged in it: the registration it has, or one with a
  * provisional ID, and the declaration it has or would have. Its catalog is the one the state would
- * hold once the source is registered.
+ * hold once the source is registered. `guided` names the source's guidance skill, if it gets one.
  */
 const stageSource = Effect.fnUntraced(function* (base: CommandSnapshot, source: AddedSource) {
   const existing = yield* registrationHolding(base.state, source.canonicalPath);
@@ -122,14 +122,26 @@ const stageSource = Effect.fnUntraced(function* (base: CommandSnapshot, source: 
         }
       : base.state;
   // A registered source takes the declaration it has or would have.
-  const { inspections } = stageSourceLabels(yield* base.sourceInspections, {
+  const { inspections, guided } = stageSourceLabels(yield* base.sourceInspections, {
     ...source,
     registrationId: registration.id,
   });
   return {
     snapshot: yield* stagedCommandSnapshot(state, inspections),
     registrationId: registration.id,
+    guided,
   };
+});
+
+/**
+ * Refuses a staged source whose state would hold a skill named like a skill Tack generates. A
+ * registered source's skill that takes the name of the staged source's guidance skill names
+ * renaming the staged source as a fix too.
+ */
+const refuseStagedUses = Effect.fnUntraced(function* (
+  staged: Effect.Success<ReturnType<typeof stageSource>>,
+) {
+  yield* refuseReservedNameUses(yield* staged.snapshot.catalog, staged.guided);
 });
 
 /**
@@ -143,6 +155,7 @@ const planStagedDelivery = Effect.fnUntraced(function* (
   source: AddedSource,
 ) {
   const staged = yield* stageSource(base, source);
+  yield* refuseStagedUses(staged);
   return {
     plan: yield* planSync(
       stateOptions,
@@ -177,7 +190,7 @@ const refuseStagedReservedNameUses = Effect.fnUntraced(function* (
   base: CommandSnapshot,
   source: AddedSource,
 ) {
-  yield* refuseReservedNameUses(yield* (yield* stageSource(base, source)).snapshot.catalog);
+  yield* refuseStagedUses(yield* stageSource(base, source));
 });
 
 /**
