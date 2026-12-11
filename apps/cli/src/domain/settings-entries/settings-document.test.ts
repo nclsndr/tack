@@ -153,17 +153,18 @@ describe("the edited copies of recorded handlers", () => {
   });
   const placedUnder = (handler: Schema.Json) => ({ event: "Stop", scope: {}, handler });
 
-  it("gives a handler that runs the same thing to its own recorded handler, not to another", () => {
-    // `lint` had its timeout edited and `fmt` its command: the edited `lint` is not `fmt`'s.
+  it("takes only a handler that runs the same thing for an edited copy, and writes beside another", () => {
+    // `lint` had its timeout edited: it is `lint`'s copy. `fmt --all` runs another command, so it may be
+    // the user's own, and Tack writes `fmt` beside it.
     const entry = { event: "Stop", group: { hooks: [command("fmt", 10), command("lint", 30)] } };
     const document = {
       hooks: { Stop: [{ hooks: [command("fmt --all", 10), command("lint", 60)] }] },
     };
     expect(editedHandlers(document, [entry], [])).toEqual({
       missing: handlersOf([entry]),
-      replaces: [placedUnder(command("fmt --all", 10)), placedUnder(command("lint", 60))],
+      replaces: [placedUnder(command("lint", 60))],
       ambiguous: [],
-      beside: [],
+      beside: [placedUnder(command("fmt --all", 10))],
     });
   });
 

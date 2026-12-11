@@ -346,13 +346,12 @@ file's groups as they are:
 
 `--force` takes out the edited copy of each recorded handler the file no longer holds: a handler
 that Tack's records do not hold, under the same event, that runs the same command, prompt, URL or
-MCP tool with another timeout, matcher or other field; or else the one handler of the same type
-under the same event and matcher that keeps every key of the recorded one but one, such as its
-timeout, with its command or prompt edited. A handler that shares nothing but its type with Tack's,
-such as one you wrote before Tack or after deleting Tack's, is never replaced: Tack writes its group
-beside it, and the preview says ``writes beside `…`, which Tack never wrote``. Its preview names each
-handler it replaces, such as ``rewrite fmt · replaces `lab-fmt --all` under PostToolUse
-`Edit|Write` ``. When several handlers could be the edited one, it replaces none of them, writes the
+MCP tool with another timeout, matcher or other field. A handler that runs anything else is never
+replaced, however much else it shares with Tack's, as it may be one you wrote before Tack or after
+deleting Tack's: Tack writes its group beside it, and the preview says ``writes beside `…`, which
+Tack never wrote``. A handler whose command you edited is therefore kept beside Tack's. Its preview names each
+handler it replaces, such as ``rewrite fmt · replaces `lab-fmt --changed` under PostToolUse
+`Edit|Write` `` for a formatter whose timeout you changed. When several handlers could be the edited one, it replaces none of them, writes the
 hook's group beside them and says it cannot tell which. A handler someone deleted has nothing to
 replace.
 

@@ -60,7 +60,9 @@ const timed = (timeout: number) => ({
   event: "UserPromptSubmit",
   group: { hooks: [{ type: "command", command: "review", timeout }] },
 });
-/** `timed(30)`'s handler with its command edited: it keeps the timeout, so it is an edited copy. */
+/** `timed(30)`'s handler with its timeout edited: it runs the same command, so it is an edited copy. */
+const retimed = { type: "command", command: "review", timeout: 60 };
+/** A handler Tack never wrote that shares the type, the place and the timeout of `timed(30)`'s. */
 const edited = { type: "command", command: "mine", timeout: 30 };
 /** A record of two groups, the second of which someone changed to `review --mine`. */
 const partlyChanged = {
@@ -122,9 +124,10 @@ describe("planning one settings file", () => {
         },
       ],
     },
-    // With --force, Tack writes the hook again in place of the copy someone edited.
+    // With --force, Tack writes the hook again in place of the copy someone edited, and only that.
     {
-      case: "replaces with --force the one handler of the type in the scope, whose command was edited",
+      // Only a handler that runs Tack's command is Tack's: any other may be the user's own.
+      case: "never replaces with --force a handler that runs another command, whatever else it shares",
       input: {
         selected: [{ resource: hook("review"), entries: [timed(30)] }],
         records: [{ ...record("review", "review"), entries: [timed(30)] }],
@@ -139,9 +142,9 @@ describe("planning one settings file", () => {
           _tag: "entry-replace",
           record: { ...record("review", "review"), entries: [timed(30)] },
           entries: [timed(30)],
-          replaces: [{ ...placed("mine"), handler: edited }],
+          replaces: [],
           ambiguous: [],
-          beside: [],
+          beside: [{ ...placed("mine"), handler: edited }],
         },
       ],
       conflicts: [],
@@ -243,7 +246,7 @@ describe("planning one settings file", () => {
         observation: {
           _tag: "document",
           document: {
-            hooks: { UserPromptSubmit: [{ hooks: [edited, { ...edited, command: "theirs" }] }] },
+            hooks: { UserPromptSubmit: [{ hooks: [retimed, { ...retimed, timeout: 90 }] }] },
           },
         },
         force: true,
@@ -345,7 +348,7 @@ describe("planning one settings file", () => {
         records: [{ ...record("review", "review"), entries: [timed(30)] }],
         observation: {
           _tag: "document",
-          document: { hooks: { UserPromptSubmit: [{ hooks: [edited] }] } },
+          document: { hooks: { UserPromptSubmit: [{ hooks: [retimed] }] } },
         },
       },
       actions: [
@@ -353,7 +356,7 @@ describe("planning one settings file", () => {
           _tag: "entry-retire",
           record: { ...record("review", "review"), entries: [timed(30)] },
           reason: "changed",
-          left: [{ ...placed("mine"), handler: edited }],
+          left: [{ ...placed("review"), handler: retimed }],
         },
       ],
       conflicts: [],
@@ -397,14 +400,14 @@ describe("planning one settings file", () => {
         records: [{ ...record("review", "review"), entries: [entry("lint"), timed(30)] }],
         observation: {
           _tag: "document",
-          document: { hooks: { UserPromptSubmit: [group("lint"), { hooks: [edited] }] } },
+          document: { hooks: { UserPromptSubmit: [group("lint"), { hooks: [retimed] }] } },
         },
       },
       actions: [
         {
           _tag: "entry-remove",
           record: { ...record("review", "review"), entries: [entry("lint"), timed(30)] },
-          left: [{ ...placed("mine"), handler: edited }],
+          left: [{ ...placed("review"), handler: retimed }],
         },
       ],
       conflicts: [],
@@ -684,7 +687,7 @@ describe("applying one settings file's plan", () => {
   });
 
   it.each([
-    ["a command", timed(30), { hooks: [edited] }],
+    ["a timeout", timed(30), { hooks: [retimed] }],
     ["a matcher", entry("review"), { matcher: "x", ...group("review") }],
   ])(
     "writes with --force a hook whose %s someone edited in place of the edited handler",
