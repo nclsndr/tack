@@ -8,12 +8,9 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { scriptText } from "@tackup/test-kit/texts";
 
 const decodeRunId = Schema.decodeUnknownSync(Schema.Struct({ runId: Schema.String }));
-
-/** A script on the script API that installs nothing; the running Tack provides the import. */
-const scriptDefinition = () =>
-  `import { defineScript } from "@tackup/cli"; export default defineScript({ run: () => "done" });`;
 
 it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
   nestedIt.effect(
@@ -33,7 +30,10 @@ it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
             path.join(fixture.sourceDirectory, "tack.yaml"),
             "version: 1\nname: source\nskills:\n  - path: skills\nscripts:\n  - name: run\n    path: scripts/run.ts\n    description: Run fixture\n",
           );
-          yield* fileSystem.writeFileString(path.join(scripts, "run.ts"), scriptDefinition());
+          yield* fileSystem.writeFileString(
+            path.join(scripts, "run.ts"),
+            scriptText('return "done";'),
+          );
           // "workspace" owns the outer root and sorts before "zeta-inner", so a first-match scan
           // by project name would claim the nested root for the outer project.
           const innerRoot = path.join(fixture.primaryRoot, "inner");

@@ -1,9 +1,9 @@
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
-import { mkdir, mkdtemp, realpath, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
+import { scratchFolder } from "@tackup/test-kit/folders";
 import { Cause, Deferred, Effect, Exit, Fiber, Ref, Stdio, Stream } from "effect";
 import { runCli } from "../../src/cli/host/run.ts";
 import { ReaderEngineStartError } from "@tackup/definitions";
@@ -21,9 +21,9 @@ const unusedGit = Git.of({
 });
 
 const hostFixture = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
-  const root = yield* Effect.acquireRelease(
-    Effect.promise(async () => realpath(await mkdtemp(join(tmpdir(), "tack-reader-host-")))),
-    (directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
+  const { root } = yield* Effect.acquireRelease(
+    Effect.promise(() => scratchFolder()),
+    (folder) => Effect.promise(folder.remove),
   );
   yield* Effect.promise(() =>
     writeFile(

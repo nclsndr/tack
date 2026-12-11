@@ -1,9 +1,9 @@
 import { skillText } from "./source-tree.ts";
 import { BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
-import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { testFolder } from "@tackup/test-kit/folders";
 import { makeRemoteFixture, type FixtureCommit } from "./git-remote-fixture.ts";
 import { runTackInProcess } from "./host-runner.ts";
 import { git } from "./git.ts";
@@ -74,8 +74,8 @@ const makeRepository = async (parent: string, name: string): Promise<string> => 
 
 /**
  * Builds an isolated world: an initialized state, a destination source from the given declaration
- * and files (registered unless told not to), and a fixture remote at `acme/skills`. Temporary
- * directories are left behind on purpose.
+ * and files (registered unless told not to), and a fixture remote at `acme/skills`, in a
+ * test folder that is removed when the test finishes. Call it inside a test.
  */
 export const makeSystemWorld = async (input: {
   readonly declaration?: string;
@@ -89,7 +89,7 @@ export const makeSystemWorld = async (input: {
    */
   readonly inProcess?: boolean;
 }): Promise<SystemWorld> => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-import-system-")));
+  const root = await testFolder();
   const home = join(root, "home");
   const state = join(root, "state");
   const remotes = join(root, "remotes");

@@ -2,18 +2,7 @@ import { generatedSkillRegistrationId } from "../../src/domain/generated/sources
 import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { spawn } from "node:child_process";
-import {
-  mkdtemp,
-  mkdir,
-  realpath,
-  readFile,
-  writeFile,
-  rm,
-  access,
-  rename,
-  lstat,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, realpath, readFile, writeFile, rm, access, rename, lstat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { watchFile, unwatchFile } from "node:fs";
@@ -29,6 +18,7 @@ import {
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { runTack, tackEnvironment } from "#test/support/tack-process.ts";
+import { withScratchFolder } from "@tackup/test-kit/folders";
 import { scriptText } from "@tackup/test-kit/texts";
 
 const decodeRun = Schema.decodeUnknownSync(RunResultSchema);
@@ -55,12 +45,11 @@ type Fixture = {
     envelope: PublicEnvelope;
   }>;
 };
-const fixture = async (use: (f: Fixture) => Promise<void>) => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-cli-execution-")));
-  const home = join(root, "home");
-  const state = join(root, "state");
-  const source = join(root, "source");
-  try {
+const fixture = (use: (f: Fixture) => Promise<void>) =>
+  withScratchFolder(async (root) => {
+    const home = join(root, "home");
+    const state = join(root, "state");
+    const source = join(root, "source");
     await Promise.all([
       mkdir(home),
       mkdir(state),
@@ -99,10 +88,7 @@ const fixture = async (use: (f: Fixture) => Promise<void>) => {
       return { code, stdout, stderr, envelope: decodeEnvelope(stdout) };
     };
     await use({ root, home, state, source, run });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-};
+  });
 
 const listRuns = async (f: Fixture) =>
   decodeHistory((await f.run(["script", "history"])).envelope.result).runs;
