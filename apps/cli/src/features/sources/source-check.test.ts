@@ -222,7 +222,7 @@ it.layer(LiveTestLayer)("source check", (test) => {
         { status: "healthy", registration, declaration: source.declaration },
       ]);
       const counted = (catalog.declarations?.[registration.id] ?? []).map((row) => row.resources);
-      const named = (yield* inspectDeclaration(root, source.declaration)).map(
+      const named = (yield* inspectDeclaration(root, source.declaration)).entries.map(
         (entry) => entry.resources.length,
       );
       expect(named).toEqual(counted);

@@ -142,6 +142,12 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
           // The text view says it once, among the problems.
           const text = yield* humanTack(fixture, ["source"]);
           expect(text.split("belongs to the source at")).toHaveLength(2);
+          // No summary calls the sources healthy while the clash stands.
+          const status = (yield* humanTack(fixture, ["status", "--all"])).replaceAll(/\s+/g, " ");
+          for (const summary of [text.replaceAll(/\s+/g, " "), status]) {
+            expect(summary).toContain("1 label clash");
+            expect(summary).not.toContain("all healthy");
+          }
           const listed = decodeEnvelope((yield* hostTack(fixture, ["source"])).stdout).result;
           expect(listed).toMatchObject({
             sources: expect.arrayContaining([
@@ -160,6 +166,43 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
               message: clash.message,
             }),
           );
+        }),
+      ),
+  );
+
+  test.effect(
+    "is taken by a source named bundle-y like any other: it gets its guidance skill, and a second is refused",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
+          const parent = path.dirname(fixture.sourceDirectory);
+          const first = yield* seedSource(path.join(parent, "first"), {
+            "tack.yaml": guided("bundle-y"),
+            "skills/notes/SKILL.md": bareSkillText("notes"),
+          });
+          const added = expectSuccess(
+            yield* hostTack(fixture, ["source", "add", first, "--apply"]),
+          );
+          expect(added.applied).toMatchObject({ name: "bundle-y" });
+          expect(
+            yield* fs.exists(
+              path.join(fixture.primaryRoot, ".claude", "skills", "bundle-y-guidance-tk"),
+            ),
+          ).toBe(true);
+          const second = yield* seedSource(path.join(parent, "second"), {
+            "tack.yaml": guided("bundle-y"),
+            "skills/other/SKILL.md": bareSkillText("other"),
+          });
+          for (const apply of [[], ["--apply"]]) {
+            const refused = yield* hostTack(fixture, ["source", "add", second, ...apply]);
+            expect(refused.exitCode).toBe(2);
+            expect(decodeEnvelope(refused.stdout).diagnostics).toMatchObject([
+              { code: "source-name-taken" },
+            ]);
+          }
         }),
       ),
   );

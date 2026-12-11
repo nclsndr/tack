@@ -5,7 +5,8 @@ import {
   compareCodeUnits,
 } from "@tackup/definitions";
 import { declarationWarnings } from "../../domain/sources/source-guidance.ts";
-import { guidanceSkillWarnings } from "../../domain/generated/guidance-skill.ts";
+import { guidanceSkillOf, guidanceSkillWarnings } from "../../domain/generated/guidance-skill.ts";
+import type { GuidedSourceName } from "../../domain/sources/catalog-schema.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { bundleIntegrityIssue } from "./bundle-integrity.ts";
@@ -698,9 +699,7 @@ const resolveLabels = (
       inspection.registration.bundle === undefined
         ? inspection.declaration.name
         : bundleSourceLabel(inspection.registration.bundle);
-    const reserved =
-      (inspection.origin !== "builtin" && builtinSourceNames.includes(label)) ||
-      (inspection.registration.bundle === undefined && label.startsWith("bundle-"));
+    const reserved = inspection.origin !== "builtin" && builtinSourceNames.includes(label);
     return { label, reserved, origin: "declared" as const };
   });
   return inspections.map((inspection, index) => {
@@ -717,24 +716,22 @@ const resolveLabels = (
               otherIndex < index && other?.label === label && other.reserved === false,
           );
     const holder = holderIndex === -1 ? undefined : inspections[holderIndex];
-    const labelIssues = reserved
-      ? [
-          {
-            code: "source-label-reserved" as const,
-            message:
-              label !== undefined && builtinSourceNames.includes(label)
-                ? `The source label ${label} is reserved for a built-in source. Use its registration ID or choose another name.`
-                : "Source labels beginning bundle- are reserved for verified artifact projections. Choose another declared name for an ordinary source.",
-          },
-        ]
-      : holder !== undefined && label !== undefined
+    const labelIssues =
+      candidate?.reserved === true
         ? [
             {
-              code: labelClashCode,
-              message: labelClashMessage(label, holder.registration, inspection.registration),
+              code: "source-label-reserved" as const,
+              message: `The source label ${candidate.label} is reserved for a built-in source. Use its registration ID or choose another name.`,
             },
           ]
-        : [];
+        : holder !== undefined && label !== undefined
+          ? [
+              {
+                code: labelClashCode,
+                message: labelClashMessage(label, holder.registration, inspection.registration),
+              },
+            ]
+          : [];
     const resolved: DeclaredSourceInspection = {
       ...inspection,
       // A source whose label another holds carries none, so a label names one source alone.
@@ -764,8 +761,9 @@ const resolveLabels = (
  * Adds local labels and reports clashes without changing source health or registration identity.
  * When healthy sources declare one label, the first in `inspections`, the order of the state's
  * registrations, keeps it; each later one has none, with a `source-label-clash` issue that names
- * the source holding it. A built-in source's name, or one beginning `bundle-` on an ordinary
- * source, is reserved and gives no label at all.
+ * the source holding it. A built-in source's name is reserved on any other source and gives it no
+ * label at all; a name beginning `bundle-` follows the same rules as any other, against the labels
+ * of bundle-provided sources too.
  */
 export const resolveSourceLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
@@ -779,8 +777,8 @@ type StagedSource = { readonly canonicalPath: string; readonly declaration: Sour
  * Stages `source` among the sources of `inspections` with the declaration it has or would have,
  * and resolves their labels. A registered source keeps its registration and its place; one not
  * registered yet comes last, as Tack's state would list it, under `registrationId`, or with no ID
- * when it has none yet. Returns every source resolved, and the staged one with the source that
- * holds its label when another does.
+ * when it has none yet. Returns every source resolved, the staged one with the source that holds
+ * its label when another does, and as `guided` the name of its guidance skill, if it gets one.
  */
 export const stageSourceLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
@@ -801,9 +799,15 @@ export const stageSourceLabels = (
       ? inspections.map((inspection) => (atPath(inspection) ? staged : inspection))
       : [...inspections, staged],
   );
+  const resolvedStaged = resolved.find(({ inspection }) => atPath(inspection));
+  const guidance = guidanceSkillOf({ ...resolvedStaged?.inspection });
   return {
     inspections: resolved.map(({ inspection }) => inspection),
-    staged: resolved.find(({ inspection }) => atPath(inspection)),
+    staged: resolvedStaged,
+    guided:
+      guidance === undefined
+        ? undefined
+        : ({ sourcePath: source.canonicalPath, skill: guidance.name } satisfies GuidedSourceName),
   };
 };
 

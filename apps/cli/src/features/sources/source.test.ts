@@ -12,6 +12,7 @@ import {
   makeSourceService,
   registerSource,
   relocateSource,
+  resolveSourceLabels,
   Source,
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
@@ -19,6 +20,8 @@ import {
   SourceValidationError,
 } from "./source.ts";
 import { readState, StateStore } from "../../services/state-store.ts";
+import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
+import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 
 const declarationFileName = "tack.yaml";
 const stateFileName = "state.json";
@@ -696,4 +699,34 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
       }),
     ),
   );
+});
+
+it("gives an ordinary source named bundle- a label by the rules of any other, a bundle-provided source's included", () => {
+  const bundle = {
+    identity: "a".repeat(64),
+    sourceKey: "tools",
+    bindings: {},
+    sourceKeys: {},
+    files: [],
+  };
+  const provided = bundleSourceLabel(bundle);
+  const healthy = (id: string, name: string, registration = {}): DeclaredSourceInspection => ({
+    status: "healthy",
+    declaration: { version: 1, name },
+    registration: { id, canonicalPath: `/sources/${id}`, ...registration },
+  });
+  const [plain, bundled, later] = resolveSourceLabels([
+    healthy("1", "bundle-y"),
+    { ...healthy("2", "tools", { bundle }), origin: "bundle" },
+    healthy("3", provided),
+  ]);
+  expect(plain).toMatchObject({ label: "bundle-y", labelOrigin: "declared" });
+  expect(plain).not.toHaveProperty("labelIssues");
+  expect(bundled).toMatchObject({ label: provided, labelOrigin: "declared" });
+  // The bundle-provided source comes first in the state, so it keeps its label.
+  expect(later).not.toHaveProperty("label");
+  expect(later).toMatchObject({
+    labelOrigin: "clashing",
+    labelIssues: [{ code: "source-label-clash" }],
+  });
 });

@@ -358,8 +358,8 @@ export const errorRegistry: ErrorRegistry = {
   // The sources' files hold the fix, as for a declaration that does not validate.
   SkillNameReservedError: {
     classification: "invalid-configuration",
-    diagnostics: (error) => reservedNameUseReport(error.uses).diagnostics,
-    next: (error) => reservedNameUseReport(error.uses).next,
+    diagnostics: (error) => reservedNameUseReport(error.uses, error.guided).diagnostics,
+    next: (error) => reservedNameUseReport(error.uses, error.guided).next,
   },
   SourceAddRequestError: {
     classification: "invalid-invocation",

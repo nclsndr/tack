@@ -215,9 +215,34 @@ export type ReservedNameUse = typeof ReservedNameUseSchema.Type;
 /** The code of every report of a reserved-name use: a catalog issue, a check finding, an error. */
 export const skillNameReservedCode = "skill-name-reserved";
 
-/** What a reserved-name use is, and the fix: rename the source skill. */
-export const reservedNameUseMessage = (use: ReservedNameUse) =>
-  `The skill ${use.name} of the source ${use.source} has the name of the skill Tack generates for ${use.generatedFor}, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.`;
+/**
+ * A source being added or checked, at `sourcePath`, and the name of the guidance skill Tack would
+ * generate for it.
+ */
+export const GuidedSourceNameSchema = Schema.Struct({
+  sourcePath: Schema.String,
+  skill: Schema.String,
+});
+export type GuidedSourceName = typeof GuidedSourceNameSchema.Type;
+
+/**
+ * The folder of `guided` when `use` is a skill of another source that takes the name of its
+ * guidance skill, so changing `name` in that source's tack.yaml fixes it too; otherwise undefined.
+ */
+export const renamableGuidedSource = (
+  use: ReservedNameUse,
+  guided: GuidedSourceName | undefined,
+) =>
+  guided !== undefined && use.name === guided.skill && use.sourcePath !== guided.sourcePath
+    ? guided.sourcePath
+    : undefined;
+
+/**
+ * What a reserved-name use is, and the fix: rename the source skill, or, when `renamable` is the
+ * folder of the source whose guidance skill takes that name, change that source's `name`.
+ */
+export const reservedNameUseMessage = (use: ReservedNameUse, renamable?: string) =>
+  `The skill ${use.name} of the source ${use.source} has the name of the skill Tack generates for ${use.generatedFor}, so Tack cannot link both. ${renamable === undefined ? "Rename that skill: its folder and the name in its SKILL.md." : `Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${renamable}.`}`;
 
 /** The check to run once the skills of the sources at `sourcePaths` are renamed: one for them all. */
 export const reservedNameUseCheck = (sourcePaths: ReadonlyArray<string>) => [

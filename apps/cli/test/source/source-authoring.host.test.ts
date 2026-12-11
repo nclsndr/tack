@@ -592,7 +592,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
   );
 
   test.effect(
-    "source add refuses a source whose guidance skill a registered source's skill is named like",
+    "source add refuses, and source check fails, a source whose guidance skill a registered source's skill is named like",
     () =>
       Effect.gen(function* () {
         const { root, state, path, write } = yield* scratch;
@@ -602,6 +602,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           "tools/skills/team-guidance-tk/SKILL.md",
           "---\nname: team-guidance-tk\ndescription: S\n---\n",
         );
+        yield* write("tools/skills/lint/SKILL.md", "---\nname: lint\ndescription: L\n---\n");
         yield* write(
           "team/tack.yaml",
           "version: 1\nname: team\nguidance:\n  - when: Always.\n    body: Branch first.\nskills: [{ path: skills }]\n",
@@ -617,26 +618,34 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         expect(tools.classification).toBe("success");
         const stateFile = path.join(state, "state.json");
         const before = yield* fs.readFileString(stateFile);
+        const team = path.join(root, "team");
+        // Renaming the skill of tools or the source team fixes it, and the check of team fails.
+        const message = `The skill team-guidance-tk of the source tools has the name of the skill Tack generates for the guidance of the source team, so Tack cannot link both. Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${team}.`;
         for (const apply of [[], ["--apply"]]) {
-          const refused = yield* json(root, state, [
-            "source",
-            "add",
-            path.join(root, "team"),
-            ...apply,
-          ]);
+          const refused = yield* json(root, state, ["source", "add", team, ...apply]);
           expect(refused).toMatchObject({
             classification: "invalid-configuration",
-            diagnostics: [
-              {
-                code: "skill-name-reserved",
-                message:
-                  "The skill team-guidance-tk of the source tools has the name of the skill Tack generates for the guidance of the source team, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.",
-              },
-            ],
-            next: [`tack source check ${path.join(root, "tools")}`],
+            diagnostics: [{ code: "skill-name-reserved", message }],
+            next: [`tack source check ${team}`],
           });
         }
         expect(yield* fs.readFileString(stateFile)).toBe(before);
+        const check = yield* json(root, state, ["source", "check", team]);
+        expect(exitCodeForEnvelope(check)).toBe(1);
+        expect(check.result).toMatchObject({
+          // Only team's own skill counts, though tools declares the same skills folder.
+          checks: [{ kind: "source", details: expect.arrayContaining(["skill: 1"]) }],
+          findings: [
+            {
+              code: "skill-name-reserved",
+              severity: "error",
+              message,
+              file: path.join(team, "tack.yaml"),
+              field: "name",
+              candidatePath: path.join(root, "tools", "skills", "team-guidance-tk"),
+            },
+          ],
+        });
       }),
   );
 

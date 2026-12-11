@@ -200,12 +200,17 @@ would take the same place. While one exists:
   the skill, its folder and its `name`, to fix it;
 - `tack source add` refuses a source, preview and `--apply`, when registering it would make one: a
   skill of its own with a reserved name, or a registered source's skill named like its guidance
-  skill;
+  skill. For the second, the message names both fixes, renaming that skill or changing `name` in
+  the new source's `tack.yaml`, and `Next` names `tack source check` on the new source;
 - `status`, `doctor`, `catalog`, `source` and `source check` report each one as an error and exit 1,
-  with the rest of their report.
+  with the rest of their report. The text summaries of `status` and `source` count it as a skill
+  with a reserved name, never as a quarantined candidate or a healthy source, and `status` then
+  suggests no `sync`, which would refuse.
 
 `source check` reserves the built-in names even without state, and the names of the registered
-sources' guidance skills when a state exists. Other names stay free, such as `writing-guidance`, or
+sources' guidance skills when a state exists. It also fails, as `source add` would refuse it, when
+a registered source's skill is named like the guidance skill of the checked source; a registered
+source's own skills never count against it. Other names stay free, such as `writing-guidance`, or
 `writing-guidance-tk` while no registered source labelled `writing` declares guidance.
 
 To keep a hand-made `team-handbook-guidance-tk` folder in a project's agent harness folder, turn the

@@ -8,6 +8,7 @@ import {
 } from "../../domain/sources/declaration-facts.ts";
 import {
   catalogEntryPath,
+  GuidedSourceNameSchema,
   isEntryOfKind,
   ReservedNameUseSchema,
   reservedNameUseMessage,
@@ -16,6 +17,7 @@ import {
   type Catalog,
   type CatalogEntry,
   type CatalogQuarantine,
+  type GuidedSourceName,
 } from "../../domain/sources/catalog-schema.ts";
 import { publicSourceInspection } from "./source.ts";
 import {
@@ -25,7 +27,6 @@ import {
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { reservedNameUses } from "../../domain/generated/generated-skill.ts";
-import type { GuidedSource } from "../../domain/generated/guidance-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 
@@ -179,16 +180,15 @@ const entryOrder = (left: CatalogEntry, right: CatalogEntry) =>
 
 /**
  * Splits parsed entries into those the catalog keeps and the skills named like a skill Tack
- * generates for `reservedFor`, each with its reserved-name use, named by its source's label.
+ * generates for `inspections`, each with its reserved-name use, named by its source's label.
  */
 const withoutReservedNameUses = (
   parsed: ReadonlyArray<CatalogEntry>,
-  reservedFor: ReadonlyArray<GuidedSource>,
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ) => {
   const skills = parsed.filter((entry) => isEntryOfKind(entry, "skill"));
   const found = reservedNameUses(
-    reservedFor,
+    inspections,
     inspections.flatMap((inspection) =>
       skills
         .filter((entry) => entry.sourceRegistrationId === inspection.registration.id)
@@ -216,16 +216,11 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
 
 /**
  * Resolves the unified resource catalog for one validated source-inspection snapshot. A skill named
- * like a skill Tack generates for `inspections`, or for `reservedFor` when given, is a reserved-name
- * use: the catalog holds it in `reservedNameUses` and among its declaration's problems, never as an
- * entry.
+ * like a skill Tack generates for `inspections` is a reserved-name use: the catalog holds it in
+ * `reservedNameUses` and among its declaration's problems, never as an entry.
  */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
-  options: {
-    /** More sources whose generated skills' names count, such as the registered ones for a check. */
-    readonly reservedFor?: ReadonlyArray<GuidedSource>;
-  } = {},
 ): Effect.fn.Return<Catalog, never, FileSystem.FileSystem | Path.Path> {
   const parsedEntries: Array<CatalogEntry> = [];
   const quarantined: Array<CatalogQuarantine> = [];
@@ -269,11 +264,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     }
     recordsOf.set(inspection.registration.id, [...discovery.records, ...docs.records]);
   }
-  const { entries, uses } = withoutReservedNameUses(
-    parsedEntries,
-    [...inspections, ...(options.reservedFor ?? [])],
-    inspections,
-  );
+  const { entries, uses } = withoutReservedNameUses(parsedEntries, inspections);
   for (const { entry, use } of uses)
     declarationOf.get(entry)?.problems.push({
       code: skillNameReservedCode,
@@ -344,19 +335,29 @@ export class SkillNameReservedError extends Schema.TaggedError<SkillNameReserved
     code: Schema.Literal(skillNameReservedCode),
     /** Each reported as its own error, with its own message. */
     uses: Schema.NonEmptyArray(ReservedNameUseSchema),
+    /** The source being added and its guidance skill's name, which a use may take. */
+    guided: Schema.optionalKey(GuidedSourceNameSchema),
   },
 ) {}
 
 /**
  * Fails with {@link SkillNameReservedError} when `catalog` holds a reserved-name use, before a
- * command plans or writes any link; a catalog without one passes.
+ * command plans or writes any link; a catalog without one passes. `guided` is the source being
+ * added, when it gets a guidance skill, so a registered skill that takes its name names it.
  */
-export const refuseReservedNameUses = (catalog: Pick<Catalog, "reservedNameUses">) => {
+export const refuseReservedNameUses = (
+  catalog: Pick<Catalog, "reservedNameUses">,
+  guided?: GuidedSourceName,
+) => {
   const [first, ...rest] = catalog.reservedNameUses ?? [];
   return first === undefined
     ? Effect.void
     : Effect.fail(
-        new SkillNameReservedError({ code: skillNameReservedCode, uses: [first, ...rest] }),
+        new SkillNameReservedError({
+          code: skillNameReservedCode,
+          uses: [first, ...rest],
+          ...(guided === undefined ? {} : { guided }),
+        }),
       );
 };
 

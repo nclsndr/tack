@@ -204,8 +204,9 @@ code, and a report whose only findings are nested sources asks for no file fix.
 
 A check whose every target is a path needs no state, so CI runs `tack source check .` without
 `tack init`. When a state exists, it reads the registered sources, read-only, only to refuse a skill
-named like a skill Tack generates for one of them (`skill-name-reserved`) and a label one of them
-holds (`source-label-clash`). A state that cannot be read leaves the names Tack reserves on every
+named like a skill Tack generates for one of them, or a skill of theirs named like the checked
+source's guidance skill (`skill-name-reserved`), and a label one of them holds
+(`source-label-clash`). A state that cannot be read leaves the names Tack reserves on every
 machine, and the check warns with `check-state-unreadable`, whose `details.causes` holds the code
 a command that needs the state fails with, such as `state-corrupt`. Dependency edges and profile linkage then use only the source folders passed in the
 same check, plus the built-in skills: pass companion sources together. A target named by label or

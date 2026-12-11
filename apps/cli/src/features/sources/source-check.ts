@@ -4,19 +4,28 @@ import type { SourceCheckReport, SourceFinding } from "../../domain/sources/sour
 import { compareCodeUnits } from "@tackup/definitions";
 import { resolveCatalog } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
-import { resolveSourceLabels, Source } from "./source.ts";
+import { Source, stageSourceLabels } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
 import { declarationFileName } from "./declaration-file.ts";
-import type { GuidedSource } from "../../domain/generated/guidance-skill.ts";
+import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import {
+  renamableGuidedSource,
+  reservedNameUseMessage,
+  skillNameReservedCode,
+} from "../../domain/sources/catalog-schema.ts";
+
+/** The registration ID a checked source not registered yet takes in the catalog it is staged in. */
+const unregisteredCheckId = "00000000-0000-4000-8000-000000000000";
 
 /**
- * Inspects a directory through catalog discovery without registration or network. `reservedFor`
- * holds the sources of the state, when one exists, whose generated skills' names its skills must
- * not take, beside the names Tack reserves whatever the state.
+ * Inspects a directory through catalog discovery without registration or network. `stateSources`
+ * holds the sources of the state, when one exists: its skills must not take the names of the skills
+ * Tack generates for them, nor theirs the name of its guidance skill, beside the names Tack reserves
+ * whatever the state.
  */
 export const checkSource = Effect.fn("sources.checkSource")(function* (
   sourcePath: string,
-  reservedFor: ReadonlyArray<GuidedSource> = [],
+  stateSources: ReadonlyArray<DeclaredSourceInspection> = [],
 ) {
   const sourceService = yield* Source;
   const path = yield* Path.Path;
@@ -37,7 +46,7 @@ export const checkSource = Effect.fn("sources.checkSource")(function* (
       findings: issues.map((issue) => ({ ...issue, code: error.code, severity: "error", file })),
     } satisfies SourceCheckReport;
   }
-  const { entries, findings } = yield* inspectValidatedSource(source.value, reservedFor);
+  const { entries, findings } = yield* inspectValidatedSource(source.value, stateSources);
   return {
     kind: "source-check",
     sourcePath: source.value.canonicalPath,
@@ -58,12 +67,14 @@ const noResources = { skill: 0, agent: 0, script: 0, docs: 0 };
  */
 export const inspectValidatedSource = Effect.fnUntraced(function* (
   value: Effect.Success<ReturnType<Source["Service"]["validate"]>>,
-  reservedFor: ReadonlyArray<GuidedSource> = [],
+  stateSources: ReadonlyArray<DeclaredSourceInspection> = [],
 ) {
   const path = yield* Path.Path;
+  const inspected = yield* inspectDeclaration(value.canonicalPath, value.declaration, stateSources);
   return {
-    entries: yield* inspectDeclaration(value.canonicalPath, value.declaration, reservedFor),
+    entries: inspected.entries,
     findings: [
+      ...inspected.findings,
       ...(yield* checkProfileDeclarations(value.canonicalPath, value.declaration)),
       ...(value.warnings ?? []).map((warning): SourceFinding => ({
         ...warning,
@@ -78,23 +89,44 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
  * What each entry of a declaration finds through catalog discovery, in file order: the names of
  * the resources it puts in the catalog, and its problems as findings that name the entry's field.
  * A check and a declaration that `source add` proposes report entries the same way through it.
+ * The declaration is staged among `stateSources` as `source add` stages it, so `findings` holds
+ * each skill of another source that takes the name of its guidance skill, at its `name`.
  */
 export const inspectDeclaration = Effect.fnUntraced(function* (
   canonicalPath: string,
   declaration: SourceDeclaration,
-  reservedFor: ReadonlyArray<GuidedSource> = [],
+  stateSources: ReadonlyArray<DeclaredSourceInspection> = [],
 ) {
   const path = yield* Path.Path;
-  const registration = { id: "00000000-0000-4000-8000-000000000000", canonicalPath };
-  // With its label and guidance, the catalog reserves the name of the source's guidance skill, and
-  // with the state's sources, the names of theirs.
-  const catalog = yield* resolveCatalog(
-    resolveSourceLabels([{ status: "healthy", registration, declaration }]),
-    { reservedFor },
+  // A registered source keeps its registration, so its own skills never count against it.
+  const registered = stateSources.find(
+    (source) => source.registration.canonicalPath === canonicalPath,
   );
+  const registrationId = registered?.registration.id ?? unregisteredCheckId;
+  const { inspections, guided } = stageSourceLabels(stateSources, {
+    canonicalPath,
+    declaration,
+    registrationId,
+  });
+  const catalog = yield* resolveCatalog(inspections);
   const declarationFile = path.join(canonicalPath, declarationFileName);
-  const rows = catalog.declarations?.[registration.id] ?? [];
-  return rows.map((row, position) => {
+  const findings = (catalog.reservedNameUses ?? []).flatMap((use): ReadonlyArray<SourceFinding> => {
+    const renamable = renamableGuidedSource(use, guided);
+    return renamable === undefined
+      ? []
+      : [
+          {
+            code: skillNameReservedCode,
+            message: reservedNameUseMessage(use, renamable),
+            severity: "error",
+            field: "name",
+            file: declarationFile,
+            candidatePath: use.path,
+          },
+        ];
+  });
+  const rows = catalog.declarations?.[registrationId] ?? [];
+  const entries = rows.map((row, position) => {
     const key = resourceKinds[row.kind].declarationKey;
     const index = rows.slice(0, position).filter(({ kind }) => kind === row.kind).length;
     const field = Array.isArray(declaration[key]) ? `${key}[${index}]` : key;
@@ -105,6 +137,7 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
       resources: catalog.entries
         .filter(
           (entry) =>
+            entry.sourceRegistrationId === registrationId &&
             entry.address.kind === row.kind &&
             entry.declaredPath === row.path &&
             (row.name === undefined || entry.address.name === row.name),
@@ -126,4 +159,5 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
       ],
     };
   });
+  return { entries, findings };
 });

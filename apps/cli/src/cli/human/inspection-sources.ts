@@ -11,7 +11,8 @@ import {
 import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
 import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
-import { headingLines, issueLines, needAttention, plural } from "./view.ts";
+import { headingLines, issueLines, needAttention, plural, sourceErrorCounts } from "./view.ts";
+import { skillNameReservedCode } from "../../domain/sources/catalog-schema.ts";
 import { type Entry, entryLines, facts, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
@@ -150,10 +151,20 @@ const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
 };
 
 /** `tack source`: every registered source and its health. */
-export const sourceInspectView = resultView<"source-list">(({ sources }, _envelope, style) => {
+export const sourceInspectView = resultView<"source-list">(({ sources }, envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
   const broken = sources.filter(sourceLoadsNothing);
-  const healthy = sources.length - unhealthy - broken.length;
+  const healthy = sources.filter(
+    (source) =>
+      source.status === "healthy" &&
+      sourceLoadsNothing(source) === false &&
+      source.labelOrigin !== "clashing",
+  ).length;
+  // A label clash and a skill named like a generated one are errors that health alone hides.
+  const errors = sourceErrorCounts(
+    sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
+    envelope.diagnostics.filter(({ code }) => code === skillNameReservedCode).length,
+  );
   return {
     scope: plural(sources.length, "source"),
     body: [
@@ -162,12 +173,13 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, _envelo
         : [
             ...headingLines(
               "Sources",
-              healthy === sources.length
+              healthy === sources.length && errors.length === 0
                 ? "all healthy"
                 : [
                     `${healthy} healthy`,
                     ...(broken.length === 0 ? [] : [`${broken.length} broken`]),
                     ...(unhealthy === 0 ? [] : [`${unhealthy} unhealthy`]),
+                    ...errors,
                   ].join(" · "),
               style,
             ),

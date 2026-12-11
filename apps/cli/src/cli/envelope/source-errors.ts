@@ -1,7 +1,9 @@
 import {
+  renamableGuidedSource,
   reservedNameUseCheck,
   reservedNameUseMessage,
   skillNameReservedCode,
+  type GuidedSourceName,
   type ReservedNameUse,
 } from "../../domain/sources/catalog-schema.ts";
 import {
@@ -14,17 +16,28 @@ import type { PublicOutcome } from "./public-outcome.ts";
 /**
  * One error per source skill named like a skill Tack generates, each naming the skill, its source,
  * the generated skill and the fix, and the check of those sources, to run after the rename. A
- * command that refuses and one that reports the reserved-name uses word them the same.
+ * command that refuses and one that reports the reserved-name uses word them the same. A skill
+ * that takes the name of the guidance skill of `guided`, a source being added, names renaming
+ * that source as the other fix, and the check is of that source, which fails until either is done.
  */
-export const reservedNameUseReport = (uses: ReadonlyArray<ReservedNameUse>) => ({
-  diagnostics: uses.map((use) => ({
-    code: skillNameReservedCode,
-    message: reservedNameUseMessage(use),
-    severity: "error" as const,
-    details: { subject: { ...use } },
-  })),
-  next: uses.length === 0 ? [] : [reservedNameUseCheck(uses.map(({ sourcePath }) => sourcePath))],
-});
+export const reservedNameUseReport = (
+  uses: ReadonlyArray<ReservedNameUse>,
+  guided?: GuidedSourceName,
+) => {
+  const fixes = uses.map((use) => ({ use, renamable: renamableGuidedSource(use, guided) }));
+  return {
+    diagnostics: fixes.map(({ use, renamable }) => ({
+      code: skillNameReservedCode,
+      message: reservedNameUseMessage(use, renamable),
+      severity: "error" as const,
+      details: { subject: { ...use } },
+    })),
+    next:
+      uses.length === 0
+        ? []
+        : [reservedNameUseCheck(fixes.map(({ use, renamable }) => renamable ?? use.sourcePath))],
+  };
+};
 
 /** One error per source that lost its label to a source registered before it. */
 const labelClashDiagnostics = (
