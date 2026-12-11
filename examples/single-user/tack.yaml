@@ -1,0 +1,5 @@
+version: 1
+name: personal-skills
+description: One person's skills, linked into every project and agent harness on their machine.
+skills:
+  - path: skills
