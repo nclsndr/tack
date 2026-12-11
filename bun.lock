@@ -119,6 +119,7 @@
         "yaml": "^2.8.3",
       },
       "devDependencies": {
+        "@tackup/test-kit": "workspace:*",
         "@types/estree": "1.0.9",
         "@types/jsdom": "^27.0.0",
         "@types/mdast": "^4.0.4",
@@ -136,6 +137,9 @@
         "@tackup/definitions": "workspace:*",
         "@tackup/docs": "workspace:*",
         "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tackup/test-kit": "workspace:*",
       },
     },
     "packages/extension-scripts": {

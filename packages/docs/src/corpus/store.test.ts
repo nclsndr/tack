@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import type { PageFacts } from "./facts.ts";
 import {
   readOnlyCorpusStore,
@@ -24,12 +24,8 @@ const leftBehind = async () => {
 const manifest = async () => JSON.parse(await readFile(join(build, "cache.json"), "utf8"));
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "tack-reader-build-cache-"));
+  directory = await testFolder();
   build = join(directory, "build");
-});
-
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
 });
 
 describe("claimBuildCache", () => {

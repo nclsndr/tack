@@ -1,31 +1,22 @@
-import { access, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import type { RsbuildPlugin } from "@rsbuild/core";
 import { stampPath, stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
 import { loadPages, readerSettingsFor, servedFactsOf } from "./source.test-support.ts";
 import type { ReaderPage } from "./types.ts";
 
-const temporary: string[] = [];
 /** A page's authored links, as an analysis keeps them. */
 const linksOf = (page: ReaderPage) => servedFactsOf(page).links;
 /** A page's text with the title its frontmatter needs. */
 const titled = (title: string, body: string) => `---\ntitle: ${title}\n---\n\n${body}`;
-afterEach(async () => {
-  await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
-
 /**
  * A docs folder of three pages: `a.mdx` links to the missing `b.mdx`, and `a.mdx` and `d.mdx` both
  * cite one fragment outside the pages. `c.mdx` draws on nothing.
  */
 async function site() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-stamps-")));
-  temporary.push(root);
-  await mkdir(join(root, "pages"));
-  await mkdir(join(root, "parts"));
-  const files: Record<string, string> = {
+  const root = await testFolder({
     "pages/a.mdx": titled(
       "A",
       'import Fragment from "../parts/fragment.mdx"\n\nSee [B](./b.mdx).\n\n<Fragment />\n',
@@ -33,8 +24,7 @@ async function site() {
     "pages/c.mdx": titled("C", "Own text.\n"),
     "pages/d.mdx": titled("D", 'import Fragment from "../parts/fragment.mdx"\n\n<Fragment />\n'),
     "parts/fragment.mdx": "Fragment text.\n",
-  };
-  await Promise.all(Object.entries(files).map(([name, text]) => writeFile(join(root, name), text)));
+  });
   const config = await readerSettingsFor(root, {
     content: [{ root: "pages", include: ["*.mdx"], exclude: [] }],
   });
@@ -106,8 +96,7 @@ describe("writeStamps", () => {
 
 describe("a cited file removed before the stamps are written", () => {
   it("still stamps the pages that cite it, as changed", async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-stamps-")));
-    temporary.push(root);
+    const root = await testFolder();
     await mkdir(join(root, "pages"));
     await writeFile(
       join(root, "pages", "a.mdx"),

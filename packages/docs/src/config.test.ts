@@ -1,11 +1,10 @@
 import { stringify } from "yaml";
-import { afterEach, describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, it } from "vitest";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { testFolder } from "@tackup/test-kit/folders";
 import { readReaderYaml, ReaderConfigurationError, resolveReaderSettings } from "./config.ts";
 
-const temporary: string[] = [];
 const valid = {
   content: [{ root: "working", include: ["**/*.mdx"], exclude: ["fragments/**"] }],
   navigation: {},
@@ -15,10 +14,8 @@ const valid = {
 };
 
 async function fixture(value: unknown = valid) {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-config-")));
-  temporary.push(directory);
+  const directory = await testFolder({ "reader.yaml": stringify(value) });
   await mkdir(join(directory, "working"));
-  await writeFile(join(directory, "reader.yaml"), stringify(value));
   return directory;
 }
 
@@ -27,10 +24,6 @@ async function load(directory: string) {
   const path = join(directory, "reader.yaml");
   return resolveReaderSettings(directory, await readReaderYaml(path), path);
 }
-
-afterEach(async () => {
-  await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
 
 describe("reader settings", () => {
   it("rejects a JSON file", async () => {

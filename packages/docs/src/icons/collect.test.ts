@@ -1,7 +1,7 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { defaultReaderSettings } from "../config.ts";
 import type { ReaderPage, ReaderProjectCorpus } from "../types.ts";
 import { servedFactsOf } from "../source.test-support.ts";
@@ -37,7 +37,7 @@ const page = (
 
 describe("corpusIconNames", () => {
   it("collects the docs icons the pages and their component modules name, once each", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "tack-icon-names-"));
+    const directory = await testFolder();
     const component = join(directory, "callout.tsx");
     const navigation = join(directory, "navigation.tsx");
     await writeFile(component, 'export const Callout = () => <Icon name="rocket" />;\n');

@@ -1,7 +1,8 @@
 import { checksOf } from "./source.test-support.ts";
-import { realpath } from "node:fs/promises";
+import { mkdir, realpath, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { scratchFolder } from "@tackup/test-kit/folders";
 import { readerBoot } from "./boot.ts";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
@@ -12,7 +13,11 @@ let input: ReaderProjectInput;
 let corpus: ReaderProjectCorpus;
 
 beforeAll(async () => {
-  input = await generatedCorpus(3);
+  const folder = await scratchFolder();
+  // The project is reached through a link, so a loaded resource's real path differs from it.
+  await mkdir(join(folder.root, "real"));
+  await symlink(join(folder.root, "real"), join(folder.root, "link"));
+  input = await generatedCorpus(join(folder.root, "link"), 3);
   corpus = await loadProjectCorpus({
     ...input,
     resources: [
@@ -20,6 +25,7 @@ beforeAll(async () => {
       { ...input.resources[0]!, name: "gone", directoryPath: join(input.project.root, "gone") },
     ],
   });
+  return folder.remove;
 });
 
 describe("readerBoot", () => {
@@ -34,6 +40,7 @@ describe("readerBoot", () => {
       version: "0.1.0+dev",
     });
     const sourcePath = await realpath(input.project.root);
+    expect(sourcePath).not.toBe(input.project.root);
 
     expect(boot).toMatchObject({
       projectRoot: input.project.root,

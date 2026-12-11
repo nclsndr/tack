@@ -1,19 +1,9 @@
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  symlink,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readdir, readFile, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ReviewBatchSchema } from "@tackup/definitions";
 import { Schema } from "effect";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { saveReviewBatch } from "./review-store.ts";
 import { analyzePage } from "./source.ts";
 import { pageContentVersion } from "./content-version.ts";
@@ -55,11 +45,7 @@ const blockOf = (reviewed: ReaderPage, words: string) => {
 let directory: string;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "tack-reviews-"));
-});
-
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
+  directory = await testFolder();
 });
 
 const request = (overrides: Record<string, unknown> = {}) => ({

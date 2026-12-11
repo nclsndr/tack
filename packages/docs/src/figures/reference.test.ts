@@ -1,7 +1,7 @@
-import { mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { checkFigures, figureReportLines } from "./check.ts";
 import { figureContracts, figureExamples, figureReference } from "./reference.ts";
 import { figureCatalog } from "./catalog.ts";
@@ -54,7 +54,7 @@ describe("the figure reference", () => {
   });
 
   it("gives worked examples that pass the figure check", async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "tack-figure-reference-")));
+    const root = await testFolder();
     await writeFile(
       join(root, "web-imports.ts"),
       [

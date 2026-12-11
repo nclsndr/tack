@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { describe, expect, it } from "vitest";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { seedFiles, testFolder, type FileTree } from "@tackup/test-kit/folders";
 import { analyzePage, formatCopy, linkTargets, remarkSourceBlocks, servedFacts } from "./source.ts";
 import { contentVersion } from "./content-version.ts";
 import { loadPages, readerSettingsFor } from "./source.test-support.ts";
@@ -12,18 +12,10 @@ import remarkMdx from "remark-mdx";
 import remarkFrontmatter from "remark-frontmatter";
 
 const pageSource = `---\ntitle: Reader example\ntype: walkthrough\nstatus: draft\ntags: [example]\n---\n\nimport { steps } from './steps.ts'\nimport Custom from './custom.tsx'\n\n# Physical heading\n\nA **readable** paragraph.\n\n<Walkthrough steps={steps} />\n\n<Custom />\n`;
-const temporary: string[] = [];
-
-async function corpusFixture(files: Record<string, string>) {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-corpus-")));
-  temporary.push(directory);
+async function corpusFixture(files: FileTree) {
+  const directory = await testFolder();
   await mkdir(join(directory, "reader"));
-  await Promise.all(
-    Object.entries(files).map(async ([name, source]) => {
-      await mkdir(join(directory, "reader", name, ".."), { recursive: true });
-      await writeFile(join(directory, "reader", name), source);
-    }),
-  );
+  await seedFiles(join(directory, "reader"), files);
   return {
     directory,
     config: await readerSettingsFor(directory, {
@@ -31,10 +23,6 @@ async function corpusFixture(files: Record<string, string>) {
     }),
   };
 }
-
-afterEach(async () => {
-  await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
 
 describe("contentVersion", () => {
   // Pinned values: how the hash is computed may change, the version of a block may not.
@@ -97,8 +85,7 @@ describe("authored source provenance", () => {
   });
 
   it("adds block wrappers using the same physical IDs as analysis", async () => {
-    const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-plugin-")));
-    temporary.push(directory);
+    const directory = await testFolder();
     await writeFile(
       join(directory, "steps.ts"),
       'export const steps = [{ title: "Hidden step" }];\n',
@@ -533,8 +520,7 @@ describe("authored source provenance", () => {
   });
 
   it("maps fragment selections to leaf sources, data, and the containing invocation", async () => {
-    const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-fragment-")));
-    temporary.push(directory);
+    const directory = await testFolder();
     await mkdir(join(directory, "reader"));
     await writeFile(
       join(directory, "reader/page.mdx"),
@@ -608,8 +594,7 @@ describe("authored source provenance", () => {
   });
 
   it("loads only explicitly included MDX, indexes hidden imported steps, maps data contributors, and reparses saved edits", async () => {
-    const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-source-")));
-    temporary.push(directory);
+    const directory = await testFolder();
     await mkdir(join(directory, "reader"));
     await writeFile(join(directory, "reader/example.mdx"), pageSource);
     await writeFile(join(directory, "reader/legacy.md"), "# Never automatically included");

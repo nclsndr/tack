@@ -2,6 +2,7 @@ import { checksOf } from "../source.test-support.ts";
 import { join } from "node:path";
 import { Schema } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
+import { scratchFolder } from "@tackup/test-kit/folders";
 import type { PageQuestion } from "../authoring/questions.ts";
 import { readerBoot } from "../boot.ts";
 import { generatedCorpus } from "../generated-corpus.test-support.ts";
@@ -117,7 +118,8 @@ describe("the reader payload Schemas", () => {
     let served: ReaderBoot;
 
     beforeAll(async () => {
-      const input = await generatedCorpus(3);
+      const folder = await scratchFolder();
+      const input = await generatedCorpus(folder.root, 3);
       const corpus = await loadProjectCorpus({
         ...input,
         resources: [
@@ -133,6 +135,7 @@ describe("the reader payload Schemas", () => {
         token: "session",
         checkout: null,
       });
+      return folder.remove;
     });
 
     it("accepts the boot, its slim form, one page and a delta", () => {

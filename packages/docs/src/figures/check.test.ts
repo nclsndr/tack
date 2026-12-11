@@ -1,9 +1,8 @@
-import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { checkFigures, figureReportLines, staticFigures } from "./check.ts";
 import { NotStatic, renderedNode } from "./static-props.ts";
 import {
@@ -25,17 +24,6 @@ import type { AuthoredElement } from "./authored-model.ts";
 const fixtures = resolve(import.meta.dirname, "../../fixtures/figures");
 const page = join(fixtures, "tack-cli-architecture.mdx");
 const broken = join(fixtures, "broken-figures.mdx");
-
-async function folder(files: Readonly<Record<string, string>>): Promise<string> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "tack-figure-check-")));
-  await Promise.all(
-    Object.entries(files).map(async ([path, contents]) => {
-      await mkdir(join(root, path, ".."), { recursive: true });
-      await writeFile(join(root, path), contents);
-    }),
-  );
-  return root;
-}
 
 describe("the figure check", () => {
   it("prints ok for the Tack CLI architecture map, links imported from its data file", async () => {
@@ -149,7 +137,7 @@ describe("the figure check", () => {
   });
 
   it("walks a docs folder, reading trees in Markdown and skipping hidden and underscore folders", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "guide.md":
         '# Plain\n\n<ArchitectureMap />\n\n```tree id="disk" title="One folder holds one file"\na/\n  b\n```\n',
       "_reference/old.mdx": '<Chart id="x" />\n',
@@ -174,7 +162,7 @@ describe("the figure check", () => {
   });
 
   it("names a figure without a readable id by its component and line", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "page.mdx": "# Page\n\n<Chart title={`Costs ${1 + 1}`} data={[]} />\n",
     });
     const report = await checkFigures([join(root, "page.mdx")]);
@@ -200,7 +188,7 @@ describe("the figure check", () => {
   });
 
   it("reads a wrapped tree, and an authored figure's drawing from a paragraph or with no drawing", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "page.mdx": [
         '<FileTree id="t" title="A tree with one unknown lens entry" lenses={[{ label: "L", note: "n", present: ["nope"] }]}>',
         "",
@@ -235,7 +223,7 @@ describe("the figure check", () => {
   });
 
   it("finds a drawing among a figure's prose and names a figure with a computed id by its line", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "page.mdx": [
         '<Figure id="f" title="A figure that explains its drawing in prose">',
         "",
@@ -258,7 +246,7 @@ describe("the figure check", () => {
   });
 
   it("asks for a title on every walkthrough step", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "page.mdx":
         '<Walkthrough id="steps" title="Two steps install the reader" steps={[{ title: "Install" }, { body: "Run it." }]} />\n',
     });
@@ -270,7 +258,7 @@ describe("the figure check", () => {
   });
 
   it("prints the full page path when it lies outside the folder the report is relative to", async () => {
-    const root = await folder({ "page.mdx": "<Chart id={7} title={make()} />\n" });
+    const root = await testFolder({ "page.mdx": "<Chart id={7} title={make()} />\n" });
     expect(figureReportLines(await checkFigures([root]), join(root, "elsewhere"))).toEqual([
       join(root, "page.mdx"),
       "  Chart at line 1: not checked: title: it is computed at runtime (a function call)",
@@ -278,7 +266,7 @@ describe("the figure check", () => {
   });
 
   it("lists each unknown icon by line with the closest names, after the figures", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "page.mdx": [
         "# Icons",
         "",
@@ -304,7 +292,7 @@ describe("the figure check", () => {
   });
 
   it("lists each misused author component by line, after the icons", async () => {
-    const root = await folder({
+    const root = await testFolder({
       "page.mdx":
         '# Parts\n\n<Callout kind="danger" icon="home">x</Callout>\n\n<Term>bare</Term>\n',
     });
@@ -319,7 +307,7 @@ describe("the figure check", () => {
   });
 
   it("leaves out a page whose figures and icons are all fine, but counts its icons", async () => {
-    const root = await folder({ "page.mdx": '# Fine\n\n<Icon name="rocket" />\n' });
+    const root = await testFolder({ "page.mdx": '# Fine\n\n<Icon name="rocket" />\n' });
     const report = await checkFigures([root]);
     expect(report).toMatchObject({
       pages: [],
@@ -341,7 +329,7 @@ describe("the figure check", () => {
 
 describe("reading props without running the page", () => {
   const props = async (files: Readonly<Record<string, string>>) => {
-    const root = await folder(files);
+    const root = await testFolder(files);
     return (await staticFigures(join(root, "page.mdx"))).map((figure) =>
       figure.props instanceof NotStatic ? `not static: ${figure.props.message}` : figure.props,
     );

@@ -1,5 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
@@ -10,6 +9,7 @@ import remarkMdx from "remark-mdx";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { remarkSourceBlocks } from "../source.ts";
 import { FileTree } from "./file-tree.tsx";
 import { fenceMeta, treeFences } from "./tree-fences.ts";
@@ -88,7 +88,7 @@ describe("tree fences", () => {
   });
 
   it("draws the same figure from a .md and a .mdx page through the reader's plugin", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "tack-tree-fence-"));
+    const directory = await testFolder();
     const rendered = await Promise.all(
       [
         { name: "page.md", processor: markdown },

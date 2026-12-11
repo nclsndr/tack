@@ -1,5 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReaderProjectInput } from "./types.ts";
 
@@ -9,11 +8,11 @@ const words =
   );
 
 /**
- * Writes a plain Markdown docs resource of linked notes into a new temporary directory, shaped like
- * the corpus used to diagnose idle reader traffic but small enough for unit tests.
+ * Writes a plain Markdown docs resource of linked notes into `root`, an empty folder from
+ * `@tackup/test-kit`, shaped like the corpus used to diagnose idle reader traffic but small enough
+ * for unit tests.
  */
-export async function generatedCorpus(notes = 24): Promise<ReaderProjectInput> {
-  const root = await mkdtemp(join(tmpdir(), "tack-reader-generated-"));
+export async function generatedCorpus(root: string, notes = 24): Promise<ReaderProjectInput> {
   const docs = join(root, "docs");
   await mkdir(docs);
   await Promise.all(

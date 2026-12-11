@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chmod, mkdtemp, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { testFolder } from "@tackup/test-kit/folders";
 import { fileURLToPath } from "node:url";
 import { Effect, Exit, Fiber, Scope, Stream } from "effect";
 import { readerProcesses, type ReaderProcess } from "./host.ts";
@@ -13,21 +13,12 @@ const scriptedEngine = fileURLToPath(
   new URL("../fixtures/engine/scripted-engine.ts", import.meta.url),
 );
 const realEngine = { ...readerEngine };
-const fixtures: string[] = [];
 
-afterEach(async () => {
+afterEach(() => {
   Object.assign(readerEngine, realEngine);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  await Promise.all(fixtures.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
-
-/** A folder this test removes afterwards. */
-const folder = async (prefix: string) => {
-  const path = await mkdtemp(join(tmpdir(), prefix));
-  fixtures.push(path);
-  return path;
-};
 
 const input = (root: string): ReaderProjectInput => ({
   project: { name: "Reader fixture", root },
@@ -66,7 +57,7 @@ const browser = (opener: "success" | "failure" | "throw" = "success") => {
 describe("reader engine boundary", () => {
   it("answers the engine's URL, and forwards its output and its own log lines", async () => {
     scripted();
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     const messages: string[] = [];
     const server = await runReader({
       input: input(root),
@@ -88,7 +79,7 @@ describe("reader engine boundary", () => {
 
   it("hands the engine the review folder, and streams the reviews it saves", async () => {
     scripted();
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     const reviews = join(root, "reviews");
     const scope = Effect.runSync(Scope.make());
     try {
@@ -120,7 +111,7 @@ describe("reader engine boundary", () => {
     ["engine", { kind: "engine", message: "Scripted engine refusal." }],
   ] as const)("fails with the engine's typed %s refusal", async (start, error) => {
     scripted({ start });
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     await expect(
       runReader({ input: input(root), port: 4310, open: false, diagnostic: () => undefined }),
     ).rejects.toMatchObject({ _tag: "ReaderEngineStartError", ...error });
@@ -128,7 +119,7 @@ describe("reader engine boundary", () => {
 
   it("fails when the engine exits before it is ready, and removes its generated folder", async () => {
     scripted({ start: "exit" });
-    const cache = await folder("tack-reader-cache-");
+    const cache = await testFolder();
     await expect(
       runReader({
         input: input(cache),
@@ -145,8 +136,8 @@ describe("reader engine boundary", () => {
   });
 
   it("fails when the engine cannot run at all", async () => {
-    readerEngine.entry = join(await folder("tack-reader-missing-"), "missing-engine.ts");
-    const root = await folder("tack-reader-boundary-");
+    readerEngine.entry = join(await testFolder(), "missing-engine.ts");
+    const root = await testFolder();
     await expect(
       runReader({ input: input(root), open: false, diagnostic: () => undefined }),
     ).rejects.toMatchObject({ _tag: "ReaderEngineStartError", kind: "engine" });
@@ -155,7 +146,7 @@ describe("reader engine boundary", () => {
   it("gives up on an engine that never answers, and ends it", async () => {
     scripted({ start: "hang" });
     readerEngine.deadline = 500;
-    const cache = await folder("tack-reader-cache-");
+    const cache = await testFolder();
     await expect(
       runReader({
         input: input(cache),
@@ -172,7 +163,7 @@ describe("reader engine boundary", () => {
 
   it("ends the engine and removes its generated folder when the start is interrupted", async () => {
     scripted({ start: "hang" });
-    const cache = await folder("tack-reader-cache-");
+    const cache = await testFolder();
     const fiber = Effect.runFork(
       Effect.scoped(
         startReader({
@@ -190,7 +181,7 @@ describe("reader engine boundary", () => {
 
   it("reports an engine that stops on its own after it is ready, then removes its generated folder", async () => {
     scripted({ start: "ready", exitAfterReady: { code: 4, after: 100 } });
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     const server = await runReader({
       input: input(root),
       open: false,
@@ -206,7 +197,7 @@ describe("reader engine boundary", () => {
 
   it("ignores frames that are not the engine's messages", async () => {
     scripted({ start: "ready", junk: true });
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     const server = await runReader({
       input: input(root),
       open: false,
@@ -218,7 +209,7 @@ describe("reader engine boundary", () => {
 
   it("kills an engine that ignores SIGTERM once five seconds have passed", async () => {
     scripted({ start: "ready", ignoreTerm: true });
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     const server = await runReader({
       input: input(root),
       open: false,
@@ -232,7 +223,7 @@ describe("reader engine boundary", () => {
 
   it("closes once however often it is closed, and only after the engine has ended", async () => {
     scripted();
-    const root = await folder("tack-reader-boundary-");
+    const root = await testFolder();
     const server = await runReader({
       input: input(root),
       open: false,
@@ -252,7 +243,7 @@ describe("reader engine boundary", () => {
       const commands = browser();
       const descriptor = Object.getOwnPropertyDescriptor(process, "platform");
       if (descriptor === undefined) throw new Error("Expected a process platform descriptor");
-      const root = await folder("tack-reader-boundary-");
+      const root = await testFolder();
       Object.defineProperty(process, "platform", { value: platform });
       try {
         const server = await runReader({ input: input(root), diagnostic: () => undefined });
@@ -275,7 +266,7 @@ describe("reader engine boundary", () => {
     async (opener) => {
       scripted();
       browser(opener);
-      const root = await folder("tack-reader-boundary-");
+      const root = await testFolder();
       const messages: string[] = [];
       const server = await runReader({
         input: input(root),
@@ -293,8 +284,8 @@ describe("reader engine boundary", () => {
 describe("reader generated folder", () => {
   it("without a cache directory, builds in a private folder in TMPDIR and removes it on close", async () => {
     scripted();
-    const root = await folder("tack-reader-boundary-");
-    const temporary = await folder("tack-reader-tmp-");
+    const root = await testFolder();
+    const temporary = await testFolder();
     vi.stubEnv("TMPDIR", temporary);
     const server = await runReader({
       input: input(root),
@@ -310,7 +301,7 @@ describe("reader generated folder", () => {
 
   it("builds in the cache directory, replaces a stale generated folder and keeps the build cache on close", async () => {
     scripted();
-    const cache = await folder("tack-reader-cache-");
+    const cache = await testFolder();
     await mkdir(join(cache, "generated", "pages"), { recursive: true });
     await writeFile(join(cache, "generated", "pages", "stale.tsx"), "");
     await mkdir(join(cache, "build"));
@@ -328,7 +319,7 @@ describe("reader generated folder", () => {
 
   it("reports a generated folder it could not remove", async () => {
     scripted();
-    const cache = await folder("tack-reader-cache-");
+    const cache = await testFolder();
     const diagnostics: string[] = [];
     const server = await runReader({
       input: input(cache),
@@ -352,7 +343,7 @@ describe("reader generated folder", () => {
 
   it("fails before starting an engine when the generated folder cannot be prepared", async () => {
     scripted();
-    const cache = await folder("tack-reader-cache-");
+    const cache = await testFolder();
     await writeFile(join(cache, "generated"), "");
     await chmod(cache, 0o500);
     try {
@@ -370,7 +361,7 @@ describe("reader generated folder", () => {
 
 it("scopes a session: closing its scope ends the engine", async () => {
   scripted();
-  const root = await folder("tack-reader-boundary-");
+  const root = await testFolder();
   const scope = Effect.runSync(Scope.make());
   const session = await Effect.runPromise(
     startReader({ input: input(root), open: false, diagnostic: () => undefined }).pipe(

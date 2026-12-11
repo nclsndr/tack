@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { testFolder } from "@tackup/test-kit/folders";
 import { readCheckout } from "./checkout.ts";
 
 async function directory(...parts: string[]): Promise<string> {
-  const path = join(await mkdtemp(join(tmpdir(), "tack-checkout-")), ...parts);
+  const path = join(await testFolder(), ...parts);
   await mkdir(path, { recursive: true });
   return path;
 }
