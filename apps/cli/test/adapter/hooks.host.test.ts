@@ -262,6 +262,53 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
       ),
   );
 
+  hookIt.effect(
+    "never replaces with --force a handler that runs another command, whatever else it shares with Tack's",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const fmt = { type: "command", command: "lab-fmt --changed", timeout: 30 };
+          yield* addHookSource(world, {
+            "hooks/fmt.json": JSON.stringify({
+              description: "Formats each file the agent writes.",
+              hooks: { PostToolUse: [{ matcher: "Edit|Write", hooks: [fmt] }] },
+            }),
+          });
+          expectSuccess(
+            yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]),
+          );
+          // The user's own formatter shares the event, the matcher, the type and the timeout.
+          const own = {
+            matcher: "Edit|Write",
+            hooks: [{ type: "command", command: "user-prettier", timeout: 30 }],
+          };
+          const files = [
+            path.join(world.homeDirectory, ".claude", "settings.json"),
+            path.join(world.homeDirectory, ".codex", "hooks.json"),
+          ];
+          for (const file of files)
+            yield* write(file, JSON.stringify({ hooks: { PostToolUse: [own] } }));
+          expectSuccess(yield* hostTack(world, ["pick", "include", "team:hook:fmt", "--user"]));
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          // The user deletes Tack's group: only their own formatter is left in its place.
+          for (const file of files)
+            yield* write(file, JSON.stringify({ hooks: { PostToolUse: [own] } }));
+          const preview = flat(yield* humanTack(world, ["sync", "--user", "--force"]));
+          expect(preview).toContain(
+            "writes beside `user-prettier` under PostToolUse `Edit|Write`, which Tack never wrote",
+          );
+          expect(preview).not.toContain("replaces `user-prettier`");
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
+          for (const file of files)
+            expect(JSON.parse(yield* fs.readFileString(file)), file).toEqual({
+              hooks: { PostToolUse: [own, { matcher: "Edit|Write", hooks: [fmt] }] },
+            });
+        }),
+      ),
+  );
+
   hookIt.effect("writes for Codex only a hook whose every event and handler Codex runs", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {
