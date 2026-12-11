@@ -343,6 +343,34 @@ Next
   caption: "A real preview, on a machine with Claude Code and Codex.",
 } as const;
 
+/**
+ * The page's terminal recordings, made by `scripts/videos/record.sh` with the real `tack` on a
+ * throwaway machine and served from the media address. Each size is its recording preset's.
+ */
+export const recordings = {
+  /** In place of the static preview: the same `tack sync`, then nothing written, then `--apply`. */
+  preview: {
+    name: "preview-first",
+    title: "~/code/app",
+    label:
+      "Recording: tack sync --project app previews a new link to the release skill and writes nothing; tree shows the skills folder unchanged; tack sync --project app --apply then writes exactly that plan, and tree shows the new link.",
+    caption: "A real preview, then `--apply`, on a machine with Claude Code and Codex.",
+    width: 1240,
+    height: 880,
+  },
+  /** Under the Projects part's words and figure. */
+  projects: {
+    name: "projects-explore",
+    title: "~/code/app",
+    label:
+      "Recording: tack explore --project app includes the opt-in pdf skill, reviews the plan and applies it; git worktree add creates app-hotfix; tack project refresh and tack sync link the same skills into it; tree shows both worktrees with the same links.",
+    caption:
+      "Pick in the explorer, then a new worktree gets the same links. The real `tack` on a throwaway machine.",
+    width: 2160,
+    height: 1320,
+  },
+} as const;
+
 /** The docs part's figure: the reader, as the landing page shows it. */
 export const docsFigure = {
   alt: "Screenshot: the Tack docs reader showing an architecture walkthrough, with its document index, metadata and a figure.",

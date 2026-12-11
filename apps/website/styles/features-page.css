@@ -565,6 +565,19 @@
   font-size: 12px;
 }
 
+/* The Projects recording: across the page under the words and figure, as a wide figure. */
+.fp-recording .tack-recording-wide {
+  width: min(100%, 1080px);
+  margin: 48px auto 0;
+}
+
+.fp-recording .tack-terminal {
+  margin: 0;
+  box-shadow:
+    0 0 0 1px rgb(226 193 160 / 0.06),
+    0 40px 120px -40px rgb(0 0 0 / 0.9);
+}
+
 /* On a phone the preview's long lines wrap instead of running past the window. */
 @media (max-width: 639px) {
   .fp-preview .tack-terminal pre {

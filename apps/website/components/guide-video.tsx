@@ -1,14 +1,14 @@
 /**
  * The terminal recording of a guide: the real `tack` running the guide's steps on a throwaway
- * machine. The video holds the terminal's content only; this frame draws the window around it, as
- * `<Terminal>` does.
+ * machine, in `<TerminalVideo>`'s frame, started by the reader.
  *
- * The videos are not in the repository. A build shows them only when `TACK_GUIDE_VIDEOS` names
- * the folder or address that serves `<name>.webm`, `<name>.mp4` and `<name>-poster.png`, such as
- * `/videos/guides` for files copied into the ignored `docs/public/videos/guides`. Without it, the
- * page shows no recording.
+ * The videos are not in the repository. A build shows them only when `TACK_MEDIA_URL` names where
+ * the media is served (see `media.ts`): a guide's recording is `guides/<name>.av1.mp4`, `.h264.mp4`
+ * and `-poster.webp` under it. Without it, the page shows no recording.
  */
+import { mediaUrl, recordingFiles } from "./media.ts";
 import { siteOrigin } from "./site.ts";
+import { TerminalVideo } from "./terminal-video.tsx";
 
 type GuideVideoProps = {
   /** The guide's file name, which names its recording. */
@@ -17,39 +17,25 @@ type GuideVideoProps = {
   readonly title: string;
 };
 
-/** Where the recordings are served, without a trailing slash; empty when the build has none. */
-const videosBase = (import.meta.env.TACK_GUIDE_VIDEOS ?? "").replace(/\/+$/u, "");
-
 /** A guide's recording in a terminal frame, or nothing when the build serves no recordings. */
 export function GuideVideo({ name, title }: GuideVideoProps) {
-  if (videosBase === "") return null;
-  const file = `${videosBase}/${name}`;
+  const files = recordingFiles(mediaUrl, "guides", name);
+  if (files === undefined) return null;
   // The Markdown twin's links are absolute, so they still lead somewhere without the page's address.
+  // They name the H.264 file, which every player opens.
   if (import.meta.env.SSG_MD === true)
     return (
-      <>{`\n[Watch the recording: ${title}](${file.startsWith("/") ? siteOrigin : ""}${file}.mp4)\n`}</>
+      <>{`\n[Watch the recording: ${title}](${files.h264.src.startsWith("/") ? siteOrigin : ""}${files.h264.src})\n`}</>
     );
+  // The docs preset of the recording kit: 1600x1200, shown about 800px wide.
   return (
-    <figure className="tack-terminal tack-terminal-video">
-      <figcaption className="tack-terminal-bar">
-        <span className="tack-terminal-dots" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-        <span>{title}</span>
-      </figcaption>
-      <video
-        controls
-        muted
-        playsInline
-        preload="none"
-        poster={`${file}-poster.png`}
-        aria-label={title}
-      >
-        <source src={`${file}.webm`} type="video/webm" />
-        <source src={`${file}.mp4`} type="video/mp4" />
-      </video>
-    </figure>
+    <TerminalVideo
+      files={files}
+      title={title}
+      label={title}
+      width={1600}
+      height={1200}
+      play="on-demand"
+    />
   );
 }
