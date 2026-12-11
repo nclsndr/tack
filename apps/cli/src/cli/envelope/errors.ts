@@ -65,7 +65,7 @@ import type { NextCommands } from "../../domain/hints/next-commands.ts";
 import { invocation } from "./command-line.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { oneLine } from "./one-line.ts";
-import { skillNameCollisionReport } from "./source-errors.ts";
+import { reservedNameUseReport } from "./source-errors.ts";
 import type { PublicOutcome } from "./public-outcome.ts";
 
 /** Reports host configuration that cannot be resolved before command dispatch. */
@@ -151,7 +151,7 @@ type ErrorRule<E> = {
   readonly next?: (error: E) => NextCommands;
   /**
    * Several diagnostics in place of the one the other fields word, for a failure about several
-   * subjects, such as one error per skill that collides with a generated one.
+   * subjects, such as one error per skill named like a generated one.
    */
   readonly diagnostics?: (error: E) => PublicOutcome["diagnostics"];
 };
@@ -358,8 +358,8 @@ export const errorRegistry: ErrorRegistry = {
   // The sources' files hold the fix, as for a declaration that does not validate.
   SkillNameReservedError: {
     classification: "invalid-configuration",
-    diagnostics: (error) => skillNameCollisionReport(error.collisions).diagnostics,
-    next: (error) => skillNameCollisionReport(error.collisions).next,
+    diagnostics: (error) => reservedNameUseReport(error.uses).diagnostics,
+    next: (error) => reservedNameUseReport(error.uses).next,
   },
   SourceAddRequestError: {
     classification: "invalid-invocation",

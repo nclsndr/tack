@@ -45,7 +45,7 @@ import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands/declarations.ts";
 import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
-import { isLabelClash } from "./source-errors.ts";
+import { isLabelClash } from "../../domain/sources/source-schema.ts";
 import type { pickInclude } from "../commands/pick.ts";
 import type { profileList } from "../commands/profiles.ts";
 import type { projectList } from "../commands/projects.ts";

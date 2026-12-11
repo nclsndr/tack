@@ -84,7 +84,7 @@ const storageFailure = "Tack could not safely access persisted data.";
 
 /** One case per registered tag: the specific code, the feature's message and its safe fields. */
 /** A skill of the source vendor-kit named `name`, which Tack generates for `generatedFor`. */
-const collision = (name: string, generatedFor: string) => ({
+const reservedUse = (name: string, generatedFor: string) => ({
   name,
   source: "vendor-kit",
   sourcePath: "/Users/ada/src/vendor-kit",
@@ -568,14 +568,13 @@ const cases: ReadonlyArray<Case> = [
   {
     error: new SkillNameReservedError({
       code: "skill-name-reserved",
-      message: "One collision.",
-      collisions: [collision("tack-guidance-tk", "the guidance of the source tack")],
+      uses: [reservedUse("tack-guidance-tk", "the guidance of the source tack")],
     }),
     classification: "invalid-configuration",
     code: "skill-name-reserved",
     message:
       "The skill tack-guidance-tk of the source vendor-kit has the name of the skill Tack generates for the guidance of the source tack, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.",
-    details: { subject: collision("tack-guidance-tk", "the guidance of the source tack") },
+    details: { subject: reservedUse("tack-guidance-tk", "the guidance of the source tack") },
     next: [["tack", "source", "check", "/Users/ada/src/vendor-kit"]],
   },
   {
@@ -761,10 +760,9 @@ describe("CLI error registry", () => {
     const outcome = outcomeForError(
       new SkillNameReservedError({
         code: "skill-name-reserved",
-        message: "Two collisions.",
-        collisions: [
-          collision("tack-user-resources", "the skills and agents linked for the user"),
-          collision("tack-guidance-tk", "the guidance of the source tack"),
+        uses: [
+          reservedUse("tack-user-resources", "the skills and agents linked for the user"),
+          reservedUse("tack-guidance-tk", "the guidance of the source tack"),
         ],
       }),
     );

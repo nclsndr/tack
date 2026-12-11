@@ -22,6 +22,7 @@ import {
   type SyncPlan,
 } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
+import { refuseReservedNameUses } from "../sources/catalog.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { changes, deliveryOf } from "./project-add.ts";
 
@@ -285,6 +286,8 @@ export const renameProject = Effect.fnUntraced(function* (
   }
   return yield* withCommandWriter(stateOptions, (writer, snapshot) =>
     Effect.gen(function* () {
+      // The sync after the rename would refuse a skill named like a generated one: refuse first.
+      yield* refuseReservedNameUses(yield* snapshot.catalog);
       const renaming = yield* writer.checkpoint(renamingProject(stateDirectory, request, true));
       const plan = yield* planSync(
         stateOptions,

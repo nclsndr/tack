@@ -101,7 +101,9 @@ selected agent does not reach, such as
 Sync also writes the [generated skills](../selection#generated-skills) of each namespace, and reports
 each owed removal as a `pending-removal` partial diagnostic. While the docs extension is off it
 neither creates nor removes docs mounts, and warns with `extension-needed` when a registered source
-declares docs.
+declares docs. A source that lost its label to one before it in Tack's state is the error
+`source-label-clash`, as `tack status` reports it: the preview and `--apply` still plan and link
+the rest, and the run is partial (exit 1).
 
 ### One source
 

@@ -301,11 +301,21 @@ export const SourceWarningSchema = Schema.Struct({
   message: Schema.String,
 });
 
+/**
+ * The code of the label issue that is an error: a source declares the label a source before it in
+ * Tack's state holds, so it has none.
+ */
+export const labelClashCode = "source-label-clash" as const;
+
 /** A source label that cannot be used, without affecting source health. */
 export const SourceLabelIssueSchema = Schema.Struct({
-  code: Schema.Literals(["source-label-reserved", "source-label-clash"]),
+  code: Schema.Literals(["source-label-reserved", labelClashCode]),
   message: Schema.String,
 });
+
+/** Whether a source's label issue is a clash, an error, rather than a reserved label, a warning. */
+export const isLabelClash = (issue: typeof SourceLabelIssueSchema.Type) =>
+  issue.code === labelClashCode;
 
 /** A machine-local stable identity assigned to one source registration. */
 const sourceValidationErrorCodes = [

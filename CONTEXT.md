@@ -121,6 +121,14 @@ report every generated skill under `generatedSkills`, and the text view under "G
 No generated skill maps every source: an agent learns about another source through the `tack` CLI.
 _Avoid_: built-in skill, which a built-in source ships; source map, generated map
 
+**Reserved-name use**:
+A source skill named like a generated skill: `tack-user-resources`, the `<label>-guidance-tk` of a
+built-in source, or that of a registered source that gets a guidance skill. Both would take one
+place in each harness's skills folder, so the catalog keeps the source skill out, every read-only
+command reports the error `skill-name-reserved`, and every command that links refuses before it
+writes anything until that skill is renamed.
+_Avoid_: collision, which two selected resources needing one destination name are
+
 **Source dependency**:
 A source's declaration that its resources may depend on resources from another named source.
 _Avoid_: package dependency, source import

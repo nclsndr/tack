@@ -6,6 +6,7 @@ import { bareSkillText, declare, seedSource, write } from "#test/support/source-
 import { placeSource } from "#test/support/state-fixture.ts";
 import {
   hostTack,
+  humanTack,
   withTackWorld,
   worldGuidanceSkillName,
   type TackWorld,
@@ -74,7 +75,8 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
               "workspace",
             ]),
           );
-          expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+          // The sync links what it selects and reports the clash, as the commands below do.
+          expect((yield* hostTack(fixture, ["sync", "--all", "--apply"])).exitCode).toBe(1);
           const skills = path.join(fixture.primaryRoot, ".claude", "skills");
           expect(yield* fs.exists(path.join(skills, "notes"))).toBe(true);
           // The user links the world's source, which keeps its guidance skill there. The project
@@ -102,13 +104,44 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
               ),
             ),
           };
-          for (const command of [["source"], ["status", "--all"]]) {
+          for (const command of [
+            ["source"],
+            ["status", "--all"],
+            ["sync", "--all"],
+            ["sync", "--all", "--apply"],
+          ]) {
             const run = yield* hostTack(fixture, command);
             expect(run.exitCode, command.join(" ")).toBe(1);
             expect(decodeEnvelope(run.stdout).diagnostics, command.join(" ")).toContainEqual(
               expect.objectContaining(clash),
             );
           }
+          // A check of the twin's folder reports the clash too, against the registered source.
+          const check = yield* hostTack(fixture, ["source", "check", twin.path]);
+          expect(check.exitCode).toBe(1);
+          expect(decodeEnvelope(check.stdout).result).toMatchObject({
+            findings: [{ code: "source-label-clash", message: clash.message }],
+          });
+          // So does a check of a folder not registered yet, which can only be renamed.
+          const fresh = yield* seedSource(path.join(path.dirname(twin.path), "fresh"), {
+            "tack.yaml": guided("source"),
+            "skills/notes/SKILL.md": bareSkillText("notes"),
+          });
+          const unregistered = yield* hostTack(fixture, ["source", "check", fresh]);
+          expect(unregistered.exitCode).toBe(1);
+          expect(decodeEnvelope(unregistered.stdout).result).toMatchObject({
+            findings: [
+              {
+                code: "source-label-clash",
+                message: expect.stringMatching(
+                  /so this source has no label\. Rename `name` in this source's tack\.yaml\.$/,
+                ),
+              },
+            ],
+          });
+          // The text view says it once, among the problems.
+          const text = yield* humanTack(fixture, ["source"]);
+          expect(text.split("belongs to the source at")).toHaveLength(2);
           const listed = decodeEnvelope((yield* hostTack(fixture, ["source"])).stdout).result;
           expect(listed).toMatchObject({
             sources: expect.arrayContaining([

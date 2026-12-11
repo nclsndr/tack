@@ -9,8 +9,8 @@ import {
 import {
   catalogEntryPath,
   isEntryOfKind,
-  SkillNameCollisionSchema,
-  skillNameCollisionMessage,
+  ReservedNameUseSchema,
+  reservedNameUseMessage,
   skillNameReservedCode,
   type Catalog,
   type CatalogEntry,
@@ -23,7 +23,7 @@ import {
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { skillNameCollisions } from "../../domain/generated/generated-skill.ts";
+import { reservedNameUses } from "../../domain/generated/generated-skill.ts";
 import type { GuidedSource } from "../../domain/generated/guidance-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
@@ -178,15 +178,15 @@ const entryOrder = (left: CatalogEntry, right: CatalogEntry) =>
 
 /**
  * Splits parsed entries into those the catalog keeps and the skills named like a skill Tack
- * generates for `reservedFor`, each with the collision it causes, named by its source's label.
+ * generates for `reservedFor`, each with its reserved-name use, named by its source's label.
  */
-const withoutCollisions = (
+const withoutReservedNameUses = (
   parsed: ReadonlyArray<CatalogEntry>,
   reservedFor: ReadonlyArray<GuidedSource>,
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ) => {
   const skills = parsed.filter((entry) => isEntryOfKind(entry, "skill"));
-  const found = skillNameCollisions(
+  const found = reservedNameUses(
     reservedFor,
     inspections.flatMap((inspection) =>
       skills
@@ -200,13 +200,11 @@ const withoutCollisions = (
         })),
     ),
   );
-  const collisions = found.flatMap((collision) =>
-    skills
-      .filter((entry) => entry.directoryPath === collision.path)
-      .map((entry) => ({ entry, collision })),
+  const uses = found.flatMap((use) =>
+    skills.filter((entry) => entry.directoryPath === use.path).map((entry) => ({ entry, use })),
   );
-  const colliding = new Set<CatalogEntry>(collisions.map(({ entry }) => entry));
-  return { entries: parsed.filter((entry) => colliding.has(entry) === false), collisions };
+  const reserved = new Set<CatalogEntry>(uses.map(({ entry }) => entry));
+  return { entries: parsed.filter((entry) => reserved.has(entry) === false), uses };
 };
 
 const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
@@ -217,8 +215,9 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
 
 /**
  * Resolves the unified resource catalog for one validated source-inspection snapshot. A skill named
- * like a skill Tack generates for `inspections`, or for `reservedFor` when given, is a collision:
- * the catalog holds it in `collisions` and among its declaration's problems, never as an entry.
+ * like a skill Tack generates for `inspections`, or for `reservedFor` when given, is a reserved-name
+ * use: the catalog holds it in `reservedNameUses` and among its declaration's problems, never as an
+ * entry.
  */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
@@ -269,16 +268,16 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     }
     recordsOf.set(inspection.registration.id, [...discovery.records, ...docs.records]);
   }
-  const { entries, collisions } = withoutCollisions(
+  const { entries, uses } = withoutReservedNameUses(
     parsedEntries,
     [...inspections, ...(options.reservedFor ?? [])],
     inspections,
   );
-  for (const collision of collisions)
-    declarationOf.get(collision.entry)?.problems.push({
+  for (const { entry, use } of uses)
+    declarationOf.get(entry)?.problems.push({
       code: skillNameReservedCode,
-      message: skillNameCollisionMessage(collision.collision),
-      candidatePath: collision.entry.directoryPath,
+      message: reservedNameUseMessage(use),
+      candidatePath: entry.directoryPath,
     });
   const groups = entries.reduce((grouped, entry) => {
     const key = JSON.stringify([
@@ -316,7 +315,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
   return {
     entries: entries.filter((entry) => duplicates.has(entry) === false).sort(entryOrder),
     quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
-    ...(collisions.length === 0 ? {} : { collisions: collisions.map((found) => found.collision) }),
+    ...(uses.length === 0 ? {} : { reservedNameUses: uses.map(({ use }) => use) }),
     unhealthySources,
     declarations: Object.fromEntries(
       [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
@@ -342,25 +341,21 @@ export class SkillNameReservedError extends Schema.TaggedError<SkillNameReserved
   "SkillNameReservedError",
   {
     code: Schema.Literal(skillNameReservedCode),
-    message: Schema.String,
-    collisions: Schema.NonEmptyArray(SkillNameCollisionSchema),
+    /** Each reported as its own error, with its own message. */
+    uses: Schema.NonEmptyArray(ReservedNameUseSchema),
   },
 ) {}
 
 /**
- * Fails with {@link SkillNameReservedError} when `catalog` holds a collision, before a command plans
- * or writes any link; a catalog without one passes.
+ * Fails with {@link SkillNameReservedError} when `catalog` holds a reserved-name use, before a
+ * command plans or writes any link; a catalog without one passes.
  */
-export const refuseSkillNameCollisions = (catalog: Pick<Catalog, "collisions">) => {
-  const [first, ...rest] = catalog.collisions ?? [];
+export const refuseReservedNameUses = (catalog: Pick<Catalog, "reservedNameUses">) => {
+  const [first, ...rest] = catalog.reservedNameUses ?? [];
   return first === undefined
     ? Effect.void
     : Effect.fail(
-        new SkillNameReservedError({
-          code: skillNameReservedCode,
-          message: [first, ...rest].map(skillNameCollisionMessage).join(" "),
-          collisions: [first, ...rest],
-        }),
+        new SkillNameReservedError({ code: skillNameReservedCode, uses: [first, ...rest] }),
       );
 };
 

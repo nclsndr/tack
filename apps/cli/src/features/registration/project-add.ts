@@ -13,6 +13,7 @@ import {
   type SyncPlan,
 } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { refuseReservedNameUses } from "../sources/catalog.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { rootSourceWarnings } from "../projects/root-source.ts";
@@ -88,6 +89,8 @@ export const addProject = Effect.fnUntraced(function* (
     };
     return preview;
   }
+  // The sync after the registration would refuse a skill named like a generated one: refuse first.
+  yield* refuseReservedNameUses(yield* (yield* previewBase(stateOptions)).snapshot.catalog);
   const registration = yield* registerProject(stateOptions, request);
   // Planned again under the writer from the registered state, as `sync --apply` replans.
   const { warnings, ...delivery } = yield* withCommandWriter(stateOptions, (writer, snapshot) =>

@@ -2,6 +2,7 @@ import {
   ScriptAddressSchema,
   PortableNameSchema,
   SourceRegistrationIdSchema,
+  sorted,
 } from "@tackup/definitions";
 import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
@@ -193,11 +194,12 @@ export const CatalogQuarantineReasonSchema = Schema.Literals([
 ]);
 
 /**
- * A source skill named like a skill Tack generates, and what Tack generates that skill for. Both
- * would take the same place in every agent harness's skills folder, so the catalog holds neither
- * the skill nor a quarantine of it, and no command links anything while one exists.
+ * A reserved-name use: a source skill named like a skill Tack generates, and what Tack generates
+ * that skill for. Both would take the same place in every agent harness's skills folder, so the
+ * catalog holds neither the skill nor a quarantine of it, and no command links anything while one
+ * exists.
  */
-export const SkillNameCollisionSchema = Schema.Struct({
+export const ReservedNameUseSchema = Schema.Struct({
   /** The skill's name, which is the name of a skill Tack generates. */
   name: Schema.String,
   /** The label of its source, or the source's folder when it has no label of its own. */
@@ -208,14 +210,22 @@ export const SkillNameCollisionSchema = Schema.Struct({
   path: Schema.String,
   generatedFor: Schema.String,
 });
-export type SkillNameCollision = typeof SkillNameCollisionSchema.Type;
+export type ReservedNameUse = typeof ReservedNameUseSchema.Type;
 
-/** The code of every report of a collision: a catalog issue, a check finding, an error. */
+/** The code of every report of a reserved-name use: a catalog issue, a check finding, an error. */
 export const skillNameReservedCode = "skill-name-reserved";
 
-/** What a collision is, and the fix: rename the source skill. */
-export const skillNameCollisionMessage = (collision: SkillNameCollision) =>
-  `The skill ${collision.name} of the source ${collision.source} has the name of the skill Tack generates for ${collision.generatedFor}, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.`;
+/** What a reserved-name use is, and the fix: rename the source skill. */
+export const reservedNameUseMessage = (use: ReservedNameUse) =>
+  `The skill ${use.name} of the source ${use.source} has the name of the skill Tack generates for ${use.generatedFor}, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.`;
+
+/** The check to run once the skills of the sources at `sourcePaths` are renamed: one for them all. */
+export const reservedNameUseCheck = (sourcePaths: ReadonlyArray<string>) => [
+  "tack",
+  "source",
+  "check",
+  ...sorted(sourcePaths),
+];
 
 /** Marks a resource provided by the source bundled with this Tack release. */
 const builtinOrigin = { origin: Schema.optionalKey(Schema.Literals(["builtin", "bundle"])) };
@@ -369,7 +379,7 @@ export type Catalog = {
   readonly entries: ReadonlyArray<CatalogEntry>;
   readonly quarantined: ReadonlyArray<CatalogQuarantine>;
   /** The source skills named like a skill Tack generates; absent when there is none. */
-  readonly collisions?: ReadonlyArray<SkillNameCollision>;
+  readonly reservedNameUses?: ReadonlyArray<ReservedNameUse>;
   readonly sources?: ReadonlyArray<import("./source-inspection.ts").SourceInspection>;
   readonly unhealthySources: ReadonlyArray<
     Extract<import("./source-inspection.ts").SourceInspection, { status: "unhealthy" }>

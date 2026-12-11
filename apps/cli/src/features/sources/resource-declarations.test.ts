@@ -955,13 +955,13 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
             const catalog = yield* catalogOf(fixture);
             if (guidance.length === 0) {
               expect(resources(catalog)).toEqual(["skill/source-guidance-tk"]);
-              expect(catalog.collisions).toBeUndefined();
+              expect(catalog.reservedNameUses).toBeUndefined();
               return;
             }
-            // A collision is no quarantine: it keeps the skill out and stops every link.
+            // A reserved-name use is no quarantine: it keeps the skill out and stops every link.
             expect(resources(catalog)).toEqual([]);
             expect(quarantines(catalog)).toEqual([]);
-            expect(catalog.collisions).toMatchObject([
+            expect(catalog.reservedNameUses).toMatchObject([
               {
                 name: "source-guidance-tk",
                 source: "source",
@@ -984,7 +984,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
             expect(resources(catalog)).toEqual([]);
-            expect(catalog.collisions?.map((collision) => collision.name)).toEqual([name]);
+            expect(catalog.reservedNameUses?.map((use) => use.name)).toEqual([name]);
           }),
       ),
   );

@@ -14,9 +14,9 @@ import {
   type CatalogEntry,
   type CatalogEntryOf,
   type CatalogQuarantine,
-  skillNameCollisionMessage,
+  reservedNameUseMessage,
   skillNameReservedCode,
-  type SkillNameCollision,
+  type ReservedNameUse,
 } from "./catalog-schema.ts";
 import { sourceLabelFacts, sourceOrigin } from "./source-inspection.ts";
 import { SourceIssueSchema, SourceRegistrationSchema } from "./source-schema.ts";
@@ -332,20 +332,16 @@ export const quarantineIssue = (quarantine: CatalogQuarantine): CatalogIssue => 
  * Projects one skill named like a skill Tack generates onto its public issue. It is no quarantine:
  * while it lasts, every command that links refuses to run.
  */
-const collisionIssue = (collision: SkillNameCollision): CatalogIssue => ({
+const reservedNameUseIssue = (use: ReservedNameUse): CatalogIssue => ({
   code: skillNameReservedCode,
-  message: skillNameCollisionMessage(collision),
+  message: reservedNameUseMessage(use),
   subject: {
     _tag: "resource",
-    address: {
-      kind: "skill",
-      name: collision.name,
-      sourceRegistrationId: collision.sourceRegistrationId,
-    },
+    address: { kind: "skill", name: use.name, sourceRegistrationId: use.sourceRegistrationId },
     candidateKind: "skill",
-    candidatePath: collision.path,
-    sourcePath: collision.sourcePath,
-    sourceRegistrationId: collision.sourceRegistrationId,
+    candidatePath: use.path,
+    sourcePath: use.sourcePath,
+    sourceRegistrationId: use.sourceRegistrationId,
   },
 });
 
@@ -391,7 +387,7 @@ export const catalogReport = (
       })),
     ),
     ...catalog.quarantined.map(quarantineIssue),
-    ...(catalog.collisions ?? []).map(collisionIssue),
+    ...(catalog.reservedNameUses ?? []).map(reservedNameUseIssue),
   ].filter((issue) => scope === undefined || issueConcerns(issue, scope));
   return {
     kind: "catalog",
