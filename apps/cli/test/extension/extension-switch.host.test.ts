@@ -18,7 +18,7 @@ import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 
 const decodeDoctor = Schema.decodeUnknownSync(DoctorReportSchema);
 /** The skills switching docs links: its built-in skills and the guidance skill of its source. */
-const docsSkills = ["tack-docs-guidance", "use-tack-docs", "write-reader-figures"];
+const docsSkills = ["tack-docs-guidance-tk", "use-tack-docs", "write-reader-figures"];
 
 /** Folders a test made read-only, which its cleanup must write again. */
 const locked: Array<string> = [];
@@ -101,7 +101,7 @@ it("reports a skill it cannot link, and links it when run again", async () => {
     classification: "partial",
     applied: { enabledExtensions: ["docs"], changed: ["docs"] },
     // The source's skills come first, then the guidance skill Tack generates for it.
-    diagnostics: ["use-tack-docs", "write-reader-figures", "tack-docs-guidance"].map((name) => ({
+    diagnostics: ["use-tack-docs", "write-reader-figures", "tack-docs-guidance-tk"].map((name) => ({
       code: "extension-skill-not-linked",
       details: { path: link(name, ".claude") },
     })),
@@ -122,7 +122,7 @@ it("names what is in the way of a skill, and leaves it", async () => {
   // Claude Code's link is a folder of the operator's, and Cursor's folder of skills a file.
   mkdirSync(link("write-reader-figures", ".claude"), { recursive: true });
   // The guidance skill of the extension's source is the switch's too.
-  mkdirSync(link("tack-docs-guidance", ".claude"));
+  mkdirSync(link("tack-docs-guidance-tk", ".claude"));
   // A core skill is not the switch's to report.
   mkdirSync(link("use-tack", ".claude"));
   mkdirSync(join(home, ".cursor"));
@@ -132,7 +132,7 @@ it("names what is in the way of a skill, and leaves it", async () => {
     enabled.diagnostics.find(({ details }) => JSON.stringify(details) === JSON.stringify({ path }))
       ?.message;
   expect(message(link("write-reader-figures", ".claude"))).toContain("is in the way");
-  expect(message(link("tack-docs-guidance", ".claude"))).toContain("is in the way");
+  expect(message(link("tack-docs-guidance-tk", ".claude"))).toContain("is in the way");
   expect(message(join(home, ".cursor", "skills"))).toContain("the folder of an agent harness");
   expect(message(link("use-tack", ".claude"))).toBeUndefined();
   expect(existsSync(link("write-reader-figures"))).toBe(true);
@@ -157,7 +157,7 @@ it("switches several extensions together, or none when one cannot be", async () 
     changed: ["docs", "scripts"],
     enabledExtensions: [],
   });
-  for (const name of [...docsSkills, "author-tack-scripts", "tack-scripts-guidance"])
+  for (const name of [...docsSkills, "author-tack-scripts", "tack-scripts-guidance-tk"])
     expect(existsSync(link(name, ".cursor")), name).toBe(false);
   expect((await run(["extension", "enable"], 2)).diagnostics).toMatchObject([
     { code: "missing-argument" },
@@ -194,7 +194,7 @@ it("removes its skills and nothing else on a machine that never synced", async (
     changed: ["scripts"],
   });
   expect(existsSync(link("use-tack"))).toBe(false);
-  for (const name of ["tack-guidance", "tack-user-resources"])
+  for (const name of ["tack-guidance-tk", "tack-user-resources"])
     expect(existsSync(link(name)), name).toBe(false);
 });
 
@@ -239,9 +239,9 @@ const switched = [
   {
     id: "docs",
     builtins: ["use-tack-docs", "write-reader-figures"],
-    guidance: "tack-docs-guidance",
+    guidance: "tack-docs-guidance-tk",
   },
-  { id: "scripts", builtins: ["author-tack-scripts"], guidance: "tack-scripts-guidance" },
+  { id: "scripts", builtins: ["author-tack-scripts"], guidance: "tack-scripts-guidance-tk" },
 ];
 
 it.each(
@@ -289,7 +289,7 @@ it("lists the built-in skills a fixed user profile leaves linked in the user's r
   await run(["sync", "--user", "--apply"]);
   const resources = () => readFileSync(join(link("tack-user-resources"), "SKILL.md"), "utf8");
   expect(resources()).toContain("## tack\n");
-  expect(resources()).toContain("- Guidance: load the `tack-guidance` skill");
+  expect(resources()).toContain("- Guidance: load the `tack-guidance-tk` skill");
   expect(resources()).toContain("- `use-tack` (skill)");
   expect(resources()).toContain("- `review` (skill)");
 

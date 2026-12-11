@@ -224,22 +224,6 @@ it.layer(LiveTestLayer)("check findings", (test) => {
         "If kit was named old before, write kit:skill:git; otherwise add old to depends-on in the tack.yaml of kit.",
     },
     {
-      reason: "a resource two sources sharing the declared label provide",
-      files: {
-        "kit/tack.yaml": `${skills("kit")}depends-on: [base]\n`,
-        "kit/skills/release/SKILL.md": gitEdge("base"),
-        "base1/tack.yaml": skills("base"),
-        "base1/skills/git/SKILL.md": skillText("git"),
-        "base2/tack.yaml": skills("base"),
-        "base2/skills/git/SKILL.md": skillText("git"),
-      },
-      checked: ["kit", "base1", "base2"],
-      code: "dependency-ambiguous",
-      severity: "error",
-      message: "skill release needs base:skill:git, which several sources named base provide.",
-      remedy: "Give each source named base its own name in its tack.yaml.",
-    },
-    {
       reason: "a declared source that is not checked",
       files: {
         "kit/tack.yaml": `${skills("kit")}depends-on: [base]\n`,
@@ -302,6 +286,34 @@ it.layer(LiveTestLayer)("check findings", (test) => {
             },
           ],
         );
+      }),
+  );
+
+  test.effect(
+    "gives a label two checked sources declare to the first, and reports the second's clash",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, write } = yield* sourceFolder;
+        yield* write("kit/tack.yaml", `${skills("kit")}depends-on: [base]\n`);
+        yield* write("kit/skills/release/SKILL.md", gitEdge("base"));
+        for (const folder of ["base1", "base2"]) {
+          yield* write(`${folder}/tack.yaml`, skills("base"));
+          yield* write(`${folder}/skills/git/SKILL.md`, skillText("git"));
+        }
+        const report = yield* checkPaths(
+          ["kit", "base1", "base2"].map((folder) => path.join(root, folder)),
+        );
+        // The edge resolves to the first; the second has no label, an error that names the first.
+        expect(report.findings.filter(({ code }) => code.startsWith("dependency-"))).toEqual([]);
+        expect(report.findings.filter(({ code }) => code === "source-label-clash")).toMatchObject([
+          {
+            severity: "error",
+            file: path.join(root, "base2", "tack.yaml"),
+            message: expect.stringContaining(
+              `belongs to the source at ${path.join(root, "base1")}`,
+            ),
+          },
+        ]);
       }),
   );
 

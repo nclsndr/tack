@@ -6,6 +6,7 @@ import { resolveCatalogWithImports } from "../../features/imports/import-display
 import { catalog } from "../commands/catalog.ts";
 import { catalogOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
 import { renderCatalog } from "../human/catalog.ts";
+import { withSourceErrors } from "../envelope/source-errors.ts";
 import { implement } from "./route.ts";
 
 /** `tack catalog`: the resolved catalog, with an info line for each extension it needs. */
@@ -14,16 +15,19 @@ export const catalogCommand = implement(catalog, {
   run: (input, { stateOptions }) =>
     Effect.gen(function* () {
       const { catalog: resolved, display } = yield* resolveCatalogWithImports(stateOptions);
-      return withExtensionNeeds(
-        catalogOutcome(
-          catalogReport(resolved, {
-            details: input.details,
-            imported: display.byDirectory,
-            ...(input.kind === undefined ? {} : { scope: input.kind }),
-          }),
+      return withSourceErrors(
+        withExtensionNeeds(
+          catalogOutcome(
+            catalogReport(resolved, {
+              details: input.details,
+              imported: display.byDirectory,
+              ...(input.kind === undefined ? {} : { scope: input.kind }),
+            }),
+          ),
+          extensionNeeds(resolved, yield* enabledExtensionsOrNone(stateOptions)),
+          "info",
         ),
-        extensionNeeds(resolved, yield* enabledExtensionsOrNone(stateOptions)),
-        "info",
+        resolved,
       );
     }),
 });

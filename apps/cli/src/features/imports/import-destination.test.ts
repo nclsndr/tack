@@ -270,32 +270,33 @@ it.layer(LiveTestLayer)("import destination", (test) => {
     ),
   );
 
-  test.effect("a label two registrations share is refused, and each shows by registration ID", () =>
-    withDestination(
-      declare("personal-brain", "skills: [{ path: skills }]"),
-      { "skills/a/SKILL.md": bareSkillText("a") },
-      ({ root, options }) =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const twin = path.join(path.dirname(root), "twin", "personal-brain");
-          yield* fs.makeDirectory(path.join(twin, "skills"), { recursive: true });
-          yield* fs.writeFileString(
-            path.join(twin, "tack.yaml"),
-            declare("personal-brain", "skills: [{ path: skills }]"),
-          );
-          yield* registerSource(options, { sourcePath: twin });
-          const inspections = yield* inspectSources(yield* readState(options));
-          const ids = inspections.map((inspection) => inspection.registration.id);
-          expect(inspections.map(sourceDisplayName).sort()).toEqual([...ids].sort());
-          const error = yield* resolveDestinationSource(inspections, "personal-brain").pipe(
-            Effect.flip,
-          );
-          expect(error).toMatchObject({ code: "import-destination-invalid" });
-          expect(error.message).toContain("belongs to several registrations");
-          expect(error.details).toEqual({ candidates: ids });
-        }),
-    ),
+  test.effect(
+    "a label two registrations declare names the first, and the other shows by registration ID",
+    () =>
+      withDestination(
+        declare("personal-brain", "skills: [{ path: skills }]"),
+        { "skills/a/SKILL.md": bareSkillText("a") },
+        ({ root, options }) =>
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const twin = path.join(path.dirname(root), "twin", "personal-brain");
+            yield* fs.makeDirectory(path.join(twin, "skills"), { recursive: true });
+            yield* fs.writeFileString(
+              path.join(twin, "tack.yaml"),
+              declare("personal-brain", "skills: [{ path: skills }]"),
+            );
+            yield* registerSource(options, { sourcePath: twin });
+            const inspections = yield* inspectSources(yield* readState(options));
+            expect(inspections.map(sourceDisplayName)).toEqual([
+              "personal-brain",
+              inspections[1]?.registration.id,
+            ]);
+            expect(
+              (yield* resolveDestinationSource(inspections, "personal-brain")).registration.id,
+            ).toBe(inspections[0]?.registration.id);
+          }),
+      ),
   );
 
   test.effect("an unhealthy source is refused as a destination with its issue", () =>

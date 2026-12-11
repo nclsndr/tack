@@ -2,6 +2,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import type { TerminalContextShape } from "../../src/cli/human/terminal-context.ts";
@@ -28,10 +29,10 @@ const builtIns = [
 ];
 
 /**
- * What `init` links for each adapter: the built-in skills, the guidance skill of the built-in
- * source, `tack-guidance`, and the user's resources skill, `tack-user-resources`.
+ * What `init` links for each adapter: the built-in skills and the guidance skill of the built-in
+ * source, `tack-guidance-tk`. The user links only built-in skills, so no `tack-user-resources`.
  */
-const linkedPerAdapter = builtIns.length + 2;
+const linkedPerAdapter = builtIns.length + 1;
 
 const planOf = (envelope: PublicEnvelope) =>
   Schema.decodeUnknownSync(InitPlanSchema)(envelope.plan);
@@ -68,6 +69,7 @@ const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
     );
   return {
     at,
+    root,
     fileSystem,
     state,
     json: (arguments_: ReadonlyArray<string>) =>
@@ -78,6 +80,42 @@ const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
 });
 
 it.layer(LiveTestLayer)("tack init", (initIt) => {
+  initIt.effect(
+    "links the user's resources skill only while the user links a resource that is not built in",
+    () =>
+      Effect.gen(function* () {
+        const { at, root, fileSystem, state, json } = yield* machine([".claude"]);
+        const succeeds = (arguments_: ReadonlyArray<string>) =>
+          json(arguments_).pipe(
+            Effect.map((envelope) => expect(envelope.classification).toBe("success")),
+          );
+        const link = at(".claude/skills/tack-user-resources");
+        const folder = `${state}/generated/user/tack-user-resources`;
+        // The built-in skills alone are on every machine: they call for no list.
+        yield* succeeds(["init"]);
+        expect(yield* fileSystem.exists(link)).toBe(false);
+        expect(yield* fileSystem.exists(folder)).toBe(false);
+        // A personal skill linked for the user brings the list, which names the built-ins too.
+        const personal = yield* seedSource(`${root}/personal`, {
+          "tack.yaml": declare("personal", "skills: [{path: skills}]"),
+          "skills/standup/SKILL.md": skillText("standup", { description: "Write the standup." }),
+        });
+        yield* succeeds(["source", "add", personal, "--apply"]);
+        yield* succeeds(["pick", "include", "personal:skill:standup", "--user"]);
+        yield* succeeds(["sync", "--user", "--apply"]);
+        const listed = yield* fileSystem.readFileString(`${link}/SKILL.md`);
+        expect(listed).toContain("## personal");
+        expect(listed).toContain("- `standup` (skill): Write the standup.");
+        expect(listed).toContain("## tack");
+        expect(listed).toContain("- `use-tack` (skill)");
+        // Without it, the next sync removes the link and the folder.
+        yield* succeeds(["pick", "remove", "personal:skill:standup", "--user"]);
+        yield* succeeds(["sync", "--user", "--apply"]);
+        expect(yield* fileSystem.exists(link)).toBe(false);
+        expect(yield* fileSystem.exists(folder)).toBe(false);
+      }),
+  );
+
   initIt.effect("sets up a new machine at once and says what it wrote", () =>
     Effect.gen(function* () {
       const { at, fileSystem, state, text } = yield* machine([".claude/skills/my-own", ".agents"]);

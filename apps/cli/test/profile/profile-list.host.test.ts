@@ -1,3 +1,4 @@
+import { placeSource } from "#test/support/state-fixture.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { runHost } from "#test/support/host-runner.ts";
@@ -74,19 +75,20 @@ it.layer(LiveTestLayer)("profile list", (test) => {
       }),
   );
 
-  test.effect("omits the reference when another source shares the label", () =>
+  test.effect("omits the reference of a source whose label an earlier source holds", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
       const twin = f.path.join(f.root, "twin");
       yield* seedSource(twin, profileSourceFiles());
-      yield* registerSource(f.options, { sourcePath: twin });
+      const { registration } = yield* registerSource(f.options, { sourcePath: twin });
+      yield* placeSource(f.options, registration.id, "last");
       const { profiles } = Schema.decodeUnknownSync(ProfileListPayloadSchema)(
         decodeEnvelope(yield* f.list("--json")).result,
       );
-      expect(profiles.map((profile) => [profile.name, profile.reference])).toEqual([
-        ["ci", undefined],
-        ["ci", undefined],
-      ]);
+      expect(profiles.map((profile) => profile.reference)).toHaveLength(2);
+      expect(profiles.map((profile) => profile.reference)).toEqual(
+        expect.arrayContaining(["tools:ci", undefined]),
+      );
     }),
   );
 

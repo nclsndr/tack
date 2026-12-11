@@ -30,7 +30,7 @@ const handbookYaml = (body?: string) =>
     "",
   ].join("\n");
 
-const guidanceName = "team-handbook-guidance";
+const guidanceName = "team-handbook-guidance-tk";
 
 /**
  * A home, a project `shop` and the sources it can link: a handbook with guidance, a kit and a
@@ -204,7 +204,7 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
         const applied = yield* f.sync(true);
         expect(applied.plan.generatedSkills).toEqual([]);
         expect(
-          yield* f.fs.exists(f.path.join(f.project, ".claude", "skills", "tack-guidance")),
+          yield* f.fs.exists(f.path.join(f.project, ".claude", "skills", "tack-guidance-tk")),
         ).toBe(false);
       }).pipe(Effect.scoped),
   );
@@ -305,7 +305,7 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
         expect(resources).toContain("## team-handbook");
         expect(resources).toContain(`- Folder: \`${f.handbook}\``);
         expect(resources).toContain(
-          "- Guidance: load the `team-handbook-guidance` skill before you edit or rely on one of these.",
+          "- Guidance: load the `team-handbook-guidance-tk` skill before you edit or rely on one of these.",
         );
         expect(resources).toContain("- `deploy` (skill): deploy");
         // It lists only the user's resources, and holds no guidance body.
@@ -316,6 +316,30 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
         expect(
           yield* f.fs.exists(f.path.join(f.project, ".claude", "skills", "tack-user-resources")),
         ).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
+  test.effect(
+    "gives the user the guidance skill only of a source with a skill or agent linked for the user",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        // The handbook's deploy skill is linked in the project only; the kit's lint for the user.
+        yield* f.fs.writeFileString(
+          f.path.join(f.kit, "skills/lint/SKILL.md"),
+          bareSkillText("lint", { tack: ["user-activation: default"] }),
+        );
+        yield* f.sync(true);
+        expect(yield* f.fs.exists(f.link)).toBe(true);
+        expect((yield* f.syncUser()).plan.generatedSkills).toMatchObject([
+          { namespace: { _tag: "user" }, name: "tack-user-resources" },
+        ]);
+        expect(yield* f.fs.exists(f.path.join(f.home, ".claude", "skills", guidanceName))).toBe(
+          false,
+        );
+        expect(yield* f.fs.readDirectory(f.path.join(f.generated, "user"))).toEqual([
+          "tack-user-resources",
+        ]);
       }).pipe(Effect.scoped),
   );
 

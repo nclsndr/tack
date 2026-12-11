@@ -8,6 +8,7 @@ import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "../commands
 import { sourceAddView, sourceRelocateView } from "../human/mutation-views.ts";
 import { sourceInspectView } from "../human/inspection-sources.ts";
 import { sourceRemoveView } from "../human/removal-views.ts";
+import { withSourceErrors } from "../envelope/source-errors.ts";
 import { implement } from "./route.ts";
 
 /** Source registration, inspection, relocation and removal. */
@@ -15,7 +16,11 @@ export const sourceCommands = [
   implement(sourceList, {
     view: sourceInspectView,
     run: (_, { stateOptions, outcome }) =>
-      listSources(stateOptions).pipe(Effect.map((sources) => sourcesOutcome(outcome, sources))),
+      listSources(stateOptions).pipe(
+        Effect.map(({ sources, collisions }) =>
+          withSourceErrors(sourcesOutcome(outcome, sources), { collisions, sources }),
+        ),
+      ),
   }),
   implement(sourceAdd, {
     // Its delivery reaches the user target as well as every project.

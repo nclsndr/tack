@@ -41,7 +41,6 @@ export class ResourceReferenceError extends Schema.TaggedError<ResourceReference
       "resource-ambiguous",
       "resource-reference-invalid",
       "source-not-found",
-      "source-label-ambiguous",
       "builtin-skill-locked",
     ]),
     message: Schema.String,
@@ -179,23 +178,14 @@ const sourceNotFound = (source: string) =>
 /**
  * The one registration a reference's source part names: the source with that label, the skills
  * Tack generates for `generated` as {@link sourceQualifier} prints them, or the registration ID
- * itself. A label several registrations share is refused, since the reference would guess, and so
- * is a word that names no registered source.
+ * itself. A word that names no registered source is refused. A label names one source alone: of
+ * the sources that declare it, only the first in the state carries it.
  */
 export const sourceIdOf = (
   index: { readonly sources?: ReadonlyArray<ReferenceSource> },
   source: string,
 ): Effect.Effect<string, ResourceReferenceError> => {
-  const labelled = (index.sources ?? []).filter((item) => item.label === source);
-  const [only, ...others] = labelled;
-  if (others.length > 0)
-    return Effect.fail(
-      new ResourceReferenceError({
-        code: "source-label-ambiguous",
-        message: `Source label ${source} belongs to several registrations. Use one registration ID.`,
-        candidates: labelled.map((item) => item.registration.id),
-      }),
-    );
+  const only = (index.sources ?? []).find((item) => item.label === source);
   if (only !== undefined) return Effect.succeed(only.registration.id);
   if (source === generatedLabel) return Effect.succeed(generatedSkillRegistrationId);
   return isRegistrationId(source) ? Effect.succeed(source) : Effect.fail(sourceNotFound(source));

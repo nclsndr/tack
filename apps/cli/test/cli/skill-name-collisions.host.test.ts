@@ -1,0 +1,106 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path } from "effect";
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { bareSkillText, declare, seedSource, write } from "#test/support/source-tree.ts";
+import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+
+/** The message Tack gives the world source's skill named like the user's resources skill. */
+const collision =
+  "The skill tack-user-resources of the source source has the name of the skill Tack generates for the skills and agents linked for the user, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.";
+
+/**
+ * The world, linked for Claude Code, then given a skill named like the user's resources skill in
+ * its registered source: a collision every command meets.
+ */
+const withCollision = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, E, R>) =>
+  withTackWorld((fixture) =>
+    Effect.gen(function* () {
+      expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
+      expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+      yield* write(
+        `${fixture.sourceDirectory}/skills/tack-user-resources/SKILL.md`,
+        bareSkillText("tack-user-resources"),
+      );
+      return yield* use(fixture);
+    }),
+  );
+
+it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
+  test.effect("stops every command that links before it plans, and writes nothing", () =>
+    withCollision((fixture) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const clean = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "clean"), {
+          "tack.yaml": declare("clean", "skills: [{path: skills}]"),
+          "skills/lint/SKILL.md": bareSkillText("lint"),
+        });
+        const stateFile = path.join(fixture.stateDirectory, "state.json");
+        const skills = path.join(fixture.primaryRoot, ".claude", "skills");
+        const before = {
+          state: yield* fs.readFileString(stateFile),
+          links: yield* fs.readDirectory(skills),
+        };
+        for (const command of [
+          ["sync"],
+          ["sync", "--all", "--apply"],
+          ["adapter", "enable", "codex", "--apply"],
+          ["extension", "disable", "docs"],
+          ["init"],
+          ["source", "add", clean, "--apply"],
+        ]) {
+          const run = yield* hostTack(fixture, command);
+          expect(run.exitCode, command.join(" ")).toBe(2);
+          expect(decodeEnvelope(run.stdout)).toMatchObject({
+            classification: "invalid-configuration",
+            diagnostics: [{ code: "skill-name-reserved", message: collision, severity: "error" }],
+            next: [`tack source check ${fixture.sourceDirectory}`],
+          });
+        }
+        expect(yield* fs.readFileString(stateFile)).toBe(before.state);
+        expect(yield* fs.readDirectory(skills)).toEqual(before.links);
+      }),
+    ),
+  );
+
+  test.effect("is an error each read-only command reports beside the rest, and exits 1", () =>
+    withCollision((fixture) =>
+      Effect.gen(function* () {
+        for (const command of [["status", "--all"], ["catalog"], ["source"]]) {
+          const run = yield* hostTack(fixture, command);
+          expect(run.exitCode, command.join(" ")).toBe(1);
+          const envelope = decodeEnvelope(run.stdout);
+          // The report itself is whole: it still lists what it lists without the collision.
+          expect(envelope.result, command.join(" ")).not.toBeNull();
+          expect(
+            envelope.diagnostics.filter(({ code }) => code === "skill-name-reserved"),
+            command.join(" "),
+          ).toEqual([
+            {
+              code: "skill-name-reserved",
+              message: collision,
+              severity: "error",
+              details: { subject: expect.objectContaining({ name: "tack-user-resources" }) },
+            },
+          ]);
+        }
+        const check = yield* hostTack(fixture, ["source", "check", fixture.sourceDirectory]);
+        expect(check.exitCode).toBe(1);
+        expect(decodeEnvelope(check.stdout).result).toMatchObject({
+          findings: [{ code: "skill-name-reserved", message: collision, severity: "error" }],
+        });
+        const doctor = yield* hostTack(fixture, ["doctor"]);
+        expect(doctor.exitCode).toBe(1);
+        expect(decodeEnvelope(doctor.stdout).diagnostics).toContainEqual(
+          expect.objectContaining({
+            code: "doctor-check-failed",
+            details: { check: "sources" },
+            message: collision,
+            severity: "error",
+          }),
+        );
+      }),
+    ),
+  );
+});

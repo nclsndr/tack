@@ -23,7 +23,7 @@ import { enableAdapters } from "../../src/features/reconciliation/adapter.test-s
 import type { RouteServices } from "../../src/cli/envelope/route-services.ts";
 import { loadExplorer, makeExplorerEditor } from "../../src/cli/explorer/editor.ts";
 import { Source, makeSourceService, registerSource } from "../../src/features/sources/source.ts";
-import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt, placeSource } from "#test/support/state-fixture.ts";
 import {
   choice,
   key,
@@ -175,6 +175,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
     () =>
       Effect.gen(function* () {
         const { options, fs, path, root } = yield* withWorkspace();
+        const ids: Array<string> = [];
         for (const source of ["one", "two"]) {
           const directory = path.join(root, source);
           yield* fs.makeDirectory(directory);
@@ -186,8 +187,10 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
             path.join(directory, "audit.md"),
             "---\nname: audit\ndescription: Audit\n---\nAudit",
           );
-          yield* registerSource(options, { sourcePath: directory });
+          ids.push((yield* registerSource(options, { sourcePath: directory })).registration.id);
         }
+        // Two, later in the state than one, has no label, so its agent has no portable name.
+        const two = yield* placeSource(options, ids[1] ?? "", "last");
         const sourcePath = path.join(root, "source");
         const style = makeStyle({ color: false, width: 120, homeDirectory: root });
         const destinations = yield* makeExplorerDestinations({
@@ -204,7 +207,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         });
         if (opened.editor === undefined) throw new Error("Expected profile editor.");
         const external = opened.state.entries.find(
-          (entry) => entry.address?.name === "audit",
+          (entry) => entry.address?.name === "audit" && entry.address.sourceRegistrationId === two,
         )?.address;
         if (external === undefined) throw new Error("Expected audit fixture.");
         const pending = [{ kind: "member", address: external, included: true }] as const;

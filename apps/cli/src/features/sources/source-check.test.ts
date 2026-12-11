@@ -108,10 +108,10 @@ it.layer(LiveTestLayer)("source check", (test) => {
   test.effect("warns at its line about a description, guidance or name too long to show", () =>
     Effect.gen(function* () {
       const { path, root, write } = yield* folders;
-      // A 56-character name leaves the guidance skill's name one character past the limit.
+      // A 53-character name leaves the guidance skill's name one character past the limit.
       yield* write(
         "long/tack.yaml",
-        `version: 1\nname: ${"l".repeat(56)}\ndescription: ${"d".repeat(201)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1500)}\n  - when: On review.\n    body: ${"b".repeat(549)}\ndocs: []\n`,
+        `version: 1\nname: ${"l".repeat(53)}\ndescription: ${"d".repeat(201)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1500)}\n  - when: On review.\n    body: ${"b".repeat(549)}\ndocs: []\n`,
       );
       const report = yield* checkSource(path.join(root, "long"));
       expect(
@@ -133,12 +133,15 @@ it.layer(LiveTestLayer)("source check", (test) => {
       );
       yield* write("skills/review/SKILL.md", bareSkillText("review"));
       yield* write(
-        "skills/team-handbook-guidance/SKILL.md",
-        bareSkillText("team-handbook-guidance"),
+        "skills/team-handbook-guidance-tk/SKILL.md",
+        bareSkillText("team-handbook-guidance-tk"),
       );
       const report = yield* checkSource(root);
       expect(findingsOf(report)).toEqual([
-        { code: "skill-name-reserved", file: path.join(root, "skills", "team-handbook-guidance") },
+        {
+          code: "skill-name-reserved",
+          file: path.join(root, "skills", "team-handbook-guidance-tk"),
+        },
       ]);
       expect(report.counts.skill).toBe(1);
     }),

@@ -245,8 +245,10 @@ const generatedEntry = (
 
 /**
  * The user's resources skill: each skill and agent the user's selection links, by source, with the
- * guidance skill each source has there. None for a project, none while the user links no resource
- * of a healthy source, and none when the user excludes it.
+ * guidance skill each source has there. None for a project, none when the user excludes it, and
+ * none while the user links no resource of a healthy source that is not built in: the built-in
+ * skills are on every machine, so they alone call for no list. Once it is generated, it lists them
+ * too.
  */
 const userResourcesSkill = (
   input: LinkedSourcesInput & GeneratedFolders,
@@ -262,7 +264,13 @@ const userResourcesSkill = (
     identities.has(resourceAddressIdentity(entry.address)),
   );
   const listed = input.sources.flatMap(
-    (inspection): ReadonlyArray<{ readonly id: string; readonly source: UserResourcesSource }> => {
+    (
+      inspection,
+    ): ReadonlyArray<{
+      readonly id: string;
+      readonly builtin: boolean;
+      readonly source: UserResourcesSource;
+    }> => {
       const { id } = inspection.registration;
       const resources = linked.filter((entry) => entry.sourceRegistrationId === id);
       if (inspection.status !== "healthy" || resources.length === 0) return [];
@@ -271,6 +279,7 @@ const userResourcesSkill = (
       return [
         {
           id,
+          builtin: inspection.origin === "builtin",
           source: {
             label: usableLabelOf(inspection) ?? id,
             path: inspection.registration.canonicalPath,
@@ -286,7 +295,7 @@ const userResourcesSkill = (
       ];
     },
   );
-  if (listed.length === 0) return [];
+  if (listed.every(({ builtin }) => builtin)) return [];
   return [
     {
       namespace,

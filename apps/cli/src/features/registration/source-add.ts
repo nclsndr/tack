@@ -19,11 +19,12 @@ import {
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
+import { refuseSkillNameCollisions } from "../sources/catalog.ts";
 import {
   planSourceScaffold,
   refuseScaffoldInsideSources,
   scaffoldLoadsNothing,
-  type SourceAddRequestError,
+  SourceAddRequestError,
   type SourceConfig,
   writeSourceScaffold,
 } from "../sources/source-scaffold.ts";
@@ -34,6 +35,7 @@ import {
   registrationHolding,
   resolveSourceLabels,
   Source,
+  sourceHoldingLabel,
   type SourceMutationResult,
   type SourceRegistrationPlanSchema,
 } from "../sources/source.ts";
@@ -98,16 +100,15 @@ const deliveryOf = (cwd: string, sourceRegistrationId: string) => ({
   source: sourceRegistrationId,
 });
 
+/** A source being added: its folder and the declaration it has or would have. */
+type AddedSource = { readonly canonicalPath: string; readonly declaration: SourceDeclaration };
+
 /**
- * Plans the delivery of a source that is not registered yet, or whose `tack.yaml` is not written
- * yet, against `base` with the source staged in it: the registration it has, or one with a
- * provisional ID, and the declaration it has or would have.
+ * The snapshot of `base` with a source staged in it: the registration it has, or one with a
+ * provisional ID, and the declaration it has or would have. Its catalog is the one the state would
+ * hold once the source is registered.
  */
-const planStagedDelivery = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
-  base: CommandSnapshot,
-  source: { readonly canonicalPath: string; readonly declaration: SourceDeclaration },
-) {
+const stageSource = Effect.fnUntraced(function* (base: CommandSnapshot, source: AddedSource) {
   const existing = yield* registrationHolding(base.state, source.canonicalPath);
   const registration = existing ?? {
     id: yield* (yield* Source).nextRegistrationId,
@@ -133,13 +134,57 @@ const planStagedDelivery = Effect.fnUntraced(function* (
     ...(existing === undefined ? [staged] : []),
   ]);
   return {
+    snapshot: yield* stagedCommandSnapshot(state, inspections),
+    registrationId: registration.id,
+  };
+});
+
+/**
+ * Plans the delivery of a source that is not registered yet, or whose `tack.yaml` is not written
+ * yet, against `base` with the source staged in it. A skill named like a skill Tack generates,
+ * anywhere in the state the source would make, refuses it as it refuses every plan.
+ */
+const planStagedDelivery = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
+  base: CommandSnapshot,
+  source: AddedSource,
+) {
+  const staged = yield* stageSource(base, source);
+  return {
     plan: yield* planSync(
       stateOptions,
-      deliveryOf((yield* Path.Path).resolve("."), registration.id),
-      yield* stagedCommandSnapshot(state, inspections),
+      deliveryOf((yield* Path.Path).resolve("."), staged.registrationId),
+      staged.snapshot,
     ),
-    registrationId: registration.id,
+    registrationId: staged.registrationId,
   } satisfies StagedDelivery;
+});
+
+/**
+ * Refuses a source not yet registered whose declared name is the label of a registered source, so
+ * two sources would answer to it. A source registered already keeps its registration.
+ */
+const refuseTakenName = Effect.fnUntraced(function* (
+  known: ReadonlyArray<DeclaredSourceInspection>,
+  source: AddedSource,
+) {
+  const holder = sourceHoldingLabel(known, source);
+  if (holder !== undefined)
+    yield* new SourceAddRequestError({
+      code: "source-name-taken",
+      message: `The registered source at ${holder.registration.canonicalPath} already has the label ${source.declaration.name}, so this source would share it. Choose another name for this source in its tack.yaml.`,
+    });
+});
+
+/**
+ * Refuses, before anything is written, a source whose registration would leave a skill named like
+ * a skill Tack generates anywhere in the state: one of its skills, or a registered source's.
+ */
+const refuseStagedCollisions = Effect.fnUntraced(function* (
+  base: CommandSnapshot,
+  source: AddedSource,
+) {
+  yield* refuseSkillNameCollisions(yield* (yield* stageSource(base, source)).snapshot.catalog);
 });
 
 /**
@@ -152,11 +197,27 @@ const placeScaffold = Effect.fnUntraced(function* (
 ) {
   const found = base.stateExists ? yield* base.snapshot.sourceInspections : [];
   yield* refuseScaffoldInsideSources(scaffold.sourcePath, found);
-  const name = prospectiveSourceLabel(found, {
-    canonicalPath: scaffold.sourcePath,
-    declaration: scaffold.declaration,
-  });
+  const source = { canonicalPath: scaffold.sourcePath, declaration: scaffold.declaration };
+  yield* refuseTakenName(found, source);
+  yield* refuseStagedCollisions(base.snapshot, source);
+  const name = prospectiveSourceLabel(found, source);
   return name === undefined ? scaffold : { ...scaffold, name };
+});
+
+/**
+ * Reads a source that has its tack.yaml beside the state `base` holds: the source, its
+ * registration if it has one, and the registered sources. A source not registered yet whose name
+ * a registered source's label holds is refused.
+ */
+const readAddedSource = Effect.fnUntraced(function* (
+  base: Effect.Success<ReturnType<typeof previewBase>>,
+  sourcePath: string,
+) {
+  const { source, existing } = yield* planSourceRegistration(base.snapshot.state, sourcePath);
+  // Without state no source is registered, so the name it would take clashes with none.
+  const known = base.stateExists ? yield* base.snapshot.sourceInspections : [];
+  if (existing === undefined) yield* refuseTakenName(known, source);
+  return { source, existing, known };
 });
 
 /**
@@ -169,10 +230,8 @@ const previewRegistration = Effect.fnUntraced(function* (
   sourcePath: string,
 ) {
   const base = yield* previewBase(stateOptions);
-  const { source, existing } = yield* planSourceRegistration(base.snapshot.state, sourcePath);
-  const inspection = yield* checkSource(source.canonicalPath);
-  // Without state no source is registered, so the name it would take clashes with none.
-  const known = base.stateExists ? yield* base.snapshot.sourceInspections : [];
+  const { source, existing, known } = yield* readAddedSource(base, sourcePath);
+  const inspection = yield* checkSource(source.canonicalPath, known);
   const name =
     existing === undefined
       ? prospectiveSourceLabel(known, source)
@@ -236,7 +295,13 @@ export const addSource = Effect.fnUntraced(function* (
           delivery: undefined,
         } satisfies SourceAddition);
   if (loadsNothing !== undefined) return yield* loadsNothing;
-  if (plan !== undefined) {
+  if (plan === undefined) {
+    const current = yield* previewBase(stateOptions);
+    yield* refuseStagedCollisions(
+      current.snapshot,
+      (yield* readAddedSource(current, request.sourcePath)).source,
+    );
+  } else {
     // State that cannot be read refuses before the tack.yaml is written; absent default state is
     // initialized by the registration.
     if (base?.stateExists === false && stateAutoInitializes(stateOptions) === false)

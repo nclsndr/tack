@@ -282,9 +282,9 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
         (file) => path.basename(file) === "SKILL.md",
       );
       expect(skills.map((file) => path.dirname(file)).sort()).toEqual([
-        path.join("projects", "app", "team-guidance"),
+        path.join("projects", "app", "team-guidance-tk"),
         path.join("user", "tack-user-resources"),
-        path.join("user", "team-guidance"),
+        path.join("user", "team-guidance-tk"),
       ]);
       for (const file of skills)
         expect(yield* fileSystem.readFileString(path.join(generated, file)), file).not.toMatch(

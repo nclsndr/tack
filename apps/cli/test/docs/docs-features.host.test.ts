@@ -1,5 +1,5 @@
 import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
-import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, placeSource } from "#test/support/state-fixture.ts";
 import { DocsError } from "@tackup/extension-docs/docs-error";
 import { expect, it } from "@effect/vitest";
 import { chmodSync } from "node:fs";
@@ -918,7 +918,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
       ),
   );
   test.effect(
-    "refuses to attach, and mounts neither of, two docs resources whose labels and names match",
+    "keeps mounting the docs of the first of two sources with one label, and refuses the other's",
     () =>
       withDocsWorld(({ options, sourceId, sourceLabel, root, roots }) =>
         Effect.gen(function* () {
@@ -929,7 +929,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           yield* attachDocs(options, demo, docsRequest(first));
           yield* syncDocsReport(options, { projectName: "demo", apply: true });
           const mounted = path.join(roots[0] ?? "", ".tack/docs", sourceLabel, "handbook");
-          // A second checkout of the same source declares the same label and docs name.
+          // A second checkout of the same source, later in the state, declares the same label.
           const copy = path.join(root, "copy");
           yield* fs.makeDirectory(path.join(copy, "notes"), { recursive: true });
           yield* fs.writeFileString(
@@ -937,21 +937,21 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             `version: 1\nname: ${sourceLabel}\ndocs:\n  - name: handbook\n    path: notes\n`,
           );
           const second = {
-            sourceRegistrationId: (yield* registerSource(options, { sourcePath: copy }))
-              .registration.id,
+            sourceRegistrationId: yield* placeSource(
+              options,
+              (yield* registerSource(options, { sourcePath: copy })).registration.id,
+              "last",
+            ),
             name: "handbook",
           };
-          const clash = {
-            code: "docs-mount-path-clash",
-            details: { path: `.tack/docs/${sourceLabel}/handbook` },
-          };
-          expect(yield* Effect.flip(attachDocs(options, demo, docsRequest(second)))).toMatchObject({
-            ...clash,
-            details: { ...clash.details, resource: second, others: [first] },
-          });
+          // It has no label, so its docs have no mount path.
+          const unlabeled = { code: "docs-source-unlabeled", details: { resource: second } };
+          expect(yield* Effect.flip(attachDocs(options, demo, docsRequest(second)))).toMatchObject(
+            unlabeled,
+          );
           expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([first]);
 
-          // A clash that reaches the state another way mounts neither, and keeps the old mount.
+          // Attached another way, it mounts nothing, and the first keeps its mount.
           yield* mutateStateFixture(options, (state) => ({
             ...state,
             data: {
@@ -963,14 +963,9 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             },
           }));
           const plan = (yield* syncDocs(options, { projectName: "demo", apply: false })).plan;
-          expect(plan.issues.map((issue) => issue.code)).toEqual([clash.code, clash.code]);
+          expect(plan.issues.map((issue) => issue.code)).toEqual([unlabeled.code]);
           expect(plan.actions.every((action) => action.action === "keep")).toBe(true);
           expect(yield* fs.exists(mounted)).toBe(true);
-          expect(
-            yield* Effect.flip(
-              resolveDocsTarget(options, { cwd: roots[0] ?? "", resource: docsRequest(first) }),
-            ),
-          ).toMatchObject(clash);
         }),
       ),
   );

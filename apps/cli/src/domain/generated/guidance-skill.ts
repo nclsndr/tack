@@ -22,7 +22,13 @@ export type GuidedSource = {
 };
 
 /**
- * The guidance skill Tack generates for one source, if it gets one: its name, `<label>-guidance`,
+ * What Tack appends to a source's label to name the source's guidance skill. A source skill rarely
+ * ends with it, so the name of a guidance skill seldom takes one an author chose.
+ */
+export const guidanceSkillSuffix = "-guidance-tk";
+
+/**
+ * The guidance skill Tack generates for one source, if it gets one: its name, `<label>-guidance-tk`,
  * the label and the guidance. A source gets one only when it declares guidance, a label names it
  * alone and that name is a valid skill name.
  */
@@ -34,11 +40,11 @@ export const guidanceSkillOf = (source: GuidedSource) => {
 };
 
 /** The name of the guidance skill of the source labelled `label`, valid or not. */
-const guidanceSkillName = (label: string) => `${label}-guidance`;
+const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
 
 /**
  * The heads-up about a declaration whose guidance gets no guidance skill, as its name with
- * `-guidance` would be no valid skill name: past the length a skill name takes, since a source name
+ * {@link guidanceSkillSuffix} would be no valid skill name: past the length a skill name takes, since a source name
  * holds only characters a skill name takes. It leaves the source healthy.
  */
 export const guidanceSkillWarnings = (
@@ -144,7 +150,7 @@ const otherSources = [
   "- `realpath FILE` prints the real file, inside the folder of its source.",
   "- `tack source` lists every registered source by label, folder and maintainers; `tack source --json` adds each one's `description` and `guidance`.",
   "- `tack catalog --details` lists every resource with its source and the declaration that found it.",
-  "- A source with guidance has its own `LABEL-guidance` skill, such as this one.",
+  `- A source with guidance has its own \`LABEL${guidanceSkillSuffix}\` skill, such as this one.`,
   "- The `tack-user-resources` skill, when it is linked, lists the skills and agents linked for the user, by what each does.",
   "",
   linkEditRule,

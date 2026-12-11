@@ -671,34 +671,41 @@ const inspectSource = (registration: SourceRegistration, sourceService: Source["
     ),
   );
 
-/** Adds local labels and reports clashes without changing source health or registration identity. */
+/**
+ * Adds local labels and reports clashes without changing source health or registration identity.
+ * When healthy sources declare one label, the first in `inspections`, the order of the state's
+ * registrations, keeps it; each later one has none, with a `source-label-clash` issue that names
+ * the source holding it. A built-in source's name, or one beginning `bundle-` on an ordinary
+ * source, is reserved and gives no label at all.
+ */
 export const resolveSourceLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ): ReadonlyArray<DeclaredSourceInspection> => {
   const candidates = inspections.map((inspection) => {
     if (inspection.status === "unhealthy") return undefined;
-    if (inspection.registration.bundle !== undefined)
-      return {
-        label: bundleSourceLabel(inspection.registration.bundle),
-        origin: "declared" as const,
-      };
-    return { label: inspection.declaration.name, origin: "declared" as const };
+    const label =
+      inspection.registration.bundle === undefined
+        ? inspection.declaration.name
+        : bundleSourceLabel(inspection.registration.bundle);
+    const reserved =
+      (inspection.origin !== "builtin" && builtinSourceNames.includes(label)) ||
+      (inspection.registration.bundle === undefined && label.startsWith("bundle-"));
+    return { label, reserved, origin: "declared" as const };
   });
   return inspections.map((inspection, index): DeclaredSourceInspection => {
     if (inspection.status === "unhealthy") return inspection;
     const candidate = candidates[index];
     const label = candidate?.label;
-    const others =
-      label === undefined || builtinSourceNames.includes(label)
-        ? []
-        : inspections.filter(
-            (_other, otherIndex) => otherIndex !== index && candidates[otherIndex]?.label === label,
+    const reserved = candidate?.reserved === true;
+    // The earliest other source that keeps the same label holds it.
+    const holderIndex =
+      label === undefined || reserved || builtinSourceNames.includes(label)
+        ? -1
+        : candidates.findIndex(
+            (other, otherIndex) =>
+              otherIndex < index && other?.label === label && other.reserved === false,
           );
-    const reserved =
-      (inspection.origin !== "builtin" &&
-        label !== undefined &&
-        builtinSourceNames.includes(label)) ||
-      (inspection.registration.bundle === undefined && label?.startsWith("bundle-") === true);
+    const holder = holderIndex === -1 ? undefined : inspections[holderIndex];
     const labelIssues = reserved
       ? [
           {
@@ -709,21 +716,22 @@ export const resolveSourceLabels = (
                 : "Source labels beginning bundle- are reserved for verified artifact projections. Choose another declared name for an ordinary source.",
           },
         ]
-      : others.length > 0
+      : holder !== undefined
         ? [
             {
               code: "source-label-clash" as const,
-              message: `The source label ${label} also belongs to registration ${others.map((other) => other.registration.id).join(", ")}. Use registration IDs or choose distinct names.`,
+              message: `The source label ${label} belongs to the source at ${holder.registration.canonicalPath} (registration ${holder.registration.id}), which comes first in Tack's state, so this source has no label. Rename \`name\` in this source's tack.yaml, or remove this source with \`tack source remove ${inspection.registration.id}\`.`,
             },
           ]
         : [];
     return {
       ...inspection,
-      ...(label === undefined || reserved ? {} : { label }),
+      // A source whose label another holds carries none, so a label names one source alone.
+      ...(label === undefined || reserved || holder !== undefined ? {} : { label }),
       labelOrigin:
         reserved || label === undefined
           ? "none"
-          : others.length > 0
+          : holder !== undefined
             ? "clashing"
             : (candidate?.origin ?? "none"),
       ...(inspection.declaration.description === undefined
@@ -758,7 +766,30 @@ export const prospectiveSourceLabel = (
       registration: { id: "", canonicalPath: source.canonicalPath },
     },
   ]).at(-1);
-  return resolved?.labelOrigin === "clashing" ? undefined : resolved?.label;
+  return resolved?.label;
+};
+
+/**
+ * The registered source whose label a source not yet registered would share beside `inspections`,
+ * as `resolveSourceLabels` finds a clash; undefined when its declared name clashes with none.
+ */
+export const sourceHoldingLabel = (
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+  source: { readonly canonicalPath: string; readonly declaration: SourceDeclaration },
+) => {
+  const resolved = resolveSourceLabels([
+    ...inspections,
+    {
+      status: "healthy",
+      declaration: source.declaration,
+      registration: { id: "", canonicalPath: source.canonicalPath },
+    },
+  ]);
+  return resolved.at(-1)?.labelOrigin === "clashing"
+    ? resolved.find(
+        (other) => other.status === "healthy" && other.label === source.declaration.name,
+      )
+    : undefined;
 };
 
 /** Inspects sources retained by one validated state snapshot, keeping healthy declarations. */

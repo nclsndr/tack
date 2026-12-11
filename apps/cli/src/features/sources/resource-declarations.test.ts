@@ -945,41 +945,46 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ["with guidance", ["guidance:", "  - when: Before any edit.", "    body: Branch first."]],
     ["without guidance", []],
   ] as const)(
-    "reserves source-guidance, the name of a source's guidance skill, only for a source %s",
+    "reserves source-guidance-tk, the name of a source's guidance skill, only for a source %s",
     ([, guidance]) =>
       withSource(
         declare("source", ...guidance, "skills: [{ path: skills }]"),
-        { "skills/source-guidance/SKILL.md": bareSkillText("source-guidance") },
+        { "skills/source-guidance-tk/SKILL.md": bareSkillText("source-guidance-tk") },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
             if (guidance.length === 0) {
-              expect(resources(catalog)).toEqual(["skill/source-guidance"]);
+              expect(resources(catalog)).toEqual(["skill/source-guidance-tk"]);
+              expect(catalog.collisions).toBeUndefined();
               return;
             }
+            // A collision is no quarantine: it keeps the skill out and stops every link.
             expect(resources(catalog)).toEqual([]);
-            expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
-            expect(catalog.quarantined[0]?.message).toBe(
-              "Tack reserves the skill name source-guidance for the skill it generates for the guidance of the source source. Rename this skill.",
-            );
+            expect(quarantines(catalog)).toEqual([]);
+            expect(catalog.collisions).toMatchObject([
+              {
+                name: "source-guidance-tk",
+                source: "source",
+                sourcePath: fixture.root,
+                path: `${fixture.root}/skills/source-guidance-tk`,
+                generatedFor: "the guidance of the source source",
+              },
+            ]);
           }),
       ),
   );
 
-  test.effect(
-    "reserves tack-user-resources, the name of the user's resources skill, in any source",
-    () =>
+  test.effect.each(["tack-user-resources", "tack-guidance-tk", "tack-docs-guidance-tk"])(
+    "reserves %s in any source",
+    (name) =>
       withSource(
         declare("source", "skills: [{ path: skills }]"),
-        { "skills/tack-user-resources/SKILL.md": bareSkillText("tack-user-resources") },
+        { [`skills/${name}/SKILL.md`]: bareSkillText(name) },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
             expect(resources(catalog)).toEqual([]);
-            expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
-            expect(catalog.quarantined[0]?.message).toBe(
-              "Tack reserves the skill name tack-user-resources for the skill it generates for the skills and agents linked for the user. Rename this skill.",
-            );
+            expect(catalog.collisions?.map((collision) => collision.name)).toEqual([name]);
           }),
       ),
   );

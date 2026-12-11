@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { expect, it } from "vitest";
 import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
-import { reservedSkillNames } from "./generated-skill.ts";
 import { partsOf } from "./skill-text.test-support.ts";
 import {
   renderUserResourcesSkill,
@@ -14,7 +13,7 @@ const handbook: UserResourcesSource = {
   label: "team-handbook",
   path: "/Users/ada/src/team-handbook",
   maintainers: ["platform-team"],
-  guidanceSkill: "team-handbook-guidance",
+  guidanceSkill: "team-handbook-guidance-tk",
   resources: [
     {
       kind: "skill",
@@ -32,18 +31,6 @@ const personal: UserResourcesSource = {
   maintainers: [],
   resources: [{ kind: "skill", name: "standup", description: "Write the daily standup." }],
 };
-
-it("reserves the user's resources skill and each guidance skill, with what Tack generates each for", () => {
-  expect([
-    ...reservedSkillNames([
-      { label: "team-handbook", guidance: [{ when: "Always.", body: "Branch first." }] },
-      { label: "vendor-kit" },
-    ]),
-  ]).toEqual([
-    [userResourcesSkillName, "the skills and agents linked for the user"],
-    ["team-handbook-guidance", "the guidance of the source team-handbook"],
-  ]);
-});
 
 it("lists each source of the user's resources, then each skill and agent by what it does", () => {
   const { text, inputs } = renderUserResourcesSkill([handbook, personal]);
@@ -75,7 +62,7 @@ it("lists each source of the user's resources, then each skill and agent by what
       "",
       "- Folder: `/Users/ada/src/team-handbook`",
       "- Maintainers: platform-team",
-      "- Guidance: load the `team-handbook-guidance` skill before you edit or rely on one of these.",
+      "- Guidance: load the `team-handbook-guidance-tk` skill before you edit or rely on one of these.",
       "",
       "- `reviewer` (agent): Reviews a change in a fresh context.",
       "- `deploy` (skill): Deploy the app to staging.",

@@ -5,6 +5,7 @@ import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-sch
 import { guidanceBodyLimit } from "../sources/source-guidance.ts";
 import {
   guidanceSkillOf,
+  guidanceSkillSuffix,
   guidanceSkillWarnings,
   renderGuidanceSkill,
   type GuidanceSkillSource,
@@ -32,12 +33,12 @@ const handbook: GuidanceSkillSource = {
 
 /** The description of the guidance skill of `source`. */
 const descriptionOf = (source: GuidanceSkillSource) =>
-  renderGuidanceSkill({ name: "team-handbook-guidance", source }).description;
+  renderGuidanceSkill({ name: "team-handbook-guidance-tk", source }).description;
 
 it("names a guidance skill after a source with guidance whose label names it alone", () => {
   const { guidance } = handbook;
   expect(guidanceSkillOf({ label: "team-handbook", guidance })).toEqual({
-    name: "team-handbook-guidance",
+    name: "team-handbook-guidance-tk",
     label: "team-handbook",
     guidance,
   });
@@ -47,21 +48,22 @@ it("names a guidance skill after a source with guidance whose label names it alo
   expect(
     guidanceSkillOf({ label: "team-handbook", labelOrigin: "clashing", guidance }),
   ).toBeUndefined();
-  const longest = "a".repeat(portableNameMaxLength - "-guidance".length);
+  // The suffix takes 12 of the 64 characters: a label of 52 names a skill, one of 53 does not.
+  const longest = "a".repeat(52);
   expect(guidanceSkillOf({ label: `${longest}a`, guidance })).toBeUndefined();
-  expect(guidanceSkillOf({ label: longest, guidance })?.name).toBe(`${longest}-guidance`);
+  expect(guidanceSkillOf({ label: longest, guidance })?.name).toBe(`${longest}-guidance-tk`);
 });
 
 it("warns about guidance that gets no guidance skill because the name it would take is too long", () => {
   const { guidance } = handbook;
-  const longest = "a".repeat(portableNameMaxLength - "-guidance".length);
+  const longest = "a".repeat(52);
   expect(guidanceSkillWarnings({ name: longest, guidance })).toEqual([]);
   expect(guidanceSkillWarnings({ name: `${longest}a` })).toEqual([]);
   expect(guidanceSkillWarnings({ name: `${longest}a`, guidance })).toEqual([
     {
       code: "source-guidance-name-long",
       field: "name",
-      message: `The guidance skill of this source would be named ${longest}a-guidance, 65 characters, over the 64 a skill name takes, so Tack generates none and agents never see this guidance. Shorten the name.`,
+      message: `The guidance skill of this source would be named ${longest}a-guidance-tk, 65 characters, over the 64 a skill name takes, so Tack generates none and agents never see this guidance. Shorten the name.`,
     },
   ]);
 });
@@ -124,11 +126,11 @@ it("describes a guidance skill by its source and each when line, within the desc
 
 it("renders a guidance skill as its source's facts and guidance, then how to reach every other source", () => {
   const { text, description, inputs } = renderGuidanceSkill({
-    name: "team-handbook-guidance",
+    name: "team-handbook-guidance-tk",
     source: handbook,
   });
   const { frontmatter, body } = partsOf(text);
-  expect(frontmatter).toEqual({ name: "team-handbook-guidance", description });
+  expect(frontmatter).toEqual({ name: "team-handbook-guidance-tk", description });
   expect(body).toBe(
     [
       "",
@@ -162,7 +164,7 @@ it("renders a guidance skill as its source's facts and guidance, then how to rea
       "- `realpath FILE` prints the real file, inside the folder of its source.",
       "- `tack source` lists every registered source by label, folder and maintainers; `tack source --json` adds each one's `description` and `guidance`.",
       "- `tack catalog --details` lists every resource with its source and the declaration that found it.",
-      "- A source with guidance has its own `LABEL-guidance` skill, such as this one.",
+      "- A source with guidance has its own `LABEL-guidance-tk` skill, such as this one.",
       "- The `tack-user-resources` skill, when it is linked, lists the skills and agents linked for the user, by what each does.",
       "",
       "Change a linked file in its source, never through a copy. The `manage-tack-sources` skill says how to add one.",
@@ -173,7 +175,7 @@ it("renders a guidance skill as its source's facts and guidance, then how to rea
 
 it("names each docs mount of a source, and how to search the files behind it", () => {
   const { body } = partsOf(
-    renderGuidanceSkill({ name: "team-handbook-guidance", source: { ...handbook, docs } }).text,
+    renderGuidanceSkill({ name: "team-handbook-guidance-tk", source: { ...handbook, docs } }).text,
   );
   expect(body).toContain(
     "- Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`, `guides` at `.tack/docs/0b7e4c1a/guides`",
@@ -184,7 +186,7 @@ it("names each docs mount of a source, and how to search the files behind it", (
 it("keeps every when line and points to the tack.yaml when the bodies are too long together", () => {
   const body = "x".repeat(guidanceBodyLimit);
   const { text } = renderGuidanceSkill({
-    name: "team-handbook-guidance",
+    name: "team-handbook-guidance-tk",
     source: {
       ...handbook,
       maintainers: [],
@@ -200,11 +202,13 @@ it("keeps every when line and points to the tack.yaml when the bodies are too lo
 });
 
 it("records the hash of its inputs, which changes with any input", () => {
-  const first = renderGuidanceSkill({ name: "team-handbook-guidance", source: handbook });
-  expect(renderGuidanceSkill({ name: "team-handbook-guidance", source: handbook })).toEqual(first);
+  const first = renderGuidanceSkill({ name: "team-handbook-guidance-tk", source: handbook });
+  expect(renderGuidanceSkill({ name: "team-handbook-guidance-tk", source: handbook })).toEqual(
+    first,
+  );
   expect(first.inputs).toMatch(/^[0-9a-f]{16}$/u);
   const changed = renderGuidanceSkill({
-    name: "team-handbook-guidance",
+    name: "team-handbook-guidance-tk",
     source: { ...handbook, maintainers: ["other-team"] },
   });
   expect(changed.inputs).not.toBe(first.inputs);
@@ -213,7 +217,7 @@ it("records the hash of its inputs, which changes with any input", () => {
 it("keeps every generated skill within the limits Tack checks on an authored skill", () => {
   // The worst case: the longest label that still names a skill, and description, when lines and
   // characters long enough to pass every limit.
-  const label = "a".repeat(portableNameMaxLength - "-guidance".length);
+  const label = "a".repeat(portableNameMaxLength - guidanceSkillSuffix.length);
   const guidance = [
     { when: `${"Before you edit a file ".repeat(80)}🧭`, body: "Branch first." },
     { when: "🧭".repeat(400), body: "Ask first." },

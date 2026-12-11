@@ -119,12 +119,12 @@ describe("the resource a reference names for a new pick", () => {
     )._tag === "Success";
 
   it("lets an exclude, and only an exclude, name the guidance skill of a source with guidance", () => {
-    const reference = "generated:skill:tack-guidance";
+    const reference = "generated:skill:tack-guidance-tk";
     expect(
       Effect.runSync(resolvePick(pickableCatalog(catalog, "exclude", project), reference)),
     ).toEqual({
       kind: "skill",
-      name: "tack-guidance",
+      name: "tack-guidance-tk",
       sourceRegistrationId: generatedSkillRegistrationId,
     });
     expect(
@@ -133,14 +133,14 @@ describe("the resource a reference names for a new pick", () => {
       ),
     ).toMatchObject({ code: "resource-not-found" });
     // A source without guidance has no skill to exclude, and the retired sources skills are gone.
-    for (const name of ["tools-guidance", "tack-sources", "tack-user-sources"])
+    for (const name of ["tools-guidance-tk", "tack-sources", "tack-user-sources"])
       expect(excludable(project, name), name).toBe(false);
   });
 
   it("lets an exclude for the user, and only for the user, name the user's resources skill", () => {
     expect(excludable(user, "tack-user-resources")).toBe(true);
     expect(excludable(project, "tack-user-resources")).toBe(false);
-    expect(excludable(user, "tack-guidance")).toBe(true);
+    expect(excludable(user, "tack-guidance-tk")).toBe(true);
   });
 
   it("resolves a catalog resource, and refuses one only a stored pick names", () => {

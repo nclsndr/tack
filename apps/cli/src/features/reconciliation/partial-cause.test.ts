@@ -42,7 +42,7 @@ it("names what an unresolved include lacks in its message", () => {
 });
 
 it("names the generated skill that is stale in its message", () => {
-  for (const name of ["tack-guidance", "team-handbook-guidance"])
+  for (const name of ["tack-guidance-tk", "team-handbook-guidance-tk"])
     expect(
       partialCauseDiagnostic({
         code: "generated-skill-stale",

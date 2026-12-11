@@ -70,7 +70,7 @@ it.layer(LiveTestLayer)("project rename", (renameIt) => {
           fixture.primaryRoot,
           ".agents",
           "skills",
-          "source-guidance",
+          "source-guidance-tk",
         );
         expect(yield* fileSystem.readLink(guidanceSkill)).toContain("generated/projects/app/");
         expect(yield* fileSystem.readDirectory(generated)).toEqual(["app"]);

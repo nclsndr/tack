@@ -87,7 +87,7 @@ type PickCatalog = {
 /**
  * The resources a new pick may name in one namespace: the catalog's, and for an exclude each skill
  * Tack generates there: the guidance skill of each source that gets one, as
- * `generated:skill:team-handbook-guidance`, and for the user `generated:skill:tack-user-resources`.
+ * `generated:skill:team-handbook-guidance-tk`, and for the user `generated:skill:tack-user-resources`.
  * Its exclude turns that skill off in the namespace, which keeps a hand-made folder of its name in
  * its place.
  */

@@ -23,6 +23,11 @@ type CheckTargets = {
   readonly inputs: ReadonlyArray<CheckInput>;
   /** The registered sources, read only when a target is a registration ID or a label. */
   readonly registrations: ReadonlyArray<SourceRegistration>;
+  /**
+   * The sources of the state, built-in ones included, which a source check reads even for a path:
+   * a checked skill must not take the name of a skill Tack generates for one of them.
+   */
+  readonly stateSources: ReadonlyArray<DeclaredSourceInspection>;
   readonly fallbacks: ReadonlyArray<CheckFallback>;
 };
 
@@ -73,9 +78,10 @@ const namedProfile = Effect.fnUntraced(function* (
 });
 
 /**
- * Resolves the targets of `source check` or `profile check` by the target grammar. A path reads no
- * state. A registration ID or a label reads the registrations, read-only; a state that does not
- * exist yet registers nothing. A one-word target that names no registration falls back to the
+ * Resolves the targets of `source check` or `profile check` by the target grammar. A registration
+ * ID or a label reads the registrations, read-only; a state that does not exist yet registers
+ * nothing. A `profile check` of paths reads no state; a `source check` of paths reads the state's
+ * sources alone, for the names of the skills Tack generates for them. A one-word target that names no registration falls back to the
  * folder `./word`, and the result says so.
  */
 export const resolveCheckTargets = Effect.fnUntraced(function* (
@@ -83,8 +89,9 @@ export const resolveCheckTargets = Effect.fnUntraced(function* (
   spellings: ReadonlyArray<string>,
   stateOptions: StateOptions,
 ) {
+  const pathsOnly = everyTargetIsPath(spellings);
   const snapshot =
-    everyTargetIsPath(spellings) === true
+    pathsOnly === true && verb === "profile"
       ? undefined
       : yield* readInvocationSnapshot(stateOptions).pipe(
           Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
@@ -119,7 +126,8 @@ export const resolveCheckTargets = Effect.fnUntraced(function* (
   );
   return {
     inputs,
-    registrations: snapshot === undefined ? [] : snapshot.state.data.sources,
+    registrations: snapshot === undefined || pathsOnly === true ? [] : snapshot.state.data.sources,
+    stateSources: inspections,
     fallbacks,
   } satisfies CheckTargets;
 });

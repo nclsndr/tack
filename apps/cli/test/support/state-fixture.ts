@@ -332,3 +332,25 @@ export const setupLink = Effect.fnUntraced(function* (evidence: ManagedLinkEvide
   } else yield* fileSystem.makeDirectory(evidence.sourceDirectoryPath, { recursive: true });
   return yield* relativeLink(managedLinkDestinationPath(evidence), evidence.sourceDirectoryPath);
 });
+
+/** The registration IDs that put a source before, or after, every other source of the state. */
+const placedRegistrationIds = {
+  first: "00000000-0000-4000-8000-000000000001",
+  last: "ffffffff-ffff-4fff-bfff-fffffffffffe",
+} as const;
+
+/**
+ * Gives the fresh registration `id` the registration ID that puts it first or last in the state's
+ * order of sources, which decides the source that keeps a label several sources declare, and
+ * returns the new ID. Nothing else in the state may name `id` yet.
+ */
+export const placeSource = (options: StateOptions, id: string, place: "first" | "last") =>
+  mutateStateFixture(options, (state) => ({
+    ...state,
+    data: {
+      ...state.data,
+      sources: state.data.sources.map((source) =>
+        source.id === id ? { ...source, id: placedRegistrationIds[place] } : source,
+      ),
+    },
+  })).pipe(Effect.as(placedRegistrationIds[place]));
