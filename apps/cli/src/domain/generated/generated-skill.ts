@@ -1,6 +1,6 @@
 import { builtinSourceNames } from "@tackup/definitions";
-import type { SkillNameCollision } from "../sources/catalog-schema.ts";
-import { guidanceSkillOf, guidanceSkillSuffix, type GuidedSource } from "./guidance-skill.ts";
+import type { ReservedNameUse } from "../sources/catalog-schema.ts";
+import { guidanceSkillName, guidanceSkillOf, type GuidedSource } from "./guidance-skill.ts";
 import { userResourcesSkillName } from "./user-resources-skill.ts";
 
 /**
@@ -24,9 +24,7 @@ const guidanceOf = (label: string) => `the guidance of the source ${label}`;
 const reservedSkillNames = (sources: ReadonlyArray<GuidedSource>): ReadonlyMap<string, string> =>
   new Map([
     [userResourcesSkillName, "the skills and agents linked for the user"],
-    ...builtinSourceNames.map(
-      (label) => [`${label}${guidanceSkillSuffix}`, guidanceOf(label)] as const,
-    ),
+    ...builtinSourceNames.map((label) => [guidanceSkillName(label), guidanceOf(label)] as const),
     ...sources.flatMap((source) => {
       const skill = guidanceSkillOf(source);
       return skill === undefined ? [] : [[skill.name, guidanceOf(skill.label)] as const];
@@ -34,15 +32,15 @@ const reservedSkillNames = (sources: ReadonlyArray<GuidedSource>): ReadonlyMap<s
   ]);
 
 /**
- * Each of `skills` whose name is one Tack reserves for a skill it generates, given `sources`: the
- * sources whose guidance skills Tack can generate. This is the one rule every command applies,
- * the catalog to the registered sources and `source add` and `source check` to the state with
- * their source in it.
+ * The reserved-name uses among `skills`: each whose name is one Tack reserves for a skill it
+ * generates, given `sources`, the sources whose guidance skills Tack can generate. This is the one
+ * rule every command applies, the catalog to the registered sources and `source add` and
+ * `source check` to the state with their source in it.
  */
-export const skillNameCollisions = (
+export const reservedNameUses = (
   sources: ReadonlyArray<GuidedSource>,
-  skills: ReadonlyArray<Omit<SkillNameCollision, "generatedFor">>,
-): ReadonlyArray<SkillNameCollision> => {
+  skills: ReadonlyArray<Omit<ReservedNameUse, "generatedFor">>,
+): ReadonlyArray<ReservedNameUse> => {
   const reserved = reservedSkillNames(sources);
   return skills.flatMap((skill) => {
     const generatedFor = reserved.get(skill.name);

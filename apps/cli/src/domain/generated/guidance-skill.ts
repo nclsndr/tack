@@ -40,7 +40,7 @@ export const guidanceSkillOf = (source: GuidedSource) => {
 };
 
 /** The name of the guidance skill of the source labelled `label`, valid or not. */
-const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
+export const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
 
 /**
  * The heads-up about a declaration whose guidance gets no guidance skill, as its name with

@@ -19,7 +19,7 @@ import {
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
-import { refuseSkillNameCollisions } from "../sources/catalog.ts";
+import { refuseReservedNameUses } from "../sources/catalog.ts";
 import {
   planSourceScaffold,
   refuseScaffoldInsideSources,
@@ -33,7 +33,7 @@ import {
   prospectiveSourceLabel,
   registerSource,
   registrationHolding,
-  resolveSourceLabels,
+  stageSourceLabels,
   Source,
   sourceHoldingLabel,
   type SourceMutationResult,
@@ -121,18 +121,11 @@ const stageSource = Effect.fnUntraced(function* (base: CommandSnapshot, source: 
           data: { ...base.state.data, sources: [...base.state.data.sources, registration] },
         }
       : base.state;
-  const staged = {
-    status: "healthy",
-    declaration: source.declaration,
-    registration,
-  } satisfies DeclaredSourceInspection;
   // A registered source takes the declaration it has or would have.
-  const inspections = resolveSourceLabels([
-    ...(yield* base.sourceInspections).map((inspection) =>
-      inspection.registration.id === registration.id ? staged : inspection,
-    ),
-    ...(existing === undefined ? [staged] : []),
-  ]);
+  const { inspections } = stageSourceLabels(yield* base.sourceInspections, {
+    ...source,
+    registrationId: registration.id,
+  });
   return {
     snapshot: yield* stagedCommandSnapshot(state, inspections),
     registrationId: registration.id,
@@ -180,11 +173,11 @@ const refuseTakenName = Effect.fnUntraced(function* (
  * Refuses, before anything is written, a source whose registration would leave a skill named like
  * a skill Tack generates anywhere in the state: one of its skills, or a registered source's.
  */
-const refuseStagedCollisions = Effect.fnUntraced(function* (
+const refuseStagedReservedNameUses = Effect.fnUntraced(function* (
   base: CommandSnapshot,
   source: AddedSource,
 ) {
-  yield* refuseSkillNameCollisions(yield* (yield* stageSource(base, source)).snapshot.catalog);
+  yield* refuseReservedNameUses(yield* (yield* stageSource(base, source)).snapshot.catalog);
 });
 
 /**
@@ -199,7 +192,7 @@ const placeScaffold = Effect.fnUntraced(function* (
   yield* refuseScaffoldInsideSources(scaffold.sourcePath, found);
   const source = { canonicalPath: scaffold.sourcePath, declaration: scaffold.declaration };
   yield* refuseTakenName(found, source);
-  yield* refuseStagedCollisions(base.snapshot, source);
+  yield* refuseStagedReservedNameUses(base.snapshot, source);
   const name = prospectiveSourceLabel(found, source);
   return name === undefined ? scaffold : { ...scaffold, name };
 });
@@ -297,7 +290,7 @@ export const addSource = Effect.fnUntraced(function* (
   if (loadsNothing !== undefined) return yield* loadsNothing;
   if (plan === undefined) {
     const current = yield* previewBase(stateOptions);
-    yield* refuseStagedCollisions(
+    yield* refuseStagedReservedNameUses(
       current.snapshot,
       (yield* readAddedSource(current, request.sourcePath)).source,
     );

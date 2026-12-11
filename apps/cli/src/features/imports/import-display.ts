@@ -175,6 +175,6 @@ export const listSources = Effect.fn("imports.listSources")(function* (stateOpti
       const facts = display.bySource.get(source.registration.id);
       return facts === undefined ? source : { ...source, imports: facts };
     }),
-    collisions: catalog.collisions,
+    reservedNameUses: catalog.reservedNameUses,
   };
 });

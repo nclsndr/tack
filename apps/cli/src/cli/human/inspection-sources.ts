@@ -1,6 +1,7 @@
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DeclarationFacts } from "../../domain/sources/declaration-facts.ts";
 import { sourceTargetOf, usableLabelOf } from "../../domain/sources/source-inspection.ts";
+import { isLabelClash } from "../../domain/sources/source-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import {
   sourceLoadsNothing,
@@ -99,7 +100,10 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
         style,
       ),
       ...(source.origin === "builtin" ? [`    ${style.dim("built-in")}`] : []),
-      ...(source.labelIssues ?? []).flatMap((labelIssue) => issueLines(labelIssue, 4, style)),
+      // A label clash is an error, which the view lists once among the command's problems.
+      ...(source.labelIssues ?? [])
+        .filter((labelIssue) => isLabelClash(labelIssue) === false)
+        .flatMap((labelIssue) => issueLines(labelIssue, 4, style)),
       ...(source.warnings ?? []).flatMap((warning) => issueLines(warning, 4, style)),
       ...(source.status === "unhealthy" || source.declarations.length === 0
         ? []

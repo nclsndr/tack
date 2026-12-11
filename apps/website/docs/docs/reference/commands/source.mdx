@@ -204,7 +204,10 @@ code, and a report whose only findings are nested sources asks for no file fix.
 
 A check whose every target is a path needs no state, so CI runs `tack source check .` without
 `tack init`. When a state exists, it reads the registered sources, read-only, only to refuse a skill
-named like a skill Tack generates for one of them (`skill-name-reserved`). Dependency edges and profile linkage then use only the source folders passed in the
+named like a skill Tack generates for one of them (`skill-name-reserved`) and a label one of them
+holds (`source-label-clash`). A state that cannot be read leaves the names Tack reserves on every
+machine, and the check warns with `check-state-unreadable`, whose `details.causes` holds the code
+a command that needs the state fails with, such as `state-corrupt`. Dependency edges and profile linkage then use only the source folders passed in the
 same check, plus the built-in skills: pass companion sources together. A target named by label or
 registration ID reads the registrations, read-only, and every registered source then resolves
 companions. No check fetches a source, registers anything or runs authored code.
@@ -217,7 +220,8 @@ A dependency edge that names no single resource is reported at its line: `depend
 source missing from the check is the warning `dependency-source-unchecked`, which names that
 source, and to a source that cannot be read it is `dependency-source-unhealthy`. A label names one
 source: when two declare it, the first in Tack's state, or the first target of a check by path,
-keeps it, and the other reports the error `source-label-clash`.
+keeps it, and the other reports the error `source-label-clash`. A source not registered yet comes
+after every registered one.
 
 One combined report gives file:line findings. Overlapping targets are checked once. Errors exit `1`,
 warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { skillNameCollisionMessage } from "../sources/catalog-schema.ts";
-import { skillNameCollisions } from "./generated-skill.ts";
+import { reservedNameUseMessage } from "../sources/catalog-schema.ts";
+import { reservedNameUses } from "./generated-skill.ts";
 
 const guidance = [{ when: "Always.", body: "Branch first." }];
 
@@ -16,7 +16,7 @@ const skill = (name: string, source = "team-handbook") => ({
 it("finds each skill named like a skill Tack generates, with what Tack generates it for", () => {
   const sources = [{ label: "team-handbook", guidance }, { label: "vendor-kit" }];
   expect(
-    skillNameCollisions(sources, [
+    reservedNameUses(sources, [
       skill("review"),
       skill("tack-user-resources"),
       skill("team-handbook-guidance-tk", "vendor-kit"),
@@ -37,7 +37,7 @@ it("finds each skill named like a skill Tack generates, with what Tack generates
 it.each(["tack", "tack-docs", "tack-scripts"])(
   "reserves the guidance skill of the built-in source %s with no source given",
   (label) => {
-    expect(skillNameCollisions([], [skill(`${label}-guidance-tk`)])).toEqual([
+    expect(reservedNameUses([], [skill(`${label}-guidance-tk`)])).toEqual([
       {
         ...skill(`${label}-guidance-tk`),
         generatedFor: `the guidance of the source ${label}`,
@@ -46,9 +46,9 @@ it.each(["tack", "tack-docs", "tack-scripts"])(
   },
 );
 
-it("words a collision with its skill, its source, the skill Tack generates and the fix", () => {
+it("words a reserved-name use with its skill, its source, the skill Tack generates and the fix", () => {
   expect(
-    skillNameCollisionMessage({
+    reservedNameUseMessage({
       ...skill("tack-guidance-tk", "vendor-kit"),
       generatedFor: "the guidance of the source tack",
     }),
