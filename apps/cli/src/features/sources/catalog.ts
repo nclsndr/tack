@@ -16,6 +16,7 @@ import {
   ReservedNameUseSchema,
   reservedNameUseMessage,
   skillNameReservedCode,
+  sourceDeclarations,
   type Catalog,
   type CatalogEntry,
   type CatalogQuarantine,
@@ -390,6 +391,6 @@ export const refuseReservedNameUses = (catalog: Pick<Catalog, "reservedNameUses"
 export const inspectSourcesWithDeclarations = (catalog: Catalog) =>
   (catalog.sources ?? []).map((source): SourceDeclarationsView =>
     source.status === "healthy"
-      ? { ...source, declarations: catalog.declarations?.[source.registration.id] ?? [] }
+      ? { ...source, declarations: sourceDeclarations(catalog, source.registration.id) }
       : source,
   );

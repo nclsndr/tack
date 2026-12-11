@@ -7,6 +7,7 @@ import {
   catalogLinkableEntries,
   isLinkableAddress,
   resourceAddressIdentity,
+  sourceDeclarations,
   type Catalog,
   type LinkableCatalogEntry,
   type SkillCatalogEntry,
@@ -85,8 +86,8 @@ type LinkedSourcesInput = {
   readonly userLinks: ReadonlyArray<UserLink>;
   readonly sources: ReadonlyArray<SourceInspection>;
   readonly entries: ReadonlyArray<LinkableCatalogEntry>;
-  /** What each healthy source's declarations contribute, in the order of its `tack.yaml`. */
-  readonly declarations: NonNullable<Catalog["declarations"]>;
+  /** The catalog, for what each healthy source's declarations contribute. */
+  readonly catalog: Pick<Catalog, "declarations">;
   /** Each enabled extension's folders of one project, by the project's name. */
   readonly sourceMounts: ReadonlyArray<
     (state: State, projectName: string) => ReadonlyArray<SourceMount>
@@ -171,7 +172,7 @@ const excludedIn = (state: State, namespace: Namespace) => {
  * its `tack.yaml`.
  */
 const skillSource = (
-  input: Pick<LinkedSourcesInput, "entries" | "declarations">,
+  input: Pick<LinkedSourcesInput, "entries" | "catalog">,
   inspection: Extract<SourceInspection, { status: "healthy" }>,
   label: string,
   guidance: GuidanceSkillSource["guidance"],
@@ -180,7 +181,7 @@ const skillSource = (
   const { id } = inspection.registration;
   const resources = inDeclarationOrder(
     input.entries.filter((entry) => entry.sourceRegistrationId === id),
-    input.declarations[id] ?? [],
+    sourceDeclarations(input.catalog, id),
   );
   const named = (kind: LinkableCatalogEntry["address"]["kind"]) =>
     resources.flatMap(({ address }) => (address.kind === kind ? [address.name] : []));
@@ -389,7 +390,6 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
           ),
     ),
     entries: catalogLinkableEntries(input.catalog),
-    declarations: input.catalog.declarations ?? {},
     path,
     stateDirectory,
   };

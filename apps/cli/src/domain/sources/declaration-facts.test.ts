@@ -267,6 +267,13 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
   );
 });
 
+it("orders a skill and an agent of one name at one place by kind", () => {
+  const entry = (kind: "skill" | "agent") => ({ address: { kind, name: "review" } });
+  expect(
+    inDeclarationOrder([entry("skill"), entry("agent")], []).map(({ address }) => address.kind),
+  ).toEqual(["agent", "skill"]);
+});
+
 const problem = { code: "declaration-path-missing", message: "The folder is missing." };
 
 it.each([
