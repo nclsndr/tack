@@ -1,0 +1,532 @@
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
+import { Effect, FileSystem, Path, type PlatformError } from "effect";
+import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
+import { allChoices } from "../../domain/state/state-intent.ts";
+import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
+import {
+  catalogLinkableEntries,
+  isLinkableAddress,
+  resourceAddressIdentity,
+  sourceDeclarations,
+  type Catalog,
+  type LinkableCatalogEntry,
+  type SkillCatalogEntry,
+} from "../../domain/sources/catalog-schema.ts";
+import type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";
+import {
+  generatedSkillAddress,
+  generatedSkillRegistrationId,
+} from "../../domain/generated/generated-skill.ts";
+import {
+  guidanceSkillOf,
+  renderGuidanceSkill,
+  type GuidanceSkillSource,
+} from "../../domain/generated/guidance-skill.ts";
+import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
+import {
+  renderUserResourcesSkill,
+  userResourcesSkillDescription,
+  userResourcesSkillName,
+  type UserResourcesSource,
+} from "../../domain/generated/user-resources-skill.ts";
+import { usableLabelOf } from "../../domain/sources/source-inspection.ts";
+import { inDeclarationOrder } from "../../domain/sources/declaration-facts.ts";
+import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
+import {
+  managedLinkTargetNamespace,
+  type ManagedLinkEvidence,
+} from "../../domain/links/managed-link-schema.ts";
+import { sourceLabelsOf, type SourceInspection } from "../../domain/sources/source-inspection.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import { compareCodeUnits } from "@tackup/definitions";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
+import { StateStorageError } from "../../services/state-store.ts";
+import { fileAccessFailure } from "../file-access.ts";
+import { filledSlots } from "../slots/extension-slots.ts";
+import type { SourceMount } from "@tackup/definitions";
+import { slotProjectOf } from "../extensions/slot-input.ts";
+import { linkedForUser, type UserLink } from "./linked-for-user.ts";
+import type { NamespacePlanInput } from "./reconciliation.ts";
+
+/** The folder of Tack's state directory that holds the skills Tack generates. */
+const generatedFolder = "generated";
+
+/**
+ * One skill Tack generates in one namespace, the guidance skill of a source or the user's resources
+ * skill: the folder Tack writes it to, its text and the hash of its inputs, and the catalog entry
+ * the planner links into each of the namespace's targets.
+ */
+export type GeneratedSkill = {
+  readonly namespace: Namespace;
+  /** The registrations of the sources it is written from. */
+  readonly sources: ReadonlyArray<string>;
+  /** The registration of the source whose guidance it carries; absent for the user's resources. */
+  readonly guidanceOf?: string;
+  readonly entry: SkillCatalogEntry;
+  readonly inputs: string;
+  readonly text: string;
+};
+
+/** Where the skills Tack generates for a project live, below the real state directory. */
+const projectsFolder = (path: Path.Path, stateDirectory: string) =>
+  path.join(stateDirectory, generatedFolder, "projects");
+
+/** The folder of the skills Tack generates for one namespace, below the real state directory. */
+const namespaceFolder = (path: Path.Path, stateDirectory: string, namespace: Namespace) =>
+  namespace._tag === "project"
+    ? path.join(projectsFolder(path, stateDirectory), namespace.projectName)
+    : path.join(stateDirectory, generatedFolder, "user");
+
+/** What decides which resources and sources one namespace links. */
+type LinkedSourcesInput = {
+  readonly adapters: ReadonlyArray<AdapterId>;
+  readonly state: State;
+  readonly userLinks: ReadonlyArray<UserLink>;
+  readonly sources: ReadonlyArray<SourceInspection>;
+  readonly entries: ReadonlyArray<LinkableCatalogEntry>;
+  /** The catalog, for what each healthy source's declarations contribute. */
+  readonly catalog: Pick<Catalog, "declarations">;
+  /** Each enabled extension's folders of one project, by the project's name. */
+  readonly sourceMounts: ReadonlyArray<
+    (state: State, projectName: string) => ReadonlyArray<SourceMount>
+  >;
+};
+
+/** What one namespace links and excludes, which its generated skills are written from. */
+type NamespaceLinks = {
+  readonly namespace: Namespace;
+  /** The identities of the skills and agents the namespace links. */
+  readonly linked: ReadonlySet<string>;
+  /** The registration IDs of the sources the namespace links a resource or a folder of. */
+  readonly sourceIds: ReadonlySet<string>;
+  /** The identities of the generated skills the namespace excludes. */
+  readonly excluded: ReadonlySet<string>;
+};
+
+/**
+ * What one namespace links: each selected skill and agent, and for a project the source of each
+ * folder it mounts. A project leaves out a resource that every adapter leaves to the user's link,
+ * as the planner does, so a source linked only for the user is the user's alone. A fixed user
+ * profile's inventory never holds the built-in sources' resources, which stay linked for the user
+ * under it, so the user links them too.
+ */
+const namespaceLinksOf = (
+  input: LinkedSourcesInput,
+  { namespace, resolution }: NamespaceDependencyResolution,
+): NamespaceLinks => {
+  const selected = selectedDependencyAddresses(resolution).filter(isLinkableAddress);
+  const leftToUser = input.adapters.map(
+    (adapter) =>
+      new Set(linkedForUser(selected, input.userLinks, [adapter]).map(resourceAddressIdentity)),
+  );
+  const linked =
+    namespace._tag === "project"
+      ? selected.filter((address) =>
+          leftToUser.some((forUser) => forUser.has(resourceAddressIdentity(address)) === false),
+        )
+      : profileApplicationFor(input.state, namespace) === undefined
+        ? selected
+        : [
+            ...selected,
+            ...input.entries.flatMap((entry) =>
+              entry.origin === "builtin" ? [entry.address] : [],
+            ),
+          ];
+  return {
+    namespace,
+    linked: new Set(linked.map(resourceAddressIdentity)),
+    sourceIds: new Set([
+      ...linked.map((address) => address.sourceRegistrationId),
+      ...mountsOf(input, namespace).map((mount) => mount.sourceRegistrationId),
+    ]),
+    excluded: excludedIn(input.state, namespace),
+  };
+};
+
+/** The folders a project mounts, each with its path from the project root; none for the user. */
+const mountsOf = (input: LinkedSourcesInput, namespace: Namespace) =>
+  namespace._tag === "project"
+    ? input.sourceMounts.flatMap((mounts) => mounts(input.state, namespace.projectName))
+    : [];
+
+/**
+ * The identities of the generated skills a namespace excludes. An exclude turns one guidance skill
+ * off there, which keeps a hand-made folder of its name in its place.
+ */
+const excludedIn = (state: State, namespace: Namespace) => {
+  const place = choiceNamespaceIdentity(namespace);
+  return new Set(
+    allChoices(state).flatMap((choice) =>
+      choice.decision === "exclude" && choiceNamespaceIdentity(choice.namespace) === place
+        ? [resourceAddressIdentity(choice.address)]
+        : [],
+    ),
+  );
+};
+
+/**
+ * What a guidance skill shows about one healthy source with guidance: its facts, its docs mounts,
+ * and every skill and agent of it in the catalog, linked in the namespace or not, in the order of
+ * its `tack.yaml`.
+ */
+const skillSource = (
+  input: Pick<LinkedSourcesInput, "entries" | "catalog">,
+  inspection: Extract<SourceInspection, { status: "healthy" }>,
+  label: string,
+  guidance: GuidanceSkillSource["guidance"],
+  mounts: ReadonlyArray<{ readonly name: string; readonly path: string }>,
+): GuidanceSkillSource => {
+  const { id } = inspection.registration;
+  const resources = inDeclarationOrder(
+    input.entries.filter((entry) => entry.sourceRegistrationId === id),
+    sourceDeclarations(input.catalog, id),
+  );
+  const named = (kind: LinkableCatalogEntry["address"]["kind"]) =>
+    resources.flatMap(({ address }) => (address.kind === kind ? [address.name] : []));
+  return {
+    label,
+    ...(inspection.description === undefined ? {} : { description: inspection.description }),
+    path: inspection.registration.canonicalPath,
+    maintainers: inspection.maintainers ?? [],
+    guidance,
+    ...(mounts.length === 0 ? {} : { docs: mounts }),
+    skills: named("skill"),
+    agents: named("agent"),
+  };
+};
+
+/** Where the planned skills live: the real state directory, and the path module that joins it. */
+type GeneratedFolders = { readonly path: Path.Path; readonly stateDirectory: string };
+
+/**
+ * The guidance skill of each source one namespace links that gets one, unless the namespace
+ * excludes it. Sync writes each one and links it; status compares each with the copy on disk. Both
+ * derive them here, from the same selections and catalog they plan links from.
+ */
+const namespaceGuidanceSkills = (
+  input: LinkedSourcesInput & GeneratedFolders,
+  { namespace, sourceIds, excluded }: NamespaceLinks,
+): ReadonlyArray<GeneratedSkill> => {
+  const mounts = mountsOf(input, namespace);
+  return input.sources.flatMap((inspection): ReadonlyArray<GeneratedSkill> => {
+    if (inspection.status !== "healthy" || sourceIds.has(inspection.registration.id) === false)
+      return [];
+    const skill = guidanceSkillOf(inspection);
+    if (skill === undefined) return [];
+    const { name, label, guidance } = skill;
+    const address = generatedSkillAddress(name);
+    if (excluded.has(resourceAddressIdentity(address))) return [];
+    const source = skillSource(
+      input,
+      inspection,
+      label,
+      guidance,
+      mounts.flatMap((mount) =>
+        mount.sourceRegistrationId === inspection.registration.id
+          ? [{ name: mount.name, path: mount.path }]
+          : [],
+      ),
+    );
+    const { description, ...rendered } = renderGuidanceSkill({ name, source });
+    return [
+      {
+        namespace,
+        sources: [inspection.registration.id],
+        guidanceOf: inspection.registration.id,
+        ...rendered,
+        entry: generatedEntry(input, namespace, name, description),
+      },
+    ];
+  });
+};
+
+/** The catalog entry of the skill Tack generates as `name` in a namespace, which the planner links. */
+const generatedEntry = (
+  { path, stateDirectory }: GeneratedFolders,
+  namespace: Namespace,
+  name: string,
+  description: string,
+): SkillCatalogEntry => {
+  const directoryPath = path.join(namespaceFolder(path, stateDirectory, namespace), name);
+  return {
+    activation: "default",
+    address: generatedSkillAddress(name),
+    dependencies: [],
+    description,
+    directoryPath,
+    frontmatter: { name, description },
+    projects: [],
+    skillFilePath: path.join(directoryPath, "SKILL.md"),
+    sourcePath: path.join(stateDirectory, generatedFolder),
+    sourceRegistrationId: generatedSkillRegistrationId,
+  };
+};
+
+/**
+ * The user's resources skill: each skill and agent the user's selection links, by source, with the
+ * guidance skill each source has there. None for a project, none when the user excludes it, and
+ * none while the user links no resource of a healthy source that is not built in: the built-in
+ * skills are on every machine, so they alone call for no list. Once it is generated, it lists them
+ * too.
+ */
+const userResourcesSkill = (
+  input: LinkedSourcesInput & GeneratedFolders,
+  { namespace, linked: identities, excluded }: NamespaceLinks,
+  guidanceSkills: ReadonlyArray<GeneratedSkill>,
+): ReadonlyArray<GeneratedSkill> => {
+  if (
+    namespace._tag !== "user" ||
+    excluded.has(resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName)))
+  )
+    return [];
+  const linked = input.entries.filter((entry) =>
+    identities.has(resourceAddressIdentity(entry.address)),
+  );
+  const listed = input.sources.flatMap(
+    (
+      inspection,
+    ): ReadonlyArray<{
+      readonly id: string;
+      readonly builtin: boolean;
+      readonly source: UserResourcesSource;
+    }> => {
+      const { id } = inspection.registration;
+      const resources = linked.filter((entry) => entry.sourceRegistrationId === id);
+      if (inspection.status !== "healthy" || resources.length === 0) return [];
+      const guidanceSkill = guidanceSkills.find((skill) => skill.guidanceOf === id)?.entry.address
+        .name;
+      return [
+        {
+          id,
+          builtin: inspection.origin === "builtin",
+          source: {
+            label: usableLabelOf(inspection) ?? id,
+            path: inspection.registration.canonicalPath,
+            maintainers: inspection.maintainers ?? [],
+            ...(guidanceSkill === undefined ? {} : { guidanceSkill }),
+            resources: resources.map((entry) => ({
+              kind: entry.address.kind,
+              name: entry.address.name,
+              description: entry.description,
+            })),
+          },
+        },
+      ];
+    },
+  );
+  if (listed.every(({ builtin }) => builtin)) return [];
+  return [
+    {
+      namespace,
+      sources: listed.map(({ id }) => id),
+      ...renderUserResourcesSkill(listed.map(({ source }) => source)),
+      entry: generatedEntry(
+        input,
+        namespace,
+        userResourcesSkillName,
+        userResourcesSkillDescription,
+      ),
+    },
+  ];
+};
+
+/** The guidance skills one command plans, and the folders they live in. */
+export type PlannedGeneratedSkills = {
+  /** The projects the state holds; a project's generated folder outlives none of them. */
+  readonly knownProjects: ReadonlyArray<string>;
+  readonly projectsFolder: string;
+  /** Each planned namespace and the folder of its generated skills, which holds no other one. */
+  readonly namespaces: ReadonlyArray<{ readonly namespace: Namespace; readonly folder: string }>;
+  readonly skills: ReadonlyArray<GeneratedSkill>;
+};
+
+/**
+ * The skills Tack generates for `selections`: the user's resources skill, then the guidance skills
+ * of each namespace, from the command snapshot's catalog and sources and the real state directory,
+ * which exists once the state does.
+ */
+export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
+  /** The adapters the command links through; a namespace none of them links skills for gets none. */
+  readonly adapters: ReadonlyArray<AdapterId>;
+  readonly catalog: Catalog;
+  readonly state: State;
+  readonly layers: ReadonlyArray<ResolvedProfileLayer>;
+  /** What a user sync links, which a project leaves to the user's link. */
+  readonly userLinks: ReadonlyArray<UserLink>;
+  readonly sources: ReadonlyArray<SourceInspection>;
+  readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
+  readonly stateDirectory: string;
+}) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const stateDirectory = yield* fileSystem.realPath(input.stateDirectory).pipe(
+    // Coverage skip: a command reads its state first, so its state directory exists here.
+    /* v8 ignore next -- @preserve */
+    Effect.orElseSucceed(() => input.stateDirectory),
+  );
+  const selections = input.selections.filter(({ namespace }) =>
+    input.adapters.some((adapter) =>
+      deliversKind(
+        adapterDescriptor(adapter),
+        { _tag: namespace._tag === "project" ? "project-root" : "user" },
+        "skill",
+      ),
+    ),
+  );
+  const planning = {
+    ...input,
+    sourceMounts: (yield* filledSlots(input.state.data.enabledExtensions, "sourceMounts")).map(
+      ({ owner, fill }) =>
+        (state: State, projectName: string) =>
+          state.data.projects.flatMap((project) =>
+            project.name === projectName
+              ? fill(
+                  slotProjectOf(state, input.layers, owner, project),
+                  sourceLabelsOf(input.sources),
+                )
+              : [],
+          ),
+    ),
+    entries: catalogLinkableEntries(input.catalog),
+    path,
+    stateDirectory,
+  };
+  return {
+    knownProjects: input.state.data.projects.map((project) => project.name),
+    projectsFolder: projectsFolder(path, stateDirectory),
+    namespaces: selections.map(({ namespace }) => ({
+      namespace,
+      folder: namespaceFolder(path, stateDirectory, namespace),
+    })),
+    skills: selections.flatMap((selection) => {
+      const links = namespaceLinksOf(planning, selection);
+      const guidance = namespaceGuidanceSkills(planning, links);
+      return [...userResourcesSkill(planning, links, guidance), ...guidance];
+    }),
+  } satisfies PlannedGeneratedSkills;
+});
+
+/** The planned skills and namespaces of the namespaces `keep` accepts, and none of the others. */
+export const plannedIn = (
+  planned: PlannedGeneratedSkills,
+  keep: (namespace: Namespace) => boolean,
+): PlannedGeneratedSkills => ({
+  ...planned,
+  namespaces: planned.namespaces.filter(({ namespace }) => keep(namespace)),
+  skills: planned.skills.filter(({ namespace }) => keep(namespace)),
+});
+
+/** Whether the copy on disk is the text Tack would write now: `current`, `stale` or `missing`. */
+export const observeGeneratedSkill = Effect.fnUntraced(function* (skill: GeneratedSkill) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const written = yield* fileSystem.readFileString(skill.entry.skillFilePath).pipe(
+    Effect.map((text) => ({ text }) as const),
+    Effect.orElseSucceed(() => undefined),
+  );
+  return {
+    namespace: skill.namespace,
+    name: skill.entry.address.name,
+    path: skill.entry.skillFilePath,
+    inputs: skill.inputs,
+    state: written === undefined ? "missing" : written.text === skill.text ? "current" : "stale",
+  } satisfies GeneratedSkillReport;
+});
+
+/** A file-system failure while Tack writes or removes its guidance skills, as a state error. */
+const storageError = (planned: PlannedGeneratedSkills) => (error: PlatformError.PlatformError) => {
+  const failure = fileAccessFailure(error, planned.projectsFolder);
+  return new StateStorageError({
+    message: `Tack could not write its generated skills at ${failure.path}: ${failure.explanation}.`,
+    operation: "write the generated skills",
+    path: failure.path,
+  });
+};
+
+/**
+ * Writes each guidance skill that is not current, through a temporary file renamed into place, so
+ * an agent never reads half a skill. Then removes the generated folder of every project the state
+ * no longer holds. It runs before any link is created, so a new link never points at nothing.
+ */
+export const writeGeneratedSkills = (
+  planned: PlannedGeneratedSkills,
+  reports: ReadonlyArray<GeneratedSkillReport>,
+) => writeAll(planned, reports).pipe(Effect.mapError(storageError(planned)));
+
+const writeAll = Effect.fnUntraced(function* (
+  { knownProjects, projectsFolder: projects, skills }: PlannedGeneratedSkills,
+  reports: ReadonlyArray<GeneratedSkillReport>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const current = new Set(
+    reports.flatMap((report) => (report.state === "current" ? [report.path] : [])),
+  );
+  for (const skill of skills) {
+    if (current.has(skill.entry.skillFilePath)) continue;
+    yield* fileSystem.makeDirectory(skill.entry.directoryPath, { recursive: true });
+    // A sync applies under the state's writer lock, so no other Tack writes this name meanwhile.
+    const staging = `${skill.entry.skillFilePath}.tmp`;
+    yield* fileSystem.writeFileString(staging, skill.text);
+    yield* fileSystem.rename(staging, skill.entry.skillFilePath);
+  }
+  const folders = yield* fileSystem.readDirectory(projects).pipe(Effect.orElseSucceed(() => []));
+  for (const folder of folders.toSorted(compareCodeUnits))
+    if (knownProjects.includes(folder) === false)
+      yield* fileSystem.remove(path.join(projects, folder), { recursive: true, force: true });
+});
+
+/**
+ * Removes, from the generated folder of each planned namespace, every skill folder that no planned
+ * guidance skill holds and no remaining link of `links` points at, such as the skill of a source
+ * that no longer declares guidance. It runs after a sync applies its links, so a link that a sync
+ * removed is gone first, and one it failed to remove keeps its folder.
+ */
+export const pruneGeneratedSkills = (
+  planned: PlannedGeneratedSkills,
+  links: ReadonlyArray<ManagedLinkEvidence>,
+) => pruneAll(planned, links).pipe(Effect.mapError(storageError(planned)));
+
+const pruneAll = Effect.fnUntraced(function* (
+  { namespaces, skills }: PlannedGeneratedSkills,
+  links: ReadonlyArray<ManagedLinkEvidence>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const kept = new Set(skills.map((skill) => skill.entry.directoryPath));
+  for (const { namespace, folder } of namespaces) {
+    const place = choiceNamespaceIdentity(namespace);
+    const linked = new Set(
+      links.flatMap((link) =>
+        link.address.sourceRegistrationId === generatedSkillRegistrationId &&
+        choiceNamespaceIdentity(managedLinkTargetNamespace(link.target)) === place
+          ? [link.address.name]
+          : [],
+      ),
+    );
+    const entries = yield* fileSystem.readDirectory(folder).pipe(Effect.orElseSucceed(() => []));
+    for (const entry of entries.toSorted(compareCodeUnits))
+      if (kept.has(path.join(folder, entry)) === false && linked.has(entry) === false)
+        yield* fileSystem.remove(path.join(folder, entry), { recursive: true, force: true });
+  }
+});
+
+/**
+ * Gives each selection of a planned namespace the generated skills of its namespace, none
+ * included, which the planner links beside it. A selection of a namespace `planned` leaves out
+ * gets none, so a plan of one source leaves its generated links as they are.
+ */
+export const withGeneratedSkills = (
+  selections: ReadonlyArray<NamespaceDependencyResolution>,
+  { namespaces, skills }: PlannedGeneratedSkills,
+): ReadonlyArray<NamespacePlanInput> =>
+  selections.map((selection) => {
+    const place = choiceNamespaceIdentity(selection.namespace);
+    if (namespaces.some(({ namespace }) => choiceNamespaceIdentity(namespace) === place) === false)
+      return selection;
+    const generated = skills
+      .filter((candidate) => choiceNamespaceIdentity(candidate.namespace) === place)
+      .map((skill) => skill.entry);
+    return { ...selection, generated };
+  });

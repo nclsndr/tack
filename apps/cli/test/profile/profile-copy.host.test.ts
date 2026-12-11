@@ -12,7 +12,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, placeSource } from "#test/support/state-fixture.ts";
 import { readState } from "../../src/services/state-store.ts";
 import {
   collectProfileInput,
@@ -593,7 +593,11 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           yield* f.write("team/tack.yaml", "version: 1\nname: tack\nagents: [{path: audit.md}]\n");
         if (situation === "duplicate") {
           yield* f.write("duplicate/tack.yaml", "version: 1\nname: team\nagents: []\n");
-          yield* registerSource(f.options, { sourcePath: f.path.join(f.root, "duplicate") });
+          // Later in the state than team, it has no label: team keeps its name.
+          const duplicate = yield* registerSource(f.options, {
+            sourcePath: f.path.join(f.root, "duplicate"),
+          });
+          yield* placeSource(f.options, duplicate.registration.id, "last");
           extras.push(f.path.join(f.root, "duplicate"));
         }
         if (situation === "relocated") {
@@ -619,7 +623,8 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
               sources: state.data.sources.filter((source) => source.id !== team.registration.id),
             },
           }));
-        const allowed = situation === "declared" || situation === "relocated";
+        const allowed =
+          situation === "declared" || situation === "relocated" || situation === "duplicate";
         const copied = yield* runProfileSaveSelection(f.options, { ...request, name: "after" });
         expect(copied.saved, JSON.stringify(copied.plan.findings)).toBe(allowed);
         const checked = yield* checkPaths([
@@ -627,7 +632,16 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           ...(situation === "missing" ? [] : [companion]),
           ...extras,
         ]);
-        expect(checked.summary.errors === 0, JSON.stringify(checked.findings)).toBe(allowed);
+        // A check of both folders reports the later one's clash, and nothing about the profile.
+        expect(
+          checked.findings.filter(({ severity }) => severity === "error").map(({ code }) => code),
+        ).toEqual(
+          situation === "duplicate"
+            ? ["source-label-clash"]
+            : allowed
+              ? []
+              : expect.arrayContaining([expect.any(String)]),
+        );
         const apply = yield* f.run(
           runProfileApply(f.options, { ...f.request, reference: "tools:baseline", apply: false }),
         );

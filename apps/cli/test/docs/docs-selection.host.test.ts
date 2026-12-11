@@ -1,8 +1,9 @@
-import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, placeSource, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { initializeState } from "../../src/services/state-store.ts";
+import { initializeState, readState } from "../../src/services/state-store.ts";
+import { docsSettingsIn } from "#test/support/docs-world.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
 import { attachDocs, configureDocs, inspectDocs } from "@tackup/extension-docs/docs";
 import { syncDocs } from "#test/support/reconciliation.ts";
@@ -10,7 +11,10 @@ import { runProjectRefreshCommand } from "../../src/features/refresh/project-ref
 import { Git } from "../../src/services/git.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 
-/** A project `demo` with one root and two sources that both declare themselves `personal-brain`. */
+/**
+ * A project `demo` with one root and two sources that both declare themselves `personal-brain`:
+ * `first`, first in the state, holds the label, and `second` has none.
+ */
 const world = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -37,36 +41,29 @@ const world = Effect.gen(function* () {
       path.join(source, "tack.yaml"),
       `version: 1\nname: personal-brain\ndocs:\n  - name: ${name}-handbook\n    path: knowledge\n`,
     );
-    ids.push((yield* registerSource(options, { sourcePath: source })).registration.id);
+    const registered = (yield* registerSource(options, { sourcePath: source })).registration.id;
+    ids.push(yield* placeSource(options, registered, name === "first" ? "first" : "last"));
   }
   return { fs, path, root, options, project, projectRoot, ids };
 });
 
 it.layer(LiveTestLayer)("docs selection", (test) => {
-  test.effect("refuses a label several sources share and a bare name no source declares", () =>
-    Effect.gen(function* () {
-      const { options, ids } = yield* world;
-      const ambiguous = yield* Effect.flip(
-        attachDocs(
-          options,
-          { projectName: "demo" },
-          { reference: "personal-brain:first-handbook" },
-        ),
-      );
-      expect(ambiguous).toMatchObject({
-        _tag: "DocsError",
-        code: "docs-source-label-ambiguous",
-        details: { candidates: expect.arrayContaining(ids) },
-      });
-      expect(ambiguous.message).toContain("Use a registration ID.");
-      expect(
-        yield* Effect.flip(attachDocs(options, { projectName: "demo" }, { reference: "absent" })),
-      ).toMatchObject({
-        _tag: "DocsError",
-        code: "docs-resource-unavailable",
-        details: { name: "absent" },
-      });
-    }),
+  test.effect(
+    "resolves a label two sources declare to the first, and refuses a bare name no source declares",
+    () =>
+      Effect.gen(function* () {
+        const { options, ids } = yield* world;
+        const demo = { projectName: "demo" };
+        yield* attachDocs(options, demo, { reference: "personal-brain:first-handbook" });
+        expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([
+          { sourceRegistrationId: ids[0], name: "first-handbook" },
+        ]);
+        for (const reference of ["personal-brain:second-handbook", "absent"])
+          expect(
+            yield* Effect.flip(attachDocs(options, demo, { reference })),
+            reference,
+          ).toMatchObject({ _tag: "DocsError", code: "docs-resource-unavailable" });
+      }),
   );
 
   test.effect("cannot select a project from a directory that does not exist", () =>

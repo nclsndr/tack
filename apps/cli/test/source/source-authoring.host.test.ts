@@ -5,7 +5,6 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { exitCodeForEnvelope } from "../../src/cli/envelope/public-outcome.ts";
-import { SourceRegistrationPayloadSchema } from "../../src/features/sources/source.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 
@@ -485,37 +484,216 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       }),
   );
   test.effect(
-    "source add names a source whose name another source already carries by its registration ID",
+    "source add refuses a source named like a registered source's label, with or without --config",
     () =>
       Effect.gen(function* () {
         const { root, state, path, write, config } = yield* scratch;
+        const fs = yield* FileSystem.FileSystem;
         yield* write("one/team/tack.yaml", "version: 1\nname: team\nskills: [{ path: . }]\n");
         yield* write("two/team/review/SKILL.md", "---\nname: review\ndescription: R\n---\n");
-        yield* run(root, state, ["state", "init"]);
-        yield* json(root, state, ["source", "add", path.join(root, "one", "team"), "--apply"]);
-        const declared = config({ version: 1, name: "team", skills: [{ path: "." }] });
-        const flags = ["source", "add", path.join(root, "two", "team"), "--config", declared];
-        const preview = yield* json(root, state, flags);
-        expect(preview.plan).toMatchObject({ kind: "source-scaffold" });
-        expect(preview.plan).not.toHaveProperty("name");
-        expect(preview.plan).not.toHaveProperty("declaration");
-        const applied = yield* json(root, state, [...flags, "--apply"]);
-        expect(applied.applied).toMatchObject({ registration: { id: expect.any(String) } });
-        const registration = Schema.decodeUnknownSync(SourceRegistrationPayloadSchema)(
-          applied.applied,
-        );
-        expect(registration.name).toBe(registration.registration.id);
-        // The same holds for a source that has its tack.yaml: its preview names it by path only.
         yield* write("three/team/tack.yaml", "version: 1\nname: team\nskills: [{ path: . }]\n");
-        const third = path.join(root, "three", "team");
-        const registering = yield* json(root, state, ["source", "add", third]);
-        expect(registering.plan).toMatchObject({ kind: "source-registration-plan" });
-        expect(registering.plan).not.toHaveProperty("name");
-        expect(
-          (yield* run(root, state, ["source", "add", third])).replaceAll(/\s+/g, " "),
-        ).toContain("Would register source /");
+        yield* run(root, state, ["state", "init"]);
+        const one = path.join(root, "one", "team");
+        yield* json(root, state, ["source", "add", one, "--apply"]);
+        const declared = config({ version: 1, name: "team", skills: [{ path: "." }] });
+        const scaffold = ["source", "add", path.join(root, "two", "team"), "--config", declared];
+        const plain = ["source", "add", path.join(root, "three", "team")];
+        for (const flags of [scaffold, [...scaffold, "--apply"], plain, [...plain, "--apply"]]) {
+          const refused = yield* json(root, state, flags);
+          expect(refused.classification, flags.join(" ")).toBe("invalid-invocation");
+          expect(refused.diagnostics).toEqual([
+            {
+              code: "source-name-taken",
+              message: `The registered source at ${one} already has the label team, so this source would share it. Choose another name for this source in its tack.yaml.`,
+              severity: "error",
+            },
+          ]);
+        }
+        // Nothing was written: no tack.yaml for the scaffold, and one registered source.
+        expect(yield* fs.exists(path.join(root, "two", "team", "tack.yaml"))).toBe(false);
+        expect((yield* json(root, state, ["source"])).result).toMatchObject({
+          sources: [{ registration: { canonicalPath: one } }],
+        });
       }),
   );
+  test.effect(
+    "source add registers a source named like a built-in one, which takes no label, with or without --config",
+    () =>
+      Effect.gen(function* () {
+        const { root, state, path, write, config } = yield* scratch;
+        yield* write("plain/tack/tack.yaml", "version: 1\nname: tack\nskills: [{ path: . }]\n");
+        yield* write("scaffold/tack/review/SKILL.md", "---\nname: review\ndescription: R\n---\n");
+        yield* run(root, state, ["state", "init"]);
+        const plain = path.join(root, "plain", "tack");
+        const declared = config({ version: 1, name: "tack", skills: [{ path: "." }] });
+        const scaffold = [
+          "source",
+          "add",
+          path.join(root, "scaffold", "tack"),
+          "--config",
+          declared,
+        ];
+        // Neither preview names the source: the label tack belongs to the built-in source.
+        for (const flags of [["source", "add", plain], scaffold]) {
+          const preview = yield* json(root, state, flags);
+          expect(preview.classification, flags.join(" ")).toBe("success");
+          expect(preview.plan, flags.join(" ")).not.toHaveProperty("name");
+        }
+        expect((yield* json(root, state, ["source", "add", plain, "--apply"])).classification).toBe(
+          "success",
+        );
+      }),
+  );
+  test.effect.each([
+    ["the user's resources skill", "tack-user-resources"],
+    ["the built-in source's guidance skill", "tack-guidance-tk"],
+    ["its own guidance skill", "kit-guidance-tk"],
+  ])("source add refuses a source with a skill named like %s, writing nothing", ([, name]) =>
+    Effect.gen(function* () {
+      const { root, state, path, write, config } = yield* scratch;
+      const fs = yield* FileSystem.FileSystem;
+      const guidance = [{ when: "Always.", body: "Branch first." }];
+      yield* write(
+        "kit/tack.yaml",
+        "version: 1\nname: kit\nguidance:\n  - when: Always.\n    body: Branch first.\nskills: [{ path: skills }]\n",
+      );
+      yield* write(`kit/skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: S\n---\n`);
+      yield* write(`bare/skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: S\n---\n`);
+      yield* run(root, state, ["state", "init"]);
+      const stateFile = path.join(state, "state.json");
+      const initial = yield* fs.readFileString(stateFile);
+      const kit = path.join(root, "kit");
+      const scaffold = [
+        "source",
+        "add",
+        path.join(root, "bare"),
+        "--config",
+        config({ version: 1, name: "kit", guidance, skills: [{ path: "skills" }] }),
+      ];
+      for (const flags of [
+        ["source", "add", kit],
+        ["source", "add", kit, "--apply"],
+        scaffold,
+        [...scaffold, "--apply"],
+      ]) {
+        const refused = yield* json(root, state, flags);
+        expect(refused.classification, flags.join(" ")).toBe("invalid-configuration");
+        expect(refused.diagnostics, flags.join(" ")).toMatchObject([
+          {
+            code: "skill-name-reserved",
+            severity: "error",
+            message: expect.stringContaining(`The skill ${name} of the source kit has the name`),
+          },
+        ]);
+      }
+      expect(yield* fs.readFileString(stateFile)).toBe(initial);
+      expect(yield* fs.exists(path.join(root, "bare", "tack.yaml"))).toBe(false);
+    }),
+  );
+
+  test.effect(
+    "source add refuses, and source check fails, a source whose guidance skill a registered source's skill is named like",
+    () =>
+      Effect.gen(function* () {
+        const { root, state, path, write } = yield* scratch;
+        const fs = yield* FileSystem.FileSystem;
+        yield* write("tools/tack.yaml", "version: 1\nname: tools\nskills: [{ path: skills }]\n");
+        yield* write(
+          "tools/skills/team-guidance-tk/SKILL.md",
+          "---\nname: team-guidance-tk\ndescription: S\n---\n",
+        );
+        yield* write("tools/skills/lint/SKILL.md", "---\nname: lint\ndescription: L\n---\n");
+        yield* write(
+          "team/tack.yaml",
+          "version: 1\nname: team\nguidance:\n  - when: Always.\n    body: Branch first.\nskills: [{ path: skills }]\n",
+        );
+        yield* write("team/skills/review/SKILL.md", "---\nname: review\ndescription: R\n---\n");
+        yield* run(root, state, ["state", "init"]);
+        const tools = yield* json(root, state, [
+          "source",
+          "add",
+          path.join(root, "tools"),
+          "--apply",
+        ]);
+        expect(tools.classification).toBe("success");
+        const stateFile = path.join(state, "state.json");
+        const before = yield* fs.readFileString(stateFile);
+        const team = path.join(root, "team");
+        // Renaming the skill of tools or the source team fixes it, and the check of team fails.
+        const message = `The skill team-guidance-tk of the source tools has the name of the skill Tack generates for the guidance of the source team, so Tack cannot link both. Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${team}.`;
+        for (const apply of [[], ["--apply"]]) {
+          const refused = yield* json(root, state, ["source", "add", team, ...apply]);
+          expect(refused).toMatchObject({
+            classification: "invalid-configuration",
+            diagnostics: [{ code: "skill-name-reserved", message }],
+            next: [`tack source check ${team}`],
+          });
+        }
+        expect(yield* fs.readFileString(stateFile)).toBe(before);
+        const check = yield* json(root, state, ["source", "check", team]);
+        expect(exitCodeForEnvelope(check)).toBe(1);
+        expect(check.result).toMatchObject({
+          // Only team's own skill counts, though tools declares the same skills folder.
+          checks: [{ kind: "source", details: expect.arrayContaining(["skill: 1"]) }],
+          findings: [
+            {
+              code: "skill-name-reserved",
+              severity: "error",
+              message,
+              file: path.join(team, "tack.yaml"),
+              field: "name",
+              candidatePath: path.join(root, "tools", "skills", "team-guidance-tk"),
+            },
+          ],
+        });
+      }),
+  );
+
+  test.effect(
+    "source check reserves the built-in guidance skills with no state, and a registered source's with one",
+    () =>
+      Effect.gen(function* () {
+        const { root, state, path, write } = yield* scratch;
+        yield* write("kit/tack.yaml", "version: 1\nname: kit\nskills: [{ path: skills }]\n");
+        yield* write(
+          "kit/skills/tack-guidance-tk/SKILL.md",
+          "---\nname: tack-guidance-tk\ndescription: S\n---\n",
+        );
+        yield* write(
+          "kit/skills/team-guidance-tk/SKILL.md",
+          "---\nname: team-guidance-tk\ndescription: S\n---\n",
+        );
+        const kit = path.join(root, "kit");
+        const reserved = (envelope: Effect.Success<ReturnType<typeof json>>) =>
+          Schema.decodeUnknownSync(
+            Schema.Struct({
+              findings: Schema.Array(
+                Schema.Struct({
+                  code: Schema.String,
+                  candidatePath: Schema.optionalKey(Schema.String),
+                }),
+              ),
+            }),
+          )(envelope.result)
+            .findings.filter(({ code }) => code === "skill-name-reserved")
+            .map(({ candidatePath }) => path.basename(candidatePath ?? ""));
+        // No state: the built-in source's guidance skill is reserved, a team's is not.
+        const alone = yield* json(root, state, ["source", "check", kit]);
+        expect(exitCodeForEnvelope(alone)).toBe(1);
+        expect(reserved(alone)).toEqual(["tack-guidance-tk"]);
+        // Once a source named team with guidance is registered, its guidance skill is reserved too.
+        yield* write(
+          "team/tack.yaml",
+          "version: 1\nname: team\nguidance:\n  - when: Always.\n    body: Branch first.\nskills: [{ path: skills }]\n",
+        );
+        yield* write("team/skills/review/SKILL.md", "---\nname: review\ndescription: R\n---\n");
+        yield* run(root, state, ["state", "init"]);
+        yield* json(root, state, ["source", "add", path.join(root, "team"), "--apply"]);
+        const registered = yield* json(root, state, ["source", "check", kit]);
+        expect(reserved(registered)).toEqual(["team-guidance-tk", "tack-guidance-tk"].toSorted());
+      }),
+  );
+
   test.effect("source add and check refuse kind with the declaration to write instead", () =>
     Effect.gen(function* () {
       const { root, state, path, write, config } = yield* scratch;

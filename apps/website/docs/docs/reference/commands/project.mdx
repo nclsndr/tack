@@ -138,8 +138,8 @@ tack project rename demo app --apply
 The project keeps its worktree roots, picks, enabled profiles, fixed profile application, docs
 settings, and docs reviews that no agent has received, and Tack keeps owning the links in its roots: the
 links on disk do not hold the name, so none changes. `--apply` renames the project, then syncs it
-under the new name, as `tack project add` does: that rewrites its `tack-sources` skill, whose title
-names the project. From then on `--project` selectors take the new name.
+under the new name, as `tack project add` does: that writes its generated skills in the folder of
+the new name. From then on `--project` selectors take the new name.
 
 A name another project has is refused with `project-name-taken`, and a name that is not a safe
 identifier with `project-name-invalid`. Folders that an extension keeps under a project's name, such

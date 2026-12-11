@@ -50,6 +50,17 @@ export const profileText = (
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
   `${count} ${count === 1 ? singular : pluralForm}`;
 
+/**
+ * `1 label clash`, `2 skills with a reserved name`: the source errors a healthy source can carry,
+ * each counted when there is one, so a summary never calls such sources healthy.
+ */
+export const sourceErrorCounts = (labelClashes: number, reservedNameUses: number) => [
+  ...(labelClashes === 0 ? [] : [plural(labelClashes, "label clash", "label clashes")]),
+  ...(reservedNameUses === 0
+    ? []
+    : [plural(reservedNameUses, "skill with a reserved name", "skills with a reserved name")]),
+];
+
 /** `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder. */
 export const keptByText = (keptBy: ReadonlyArray<string>) => `kept, read by ${keptBy.join(", ")}`;
 

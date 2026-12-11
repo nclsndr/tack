@@ -1,6 +1,6 @@
 ---
 title: Selection and links
-description: How a reference names one resource, the order in which picks, enabled profiles and defaults decide what a project and you get, name clashes, how Tack writes links, the sources skill, and why a sync removes, releases or adopts a link.
+description: How a reference names one resource, the order in which picks, enabled profiles and defaults decide what a project and you get, name clashes, how Tack writes links, the skills Tack generates, and why a sync removes, releases or adopts a link.
 ---
 
 # Selection and links
@@ -25,7 +25,7 @@ well-formed reference that names no healthy resource fails with `resource-not-fo
 `tack catalog` as the next command. A source part that is neither a registered label nor a
 registration ID fails with `source-not-found` and names `tack source`. The source part `generated`
 names the skills Tack generates, and only `pick exclude` takes it: see
-[the sources skill](#the-sources-skill).
+[Generated skills](#generated-skills).
 
 ## What a namespace gets
 
@@ -105,48 +105,121 @@ target that holds such a link, for the kinds kept there only: it names the enabl
 the folder in `keptBy`, links new picks there and removes unpicked ones. A target with no kept link
 gets no such unit, so an adapter never opens another adapter's folder.
 
-## The sources skill
+## Generated skills
 
-Each sync also writes a skill that tells agents which sources stand behind the links, and how to
-edit them. A project gets `tack-sources`; the user's own links get `tack-user-sources`. Tack writes
-each one in its state directory, under `generated/`, never in a source or a project, and links it
-into every enabled adapter's skills folder like a selected skill. A namespace gets one once it links
-at least one skill, agent or docs resource of a healthy source, and an enabled adapter links
-skills there. A project's skill leaves out a skill or agent that the project leaves to the user's
-link ([How links are written](#how-links-are-written)), so a source linked only for the user is
-listed in `tack-user-sources` alone, unless the project also mounts its docs.
+Each sync also writes skills that tell agents which sources stand behind the links, and how to
+edit them: a guidance skill for each linked source that declares guidance, and for the user,
+`tack-user-resources`. Tack writes each one in its state directory, under `generated/`, never in a
+source or a project, and links it into every enabled adapter's skills folder like a selected skill.
+A namespace gets them only when an enabled adapter links skills there. Neither kind is a map of
+every source: an agent learns about any other source through the `tack` CLI, as each guidance skill
+says.
 
-Each skill has its own fixed description. Both ask an agent to load both skills, whichever exist,
-before it reads, follows, edits or adds a linked skill or agent. The project's one also covers the
-docs in `.tack/docs`, and says that its mounts are symbolic links that `find -type f`, `grep -r` and
-`git ls-files` do not enter. The body lists each source with a linked resource, by name:
+### Guidance skills
 
-- its `description` from `tack.yaml`, or a line that says it has none;
+Each source that declares `guidance` gets a skill of its own, `<label>-guidance-tk`, such as
+`team-handbook-guidance-tk`, in each namespace that links one of its skills or agents, or, for a
+project, mounts its docs. A project leaves out a skill or agent that it leaves to the user's link
+([How links are written](#how-links-are-written)), so a source linked only for the user gets its
+guidance skill for the user alone, unless the project also mounts its docs.
+
+Its description is one sentence per part, so an agent loads it before it edits the source and at
+the moment the guidance applies:
+
+1. the source's label and its skill names: every skill of the source in the catalog, linked in the
+   namespace or not, in the order of its `tack.yaml`, within 300 characters, then `and N more` for
+   the rest. A source without a skill names none;
+2. load it before you create or edit a skill or any other file of the source;
+3. each `when` line of its guidance;
+4. the source's `description`.
+
+It keeps to the 1,024 characters of the Agent Skills format: past them, the source's description is
+cut first, and left out when fewer than 20 characters of it would stay, so the `when` lines stay;
+only `when` lines too long on their own lose their end. The skill names never pass their 300
+characters. Its body holds:
+
+- the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;
 - in a project, each of its docs mounts by name and path, such as
-  `.tack/docs/<registration-id>/runbooks`;
-- a Guidance block: every `guidance` entry in declaration order, its `when` in bold and its body as
-  a quote, or a line that says the source declares none.
+  `.tack/docs/<registration-id>/runbooks`, and how to search them: `find -type f`, `grep -r` and
+  `git ls-files` do not enter these symbolic links;
+- a Skills and agents section: every skill and agent of the source, by kind, in the order of its
+  `tack.yaml`, so the full list is there when the description says `and N more`;
+- a Guidance section: every `guidance` entry in declaration order, its `when` in bold and its body
+  as a quote. When the bodies pass 2,048 bytes together, it keeps every `when` and names the
+  `tack.yaml` that holds the bodies;
+- an Other sources section: `realpath FILE`, `tack source`, `tack source --json` and
+  `tack catalog --details` to learn about any other source, and the rule to change a linked file in
+  its source, never through a copy.
 
-When a source's guidance bodies pass 2,048 bytes together, its block keeps every `when` and names
-the `tack.yaml` that holds the bodies. Past about 8 KB in all, the skill shows less of one source at
-a time, the largest first: its bodies by reference, then one line with its path, docs mounts and
-`when` lines, then one bare line, until the body fits.
-[Source format](./tack-yaml#description-and-guidance) describes both keys, and
+The order of the skills and agents comes from the declaration that found each, which
+`tack catalog --details` shows: one that a declaration names on its own keeps that declaration's
+place, and those a folder declaration finds, with its `include` and `exclude` patterns, sort by name
+at the folder's place. Adding, removing or reordering a skill or agent changes the skill, which
+`tack status` then reports as stale.
+
+A source gets none when it declares no guidance, or when it has no label: a source before it in
+Tack's state holds the label it declares (`source-label-clash`). When `<label>-guidance-tk` would pass the 64 characters of a skill name, which a label over
+52 characters makes it do, it gets none either, and the source check warns with
+`source-guidance-name-long`. The built-in sources declare guidance, so the user gets
+`tack-guidance-tk`, and `tack-docs-guidance-tk` or `tack-scripts-guidance-tk` while that extension is
+on. [Source format](./tack-yaml#description-and-guidance) describes the keys, and
 [Tell agents how to use a source](../guides/source-guidance) shows a whole skill.
 
-The plan's `sourcesSkills` lists each skill with its `namespace`, its `path`, the hash of its
-`inputs` and its `state`: `current` when the copy on disk is the text sync would write, `stale`
-when a source, a description, maintainers or guidance changed since, and `missing`. `--apply`
-rewrites each copy that is not current, then links. Do not edit it: the next sync rewrites it. A
-source skill named `tack-sources` or `tack-user-sources` is quarantined with `skill-name-reserved`.
+### The user's resources skill
 
-To keep a hand-made `tack-sources` folder in a project's agent harness folder, turn the generated
-skill off for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the
-user, `tack pick exclude generated:skill:tack-user-sources --user`. Tack then writes and links no
-sources skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor`
-offer that exclude when a hand-made folder holds the place. `tack pick remove` of the same reference
-turns the skill back on at the next sync. Only an exclude takes the `generated` source.
+For the user only, once the user links at least one skill or agent of a healthy source that is not
+built in, Tack writes `tack-user-resources`: the built-in skills alone, which every machine links,
+get none. Once written, it lists the built-in sources too. Its description is fixed: it asks an agent to load it before it edits, adds
+or relies on a skill or agent linked for the user. Its body lists each source of those resources,
+by label, with its folder, its maintainers and its guidance skill, then each of its skills and
+agents on one line with its description. It holds no guidance body: each source's guidance skill
+carries those. A project gets none: its guidance skills cover the sources it links.
+
+### Write, check and turn off
+
+The plan's `generatedSkills` lists each generated skill with its `namespace`, its `name`, its
+`path`, the hash of its `inputs` and its `state`: `current` when the copy on disk is the text sync
+would write, `stale` when a source, a description, maintainers, guidance or a linked resource
+changed since, and `missing`. `--apply` rewrites each copy that is not current, then links. When a
+source drops its guidance, or the user links nothing more, the sync removes the generated folder
+with its link. Do not edit them: the next sync rewrites them.
+
+### Reserved names
+
+A source skill may not take the name of a skill Tack generates: `tack-user-resources`,
+`tack-guidance-tk`, `tack-docs-guidance-tk` and `tack-scripts-guidance-tk` whether their extensions
+are on or not, and the `<label>-guidance-tk` name of each registered source with guidance. Such a
+skill is an error, `skill-name-reserved`, never a quarantine: its link and the generated skill's
+would take the same place. While one exists:
+
+- every command that links refuses before it plans and writes nothing: `sync`, `init`,
+  `adapter enable`, `extension enable` and `extension disable`, `project add`, `project rename`,
+  `profile apply`, `bundle apply` and the delivery of `source add`. Each diagnostic names the skill,
+  its source and the generated skill, and `Next` names `tack source check` on the source; rename
+  the skill, its folder and its `name`, to fix it;
+- `tack source add` refuses a source, preview and `--apply`, when registering it would make one: a
+  skill of its own with a reserved name, or a registered source's skill named like its guidance
+  skill. For the second, the message names both fixes, renaming that skill or changing `name` in
+  the new source's `tack.yaml`, and `Next` names `tack source check` on the new source;
+- `status`, `doctor`, `catalog`, `source` and `source check` report each one as an error and exit 1,
+  with the rest of their report. The text summaries of `status` and `source` count it as a skill
+  with a reserved name, never as a quarantined candidate or a healthy source, and `status` then
+  suggests no `sync`, which would refuse.
+
+`source check` reserves the built-in names even without state, and the names of the registered
+sources' guidance skills when a state exists. It also fails, as `source add` would refuse it, when
+a registered source's skill is named like the guidance skill of the checked source; a registered
+source's own skills never count against it. Other names stay free, such as `writing-guidance`, or
+`writing-guidance-tk` while no registered source labelled `writing` declares guidance.
+
+To keep a hand-made `team-handbook-guidance-tk` folder in a project's agent harness folder, turn the
+generated skill off for that project with
+`tack pick exclude generated:skill:team-handbook-guidance-tk --project NAME`; for the user,
+`tack pick exclude generated:skill:tack-user-resources --user`. Tack then writes and links no such
+skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
+exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the
+skill back on at the next sync. Only an exclude takes the `generated` source.
 
 ## Why a link is removed
 

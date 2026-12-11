@@ -18,10 +18,7 @@ import {
 import { runSyncCommand } from "../../src/features/reconciliation/sync-command.ts";
 import { withStateCheckpointWriter } from "../../src/services/state-store.ts";
 import { setChoice } from "../../src/features/choices/choice.ts";
-import {
-  projectSourcesSkillName,
-  userSourcesSkillName,
-} from "../../src/domain/generated/sources-skill.ts";
+import { userResourcesSkillName } from "../../src/domain/generated/user-resources-skill.ts";
 
 it.layer(LiveTestLayer)("exact profile application", (test) => {
   test.effect("retires fixed intent when its project registration is removed", () =>
@@ -213,7 +210,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
           "review",
           "style",
-          projectSourcesSkillName,
         ]);
         const status = yield* run(
           runStatus(options, { cwd: project, selector: request.namespace }),
@@ -259,7 +255,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
         "review",
         "style",
-        projectSourcesSkillName,
       ]);
     }),
   );
@@ -277,14 +272,12 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
         "notes",
         "style",
-        projectSourcesSkillName,
       ]);
       const { plan } = yield* run(runProfileApply(options, request));
       expect(plan).toMatchObject({ refused: false, existing: [] });
       expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
         "review",
         "style",
-        projectSourcesSkillName,
       ]);
     }),
   );
@@ -326,7 +319,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       expect((yield* fs.readDirectory(path.join(home, ".agents/skills"))).sort()).toEqual([
         "review",
         "style",
-        userSourcesSkillName,
+        userResourcesSkillName,
       ]);
       yield* run(
         runSyncCommand(
@@ -472,7 +465,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
           "review",
           "style",
-          projectSourcesSkillName,
         ]);
         yield* write(
           "source/skills/later/SKILL.md",
@@ -489,7 +481,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
           "review",
           "style",
-          projectSourcesSkillName,
         ]);
         // The fixed application is read back from the one state format.
         const applied = yield* readState(options);

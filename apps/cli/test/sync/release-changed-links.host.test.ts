@@ -1,4 +1,4 @@
-import { generatedSkillRegistrationId } from "../../src/domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../src/domain/generated/generated-skill.ts";
 import type { ReconciliationAction } from "../../src/domain/reconciliation/reconciliation-schema.ts";
 import { expectSuccess } from "#test/support/envelope.ts";
 import { skillText } from "#test/support/source-tree.ts";

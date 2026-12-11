@@ -1,5 +1,5 @@
 import { type ExtensionId, extensionIds, profileParts } from "@tackup/definitions";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import { Source } from "../sources/source.ts";
 import { Effect, FileSystem, Path } from "effect";
 import {

@@ -22,6 +22,7 @@ import {
   type SyncPlan,
 } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
+import { refuseReservedNameUses } from "../sources/catalog.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { changes, deliveryOf } from "./project-add.ts";
 
@@ -74,7 +75,7 @@ export const ProjectRenamePlanSchema = Schema.Struct({
   }),
   delivery: SyncPlanSchema.annotate({
     description:
-      "The sync of the project under its new name that --apply runs after renaming it, as `sync --project NAME` plans it: its sources skill under the new name.",
+      "The sync of the project under its new name that --apply runs after renaming it, as `sync --project NAME` plans it: its guidance skills under the new name.",
   }),
 });
 
@@ -258,7 +259,7 @@ const renamingProject =
  * under its name: its roots, picks, profile layers, extension settings, links and fixed profile
  * application, and the folders the extensions keep under its name, such as its docs
  * reviews. The links on disk do not hold the name, so none changes. Then it syncs the project under
- * its new name, as `project add` does, in the same writer session: that writes its sources skill,
+ * its new name, as `project add` does, in the same writer session: that writes its guidance skills,
  * whose folder and text name the project, and points its link there. A refusal changes nothing.
  */
 export const renameProject = Effect.fnUntraced(function* (
@@ -285,6 +286,8 @@ export const renameProject = Effect.fnUntraced(function* (
   }
   return yield* withCommandWriter(stateOptions, (writer, snapshot) =>
     Effect.gen(function* () {
+      // The sync after the rename would refuse a skill named like a generated one: refuse first.
+      yield* refuseReservedNameUses(yield* snapshot.catalog);
       const renaming = yield* writer.checkpoint(renamingProject(stateDirectory, request, true));
       const plan = yield* planSync(
         stateOptions,

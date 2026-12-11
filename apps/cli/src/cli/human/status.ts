@@ -33,6 +33,7 @@ import {
   plural,
   profileText,
   sections,
+  sourceErrorCounts,
   withoutPayload,
 } from "./view.ts";
 
@@ -354,16 +355,32 @@ const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
   const declaringNothing = report.sources.filter(
     (source) => source.status === "healthy" && (source.warnings ?? []).length > 0,
   ).length;
+  const { quarantined, reservedNameUses, unavailable } = report.catalog;
+  // A label clash and a skill named like a generated one are errors, whatever the sources' health.
+  const errors = [
+    ...(unhealthySources === 0
+      ? []
+      : [`${unhealthySources} of ${report.sources.length} sources unhealthy`]),
+    ...sourceErrorCounts(
+      report.sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
+      reservedNameUses,
+    ),
+  ];
   const sourceCell =
-    unhealthySources === 0
+    errors.length === 0
       ? cell(
           `${plural(report.sources.length, "source")}, all healthy${
             declaringNothing === 0 ? "" : `; ${declaringNothing} declare no resources`
           }`,
           declaringNothing === 0 ? undefined : style.yellow,
         )
-      : cell(`${unhealthySources} of ${report.sources.length} sources unhealthy`, style.red);
-  const { quarantined, unavailable } = report.catalog;
+      : cell(
+          (unhealthySources === 0
+            ? [plural(report.sources.length, "source"), ...errors]
+            : errors
+          ).join(", "),
+          style.red,
+        );
   const projects = report.projects.map((project) => {
     const unhealthy = project.roots.filter(({ health }) => health !== "healthy").length;
     return `${project.name} (${plural(project.roots.length, "root")}${unhealthy === 0 ? "" : `, ${unhealthy} unhealthy`})`;
@@ -495,13 +512,16 @@ const handMadeSteps = (report: StatusPayload, style: Style): ReadonlyArray<strin
 const nextSteps = (report: StatusPayload, style: Style): ReadonlyArray<string> => {
   // The selector flags that reproduce this status request.
   const flags = selectorFlags(report.selection.selector);
-  const undelivered = report.destinations.some(
-    ({ _tag }) =>
-      _tag === "expected-absent" ||
-      _tag === "evidence-absent" ||
-      _tag === "evidence-changed" ||
-      _tag === "drift",
-  );
+  // A skill named like a generated one stops every sync: the check its error names is the step.
+  const undelivered =
+    report.catalog.reservedNameUses === 0 &&
+    report.destinations.some(
+      ({ _tag }) =>
+        _tag === "expected-absent" ||
+        _tag === "evidence-absent" ||
+        _tag === "evidence-changed" ||
+        _tag === "drift",
+    );
   return [
     ...new Set([
       ...collisionSteps(report, style),

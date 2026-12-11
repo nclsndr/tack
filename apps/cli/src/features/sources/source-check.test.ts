@@ -105,12 +105,13 @@ it.layer(LiveTestLayer)("source check", (test) => {
     }),
   );
 
-  test.effect("warns at its line about a description or guidance too long to show", () =>
+  test.effect("warns at its line about a description, guidance or name too long to show", () =>
     Effect.gen(function* () {
       const { path, root, write } = yield* folders;
+      // A 53-character name leaves the guidance skill's name one character past the limit.
       yield* write(
         "long/tack.yaml",
-        `version: 1\nname: long\ndescription: ${"d".repeat(201)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1500)}\n  - when: On review.\n    body: ${"b".repeat(549)}\ndocs: []\n`,
+        `version: 1\nname: ${"l".repeat(53)}\ndescription: ${"d".repeat(201)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1500)}\n  - when: On review.\n    body: ${"b".repeat(549)}\ndocs: []\n`,
       );
       const report = yield* checkSource(path.join(root, "long"));
       expect(
@@ -118,7 +119,31 @@ it.layer(LiveTestLayer)("source check", (test) => {
       ).toMatchObject([
         { code: "source-description-long", severity: "warning", field: "description" },
         { code: "source-guidance-long", severity: "warning", field: "guidance" },
+        { code: "source-guidance-name-long", severity: "warning", field: "name" },
       ]);
+    }),
+  );
+
+  test.effect("refuses a skill named as the guidance skill Tack generates for the source", () =>
+    Effect.gen(function* () {
+      const { path, root, write } = yield* folders;
+      yield* write(
+        "tack.yaml",
+        "version: 1\nname: team-handbook\nguidance:\n  - when: Always.\n    body: Branch first.\nskills: [{ path: skills }]\n",
+      );
+      yield* write("skills/review/SKILL.md", bareSkillText("review"));
+      yield* write(
+        "skills/team-handbook-guidance-tk/SKILL.md",
+        bareSkillText("team-handbook-guidance-tk"),
+      );
+      const report = yield* checkSource(root);
+      expect(findingsOf(report)).toEqual([
+        {
+          code: "skill-name-reserved",
+          file: path.join(root, "skills", "team-handbook-guidance-tk"),
+        },
+      ]);
+      expect(report.counts.skill).toBe(1);
     }),
   );
 
@@ -197,7 +222,7 @@ it.layer(LiveTestLayer)("source check", (test) => {
         { status: "healthy", registration, declaration: source.declaration },
       ]);
       const counted = (catalog.declarations?.[registration.id] ?? []).map((row) => row.resources);
-      const named = (yield* inspectDeclaration(root, source.declaration)).map(
+      const named = (yield* inspectDeclaration(root, source.declaration)).entries.map(
         (entry) => entry.resources.length,
       );
       expect(named).toEqual(counted);

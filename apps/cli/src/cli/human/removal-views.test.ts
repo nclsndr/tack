@@ -1167,7 +1167,7 @@ const docsReport = (
 const docsSync = (plan: ReturnType<typeof docsReport>, application?: MountApplication) =>
   syncOutcome(
     {
-      plan: { mounts: [plan], pendingRemovals: [], sourcesSkills: [] },
+      plan: { mounts: [plan], pendingRemovals: [], generatedSkills: [] },
       ...(application === undefined
         ? {}
         : { applied: { resources: undefined, mounts: [application], pendingRemovals: [] } }),
@@ -1444,7 +1444,7 @@ describe("sync", () => {
         syncOutcome(
           {
             plan: {
-              sourcesSkills: [],
+              generatedSkills: [],
               mounts: [
                 docsReport([{ action: "create", evidence: create }]),
                 docsReport([{ action: "create", evidence: other }]),

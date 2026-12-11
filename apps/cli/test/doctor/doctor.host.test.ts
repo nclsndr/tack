@@ -1,4 +1,3 @@
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { runDoctor } from "../../src/features/doctor/doctor.ts";
@@ -10,7 +9,12 @@ import { hintsIn } from "#test/support/hints.ts";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { GitLive } from "../../src/platform/git/git.ts";
-import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+import {
+  hostTack,
+  withTackWorld,
+  worldGuidanceSkillName,
+  type TackWorld,
+} from "#test/support/tack-world.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
 const outcomeOf = (report: DoctorReport, id: string) =>
@@ -83,9 +87,9 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
           expect(status.result).toMatchObject({
             // Each adapter also links the project's sources skill, beside the hand-made folder too.
             destinations: [
-              { _tag: "matching", adapter: "codex", address: { name: projectSourcesSkillName } },
+              { _tag: "matching", adapter: "codex", address: { name: worldGuidanceSkillName } },
               { _tag: "matching", adapter: "codex", address: { name: "valid" } },
-              { _tag: "matching", adapter: "claude", address: { name: projectSourcesSkillName } },
+              { _tag: "matching", adapter: "claude", address: { name: worldGuidanceSkillName } },
               { _tag: "hand-made", adapter: "claude", destinationPath: own },
             ],
           });
@@ -120,7 +124,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          const own = path.join(fixture.primaryRoot, ".claude", "skills", projectSourcesSkillName);
+          const own = path.join(fixture.primaryRoot, ".claude", "skills", worldGuidanceSkillName);
           yield* fileSystem.makeDirectory(own, { recursive: true });
           yield* fileSystem.writeFileString(path.join(own, "SKILL.md"), "mine\n");
           yield* enableAdapters(fixture.options, ["claude"]);
@@ -128,7 +132,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
           const exclude = [
             "pick",
             "exclude",
-            `generated:skill:${projectSourcesSkillName}`,
+            `generated:skill:${worldGuidanceSkillName}`,
             "--project",
             "workspace",
           ];

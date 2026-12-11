@@ -53,6 +53,7 @@ import {
 import { SourceRemovalError } from "../../src/features/removal/source-removal.ts";
 import { SourceReferenceError } from "../../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../../src/features/sources/source-scaffold.ts";
+import { SkillNameReservedError } from "../../src/features/sources/catalog.ts";
 import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { GitCommandError, GitOutputParseError } from "../../src/services/git.ts";
 import { ImportFetchError } from "../../src/services/import-remote.ts";
@@ -82,6 +83,16 @@ const notRegistered = (projectName: string) =>
 const storageFailure = "Tack could not safely access persisted data.";
 
 /** One case per registered tag: the specific code, the feature's message and its safe fields. */
+/** A skill of the source vendor-kit named `name`, which Tack generates for `generatedFor`. */
+const reservedUse = (name: string, generatedFor: string) => ({
+  name,
+  source: "vendor-kit",
+  sourcePath: "/Users/ada/src/vendor-kit",
+  sourceRegistrationId: "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f",
+  path: `/Users/ada/src/vendor-kit/skills/${name}`,
+  generatedFor,
+});
+
 const cases: ReadonlyArray<Case> = [
   {
     error: new BundleError({ code: "profile-bundle-invalid", message: "Repair the artifact." }),
@@ -555,6 +566,18 @@ const cases: ReadonlyArray<Case> = [
     details: { canonicalRoot: "/repo", projectName: "demo" },
   },
   {
+    error: new SkillNameReservedError({
+      code: "skill-name-reserved",
+      uses: [reservedUse("tack-guidance-tk", "the guidance of the source tack")],
+    }),
+    classification: "invalid-configuration",
+    code: "skill-name-reserved",
+    message:
+      "The skill tack-guidance-tk of the source vendor-kit has the name of the skill Tack generates for the guidance of the source tack, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.",
+    details: { subject: reservedUse("tack-guidance-tk", "the guidance of the source tack") },
+    next: [["tack", "source", "check", "/Users/ada/src/vendor-kit"]],
+  },
+  {
     error: new SourceAddRequestError({
       code: "declaration-config-required",
       message: "/brain has no tack.yaml. Write its tack.yaml as JSON.",
@@ -581,23 +604,11 @@ const cases: ReadonlyArray<Case> = [
     error: new SourceReferenceError({
       code: "source-not-found",
       message: "No registered source has the label or registration ID gone.",
-      candidates: [],
     }),
     classification: "invalid-configuration",
     code: "source-not-found",
     message: "No registered source has the label or registration ID gone.",
     next: [["tack", "source"]],
-  },
-  {
-    error: new SourceReferenceError({
-      code: "source-label-ambiguous",
-      message: "Source label twin belongs to several registrations. Use one registration ID.",
-      candidates: ["id-1", "id-2"],
-    }),
-    classification: "domain",
-    code: "source-label-ambiguous",
-    message: "Source label twin belongs to several registrations. Use one registration ID.",
-    details: { candidates: ["id-1", "id-2"] },
   },
   {
     error: new SourceRemovalError({
@@ -745,6 +756,23 @@ const cases: ReadonlyArray<Case> = [
 ];
 
 describe("CLI error registry", () => {
+  it("reports one error per skill named like a generated skill, and checks each source once", () => {
+    const outcome = outcomeForError(
+      new SkillNameReservedError({
+        code: "skill-name-reserved",
+        uses: [
+          reservedUse("tack-user-resources", "the skills and agents linked for the user"),
+          reservedUse("tack-guidance-tk", "the guidance of the source tack"),
+        ],
+      }),
+    );
+    expect(outcome.diagnostics.map(({ code, severity }) => `${severity}:${code}`)).toEqual([
+      "error:skill-name-reserved",
+      "error:skill-name-reserved",
+    ]);
+    expect(outcome.next).toEqual([["tack", "source", "check", "/Users/ada/src/vendor-kit"]]);
+  });
+
   it("covers every registered failure tag with a pinned case", () => {
     expect(new Set(cases.map((entry) => hostFailureOf(entry.error)._tag))).toEqual(
       new Set(Object.keys(errorRegistry)),

@@ -515,7 +515,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     }),
   );
   test.effect(
-    "names what a member that is not a reference meant and refuses duplicate portable source names",
+    "names what a member that is not a reference meant, and reads a shared source name as the first source",
     () =>
       Effect.gen(function* () {
         const { root, path, write, check, options } = yield* fixture;
@@ -542,12 +542,11 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
           yield* write(`${dir}/tack.yaml`, "version: 1\nname: team\nagents: []\n");
           yield* registerSource(options, { sourcePath: path.join(root, dir) });
         }
-        expect((yield* check()).findings).toEqual(
+        // The label names the first of the two in the state, which has no skill review.
+        const findings = (yield* check()).findings;
+        expect(findings).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({
-              code: "profile-source-ambiguous",
-              remedy: expect.stringContaining("distinct"),
-            }),
+            expect.objectContaining({ code: "profile-member-missing", field: "members[0]" }),
           ]),
         );
       }),

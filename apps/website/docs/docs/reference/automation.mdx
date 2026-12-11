@@ -83,7 +83,8 @@ that failed, to standard error before the output; the envelope is the same eithe
 ## The status payload
 
 `tack status` publishes a trimmed payload: `catalog` holds only the counts `resources`,
-`quarantined` and `unavailable` (run `tack catalog` for the resources), and each destination names
+`quarantined`, `reservedNameUses` (source skills named like a skill Tack generates, which are
+errors and no quarantined candidates) and `unavailable` (run `tack catalog` for the resources), and each destination names
 its resource once as `address` (`candidates` for a `selection-conflict`) and carries `observed`, what
 is on disk, only when it is not `matching`. A healthy link has `_tag: "matching"`; every other `_tag`
 needs attention, and `expected-absent` means a link is expected and missing. `descriptions`
@@ -139,9 +140,13 @@ the reason; [Source format](./tack-yaml#declared-paths) lists them. A healthy so
 resources and no docs carries the warning `source-declares-no-resources` in the `warnings` of its
 entry in `tack source` and `tack status`, and in the `sources` check of `tack doctor`, as do
 `source-description-long` and `source-guidance-long` for a `description` or `guidance` bodies too long
-to show ([Description and guidance](./tack-yaml#description-and-guidance)). A warning changes no exit code. A
-source skill named `tack-sources` or `tack-user-sources` is a quarantined candidate with
-`skill-name-reserved`: Tack generates skills with those names.
+to show, and `source-guidance-name-long` for a name too long to name its guidance skill
+([Description and guidance](./tack-yaml#description-and-guidance)). A warning changes no exit code. A
+source skill named like a skill Tack generates, such as `tack-user-resources` or
+`<label>-guidance-tk` after a registered source with guidance, is the error `skill-name-reserved`,
+with the skill in `details.subject`: every command that links fails with it, classification
+`invalid-configuration`, and the read-only commands report it and exit 1
+([Reserved names](./selection#reserved-names)).
 
 ## Help
 

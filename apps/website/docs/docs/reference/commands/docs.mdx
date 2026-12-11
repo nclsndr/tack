@@ -99,8 +99,8 @@ declare that name.
 Attach, detach and configure take effect at once and write no link. `tack sync --no-adapters`
 previews the mounts; `--apply` writes them. Every active worktree of the project gets its own
 relative symbolic link at `.tack/docs/SOURCE_LABEL/NAME`, and all of them point at the same
-registered source folder, as [Mounts](../docs#mounts) says. Attaching a resource whose source label
-and name match an attached one fails with `docs-mount-path-clash`.
+registered source folder, as [Mounts](../docs#mounts) says. Attaching a resource of a source without
+a label fails with `docs-source-unlabeled`.
 
 The docs members of a [profile enabled](./profile#tack-profile-enable) for the project are attached
 too while it is on. To make one the writing default, attach it first.

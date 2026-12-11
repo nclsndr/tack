@@ -65,12 +65,17 @@ it.layer(LiveTestLayer)("project rename", (renameIt) => {
         expect(
           yield* fileSystem.readFileString(path.join(reviewsOf("app"), "pending", "batch.json")),
         ).toBe("{}");
-        // The sources skill names the project, so the sync writes it under the new name.
-        const sourcesSkill = path.join(fixture.primaryRoot, ".agents", "skills", "tack-sources");
-        expect(yield* fileSystem.readLink(sourcesSkill)).toContain("generated/projects/app/");
+        // The sync writes the project's guidance skill under the new name.
+        const guidanceSkill = path.join(
+          fixture.primaryRoot,
+          ".agents",
+          "skills",
+          "source-guidance-tk",
+        );
+        expect(yield* fileSystem.readLink(guidanceSkill)).toContain("generated/projects/app/");
         expect(yield* fileSystem.readDirectory(generated)).toEqual(["app"]);
-        expect(yield* fileSystem.readFileString(path.join(sourcesSkill, "SKILL.md"))).toContain(
-          "# Tack sources of project app",
+        expect(yield* fileSystem.readFileString(path.join(guidanceSkill, "SKILL.md"))).toContain(
+          "# Guidance of the Tack source source",
         );
         // Everything Tack made is in place, so a sync of the new name has nothing to do.
         const sync = expectSuccess(yield* hostTack(fixture, ["sync", "--project", "app"]));

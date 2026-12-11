@@ -397,21 +397,11 @@ export const disableProfileLayer = Effect.fn("profiles.disableProfileLayer")(fun
   const catalog = yield* snapshot.catalog;
   const layers = yield* snapshot.profileLayers;
   const stored = profileLayersOf(state, namespace);
-  const [match, ...more] =
+  // A label names one source, so a reference names one enabled profile at most.
+  const [match] =
     expected === undefined
       ? layersNamed(sources, stored, reference)
       : stored.filter((layer) => profileLayerIdentity(layer) === profileLayerIdentity(expected));
-  if (more.length > 0)
-    return yield* refuse({
-      code: "profile-layer-ambiguous",
-      message: `${reference} names several enabled profiles. Use one of ${layersNamed(
-        sources,
-        stored,
-        reference,
-      )
-        .map((layer) => layerName(sources, layer))
-        .join(", ")}.`,
-    });
   if (match === undefined && expected !== undefined) {
     const { layer } = yield* readProfileLayer(sources, catalog, expected);
     return layerChange(

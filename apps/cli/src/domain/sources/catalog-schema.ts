@@ -2,6 +2,7 @@ import {
   ScriptAddressSchema,
   PortableNameSchema,
   SourceRegistrationIdSchema,
+  sorted,
 } from "@tackup/definitions";
 import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
@@ -115,9 +116,16 @@ export const TackMetadataSchema = Schema.Struct({
   version: Schema.Literal(resourceMetadataVersion),
 });
 
+/**
+ * The characters the Agent Skills format allows in a skill's `description` and `compatibility`. A
+ * skill's `name` keeps to `portableNameMaxLength`, through {@link SkillNameSchema}. Tack checks
+ * authored skills against them and keeps the skills it generates within them.
+ */
+export const agentSkillLimits = { description: 1024, compatibility: 500 } as const;
+
 /** Standard metadata keys retain their documented string constraints. */
 const SkillCompatibilitySchema = Schema.String.check(Schema.isMinLength(1)).check(
-  Schema.isMaxLength(500),
+  Schema.isMaxLength(agentSkillLimits.compatibility),
 );
 
 /**
@@ -128,7 +136,9 @@ export const SkillFrontmatterSchema = Schema.StructWithRest(
   Schema.Struct({
     "allowed-tools": Schema.optionalKey(Schema.String),
     compatibility: Schema.optionalKey(SkillCompatibilitySchema),
-    description: Schema.String.check(Schema.isMinLength(1)).check(Schema.isMaxLength(1024)),
+    description: Schema.String.check(Schema.isMinLength(1)).check(
+      Schema.isMaxLength(agentSkillLimits.description),
+    ),
     license: Schema.optionalKey(Schema.String),
     metadata: Schema.optionalKey(Schema.Unknown),
     name: SkillNameSchema,
@@ -147,7 +157,6 @@ export const MetadataCarrierSchema = Schema.StructWithRest(
 /** Stable reasons for excluding one discovered skill from the catalog. */
 export const CatalogQuarantineReasonSchema = Schema.Literals([
   "skill-address-duplicate",
-  "skill-name-reserved",
   "resource-address-duplicate",
   "resource-unreadable",
   "resource-boundary-violation",
@@ -183,6 +192,65 @@ export const CatalogQuarantineReasonSchema = Schema.Literals([
   "skill-metadata-yaml-malformed",
   "skill-name-mismatch",
 ]);
+
+/**
+ * A reserved-name use: a source skill named like a skill Tack generates, and what Tack generates
+ * that skill for. Both would take the same place in every agent harness's skills folder, so the
+ * catalog holds neither the skill nor a quarantine of it, and no command links anything while one
+ * exists.
+ */
+export const ReservedNameUseSchema = Schema.Struct({
+  /** The skill's name, which is the name of a skill Tack generates. */
+  name: Schema.String,
+  /** The label of its source, or the source's folder when it has no label of its own. */
+  source: Schema.String,
+  sourcePath: Schema.String,
+  sourceRegistrationId: Schema.String,
+  /** The skill's folder. */
+  path: Schema.String,
+  generatedFor: Schema.String,
+});
+export type ReservedNameUse = typeof ReservedNameUseSchema.Type;
+
+/** The code of every report of a reserved-name use: a catalog issue, a check finding, an error. */
+export const skillNameReservedCode = "skill-name-reserved";
+
+/**
+ * A source being added or checked, at `sourcePath`, and the name of the guidance skill Tack would
+ * generate for it.
+ */
+export const GuidedSourceNameSchema = Schema.Struct({
+  sourcePath: Schema.String,
+  skill: Schema.String,
+});
+export type GuidedSourceName = typeof GuidedSourceNameSchema.Type;
+
+/**
+ * The folder of `guided` when `use` is a skill of another source that takes the name of its
+ * guidance skill, so changing `name` in that source's tack.yaml fixes it too; otherwise undefined.
+ */
+export const renamableGuidedSource = (
+  use: ReservedNameUse,
+  guided: GuidedSourceName | undefined,
+) =>
+  guided !== undefined && use.name === guided.skill && use.sourcePath !== guided.sourcePath
+    ? guided.sourcePath
+    : undefined;
+
+/**
+ * What a reserved-name use is, and the fix: rename the source skill, or, when `renamable` is the
+ * folder of the source whose guidance skill takes that name, change that source's `name`.
+ */
+export const reservedNameUseMessage = (use: ReservedNameUse, renamable?: string) =>
+  `The skill ${use.name} of the source ${use.source} has the name of the skill Tack generates for ${use.generatedFor}, so Tack cannot link both. ${renamable === undefined ? "Rename that skill: its folder and the name in its SKILL.md." : `Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${renamable}.`}`;
+
+/** The check to run once the skills of the sources at `sourcePaths` are renamed: one for them all. */
+export const reservedNameUseCheck = (sourcePaths: ReadonlyArray<string>) => [
+  "tack",
+  "source",
+  "check",
+  ...sorted(sourcePaths),
+];
 
 /** Marks a resource provided by the source bundled with this Tack release. */
 const builtinOrigin = { origin: Schema.optionalKey(Schema.Literals(["builtin", "bundle"])) };
@@ -335,6 +403,8 @@ export const catalogEntryPath = (entry: CatalogEntry): string => {
 export type Catalog = {
   readonly entries: ReadonlyArray<CatalogEntry>;
   readonly quarantined: ReadonlyArray<CatalogQuarantine>;
+  /** The source skills named like a skill Tack generates; absent when there is none. */
+  readonly reservedNameUses?: ReadonlyArray<ReservedNameUse>;
   readonly sources?: ReadonlyArray<import("./source-inspection.ts").SourceInspection>;
   readonly unhealthySources: ReadonlyArray<
     Extract<import("./source-inspection.ts").SourceInspection, { status: "unhealthy" }>
@@ -344,6 +414,12 @@ export type Catalog = {
     Record<string, ReadonlyArray<import("./declaration-facts.ts").DeclarationFacts>>
   >;
 };
+
+/** What one source's declarations contribute, in the order of its `tack.yaml`; none when unknown. */
+export const sourceDeclarations = (
+  catalog: Pick<Catalog, "declarations">,
+  sourceRegistrationId: string,
+) => catalog.declarations?.[sourceRegistrationId] ?? [];
 
 /** Returns all resources eligible for namespace selection. */
 export const catalogSelectableEntries = (catalog: {

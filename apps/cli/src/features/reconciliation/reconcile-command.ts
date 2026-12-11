@@ -42,16 +42,18 @@ import { resolveContextSelection } from "../../domain/profiles/profile-applicati
 import { allChoices } from "../../domain/state/state-intent.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
 import {
-  sourcesSkillsFor,
+  generatedSkillsFor,
+  plannedIn,
   withGeneratedSkills,
-  type PlannedSourcesSkills,
-} from "./sources-skill.ts";
+  type PlannedGeneratedSkills,
+} from "./generated-skills.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { userLinkedExcludes, userLinksOf } from "./linked-for-user.ts";
 import { selectionWarnings } from "./selection-warnings.ts";
 import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import { isLinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
+import { refuseReservedNameUses } from "../sources/catalog.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
@@ -76,8 +78,8 @@ export type PreparedReconciliation = {
   readonly selection: SelectionEcho;
   /** The registration of the source the plan is limited to; absent when it covers every source. */
   readonly sourceRegistrationId?: string;
-  /** The sources skill of each planned namespace that links a source, which the plan links. */
-  readonly sourcesSkills: PlannedSourcesSkills;
+  /** The guidance skills of the planned namespaces, which the plan links. */
+  readonly generatedSkills: PlannedGeneratedSkills;
   /** The setup warnings of the planned selection; they never make the plan partial. */
   readonly warnings: ReadonlyArray<SetupWarning>;
 };
@@ -109,11 +111,13 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
 ) {
   const { state } = snapshot;
+  // A skill named like a generated one stops every plan before it starts: nothing is linked.
+  const catalog = yield* snapshot.catalog;
+  yield* refuseReservedNameUses(catalog);
   const selection = yield* selectTargets(state, stateOptions, {
     cwd: options.cwd,
     selector: options.selector,
   });
-  const catalog = yield* snapshot.catalog;
   const layers = yield* snapshot.profileLayers;
   const sourceRegistrationId =
     options.source === undefined
@@ -181,8 +185,9 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const plannedResolutions = namespaceResolutions.filter(
     (entry) => blocked.has(choiceNamespaceIdentity(entry.namespace)) === false,
   );
-  const everySourcesSkill = yield* sourcesSkillsFor({
+  const everyGeneratedSkill = yield* generatedSkillsFor({
     adapters: enabledAdapters,
+    catalog,
     state,
     layers,
     userLinks,
@@ -190,30 +195,36 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selections: plannedResolutions,
     stateDirectory: yield* resolveStateDirectory(stateOptions),
   });
-  // A sync of one source rewrites and links the sources skill of a namespace that lists that
-  // source or still holds a link of it, and leaves every other namespace's as it is.
-  const sourcesSkills =
+  // A sync of one source rewrites and links the generated skills of a namespace that has a skill
+  // written from that source or still holds a link of it, and leaves every other namespace's as it
+  // is. It keeps all of a namespace's generated skills together: the planner removes a generated
+  // link it is not given.
+  const touched = new Set(
     sourceRegistrationId === undefined
-      ? everySourcesSkill
-      : {
-          ...everySourcesSkill,
-          skills: everySourcesSkill.skills.filter(
-            (skill) =>
-              skill.sourceRegistrationIds.includes(sourceRegistrationId) ||
-              managedLinksOf(state.data.links).some(
-                (link) =>
-                  link.sourceRegistrationId === sourceRegistrationId &&
-                  choiceNamespaceIdentity(managedLinkTargetNamespace(link.target)) ===
-                    choiceNamespaceIdentity(skill.namespace),
-              ),
+      ? []
+      : [
+          ...everyGeneratedSkill.skills.flatMap((skill) =>
+            skill.sources.includes(sourceRegistrationId) ? [skill.namespace] : [],
           ),
-        };
+          ...managedLinksOf(state.data.links).flatMap((link) =>
+            link.sourceRegistrationId === sourceRegistrationId
+              ? [managedLinkTargetNamespace(link.target)]
+              : [],
+          ),
+        ].map(choiceNamespaceIdentity),
+  );
+  const generatedSkills =
+    sourceRegistrationId === undefined
+      ? everyGeneratedSkill
+      : plannedIn(everyGeneratedSkill, (namespace) =>
+          touched.has(choiceNamespaceIdentity(namespace)),
+        );
   const planned = yield* planReconciliation({
     ...plannerInputCore({
       adapters: enabledAdapters,
       catalog,
       enabledAdapters: state.data.enabledAdapters,
-      resolutions: withGeneratedSkills(plannedResolutions, sourcesSkills.skills),
+      resolutions: withGeneratedSkills(plannedResolutions, generatedSkills),
       targets,
     }),
     managedLinks: plannedManagedLinks(state, catalog),
@@ -276,7 +287,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     projectNames,
     selection: selectionEcho(selection),
     ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
-    sourcesSkills,
+    generatedSkills,
     warnings: selectionWarnings(
       state,
       catalog,

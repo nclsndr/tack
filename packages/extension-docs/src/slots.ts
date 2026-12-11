@@ -11,7 +11,7 @@ import { docsMountDirectory, docsMountPaths, mountPathOf } from "./docs-resource
 
 /**
  * What docs puts in the core's slots: the mounts of each project's attached docs, their folders in
- * the sources skill, the mount folder in status, the document rules of `tack source check`, the explorer
+ * the guidance skills, the mount folder in status, the document rules of `tack source check`, the explorer
  * rows, and the `docs` doctor check.
  */
 export const docsSlots: ExtensionSlots<

@@ -63,7 +63,7 @@ import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 
 export { ReconciliationPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
@@ -71,9 +71,14 @@ export type { NamespaceDependencyResolution } from "../../domain/reconciliation/
 
 /**
  * One namespace's dependency resolution, with the skills Tack generates for it: they are linked
- * into every target of the namespace whatever its selection, as the sources skill is.
+ * into every target of the namespace whatever its selection, as a guidance skill is.
  */
 export type NamespacePlanInput = NamespaceDependencyResolution & {
+  /**
+   * Present, even empty, when the namespace's generated skills are planned: a plan of one source
+   * then also plans each generated link of the namespace, and removes one it is not given.
+   * Absent, the namespace gets none, and a plan of one source leaves its generated links.
+   */
   readonly generated?: ReadonlyArray<LinkableCatalogEntry>;
 };
 
@@ -114,7 +119,8 @@ export type PlanReconciliationInput = {
   /**
    * The one source whose destinations are planned, as `sync --source` names it: a destination is
    * planned when a resource of this source wants its name, or a skill Tack generates for a
-   * namespace that is given one, or when Tack's evidence there is of one of them. Every other
+   * namespace whose generated skills are planned, or when Tack's evidence there is of one of them,
+   * or of a generated skill of such a namespace. Every other
    * destination is left as it is, and each decision is still made from the whole selection, so a
    * name two sources want still collides. Absent, every destination is planned.
    */
@@ -552,8 +558,7 @@ const isDirectory = (classified: ClassifiedDirectory) =>
   (classified.observation._tag === "entry" && classified.observation.entryType === "directory");
 
 /** One target with what its namespace selects and the skills Tack generates for it. */
-type TargetInput = {
-  readonly generated: ReadonlyArray<LinkableCatalogEntry>;
+type TargetInput = Pick<NamespacePlanInput, "generated"> & {
   readonly resolution: DependencyResolution;
   readonly target: ManagedLinkTarget;
 };
@@ -595,7 +600,7 @@ const planKind = Effect.fnUntraced(function* (
   const inScope = (address: { readonly sourceRegistrationId: string }) =>
     input.sourceRegistrationId === undefined ||
     address.sourceRegistrationId === input.sourceRegistrationId ||
-    (address.sourceRegistrationId === generatedSkillRegistrationId && generated.length > 0);
+    (address.sourceRegistrationId === generatedSkillRegistrationId && generated !== undefined);
   const blockersByAddress = new Map<string, Blockers>(
     resolution.groups.flatMap((group) =>
       group._tag === "blocked"
@@ -636,7 +641,7 @@ const planKind = Effect.fnUntraced(function* (
     ...selectedEntries.filter(
       (entry) => forUserIdentities.has(resourceAddressIdentity(entry.address)) === false,
     ),
-    ...generated.filter((entry) => entry.address.kind === kind),
+    ...(generated ?? []).filter((entry) => entry.address.kind === kind),
   ].map((entry) => desiredLink(descriptor, target, linkDirectory, entry, path));
   const desiredByName = new Map<string, Array<DesiredLink>>();
   for (const link of desired) {
@@ -938,8 +943,12 @@ const plannedKeptAdapters = (
 const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
   const targets = sortAndDedupeBy(
     input.namespaces.flatMap(
-      ({ generated = [], resolution, targets: namespaceTargets }): ReadonlyArray<TargetInput> =>
-        namespaceTargets.map((target) => ({ generated, resolution, target })),
+      ({ generated, resolution, targets: namespaceTargets }): ReadonlyArray<TargetInput> =>
+        namespaceTargets.map((target) => ({
+          ...(generated === undefined ? {} : { generated }),
+          resolution,
+          target,
+        })),
     ),
     ({ target }) => managedLinkTargetIdentity(target),
   );

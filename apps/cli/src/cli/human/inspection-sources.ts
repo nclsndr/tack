@@ -1,6 +1,7 @@
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DeclarationFacts } from "../../domain/sources/declaration-facts.ts";
-import { sourceTargetOf } from "../../domain/sources/source-inspection.ts";
+import { sourceTargetOf, usableLabelOf } from "../../domain/sources/source-inspection.ts";
+import { isLabelClash } from "../../domain/sources/source-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import {
   sourceLoadsNothing,
@@ -10,7 +11,8 @@ import {
 import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
 import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
-import { headingLines, issueLines, needAttention, plural } from "./view.ts";
+import { headingLines, issueLines, needAttention, plural, sourceErrorCounts } from "./view.ts";
+import { skillNameReservedCode } from "../../domain/sources/catalog-schema.ts";
 import { type Entry, entryLines, facts, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
@@ -72,8 +74,8 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
   const status =
     source.status === "unhealthy" ? "unhealthy" : sourceLoadsNothing(source) ? "broken" : undefined;
   // A source without a usable label leads with its folder alone; its ID follows below.
-  const name =
-    source.label === undefined || source.labelOrigin === "clashing" ? "" : ` ${source.label}`;
+  const label = usableLabelOf(source);
+  const name = label === undefined ? "" : ` ${label}`;
   return {
     mark:
       status === undefined
@@ -99,7 +101,10 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
         style,
       ),
       ...(source.origin === "builtin" ? [`    ${style.dim("built-in")}`] : []),
-      ...(source.labelIssues ?? []).flatMap((labelIssue) => issueLines(labelIssue, 4, style)),
+      // A label clash is an error, which the view lists once among the command's problems.
+      ...(source.labelIssues ?? [])
+        .filter((labelIssue) => isLabelClash(labelIssue) === false)
+        .flatMap((labelIssue) => issueLines(labelIssue, 4, style)),
       ...(source.warnings ?? []).flatMap((warning) => issueLines(warning, 4, style)),
       ...(source.status === "unhealthy" || source.declarations.length === 0
         ? []
@@ -146,10 +151,20 @@ const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
 };
 
 /** `tack source`: every registered source and its health. */
-export const sourceInspectView = resultView<"source-list">(({ sources }, _envelope, style) => {
+export const sourceInspectView = resultView<"source-list">(({ sources }, envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
   const broken = sources.filter(sourceLoadsNothing);
-  const healthy = sources.length - unhealthy - broken.length;
+  const healthy = sources.filter(
+    (source) =>
+      source.status === "healthy" &&
+      sourceLoadsNothing(source) === false &&
+      source.labelOrigin !== "clashing",
+  ).length;
+  // A label clash and a skill named like a generated one are errors that health alone hides.
+  const errors = sourceErrorCounts(
+    sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
+    envelope.diagnostics.filter(({ code }) => code === skillNameReservedCode).length,
+  );
   return {
     scope: plural(sources.length, "source"),
     body: [
@@ -158,12 +173,13 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, _envelo
         : [
             ...headingLines(
               "Sources",
-              healthy === sources.length
+              healthy === sources.length && errors.length === 0
                 ? "all healthy"
                 : [
                     `${healthy} healthy`,
                     ...(broken.length === 0 ? [] : [`${broken.length} broken`]),
                     ...(unhealthy === 0 ? [] : [`${unhealthy} unhealthy`]),
+                    ...errors,
                   ].join(" · "),
               style,
             ),

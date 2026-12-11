@@ -1,4 +1,8 @@
-import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
+import {
+  PortableNameSchema,
+  SourceRegistrationIdSchema,
+  portableNameMaxLength,
+} from "@tackup/definitions";
 import { orList } from "../word-lists.ts";
 import { BundleDigestSchema, BundleFileSchema } from "./bundle-facts.ts";
 import { Predicate, Schema, SchemaIssue } from "effect";
@@ -25,7 +29,7 @@ export const suggestedSourceName = (folderName: string): string | undefined => {
   const name = folderName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 64)
+    .slice(0, portableNameMaxLength)
     .replace(/^-+|-+$/g, "");
   return Schema.is(SourceLabelSchema)(name) ? name : undefined;
 };
@@ -55,7 +59,7 @@ const nonBlank = (message: string) =>
 
 /**
  * One piece of a source's guidance for agents: `when` it applies, as one trigger line, and its
- * `body`. Tack inlines each entry in the sources skill it generates for each project.
+ * `body`. Tack inlines each entry in the guidance skill it generates for the source.
  */
 export const GuidanceEntrySchema = Schema.Struct({
   when: nonBlank("A guidance when must not be empty: say when the guidance applies."),
@@ -290,17 +294,28 @@ export const SourceWarningSchema = Schema.Struct({
     "source-declares-no-resources",
     "source-description-long",
     "source-guidance-long",
+    "source-guidance-name-long",
   ]),
   /** The declaration field the warning concerns, when it concerns one. */
   field: Schema.optionalKey(Schema.String),
   message: Schema.String,
 });
 
+/**
+ * The code of the label issue that is an error: a source declares the label a source before it in
+ * Tack's state holds, so it has none.
+ */
+export const labelClashCode = "source-label-clash" as const;
+
 /** A source label that cannot be used, without affecting source health. */
 export const SourceLabelIssueSchema = Schema.Struct({
-  code: Schema.Literals(["source-label-reserved", "source-label-clash"]),
+  code: Schema.Literals(["source-label-reserved", labelClashCode]),
   message: Schema.String,
 });
+
+/** Whether a source's label issue is a clash, an error, rather than a reserved label, a warning. */
+export const isLabelClash = (issue: typeof SourceLabelIssueSchema.Type) =>
+  issue.code === labelClashCode;
 
 /** A machine-local stable identity assigned to one source registration. */
 const sourceValidationErrorCodes = [

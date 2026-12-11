@@ -45,6 +45,7 @@ import {
   type RemovalScope,
 } from "../../domain/reconciliation/removal-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 
 /** A registered project as state holds it: its handoff roots are always listed, possibly none. */
 type RemovalProject = ProjectRecord & { readonly removingRoots: ReadonlyArray<string> };
@@ -93,7 +94,11 @@ const targetInRemovalScope = (
     return disableEffect(evidence, scope.adapter, state.data.enabledAdapters)._tag === "removed";
   }
   if (scope._tag === "source") {
-    return evidence.address.sourceRegistrationId === scope.sourceRegistrationId;
+    return (
+      evidence.address.sourceRegistrationId === scope.sourceRegistrationId ||
+      (evidence.address.sourceRegistrationId === generatedSkillRegistrationId &&
+        scope.generatedSkills?.includes(evidence.address.name) === true)
+    );
   }
   if (scope._tag === "selected-targets") {
     return targetMatches(evidence, scope.targets);

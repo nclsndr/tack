@@ -157,6 +157,9 @@ const copyGitTemplate = Effect.fnUntraced(function* (root: string) {
  * Creates one isolated real-Git repository and initialized Tack project fixture. The repository
  * is a copy of a template and the Tack setup runs in process, so no child process starts.
  */
+/** The guidance skill Tack generates for the world's source, wherever a namespace links it. */
+export const worldGuidanceSkillName = "source-guidance-tk";
+
 export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -174,7 +177,15 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
     yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
     yield* fileSystem.makeDirectory(sourceDirectory, { recursive: true });
     yield* seedSource(sourceDirectory, {
-      "tack.yaml": declare("source", "skills:", "  - path: skills"),
+      // Its guidance gives each namespace that links it the generated skill `source-guidance-tk`.
+      "tack.yaml": declare(
+        "source",
+        "guidance:",
+        "  - when: Before you edit any skill of this source.",
+        "    body: Branch first.",
+        "skills:",
+        "  - path: skills",
+      ),
       "skills/valid/SKILL.md": skillText("valid", { description: "Valid skill", body: "" }),
     });
 

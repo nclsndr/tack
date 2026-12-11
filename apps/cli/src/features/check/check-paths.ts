@@ -6,10 +6,11 @@ import {
   type CheckItem,
 } from "../../domain/check/check-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
-import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
+import { isLabelClash, type SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { checkSource } from "../sources/source-check.ts";
+import { stageSourceLabels } from "../sources/source.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
@@ -42,6 +43,8 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
     readonly documentationDetectors?: ReadonlyArray<DocumentRule>;
     /** The registered sources, when a target named one by label or registration ID. */
     readonly registrations?: ReadonlyArray<SourceRegistration>;
+    /** The sources of the state, whose generated skills' names a checked skill must not take. */
+    readonly stateSources?: ReadonlyArray<DeclaredSourceInspection>;
   } = {},
 ) {
   const path = yield* Path.Path;
@@ -184,7 +187,7 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   });
   const observeSource = Effect.fnUntraced(function* (directory: string) {
     if (firstVisit("source", directory) === false) return;
-    const report = yield* checkSource(directory);
+    const report = yield* checkSource(directory, options.stateSources);
     checks.push({
       kind: "source",
       path: directory,
@@ -195,7 +198,17 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       (candidate) => candidate.registration.canonicalPath === directory,
     );
     if (inspected?.status !== "healthy" || catalog === undefined) return;
-    for (const issue of inspected.labelIssues ?? [])
+    const labelIssues = inspected.labelIssues ?? [];
+    // A source of the state that comes first with the same label holds it, as for the targets.
+    const heldInState = labelIssues.some(isLabelClash)
+      ? []
+      : (
+          stageSourceLabels(options.stateSources ?? [], {
+            canonicalPath: directory,
+            declaration: inspected.declaration,
+          }).staged?.inspection.labelIssues ?? []
+        ).filter(isLabelClash);
+    for (const issue of [...labelIssues, ...heldInState])
       readFailure(path.join(directory, declarationFileName), issue.code, issue.message);
     findings.push(
       ...(yield* dependencyEdgeFindings(

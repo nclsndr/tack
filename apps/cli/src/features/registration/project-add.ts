@@ -13,6 +13,7 @@ import {
   type SyncPlan,
 } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { refuseReservedNameUses } from "../sources/catalog.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { rootSourceWarnings } from "../projects/root-source.ts";
@@ -49,11 +50,11 @@ export const deliveryOf = (cwd: string, projectName: string) => ({
   selector: { _tag: "project", projectName } as const,
 });
 
-/** Whether applying a sync plan would change a link, a docs mount or a sources skill. */
+/** Whether applying a sync plan would change a link, a docs mount or a guidance skill. */
 export const changes = (plan: SyncPlan) =>
   (plan.resources?.plan.units ?? []).some((unit) => unit.actions.length > 0) ||
   plan.mounts.some((mount) => mount.actions.length > 0) ||
-  plan.sourcesSkills.some((report) => report.state !== "current") ||
+  plan.generatedSkills.some((report) => report.state !== "current") ||
   plan.pendingRemovals.length > 0;
 
 /**
@@ -88,6 +89,8 @@ export const addProject = Effect.fnUntraced(function* (
     };
     return preview;
   }
+  // The sync after the registration would refuse a skill named like a generated one: refuse first.
+  yield* refuseReservedNameUses(yield* (yield* previewBase(stateOptions)).snapshot.catalog);
   const registration = yield* registerProject(stateOptions, request);
   // Planned again under the writer from the registered state, as `sync --apply` replans.
   const { warnings, ...delivery } = yield* withCommandWriter(stateOptions, (writer, snapshot) =>

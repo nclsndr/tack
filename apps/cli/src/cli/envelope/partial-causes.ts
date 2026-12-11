@@ -8,6 +8,10 @@ import { commandLine } from "./command-line.ts";
 import type { PublicDiagnosticSchema } from "./public-outcome.ts";
 import { selectorFlags } from "@tackup/definitions";
 
+/** Why a skill Tack generated, named by `subject`, is stale, and the sync that rewrites it. */
+const staleSkillMessage = (subject: string) =>
+  `${subject} Tack generated is missing or no longer matches what it is written from. Run \`${commandLine("sync")}\` to rewrite it.`;
+
 /**
  * The public message for every partial-cause code. Codes are kebab-case CLI diagnostic codes; the
  * subject in `details.subject` names what each cause is about.
@@ -64,7 +68,8 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
   "root-unhealthy": "A registered project root cannot be used.",
   "selection-collision": "Two or more selected resources need the same destination name.",
   "source-unhealthy": "A registered source is unhealthy, so its resources are unavailable.",
-  "sources-skill-stale": `The tack-sources skill Tack generated is missing or no longer matches its sources. Run \`${commandLine("sync")}\` to rewrite it.`,
+  // A cause's message names its skill.
+  "generated-skill-stale": staleSkillMessage("A skill"),
   "unresolved-choice": "An include choice names a resource that the catalog cannot provide.",
 };
 
@@ -127,6 +132,8 @@ const messageOf = (cause: PartialCause): string => {
       : "";
     return `${why} ${next} It brings nothing meanwhile, and sync removes the links only it brought${kept}.`;
   }
+  if (cause.code === "generated-skill-stale")
+    return staleSkillMessage(`The ${cause.subject.name} skill`);
   return partialCauseRegistry[cause.code];
 };
 

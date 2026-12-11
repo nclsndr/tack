@@ -3,7 +3,7 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt, placeSource } from "#test/support/state-fixture.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
 import { registerSource } from "../../features/sources/source.ts";
@@ -261,10 +261,11 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
       }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
-  test.effect("refuses a seed whose sources cannot get distinct portable names", () =>
+  test.effect("refuses a seed whose source has no portable name", () =>
     Effect.gen(function* () {
       const { fs, path, root, source, destinations } = yield* workspace();
       const options = stateOptionsAt(path.join(root, "state"), root);
+      const ids: Array<string> = [];
       for (const directory of ["one", "two"]) {
         yield* fs.makeDirectory(path.join(root, directory));
         yield* fs.writeFileString(
@@ -275,11 +276,16 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
           path.join(root, directory, "audit.md"),
           "---\nname: audit\ndescription: Audit\n---\nAudit",
         );
-        yield* registerSource(options, { sourcePath: path.join(root, directory) });
+        ids.push(
+          (yield* registerSource(options, { sourcePath: path.join(root, directory) })).registration
+            .id,
+        );
       }
+      // Two, later in the state than one, has no label, so its agent has no portable name.
+      const two = yield* placeSource(options, ids[1] ?? "", "last");
       const style = makeStyle({ color: false, width: 140, homeDirectory: root });
       const audit = (yield* loadExplorer(options, style, undefined)).entries.find(
-        (entry) => entry.title === "audit",
+        (entry) => entry.title === "audit" && entry.address?.sourceRegistrationId === two,
       )?.address;
       if (audit === undefined) throw new Error("Missing audit fixture.");
       const refused = yield* (yield* destinations(root)).open(initial, {

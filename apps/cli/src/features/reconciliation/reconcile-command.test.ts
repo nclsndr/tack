@@ -10,10 +10,8 @@ import { cleanManagedLinks, retrySelectedPendingRemovals } from "../removal/sele
 import { ReconciliationApplyResultSchema } from "./reconciliation-application.ts";
 import { registerSource, relocateSource } from "../sources/source.ts";
 import { runStatus } from "../status/status.ts";
-import {
-  generatedSkillRegistrationId,
-  userSourcesSkillName,
-} from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
+import { userResourcesSkillName } from "../../domain/generated/user-resources-skill.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
   initializeState,
@@ -157,12 +155,12 @@ it.layer(LiveTestLayer)("reconciliation command lifecycle", (reconcileIt) => {
         });
 
         expect(result.partial).toBe(false);
-        // The recovered link needs nothing more; the sources skill is linked in the same run.
+        // The recovered link needs nothing more; the user's resources skill is linked in the same run.
         expect(sourceActions(result.plan.units)[0]?.actions).toEqual([]);
         const persisted = yield* readState(options);
         expect(persisted.data.journal).toBeUndefined();
         expect(managedLinksOf(persisted.data.links).map((link) => link.address.name)).toEqual([
-          userSourcesSkillName,
+          userResourcesSkillName,
           "valid",
         ]);
       }),
@@ -175,7 +173,7 @@ const validSkillDocument = skillText("valid", {
   body: "",
 });
 
-/** Whether an action concerns a resource of a source rather than the sources skill Tack generates. */
+/** Whether an action concerns a resource of a source rather than a skill Tack generates. */
 const ofSource = (action: ReconciliationAction) =>
   action._tag === "directory-create" ||
   action.evidence.sourceRegistrationId !== generatedSkillRegistrationId;
@@ -290,7 +288,7 @@ it.layer(LiveTestLayer)("reconciliation through operator symlinks", (symlinkIt) 
               destination._tag,
             ]),
           ).toEqual([
-            [path.join(path.dirname(destinationPath), userSourcesSkillName), "matching"],
+            [path.join(path.dirname(destinationPath), userResourcesSkillName), "matching"],
             [destinationPath, "matching"],
           ]);
 
@@ -321,7 +319,7 @@ it.layer(LiveTestLayer)("reconciliation through operator symlinks", (symlinkIt) 
           const plan = yield* syncResources(options, userReconciliation(false));
 
           expect(status.destinations).toMatchObject([
-            { _tag: "matching", desired: [{ address: { name: userSourcesSkillName } }] },
+            { _tag: "matching", desired: [{ address: { name: userResourcesSkillName } }] },
             { _tag: "drift", observation: { _tag: "unresolved-relative-link" } },
           ]);
           expect(plan.partial).toBe(true);
@@ -511,8 +509,8 @@ it.layer(LiveTestLayer)(
             ).toEqual([
               [destination("alpha"), "remove"],
               [destination("beta"), "blocked"],
-              // Cleaning the user's links removes the sources skill Tack linked beside them.
-              [destination(userSourcesSkillName), "remove"],
+              // Cleaning the user's links removes the resources skill Tack linked beside them.
+              [destination(userResourcesSkillName), "remove"],
             ]);
             expect(yield* linkIsAbsent(destination("alpha"))).toBe(true);
             expect(yield* fileSystem.readLink(destination("beta"))).toBe(`./${written}`);

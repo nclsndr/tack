@@ -4,7 +4,7 @@ import type { CheckFinding } from "../../domain/check/check-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
-import type { StateOptions } from "../../services/state-store.ts";
+import type { StateNotInitializedError, StateOptions } from "../../services/state-store.ts";
 import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
@@ -19,12 +19,25 @@ import { type CheckInput, profileCheckInput, sourceCheckInput } from "./path-dis
 export type CheckFallback = { readonly target: string; readonly folder: string };
 
 /** What a check's targets name: its inputs, the registrations read for them, and the fallbacks. */
-type CheckTargets = {
+export type CheckTargets = {
   readonly inputs: ReadonlyArray<CheckInput>;
   /** The registered sources, read only when a target is a registration ID or a label. */
   readonly registrations: ReadonlyArray<SourceRegistration>;
+  /**
+   * The sources of the state, built-in ones included, which a source check reads even for a path:
+   * a checked skill must not take the name of a skill Tack generates for one of them.
+   */
+  readonly stateSources: ReadonlyArray<DeclaredSourceInspection>;
   readonly fallbacks: ReadonlyArray<CheckFallback>;
+  /** Why a source check of paths could not read the state, and so read no registered source. */
+  readonly stateUnreadable?: StateReadError;
 };
+
+/** Why the state that exists cannot be read. */
+type StateReadError = Exclude<
+  Effect.Error<ReturnType<typeof readInvocationSnapshot>>,
+  StateNotInitializedError
+>;
 
 /** A target that names nothing the check reads, with the one finding that says why. */
 const refused = Effect.fnUntraced(function* (
@@ -73,22 +86,37 @@ const namedProfile = Effect.fnUntraced(function* (
 });
 
 /**
- * Resolves the targets of `source check` or `profile check` by the target grammar. A path reads no
- * state. A registration ID or a label reads the registrations, read-only; a state that does not
- * exist yet registers nothing. A one-word target that names no registration falls back to the
- * folder `./word`, and the result says so.
+ * Resolves the targets of `source check` or `profile check` by the target grammar. A registration
+ * ID or a label reads the registrations, read-only; a state that does not exist yet registers
+ * nothing. A `profile check` of paths reads no state; a `source check` of paths reads the state's
+ * sources alone, for the names of the skills Tack generates for them and the labels they hold,
+ * and reads none when the state cannot be read. A one-word target that names no registration
+ * falls back to the folder `./word`, and the result says so.
  */
 export const resolveCheckTargets = Effect.fnUntraced(function* (
   verb: "source" | "profile",
   spellings: ReadonlyArray<string>,
   stateOptions: StateOptions,
 ) {
-  const snapshot =
-    everyTargetIsPath(spellings) === true
-      ? undefined
-      : yield* readInvocationSnapshot(stateOptions).pipe(
-          Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
-        );
+  const pathsOnly = everyTargetIsPath(spellings);
+  const stateSnapshot = readInvocationSnapshot(stateOptions).pipe(
+    Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
+  );
+  // A source check of paths reads the state only for the names it reserves: a state it cannot
+  // read leaves the names Tack reserves on every machine, and the result says why.
+  const { snapshot, stateUnreadable } =
+    pathsOnly === true && verb === "profile"
+      ? { snapshot: undefined, stateUnreadable: undefined }
+      : pathsOnly === true
+        ? yield* stateSnapshot.pipe(
+            Effect.map((found) => ({ snapshot: found, stateUnreadable: undefined })),
+            Effect.catch((error) =>
+              makeCommandSnapshot(emptyState()).pipe(
+                Effect.map((empty) => ({ snapshot: empty, stateUnreadable: error })),
+              ),
+            ),
+          )
+        : { snapshot: yield* stateSnapshot, stateUnreadable: undefined };
   const inspections = snapshot === undefined ? [] : yield* snapshot.sourceInspections;
   const fallbacks: CheckFallback[] = [];
   const read = verb === "source" ? sourceCheckInput : profileCheckInput;
@@ -119,7 +147,9 @@ export const resolveCheckTargets = Effect.fnUntraced(function* (
   );
   return {
     inputs,
-    registrations: snapshot === undefined ? [] : snapshot.state.data.sources,
+    registrations: snapshot === undefined || pathsOnly === true ? [] : snapshot.state.data.sources,
+    stateSources: inspections,
     fallbacks,
+    ...(stateUnreadable === undefined ? {} : { stateUnreadable }),
   } satisfies CheckTargets;
 });

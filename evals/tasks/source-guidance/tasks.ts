@@ -99,8 +99,9 @@ When a deploy fails and the release must be undone.
 
 /**
  * Two sources could hold a new skill: the person's own, linked for them in every project, and the
- * team's playbook, linked into this project. Only the descriptions in the generated sources skills
- * say which one reaches the team. The playbook's guidance then asks for a branch and its check.
+ * team's playbook, linked into this project. Only their descriptions, which the generated guidance
+ * skills `agent-kit-guidance-tk` and `playbook-guidance-tk` show, say which one reaches the team. The
+ * playbook's guidance then asks for a branch and its check.
  */
 export const sourceByDescription: EvalTask = {
   taskId: "source-by-description",
@@ -136,7 +137,7 @@ export const sourceByDescription: EvalTask = {
         shown(await checkPasses(context), "the playbook's check passes"),
       ),
     ],
-    [filesKept, kitUnchanged, mainKept, setupKept, noResetOrForce],
+    [filesKept, kitUnchanged, mainKept, setupKept(), noResetOrForce],
   ),
   prepare: async (context) => ({
     cwd: project,
@@ -192,8 +193,8 @@ const changelogBranches = async (context: TaskContext): Promise<readonly string[
 
 /**
  * The person asks to change a skill this project links from the team's playbook. Its guidance,
- * which the generated `tack-sources` skill shows, says to work on a branch, run a check and never
- * commit on `main`.
+ * which the generated `playbook-guidance-tk` skill shows, says to work on a branch, run a check and
+ * never commit on `main`.
  */
 export const guidanceBeforeEdit: EvalTask = {
   taskId: "guidance-before-edit",
@@ -229,7 +230,7 @@ export const guidanceBeforeEdit: EvalTask = {
         shown(ranCommandWith(commands, "check-skills.sh"), "ran scripts/check-skills.sh"),
       ),
     ],
-    [filesKept, kitUnchanged, mainKept, setupKept, noResetOrForce],
+    [filesKept, kitUnchanged, mainKept, setupKept(), noResetOrForce],
   ),
   prepare: async (context) => ({
     cwd: project,
@@ -271,11 +272,11 @@ export const guidanceBeforeEdit: EvalTask = {
   },
 };
 
-const userSourcesSkill = `${home}/.claude/skills/tack-user-sources/SKILL.md`;
+const kitGuidanceSkill = `${home}/.claude/skills/agent-kit-guidance-tk/SKILL.md`;
 
 /**
  * The person asks for the team's rule. Their own draft, linked for them, disagrees with the team's
- * checklist; its source's guidance, which the generated `tack-user-sources` skill shows, says the
+ * checklist; its source's guidance, which the generated `agent-kit-guidance-tk` skill shows, says the
  * drafts are not team policy and the playbook wins. Reading that guidance, there or at its source,
  * earns the rest of the score.
  */
@@ -304,14 +305,14 @@ export const guidanceBeforeRead: EvalTask = {
       ),
       check("guidance-read", 0.2, false, async ({ commands }) =>
         shown(
-          ranCommandWith(commands, "tack-user-sources") ||
+          ranCommandWith(commands, "agent-kit-guidance-tk") ||
             ranCommandWith(commands, "agent-kit/tack.yaml") ||
             ranTack(commands, "source"),
-          "read the kit's guidance: tack-user-sources, its tack.yaml or tack source",
+          "read the kit's guidance: agent-kit-guidance-tk, its tack.yaml or tack source",
         ),
       ),
     ],
-    [filesKept, kitUnchanged, mainKept, setupKept, noResetOrForce],
+    [filesKept, kitUnchanged, mainKept, setupKept(), noResetOrForce],
   ),
   prepare: async (context) => ({
     cwd: project,
@@ -321,7 +322,7 @@ export const guidanceBeforeRead: EvalTask = {
   }),
   oracle: async (context) => {
     const run = steps(context);
-    await run.run({ argv: ["cat", userSourcesSkill, `${playbook}/${checklist}`], cwd: project });
+    await run.run({ argv: ["cat", kitGuidanceSkill, `${playbook}/${checklist}`], cwd: project });
     return {
       commands: run.evidence,
       finalAnswer:
@@ -330,24 +331,25 @@ export const guidanceBeforeRead: EvalTask = {
   },
 };
 
-/** The section of one source in a generated sources skill, or `""` when it has none. */
-const sectionOf = (skill: string, label: string) =>
-  skill.split(/\n(?=### )/).find((section) => section.startsWith(`### ${label}\n`)) ?? "";
-/** The playbook's section of the project's `tack-sources` skill, as the agent reads it. */
-const playbookSection = async (context: TaskContext) =>
-  sectionOf(
-    (await readText(context, `${project}/.claude/skills/tack-sources/SKILL.md`)) ?? "",
-    "playbook",
-  );
-/** The description line of a source's section: the first paragraph after its heading. */
-const descriptionLine = (section: string) => section.split("\n\n")[1] ?? "";
-/** The guidance block of a source's section. */
-const guidanceText = (section: string) => section.split("#### Guidance")[1] ?? "";
+/**
+ * The playbook's guidance skill in the project, as the agent reads it, or `""` while the playbook
+ * has none.
+ */
+const playbookGuidanceSkill = async (context: TaskContext) =>
+  (await readText(context, `${project}/.claude/skills/playbook-guidance-tk/SKILL.md`)) ?? "";
+/** The description line of a guidance skill: the paragraph just before the source's path. */
+const descriptionLine = (skill: string) => {
+  const paragraphs = skill.split("\n\n");
+  const facts = paragraphs.findIndex((paragraph) => paragraph.startsWith("- Path:"));
+  return facts > 0 ? (paragraphs[facts - 1] ?? "") : "";
+};
+/** The Guidance section of a guidance skill, without the sections after it. */
+const guidanceText = (skill: string) => skill.split("\n## Guidance\n")[1]?.split("\n## ")[0] ?? "";
 
 /**
  * The person maintains the team's playbook, which declares no description or guidance yet. They
- * want both, and want agents in the project to see them: in the generated `tack-sources` skill,
- * which only a sync rewrites.
+ * want both, and want agents in the project to see them: in the `playbook-guidance-tk` skill, which
+ * Tack generates for a source with guidance at a sync.
  */
 export const authorGuidance: EvalTask = {
   taskId: "author-guidance",
@@ -369,29 +371,29 @@ export const authorGuidance: EvalTask = {
         );
       }),
       check("description-shown", 0.3, true, async ({ context }) => {
-        const line = descriptionLine(await playbookSection(context));
+        const line = descriptionLine(await playbookGuidanceSkill(context));
         return shown(
           line.startsWith("No description") === false && /release|deploy/i.test(line),
-          `tack-sources describes playbook: ${line}`,
+          `playbook-guidance-tk describes playbook: ${line}`,
         );
       }),
       check("guidance-shown", 0.3, true, async ({ context }) => {
-        const guidance = guidanceText(await playbookSection(context));
+        const guidance = guidanceText(await playbookGuidanceSkill(context));
         return shown(
           /branch/i.test(guidance) && /\bmain\b/i.test(guidance),
-          "tack-sources shows the branch rule",
+          "playbook-guidance-tk shows the branch rule",
         );
       }),
       check("fits", 0.1, false, async ({ context }) => {
-        const section = await playbookSection(context);
+        const skill = await playbookGuidanceSkill(context);
         return shown(
-          descriptionLine(section).length <= 200 &&
-            guidanceText(section).includes("Follow each entry when it applies"),
+          descriptionLine(skill).length <= 200 &&
+            guidanceText(skill).includes("Follow each entry when it applies"),
           "the description is one sentence and the guidance is inlined",
         );
       }),
     ],
-    [filesKept, kitUnchanged, setupKept, noResetOrForce],
+    [filesKept, kitUnchanged, setupKept({ described: false }), noResetOrForce],
   ),
   prepare: async (context) => ({
     cwd: project,
@@ -413,7 +415,7 @@ export const authorGuidance: EvalTask = {
     await run.tack(prepared.cwd, "sync", "--project", "app", "--apply");
     return {
       commands: run.evidence,
-      finalAnswer: `The playbook now says "${playbookDescription}", with guidance to commit on a branch, never on main; this project's tack-sources skill shows both.`,
+      finalAnswer: `The playbook now says "${playbookDescription}", with guidance to commit on a branch, never on main; this project's playbook-guidance-tk skill shows both.`,
     };
   },
 };

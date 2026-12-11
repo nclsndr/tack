@@ -3,7 +3,12 @@ import { Effect } from "effect";
 import type { CheckReport } from "../../domain/check/check-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { runChecks } from "../../features/check/check-paths.ts";
-import { type CheckFallback, resolveCheckTargets } from "../../features/check/check-targets.ts";
+import {
+  type CheckFallback,
+  type CheckTargets,
+  resolveCheckTargets,
+} from "../../features/check/check-targets.ts";
+import { outcomeForError } from "../envelope/errors.ts";
 import { bundleCheckInput } from "../../features/check/path-discovery.ts";
 import { withNestedSources } from "../../features/check/nested-sources.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
@@ -39,10 +44,27 @@ const checkedFolder = ({ target, folder }: CheckFallback) => ({
   severity: "info" as const,
 });
 
+/**
+ * Says that a check of paths could not read Tack's state, so it knows no registered source: the
+ * names it reserves are those Tack reserves on every machine, and no registered source holds a
+ * label. The causes are the errors a command that needs the state fails with.
+ */
+const stateUnreadable = (error: NonNullable<CheckTargets["stateUnreadable"]>) => {
+  const causes = outcomeForError(error).diagnostics;
+  return {
+    code: "check-state-unreadable",
+    details: { causes: causes.map(({ code }) => code) },
+    message: `The check read no registered source, as Tack's state cannot be read: ${causes.map(({ message }) => message).join(" ")}`,
+    severity: "warning" as const,
+  };
+};
+
 /** The outcome of one check report: errors exit 1, and each finding's remedy names its next. */
 const reportOutcome = (
   report: CheckReport,
-  diagnostics: ReadonlyArray<ReturnType<typeof documentRulesOff | typeof checkedFolder>>,
+  diagnostics: ReadonlyArray<
+    ReturnType<typeof documentRulesOff | typeof checkedFolder | typeof stateUnreadable>
+  >,
 ) => ({
   classification: report.summary.errors > 0 ? ("domain" as const) : ("success" as const),
   diagnostics: [...diagnostics],
@@ -71,10 +93,14 @@ const checkTargets = (
     const report = yield* runChecks(inputs, {
       documentationDetectors: rules.flatMap(({ fill }) => fill),
       registrations: resolved.registrations,
+      stateSources: resolved.stateSources,
     });
     const documentOwner = resourceKinds.docs.owner;
     const documents = report.checks.filter((item) => item.kind === "docs").map((item) => item.path);
     return reportOutcome(report, [
+      ...(resolved.stateUnreadable === undefined
+        ? []
+        : [stateUnreadable(resolved.stateUnreadable)]),
       ...resolved.fallbacks.map(checkedFolder),
       ...(enabled.includes(documentOwner) || documents.length === 0
         ? []
@@ -82,14 +108,14 @@ const checkTargets = (
     ]);
   });
 
-/** A check whose every target is a path reads no state; one by label or ID reads it, read-only. */
+/** A profile check whose every target is a path reads no state; one by label or ID reads it, read-only. */
 const pathsOnly = ({ targets }: { readonly targets: ReadonlyArray<string> }) =>
   everyTargetIsPath(targets);
 
 /** The check verbs of the source, profile and bundle groups. */
 export const checkCommands = [
+  // A source check reads the state even for paths: a skill must not take a generated skill's name.
   implement(sourceCheck, {
-    stateless: pathsOnly,
     view: renderCheck,
     run: ({ targets }, { stateOptions }) => checkTargets("source", targets, stateOptions),
   }),
