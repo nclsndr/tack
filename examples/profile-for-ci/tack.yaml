@@ -1,0 +1,8 @@
+version: 1
+name: ci-tools
+description: Skills for agents that run in CI, and the ci profile that fixes which ones they get.
+skills:
+  - path: skills
+profiles:
+  - name: ci
+    path: profiles/ci.yaml
