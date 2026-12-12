@@ -1,10 +1,13 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { bareSkillText, writeUnder } from "#test/support/source-tree.ts";
+import { bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 import {
   guidanceBodiesLimit,
   guidanceBodyLimit,
@@ -19,7 +22,7 @@ const guidance = (whens: ReadonlyArray<number>, bodies: ReadonlyArray<number>) =
 
 /**
  * Each limit, the declaration fields that sit at it (`extra` 0) or one past it (`extra` 1), the
- * field its error names, and the limit its message names.
+ * field its warning names, and the limit its message names.
  */
 const limits = [
   {
@@ -70,7 +73,7 @@ const limits = [
 
 it.layer(LiveTestLayer)("the limits of a source's description and guidance", (test) => {
   test.effect.each(limits)(
-    "take $limit at its limit, and source check and source add refuse one past it at its field",
+    "take $limit at its limit, and source check and source add warn about one past it at its field, which registers",
     ({ field, named, fields }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -100,111 +103,119 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
           yield* write(`${folder}/tack.yaml`, JSON.stringify(declaration(extra)));
           yield* write(`${folder}/skills/review/SKILL.md`, bareSkillText("review"));
         }
-        yield* write("bare/skills/review/SKILL.md", bareSkillText("review"));
+        // A skill of its own: the source past the limit takes review.
+        yield* write("bare/skills/audit/SKILL.md", bareSkillText("audit"));
         const [at, past, bare] = ["at", "past", "bare"].map((folder) => path.join(root, folder));
+        const warning = {
+          code: "source-guidance-long",
+          severity: "warning",
+          field,
+          message: expect.stringContaining(`over the ${named} `),
+        };
 
-        expect((yield* json(["source", "check", at ?? ""])).classification).toBe("success");
+        const atLimit = yield* json(["source", "check", at ?? ""]);
+        expect(atLimit.classification).toBe("success");
+        expect(atLimit.result).toMatchObject({ findings: [] });
+        // One past it is a warning, never an error: the check passes.
         const checked = yield* json(["source", "check", past ?? ""]);
-        expect(checked.classification).toBe("domain");
-        expect(checked.result).toMatchObject({
-          findings: [
-            {
-              code: "declaration-schema-invalid",
-              severity: "error",
-              field,
-              message: expect.stringContaining(`over the ${named} `),
-            },
+        expect(checked.classification).toBe("success");
+        expect(checked.result).toMatchObject({ findings: [warning] });
+
+        // source add warns and registers, with or without --config.
+        // Under a label of its own, as the source past the limit takes kit.
+        const config = ["--config", JSON.stringify({ ...declaration(1), name: "bare" })];
+        for (const operands of [[past ?? ""], [bare ?? "", ...config]]) {
+          const previewed = yield* json(["source", "add", ...operands]);
+          expect(previewed.classification, operands.join(" ")).not.toBe("invalid-configuration");
+          expect(JSON.stringify(previewed), operands.join(" ")).toContain("source-guidance-long");
+        }
+        for (const operands of [
+          [past ?? "", "--apply"],
+          [bare ?? "", ...config, "--apply"],
+        ])
+          expect(
+            (yield* json(["source", "add", ...operands])).classification,
+            operands.join(" "),
+          ).not.toBe("invalid-configuration");
+        expect((yield* json(["source"])).result).toMatchObject({
+          sources: [
+            { status: "healthy", warnings: [{ code: "source-guidance-long", field }] },
+            { status: "healthy", warnings: [{ code: "source-guidance-long", field }] },
           ],
         });
-
-        // source add takes the declaration at the limit, and refuses the one past it, with or
-        // without --config, before it writes anything.
-        expect((yield* json(["source", "add", at ?? ""])).classification).toBe("success");
-        const config = ["--config", JSON.stringify(declaration(1))];
-        for (const operands of [
-          [past ?? ""],
-          [past ?? "", "--apply"],
-          [bare ?? "", ...config],
-          [bare ?? "", ...config, "--apply"],
-        ]) {
-          const refused = yield* json(["source", "add", ...operands]);
-          expect(refused.classification, operands.join(" ")).not.toBe("success");
-          expect(refused.diagnostics, operands.join(" ")).toEqual([
-            expect.objectContaining({
-              code: "declaration-schema-invalid",
-              message: expect.stringContaining(`over the ${named} `),
-            }),
-          ]);
-        }
-        expect((yield* json(["source"])).result).toMatchObject({ sources: [] });
-        expect(yield* fs.exists(path.join(bare ?? "", "tack.yaml"))).toBe(false);
-
-        // A registered source that passes a limit later is unhealthy, as for any declaration
-        // that does not decode.
-        expect((yield* json(["source", "add", at ?? "", "--apply"])).classification).toBe(
-          "success",
-        );
-        yield* write("at/tack.yaml", JSON.stringify(declaration(1)));
-        const listed = yield* json(["source"]);
-        expect(listed.classification).toBe("partial");
-        expect(listed.result).toMatchObject({
-          sources: [{ status: "unhealthy", issue: { code: "declaration-schema-invalid" } }],
-        });
+        expect(yield* fs.exists(path.join(bare ?? "", "tack.yaml"))).toBe(true);
       }),
   );
 
   test.effect(
-    "refuse sixty when lines of six characters, which pass the description limit once joined, with the limit's error",
+    "leave a source past them healthy: a sync keeps all its links and its guidance skill, which says what it shortens, and status and doctor warn",
     () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.realPath(
-          yield* fs.makeTempDirectoryScoped({ prefix: "tack-limits-" }),
-        );
-        const write = writeUnder(root);
-        const json = (arguments_: ReadonlyArray<string>) =>
-          runHost({
-            args: ["--state-dir", path.join(root, "state"), "--json", ...arguments_],
-            git: fakeGit(root, [{ path: root }]),
-            env: { HOME: root },
-          }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
-        yield* json(["state", "init"]);
-        // A 40-character label, twelve long skill names and the longest description: the 360
-        // characters of the when lines are 478 once joined, past what the description can hold.
-        const skills = Array.from({ length: 12 }, (_, index) => `${index}`.padEnd(60, "s"));
-        yield* write(
-          "kit/tack.yaml",
-          JSON.stringify({
-            version: 1,
-            name: "k".repeat(40),
-            description: "d".repeat(sourceDescriptionLimit),
-            guidance: guidance(
-              Array.from({ length: 60 }, () => 6),
-              [],
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* enableAdapters(fixture.options, ["claude"]);
+          const skills = path.join(fixture.primaryRoot, ".claude", "skills");
+          const linked = ["source-guidance-tk", "valid"];
+          const sync = ["sync", "--project", "workspace", "--apply"];
+          expect((yield* hostTack(fixture, sync)).exitCode).toBe(0);
+          for (const name of linked) expect(yield* fs.exists(path.join(skills, name))).toBe(true);
+          // A later edit takes every text far past its limit: eight when lines one character past
+          // theirs are more than the guidance skill's description holds.
+          yield* fs.writeFileString(
+            path.join(fixture.sourceDirectory, "tack.yaml"),
+            declare(
+              "source",
+              `description: ${"d".repeat(sourceDescriptionLimit * 2)}`,
+              "guidance:",
+              ...Array.from({ length: 8 }, (_, index) => [
+                `  - when: ${`when${`${index}`.padStart(2, "0")}`.padEnd(guidanceWhenLimit + 1, "w")}`,
+                `    body: ${"b".repeat(guidanceBodyLimit + 1)}`,
+              ]).flat(),
+              "skills:",
+              "  - path: skills",
             ),
-            skills: [{ path: "skills" }],
-          }),
-        );
-        for (const skill of skills)
-          yield* write(`kit/skills/${skill}/SKILL.md`, bareSkillText(skill));
-        const kit = path.join(root, "kit");
-        const refusal = {
-          code: "declaration-schema-invalid",
-          message: expect.stringContaining("The when lines take 478 characters in all "),
-        };
+          );
+          const synced = decodeEnvelope((yield* hostTack(fixture, sync)).stdout);
+          const codes = synced.diagnostics.map(({ code }) => code);
+          expect(codes).toContain("source-guidance-long");
+          expect(codes).toContain("source-guidance-shortened");
+          for (const name of linked) expect(yield* fs.exists(path.join(skills, name))).toBe(true);
+          const generated = yield* fs.readFileString(
+            path.join(skills, "source-guidance-tk", "SKILL.md"),
+          );
+          // Every body and the source description are in its body whole; its description cuts
+          // the when lines and leaves out the source description, and the warning says so.
+          expect(generated).toContain(`> ${"b".repeat(guidanceBodyLimit + 1)}`);
+          expect(generated).toContain(`\n${"d".repeat(sourceDescriptionLimit * 2)}\n`);
+          const description = generated.split("\n").find((line) => line.startsWith("description:"));
+          expect(description).toMatch(/, and when00w+; when01w+; .+…\."$/u);
+          expect(description).not.toContain("ddd");
+          expect(
+            synced.diagnostics.find(({ code }) => code === "source-guidance-shortened")?.message,
+          ).toMatch(
+            /: The description of the guidance skill cuts its when lines after \d+ characters and leaves out the source description, /u,
+          );
 
-        const checked = yield* json(["source", "check", kit]);
-        expect(checked.classification).toBe("domain");
-        expect(checked.result).toMatchObject({
-          findings: [{ ...refusal, field: "guidance", severity: "error" }],
-        });
-        for (const operands of [[kit], [kit, "--apply"]]) {
-          const refused = yield* json(["source", "add", ...operands]);
-          expect(refused.classification).toBe("invalid-configuration");
-          expect(refused.diagnostics).toEqual([expect.objectContaining(refusal)]);
-        }
-        expect((yield* json(["source"])).result).toMatchObject({ sources: [] });
-      }),
+          const status = decodeEnvelope((yield* hostTack(fixture, ["status"])).stdout);
+          expect(status.diagnostics.map(({ code }) => code)).toContain("source-guidance-long");
+          expect(status.result).toMatchObject({
+            sources: expect.arrayContaining([
+              expect.objectContaining({
+                status: "healthy",
+                registration: expect.objectContaining({
+                  canonicalPath: yield* fs.realPath(fixture.sourceDirectory),
+                }),
+              }),
+            ]),
+          });
+          const doctor = decodeEnvelope((yield* hostTack(fixture, ["doctor"])).stdout);
+          const { checks } = Schema.decodeUnknownSync(DoctorReportSchema)(doctor.result);
+          expect(checks.find(({ id }) => id === "sources")).toMatchObject({
+            outcome: "warning",
+            message: expect.stringContaining("over the 160 a source description takes"),
+          });
+        }),
+      ),
   );
 });

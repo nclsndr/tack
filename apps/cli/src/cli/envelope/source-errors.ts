@@ -6,10 +6,12 @@ import {
   type GuidedSourceName,
   type ResourceNameTaken,
 } from "../../domain/sources/catalog-schema.ts";
-import type {
-  SourceLabelIssueSchema,
-  SourceRegistration,
+import {
+  labelClashCode,
+  type SourceLabelIssueSchema,
+  type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
+import { sourceGuidanceWarnings } from "../../domain/sources/source-guidance.ts";
 import type { PublicOutcome } from "./public-outcome.ts";
 
 /**
@@ -44,35 +46,68 @@ export const nameTakenReport = (
   };
 };
 
-/** One error per source that has no label because another source declares it too. */
+/**
+ * One error per label that sources declare together: each of them has none. Every sharer carries
+ * the same issue, which names them all, so it is reported once, with each sharer in its details.
+ */
 const labelClashDiagnostics = (
   sources: ReadonlyArray<{
     readonly registration: SourceRegistration;
     readonly labelIssues?: ReadonlyArray<typeof SourceLabelIssueSchema.Type>;
   }>,
-) =>
-  sources.flatMap(({ registration, labelIssues = [] }) =>
-    labelIssues.map((issue) => ({
-      code: issue.code,
-      message: issue.message,
-      severity: "error" as const,
-      details: { sourceRegistrationId: registration.id, sourcePath: registration.canonicalPath },
-    })),
+) => {
+  const sharers = Map.groupBy(
+    sources.flatMap(({ registration, labelIssues = [] }) =>
+      labelIssues.map(({ message }) => ({ message, registration })),
+    ),
+    ({ message }) => message,
   );
+  return [...sharers].map(([message, sharing]) => ({
+    code: labelClashCode,
+    message,
+    severity: "error" as const,
+    details: {
+      sources: sharing.map(({ registration }) => ({
+        sourceRegistrationId: registration.id,
+        sourcePath: registration.canonicalPath,
+      })),
+    },
+  }));
+};
+
+/**
+ * Adds to the outcome of a command that reads every source a warning per warning about their
+ * guidance: past a limit, shortened in its guidance skill, or without one. Its classification and
+ * exit code stay as they are.
+ */
+export const withGuidanceWarnings = (
+  outcome: PublicOutcome,
+  sources: Parameters<typeof sourceGuidanceWarnings>[0],
+): PublicOutcome => {
+  const warnings = sourceGuidanceWarnings(sources);
+  return warnings.length === 0
+    ? outcome
+    : { ...outcome, diagnostics: [...outcome.diagnostics, ...warnings] };
+};
 
 /**
  * Adds to the outcome of a command that reads the sources an error per skill that takes the name
- * of a generated one and per source that shares its label with another; the command still reports
- * everything else. An error makes a successful outcome partial, so the command exits 1.
+ * of a generated one, per skill or agent whose name a resource of another source holds, and per
+ * label that sources share; the command still reports everything else. An error makes a
+ * successful outcome partial, so the command exits 1.
  */
 export const withSourceErrors = (
   outcome: PublicOutcome,
   catalog: {
     readonly takenGeneratedNames?: ReadonlyArray<ResourceNameTaken> | undefined;
+    readonly sharedResourceNames?: ReadonlyArray<ResourceNameTaken> | undefined;
     readonly sources?: Parameters<typeof labelClashDiagnostics>[0] | undefined;
   },
 ): PublicOutcome => {
-  const uses = nameTakenReport(catalog.takenGeneratedNames ?? []);
+  const uses = nameTakenReport([
+    ...(catalog.takenGeneratedNames ?? []),
+    ...(catalog.sharedResourceNames ?? []),
+  ]);
   const diagnostics = [...uses.diagnostics, ...labelClashDiagnostics(catalog.sources ?? [])];
   if (diagnostics.length === 0) return outcome;
   return {

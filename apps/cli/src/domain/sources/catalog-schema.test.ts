@@ -81,13 +81,31 @@ it.each([
     `The agent guide of the built-in source tack-docs at /Users/ada/src/tack-docs/guide.md has the name of the agent guide of the source kit at /Users/ada/src/kit/guide.md. ${rule} Rename the agent guide of the source kit at /Users/ada/src/kit/guide.md: its file and the name in its frontmatter.`,
   ],
   [
-    "a skill not in a source yet is named as its caller says, with its caller's fix",
+    "a skill to import is named as one, and the fix renames a holder that can change",
     {
       resource: named("skill", "lint", "kit"),
       holder: { _tag: "resource", resource: named("skill", "lint", "tools") },
     },
-    { subject: "skill lint to import", fix: "Choose another skill." },
-    `The skill lint to import has the name of the skill lint of the source tools at /Users/ada/src/tools/lint. ${rule} Choose another skill.`,
+    { toImport: true },
+    `The skill lint to import has the name of the skill lint of the source tools at /Users/ada/src/tools/lint. ${rule} Choose another skill, or rename that one first.`,
+  ],
+  [
+    "a skill to import never asks to rename a built-in holder",
+    {
+      resource: named("skill", "use-tack", "kit"),
+      holder: { _tag: "resource", resource: named("skill", "use-tack", "tack", "builtin") },
+    },
+    { toImport: true },
+    `The skill use-tack to import has the name of the skill use-tack of the built-in source tack at /Users/ada/src/tack/use-tack. ${rule} Choose another skill.`,
+  ],
+  [
+    "a skill to import never asks to rename a generated skill",
+    {
+      resource: named("skill", "tack-user-resources", "kit"),
+      holder: { _tag: "generated", generatedFor: "the skills and agents linked for the user" },
+    },
+    { toImport: true },
+    `The skill tack-user-resources to import has the name of the skill Tack generates for the skills and agents linked for the user. ${rule} Choose another skill.`,
   ],
 ] as const)("words a taken name with its holder and the fix: %s", (_case, taken, options, text) => {
   expect(resourceNameTakenMessage(taken, options)).toBe(text);

@@ -162,9 +162,15 @@ tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo
 contract as [tack profile apply](./profile#tack-profile-apply). `--apply` keeps the content under the
 explicit state directory, registers the sources the bundle provides and applies the profile. A fresh
 machine needs no original source, no earlier sync and no `--force`. Existing intent, even an empty or
-incomplete one, still needs `--force`, and files Tack did not make stay protected. The original
-sources, even newer ones with the same names, stay independent: a bundle never falls back to them,
-and its defaults never reach other projects.
+incomplete one, still needs `--force`, and files Tack did not make stay protected. A bundle never
+falls back to its original sources, and its defaults never reach other projects.
+
+Each label and each skill or agent name is unique across Tack's state, so `tack bundle apply`
+refuses, before it writes anything, a bundle whose sources take a label or a skill or agent name
+that a source present holds, a built-in one or a skill Tack generates included: the refusal
+`profile-bundle-name-taken` names each with both sides. Apply the bundle where its originals are
+not registered, or remove them with `tack source remove` first. The sources of another bundle, such
+as an earlier revision of this one, hold no name against it.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
 is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign

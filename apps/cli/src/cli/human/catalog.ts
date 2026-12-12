@@ -194,13 +194,36 @@ const issueSubject = (issue: CatalogIssue, style: Style) =>
       : addressText(issue.subject.address, style)
     : "source";
 
-/** Catalog issues, each with the source or candidate path to inspect. */
-const issueLines = (issues: ReadonlyArray<CatalogIssue>, style: Style): ReadonlyArray<string> =>
-  issues.length === 0
+/** What makes two issues, or an issue and a diagnostic, one report: their code and message. */
+const issueKey = ({ code, message }: { readonly code: string; readonly message: string }) =>
+  `${code}\0${message}`;
+
+/**
+ * The issues of a report, those of one code and message as one: the label clash that each source
+ * of a label carries names them all, so it reads once, with each of their folders.
+ */
+const issueGroups = (report: CatalogReport) => [
+  ...report.issues
+    .reduce((groups, issue) => {
+      const key = issueKey(issue);
+      const path =
+        issue.subject._tag === "resource" ? issue.subject.candidatePath : issue.subject.sourcePath;
+      const group = groups.get(key);
+      return groups.set(key, {
+        issue: group?.issue ?? issue,
+        paths: [...(group?.paths ?? []), path],
+      });
+    }, new Map<string, { readonly issue: CatalogIssue; readonly paths: ReadonlyArray<string> }>())
+    .values(),
+];
+
+/** Catalog issues, each with the source or candidate paths to inspect. */
+const issueLines = (groups: ReturnType<typeof issueGroups>, style: Style): ReadonlyArray<string> =>
+  groups.length === 0
     ? []
     : [
-        style.bold(`Issues (${issues.length})`),
-        ...issues.flatMap((issue) => [
+        style.bold(`Issues (${groups.length})`),
+        ...groups.flatMap(({ issue, paths }) => [
           ...flow(
             [
               cell("!", style.yellow),
@@ -213,18 +236,8 @@ const issueLines = (issues: ReadonlyArray<CatalogIssue>, style: Style): Readonly
             { width: style.width, indent: 2, hang: 4 },
           ),
           ...wrapText(issue.message, style.width - 4).map((line) => `    ${line}`),
-          ...flow(
-            [
-              cell(
-                style.path(
-                  issue.subject._tag === "resource"
-                    ? issue.subject.candidatePath
-                    : issue.subject.sourcePath,
-                ),
-                style.dim,
-              ),
-            ],
-            { width: style.width, indent: 4 },
+          ...paths.flatMap((path) =>
+            flow([cell(style.path(path), style.dim)], { width: style.width, indent: 4 }),
           ),
         ]),
       ];
@@ -245,32 +258,38 @@ export const resourceCountText = (count: number, kind?: CatalogResource["kind"])
   return plural(count, singular, pluralForm);
 };
 
-const summaryText = (report: CatalogReport) =>
+const summaryText = (report: CatalogReport, issues: number) =>
   [
     resourceCountText(report.resources.length, report.scope),
-    ...(report.issues.length === 0 ? [] : [plural(report.issues.length, "issue")]),
+    ...(issues === 0 ? [] : [plural(issues, "issue")]),
   ].join(", ");
 
 /**
  * Renders `catalog`, with or without `--kind`, or `undefined` when the payload is present but is not a
- * catalog report. The catalog summary diagnostic is dropped because the issues section explains it.
+ * catalog report. The catalog summary diagnostic is dropped because the issues section explains it,
+ * and so is an error the issues section already shows, such as a label clash.
  */
 export const renderCatalog: HumanView<"catalog"> = (envelope, { result }, style) =>
   Option.match(result, {
     onNone: () => withoutPayload(envelope, undefined, style),
-    onSome: (report) =>
-      sections(
-        headerLines(envelope, summaryText(report), style),
+    onSome: (report) => {
+      const groups = issueGroups(report);
+      const shown = new Set(report.issues.map(issueKey));
+      return sections(
+        headerLines(envelope, summaryText(report, groups.length), style),
         ...sourceSections(report.sources ?? [], style),
         ...(report.resources.length === 0 && report.issues.length === 0
           ? [[style.dim("No resources are declared.")]]
           : resourceSections(report.resources, style, report.sources ?? [])),
-        issueLines(report.issues, withReferences(style, referencesOf(report))),
+        issueLines(groups, withReferences(style, referencesOf(report))),
         diagnosticLines(
           envelope.diagnostics.filter(
-            ({ code }) => !(code === "catalog-partial" && report.issues.length > 0),
+            ({ code, message }) =>
+              !(code === "catalog-partial" && report.issues.length > 0) &&
+              shown.has(issueKey({ code, message })) === false,
           ),
           style,
         ),
-      ),
+      );
+    },
   });

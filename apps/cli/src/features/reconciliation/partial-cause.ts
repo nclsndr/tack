@@ -201,8 +201,8 @@ export type PartialCauseCode = PartialCause["code"];
 
 /**
  * One cause per catalog candidate an issue kept out. Source issues are not repeated here: each
- * unhealthy source is its own `source-unhealthy` cause. Nor is a skill that takes the name of a
- * generated one: it is an error of its own, which the command reports beside its causes.
+ * unhealthy source is its own `source-unhealthy` cause. Nor is a skill or agent whose name another
+ * holds: it is an error of its own, which the command reports beside its causes.
  */
 export const catalogCauses = (issues: ReadonlyArray<CatalogIssue>): ReadonlyArray<PartialCause> =>
   issues.flatMap(({ code, message, subject }): ReadonlyArray<PartialCause> => {

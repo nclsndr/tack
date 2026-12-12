@@ -1,5 +1,5 @@
 import { builtinSourceIdOf, type ExtensionId, compareCodeUnits } from "@tackup/definitions";
-import { refuseSharedLabel } from "../sources/source.ts";
+import { labelSharers, refuseSharedLabel } from "../sources/source.ts";
 import { refuseTakenNames } from "../sources/catalog.ts";
 import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
@@ -363,12 +363,17 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         const onSnapshot = yield* makeCommandSnapshot(on.state, snapshot);
         // A built-in source whose label another source declares shares it, as the label
         // resolution of the switched state found: none of them would keep it.
+        const present = yield* onSnapshot.sourceInspections;
         yield* Effect.forEach(
-          (yield* onSnapshot.sourceInspections).filter((inspection) =>
-            sources.has(inspection.registration.id),
+          present.flatMap((inspection) =>
+            inspection.status === "healthy" && sources.has(inspection.registration.id)
+              ? [inspection]
+              : [],
           ),
           (inspection) =>
-            refuseSharedLabel({ inspection }, [["tack", "extension", "enable", ...extensions]]),
+            refuseSharedLabel({ inspection, sharing: labelSharers(inspection, present) }, [
+              ["tack", "extension", "enable", ...extensions],
+            ]),
         );
         yield* refuseTakenNames(yield* onSnapshot.catalog, (id) => sources.has(id));
         const after = yield* planAll(stateOptions, cwd, onSnapshot);

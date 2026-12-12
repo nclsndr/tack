@@ -62,20 +62,20 @@ export const rewriteOutput = [
 ].join("\n");
 
 export const longGuidanceOutput = [
-  "tack source check · ✗ domain",
+  "tack source check · ✓ success",
   "",
-  "Checks 1 · errors 1 · warnings 0",
+  "Checks 1 · errors 0 · warnings 1",
   "",
   "source ~/code/team-handbook",
-  "  skill: 0",
+  "  skill: 1",
   "  agent: 0",
   "  script: 0",
   "  docs: 0",
   "",
-  "~/code/team-handbook/tack.yaml:5",
-  "  guidance[0].body: This body has 1340 bytes, over the 1024 one takes: keep only",
-  "  what agents need, and move the rest to a skill or a doc of the source.",
-  "  error declaration-schema-invalid",
+  "~/code/team-handbook/tack.yaml:6",
+  "  This body has 1340 bytes, over the 1024 one takes: keep only what agents need,",
+  "  and move the rest to a skill or a doc of the source.",
+  "  warning source-guidance-long",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
@@ -165,9 +165,10 @@ Change a linked file in its source, never through a copy. The `manage-tack-sourc
 The description keeps to the 1,024 characters of a skill description. The skill names take at most
 300 characters: past them, it names the first ones and counts the rest, such as `and 12 more`, and
 the body's Skills and agents section lists every skill and agent in the order of the `tack.yaml`.
-Tack never cuts what you wrote: the limits of the three keys keep the description within its 1,024
-characters. Keep the description very short: the skill names already say much of what the source
-holds.
+Within the limits of the three keys, Tack cuts nothing you wrote. Past them, the description first
+leaves out the source's description, then cuts the `when` lines at the end, and the warning
+`source-guidance-shortened` says which; the body still holds every entry whole. Keep the
+description very short: the skill names already say much of what the source holds.
 
 As with every skill, the agent decides whether to load it. The skill holds this source alone: its
 Other sources section names the `tack` commands an agent runs to learn about any other one. A source
@@ -190,10 +191,11 @@ an entry without `when` or `body` makes the source unhealthy.
 
 ## Check the source
 
-Run the check after each edit. Past a limit, it reports the error `declaration-schema-invalid` at
-the field, with its size and the limit, and `tack source add` refuses the source; a registered
-source that passes one is unhealthy until you shorten it. Here the first guidance entry holds a
-long release checklist:
+Run the check after each edit. Past a limit, it warns with `source-guidance-long` at the field,
+with its size and the limit. The warning changes no exit code: `tack source add` registers the
+source, which stays healthy and keeps its links and its guidance skill, and `tack status`,
+`tack doctor` and `tack sync` repeat the warning until you shorten the text. Here the first
+guidance entry holds a long release checklist:
 
 <Terminal commands={["tack source check ~/code/team-handbook"]} output={longGuidanceOutput} />
 

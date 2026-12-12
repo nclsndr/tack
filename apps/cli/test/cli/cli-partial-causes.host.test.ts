@@ -207,13 +207,6 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
 
   causesIt.effect.each([
     ["source-unhealthy", "tack.yaml", "version: 1\nname: source\nskillz: []\n"],
-    // A source that breaks a guidance limit after registration is unhealthy like any declaration
-    // that does not decode: sync plans the removal of every link of it.
-    [
-      "source-unhealthy",
-      "tack.yaml",
-      `version: 1\nname: source\ndescription: ${"d".repeat(161)}\nskills:\n  - path: skills\n`,
-    ],
     ["catalog-quarantined", "skills/valid/SKILL.md", "---\nname: valid\n---\n"],
   ] as const)(
     "names the %s cause beside the removal of a link the operator did not deselect",

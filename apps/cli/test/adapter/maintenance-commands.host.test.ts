@@ -335,6 +335,8 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           expect(result.catalog).toEqual({
             quarantined: 1,
             takenGeneratedNames: 0,
+            // The skill two sources of this world share is an error until one is renamed.
+            nameClashes: 1,
             resources: expect.any(Number),
             unavailable: 1,
           });

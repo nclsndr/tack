@@ -51,20 +51,14 @@ export const plural = (count: number, singular: string, pluralForm = `${singular
   `${count} ${count === 1 ? singular : pluralForm}`;
 
 /**
- * `1 label clash`, `2 skills with a generated skill's name`: the source errors a healthy source
- * can carry, each counted when there is one, so a summary never calls such sources healthy.
+ * `1 label clash`, `2 taken names`: the source errors a healthy source can carry, each counted when
+ * there is one, so a summary never calls such sources healthy. A label clash is one error however
+ * many sources share the label; a taken name is a skill or agent whose name a generated skill or a
+ * resource of another source holds.
  */
-export const sourceErrorCounts = (labelClashes: number, takenGeneratedNames: number) => [
+export const sourceErrorCounts = (labelClashes: number, takenNames: number) => [
   ...(labelClashes === 0 ? [] : [plural(labelClashes, "label clash", "label clashes")]),
-  ...(takenGeneratedNames === 0
-    ? []
-    : [
-        plural(
-          takenGeneratedNames,
-          "skill with a generated skill's name",
-          "skills with a generated skill's name",
-        ),
-      ]),
+  ...(takenNames === 0 ? [] : [plural(takenNames, "taken name")]),
 ];
 
 /** `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder. */

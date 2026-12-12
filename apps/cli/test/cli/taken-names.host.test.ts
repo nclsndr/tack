@@ -100,14 +100,14 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
         const path = yield* Path.Path;
         yield* fs.remove(path.join(fixture.primaryRoot, ".claude", "skills", "valid"));
         const status = (yield* humanTack(fixture, ["status", "--all"])).replaceAll(/\s+/g, " ");
-        expect(status).toContain("1 skill with a generated skill's name");
+        expect(status).toContain("1 taken name");
         expect(status).toContain("1 needs attention");
         expect(status).not.toContain("all healthy");
         expect(status).not.toContain("quarantined");
         expect(status).not.toContain("tack sync");
         expect(status).toContain("Next tack source check");
         const sources = (yield* humanTack(fixture, ["source"])).replaceAll(/\s+/g, " ");
-        expect(sources).toContain("1 skill with a generated skill's name");
+        expect(sources).toContain("1 taken name");
         expect(sources).not.toContain("all healthy");
         const check = yield* hostTack(fixture, ["source", "check", fixture.sourceDirectory]);
         expect(check.exitCode).toBe(1);

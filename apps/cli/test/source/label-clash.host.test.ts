@@ -120,14 +120,7 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
           ]);
           expect(reference.exitCode).not.toBe(0);
 
-          // Each source's clash is an error that names both sources and the fix.
-          const clashOf = (source: { readonly id: string }) =>
-            expect.objectContaining({
-              code: "source-label-clash",
-              severity: "error",
-              message,
-              details: expect.objectContaining({ sourceRegistrationId: source.id }),
-            });
+          // The clash is one error that names both sources and the fix, reported once.
           for (const command of [
             ["source"],
             ["status", "--all"],
@@ -136,10 +129,34 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
           ]) {
             const run = yield* hostTack(fixture, command);
             expect(run.exitCode, command.join(" ")).toBe(1);
-            const diagnostics = decodeEnvelope(run.stdout).diagnostics;
-            expect(diagnostics, command.join(" ")).toContainEqual(clashOf(world));
-            expect(diagnostics, command.join(" ")).toContainEqual(clashOf(twin));
+            const clashes = decodeEnvelope(run.stdout).diagnostics.filter(
+              ({ code }) => code === "source-label-clash",
+            );
+            expect(clashes, command.join(" ")).toEqual([
+              {
+                code: "source-label-clash",
+                severity: "error",
+                message,
+                details: {
+                  sources: expect.arrayContaining(
+                    [world, twin].map((source) =>
+                      expect.objectContaining({ sourceRegistrationId: source.id }),
+                    ),
+                  ),
+                },
+              },
+            ]);
           }
+          // The text views print it once, and mark no clashing source as a success.
+          for (const command of [["source"], ["catalog"]]) {
+            const text = (yield* humanTack(fixture, command)).replaceAll(/\s+/g, " ");
+            expect(text.split("a label names one source alone").length, command.join(" ")).toBe(2);
+          }
+          expect(
+            (yield* humanTack(fixture, ["source"]))
+              .split("\n")
+              .filter((line) => line.includes(twin.path) && line.startsWith("  ✓")),
+          ).toEqual([]);
           const catalog = yield* hostTack(fixture, ["catalog"]);
           expect(catalog.exitCode).toBe(1);
           expect(decodeEnvelope(catalog.stdout).result).toHaveProperty(
@@ -199,13 +216,13 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
               })),
             );
           }
-          // The text view lists each source's error once, among the problems.
+          // The text view lists the clash once, among the problems.
           const text = yield* humanTack(fixture, ["source"]);
-          expect(text.split("The label source is declared by")).toHaveLength(3);
-          // No summary calls the sources healthy while the clash stands.
+          expect(text.split("The label source is declared by")).toHaveLength(2);
+          // No summary calls the sources healthy while the clash stands, and it counts one.
           const status = (yield* humanTack(fixture, ["status", "--all"])).replaceAll(/\s+/g, " ");
           for (const summary of [text.replaceAll(/\s+/g, " "), status]) {
-            expect(summary).toContain("2 label clashes");
+            expect(summary).toContain("1 label clash");
             expect(summary).not.toContain("all healthy");
           }
           const listed = decodeEnvelope((yield* hostTack(fixture, ["source"])).stdout).result;
@@ -307,11 +324,11 @@ it.layer(LiveTestLayer)("the label of a built-in source", (test) => {
             expect(decodeEnvelope(refused.stdout).diagnostics).toMatchObject([
               {
                 code: "source-name-taken",
-                // The fix names only the source being added, by its folder: the built-in source
-                // cannot change its name, and the added one has no registration to remove.
+                // The built-in source keeps its label, and the fix names only the source being
+                // added, which has no registration yet.
                 message: expect.stringMatching(
                   new RegExp(
-                    `^The label tack is declared by the built-in source at .+ and the source at ${operands[0]}, and a label names one source alone, so none of them has it while they share it\\. A built-in source cannot change its name: rename \`name\` in the tack\\.yaml of the source at ${operands[0]}\\.$`,
+                    `^The label tack is declared by the built-in source at .+ already, and a label names one source alone, so the source at ${operands[0]} cannot take it\\. Tack changed nothing\\. Give it another \`name\`\\.$`,
                   ),
                 ),
               },
@@ -367,11 +384,11 @@ it.layer(LiveTestLayer)("the label of a built-in source", (test) => {
               {
                 code: "source-name-taken",
                 severity: "error",
-                // The clash the label resolution of the switched state finds, whose fix names
-                // only the registered source.
+                // The registered source keeps the label; the built-in source cannot change its
+                // name, so the fix names only the registered source.
                 message: expect.stringMatching(
                   new RegExp(
-                    `^The label tack-docs is declared by the built-in source at .+ and the source at ${registration.canonicalPath} \\(registration ${registration.id}\\), and a label names one source alone, so none of them has it while they share it\\. A built-in source cannot change its name: rename \`name\` in the tack\\.yaml of the source at ${registration.canonicalPath} \\(registration ${registration.id}\\), or remove each registered one with \`tack source remove <registration ID>\`\\.$`,
+                    `^The label tack-docs is declared by the source at ${registration.canonicalPath} \\(registration ${registration.id}\\) already, and a label names one source alone, so the built-in source at .+ cannot take it\\. Tack changed nothing\\. A built-in source cannot change its name: rename \`name\` in the tack\\.yaml of the source at ${registration.canonicalPath} \\(registration ${registration.id}\\), or remove each registered one with \`tack source remove <registration ID>\`\\.$`,
                   ),
                 ),
               },

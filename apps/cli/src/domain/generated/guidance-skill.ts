@@ -5,7 +5,14 @@ import { usableLabelOf, type SourceWarning } from "../sources/source-inspection.
 import type { SourceDeclaration } from "../sources/source-schema.ts";
 import { oneLine } from "../word-lists.ts";
 import { portableNameMaxLength } from "@tackup/definitions";
-import { inputsHash, linkEditRule, maintainersLine, skillFile, writtenLine } from "./skill-text.ts";
+import {
+  capped,
+  inputsHash,
+  linkEditRule,
+  maintainersLine,
+  skillFile,
+  writtenLine,
+} from "./skill-text.ts";
 
 /** What decides whether a source gets a guidance skill, and its name. */
 export type GuidedSource = {
@@ -36,18 +43,17 @@ export const guidanceSkillOf = (source: GuidedSource) => {
 export const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
 
 /**
- * The heads-up about a declaration whose guidance gets no guidance skill, as its name with
- * {@link guidanceSkillSuffix} would be no valid skill name: past the length a skill name takes, since a source name
- * holds only characters a skill name takes. It leaves the source healthy.
+ * The heads-ups about the guidance skill of a declaration, which leave the source healthy: that it
+ * gets none, as its name with {@link guidanceSkillSuffix} would be no valid skill name, past the
+ * length a skill name takes, since a source name holds only characters a skill name takes; or what
+ * its description shortens.
  */
 export const guidanceSkillWarnings = (
-  declaration: Pick<SourceDeclaration, "name" | "guidance">,
+  declaration: Pick<SourceDeclaration, "name" | "guidance" | "description">,
 ): ReadonlyArray<SourceWarning> => {
-  if (
-    declaration.guidance === undefined ||
-    guidanceSkillOf({ label: declaration.name, guidance: declaration.guidance }) !== undefined
-  )
-    return [];
+  if (declaration.guidance === undefined) return [];
+  if (guidanceSkillOf({ label: declaration.name, guidance: declaration.guidance }) !== undefined)
+    return shortenedWarnings(declaration.name, declaration.guidance, declaration.description);
   const name = guidanceSkillName(declaration.name);
   return [
     {
@@ -91,7 +97,7 @@ const quoted = (text: string) =>
 
 /**
  * The Guidance section: each entry's `when` in bold, then its body as a quote, in declaration
- * order. The declaration's limits keep every body short enough to inline.
+ * order. Every body is inlined whole, past its limit too: the limit is a warning to its author.
  */
 const guidanceSection = (source: GuidanceSkillSource): ReadonlyArray<string> => [
   "## Guidance",
@@ -184,13 +190,49 @@ const namesWithinBudget = (names: readonly [string, ...ReadonlyArray<string>]) =
     // From the fewest names kept to the most, the last list that fits wins.
     .reduceRight((chosen, list) => (list.length <= skillNamesBudget ? list : chosen));
 
+/** What the description of a guidance skill says before its `when` lines. */
+const loadLead =
+  "Load this skill before you create or edit a skill or any other file of this source, and ";
+
+/**
+ * The `when` lines and the source description that the description of the guidance skill of the
+ * source labelled `label` holds, and what it shortens to keep within the description limit of the
+ * Agent Skills format. The skill names keep their own budget, {@link skillNamesBudget}, so the room
+ * left for the rest depends on the label alone, and a source within its limits is never shortened.
+ * Past that room, the description first leaves out the source description, then cuts the `when`
+ * lines at the end, never inside a character, with an ellipsis.
+ */
+const guidanceDescriptionParts = (
+  label: string,
+  guidance: Guidance,
+  description: string | undefined,
+) => {
+  const whens = guidanceWhens(guidance);
+  const longestOpening = `Tack source ${label}: skills .`.length + skillNamesBudget;
+  // The opening, a space, the lead and the period that closes the `when` lines.
+  const room =
+    agentSkillLimits.description - longestOpening - " ".length - loadLead.length - ".".length;
+  const sourceDescription = description === undefined ? undefined : oneLine(description);
+  const keepsDescription =
+    sourceDescription === undefined || whens.length + " ".length + sourceDescription.length <= room;
+  const kept = capped(whens, room);
+  return {
+    whens: kept,
+    ...(keepsDescription && sourceDescription !== undefined
+      ? { description: sourceDescription }
+      : {}),
+    leavesOutDescription: keepsDescription === false,
+    /** The characters of the `when` lines kept before the ellipsis, when they are cut. */
+    ...(kept === whens ? {} : { cutWhensAfter: kept.length - "…".length }),
+  };
+};
+
 /**
  * The description of a source's guidance skill, one sentence per part, in the order an agent needs
  * them: the source's skills by name, within {@link skillNamesBudget}; the moment to load it, before
  * an edit of the source, and its `when` lines as {@link guidanceWhens} joins them; then the
- * source's own description. Nothing the author wrote is cut: the limits of a label, of the `when`
- * lines as joined here and of a description keep it within the description limit of the Agent
- * Skills format, so a longer one is a defect.
+ * source's own description, as {@link guidanceDescriptionParts} keeps them within the description
+ * limit.
  */
 const guidanceSkillDescription = (
   source: Pick<GuidanceSkillSource, "label" | "skills" | "guidance" | "description">,
@@ -200,17 +242,39 @@ const guidanceSkillDescription = (
     first === undefined
       ? `Tack source ${source.label}.`
       : `Tack source ${source.label}: ${others.length === 0 ? "skill" : "skills"} ${namesWithinBudget([first, ...others])}.`;
-  const load = `Load this skill before you create or edit a skill or any other file of this source, and ${guidanceWhens(source.guidance)}.`;
-  const description = [
+  const parts = guidanceDescriptionParts(source.label, source.guidance, source.description);
+  return [
     opening,
-    load,
-    ...(source.description === undefined ? [] : [oneLine(source.description)]),
+    `${loadLead}${parts.whens}.`,
+    ...(parts.description === undefined ? [] : [parts.description]),
   ].join(" ");
-  if (description.length > agentSkillLimits.description)
-    throw new Error(
-      `The guidance skill description of ${source.label} has ${description.length} characters, past the ${agentSkillLimits.description} the declaration's limits allow.`,
-    );
-  return description;
+};
+
+/**
+ * The warning about a source whose guidance skill's description shortens what it wrote, naming
+ * what it shortens, or none.
+ */
+const shortenedWarnings = (
+  label: string,
+  guidance: Guidance,
+  description: string | undefined,
+): ReadonlyArray<SourceWarning> => {
+  const parts = guidanceDescriptionParts(label, guidance, description);
+  const shortened = [
+    ...(parts.cutWhensAfter === undefined
+      ? []
+      : [`cuts its when lines after ${parts.cutWhensAfter} characters`]),
+    ...(parts.leavesOutDescription ? ["leaves out the source description"] : []),
+  ];
+  return shortened.length === 0
+    ? []
+    : [
+        {
+          code: "source-guidance-shortened",
+          field: parts.cutWhensAfter === undefined ? "description" : "guidance",
+          message: `The description of the guidance skill ${shortened.join(" and ")}, to keep within the ${agentSkillLimits.description} characters of a skill description. Shorten the when lines and the description to their limits.`,
+        },
+      ];
 };
 
 /**

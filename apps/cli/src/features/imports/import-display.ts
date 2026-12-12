@@ -166,7 +166,8 @@ export const resolveCatalogWithImports = Effect.fn("imports.resolveCatalogWithIm
 
 /**
  * Lists every source with its declarations and, when it has any, its imports, with the skills of
- * the same catalog that take the name of a skill Tack generates.
+ * the same catalog that take the name of a skill Tack generates and the skills and agents whose
+ * name a resource of another source holds.
  */
 export const listSources = Effect.fn("imports.listSources")(function* (stateOptions: StateOptions) {
   const { catalog, display } = yield* resolveCatalogWithImports(stateOptions);
@@ -176,5 +177,6 @@ export const listSources = Effect.fn("imports.listSources")(function* (stateOpti
       return facts === undefined ? source : { ...source, imports: facts };
     }),
     takenGeneratedNames: catalog.takenGeneratedNames,
+    sharedResourceNames: catalog.sharedResourceNames,
   };
 });

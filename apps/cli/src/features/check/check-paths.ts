@@ -78,8 +78,9 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   // Every healthy source of the check staged among the sources of the state at once, so a label
   // that targets share with each other and with registered sources is one clash naming them all,
   // and a target not registered is named by its folder, without an ID.
+  const stateSources = options.stateSources ?? [];
   const { staged: labelled } = stageSourceLabels(
-    options.stateSources ?? [],
+    stateSources,
     sources.flatMap((source) =>
       source.status === "healthy"
         ? [{ canonicalPath: source.registration.canonicalPath, declaration: source.declaration }]
@@ -196,9 +197,21 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       ),
     );
   });
+  // The folders checked that the state does not hold, each present beside the others: a skill or
+  // agent name two of them share is reported as one the state holds.
+  const targets = sources.filter(
+    ({ registration }) =>
+      folders.includes(registration.canonicalPath) &&
+      stateSources.every(
+        (state) => state.registration.canonicalPath !== registration.canonicalPath,
+      ),
+  );
   const observeSource = Effect.fnUntraced(function* (directory: string) {
     if (firstVisit("source", directory) === false) return;
-    const report = yield* checkSource(directory, options.stateSources);
+    const report = yield* checkSource(directory, [
+      ...stateSources,
+      ...targets.filter(({ registration }) => registration.canonicalPath !== directory),
+    ]);
     checks.push({
       kind: "source",
       path: directory,

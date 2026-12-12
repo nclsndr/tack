@@ -3,7 +3,8 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { agentText, bareSkillText, declare, seedSource, write } from "#test/support/source-tree.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
+import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 
 /** The message of a resource refused because another of its kind holds its name. */
 const taken = (
@@ -127,11 +128,13 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
   );
 
   test.effect(
-    "taken by a later edit does not refuse the source added again, which reports it as a sync does",
+    "taken by a later edit is an error that every command reading the sources reports, naming both sides, and the source added again is not refused",
     () =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
+          const world = yield* fs.realPath(fixture.sourceDirectory);
           const later = yield* seedSource(
             path.join(path.dirname(fixture.sourceDirectory), "later"),
             {
@@ -146,16 +149,121 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
             const again = decodeEnvelope(
               (yield* hostTack(fixture, ["source", "add", later, ...apply])).stdout,
             );
+            // Not refused: its check reports the clash, as source check does.
             expect(again.classification, apply.join(" ")).not.toBe("invalid-configuration");
-            expect(again.diagnostics.map(({ code }) => code)).not.toContain("resource-name-taken");
           }
-          // A check of it, as of any registered source, leaves the later clash to sync.
-          const checked = decodeEnvelope(
-            (yield* hostTack(fixture, ["source", "check", later])).stdout,
+          const laterSkill = path.join(later, "skills", "valid");
+          const worldSkill = path.join(world, "skills", "valid");
+          // A check of either source reports it on its own skill, naming the other.
+          for (const [folder, message] of [
+            [
+              later,
+              taken(
+                "skill",
+                "valid",
+                { source: "later", path: laterSkill },
+                { source: "source", path: worldSkill },
+              ),
+            ],
+            [
+              world,
+              taken(
+                "skill",
+                "valid",
+                { source: "source", path: worldSkill },
+                { source: "later", path: laterSkill },
+              ),
+            ],
+          ] as const) {
+            const checked = yield* hostTack(fixture, ["source", "check", folder]);
+            expect(checked.exitCode, folder).toBe(1);
+            expect(decodeEnvelope(checked.stdout).result, folder).toMatchObject({
+              findings: [{ code: "resource-name-taken", severity: "error", message }],
+            });
+          }
+          // source, catalog and status report one error each and exit 1; doctor fails its check.
+          // The source whose folder sorts first holds the name, as neither is built in.
+          const shared = taken(
+            "skill",
+            "valid",
+            { source: "source", path: worldSkill },
+            { source: "later", path: laterSkill },
           );
-          expect(JSON.stringify(checked.result)).not.toContain("resource-name-taken");
+          for (const command of [["source"], ["catalog"], ["status"]]) {
+            const run = yield* hostTack(fixture, command);
+            expect(run.exitCode, command.join(" ")).toBe(1);
+            expect(
+              decodeEnvelope(run.stdout).diagnostics.filter(
+                ({ code }) => code === "resource-name-taken",
+              ),
+              command.join(" "),
+            ).toEqual([expect.objectContaining({ severity: "error", message: shared })]);
+          }
+          const doctor = yield* hostTack(fixture, ["doctor"]);
+          expect(doctor.exitCode).toBe(1);
+          expect(
+            Schema.decodeUnknownSync(DoctorReportSchema)(
+              decodeEnvelope(doctor.stdout).result,
+            ).checks.find(({ id }) => id === "sources"),
+          ).toMatchObject({ outcome: "failed", message: shared });
+          // No summary calls the sources healthy while it stands.
+          for (const command of [["source"], ["status"]]) {
+            const text = (yield* humanTack(fixture, command)).replaceAll(/\s+/g, " ");
+            expect(text, command.join(" ")).toContain("1 taken name");
+            expect(text, command.join(" ")).not.toContain("all healthy");
+          }
         }),
       ),
+  );
+
+  test.effect("is checked across the folders one source check names, as across the state", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const beside = (name: string) => path.join(path.dirname(fixture.sourceDirectory), name);
+        const one = yield* seedSource(beside("one"), {
+          "tack.yaml": declare("one", "skills: [{path: skills}]", "agents: [{path: agents}]"),
+          "skills/audit/SKILL.md": bareSkillText("audit"),
+          "agents/helper.md": agentText("helper"),
+        });
+        const two = yield* seedSource(beside("two"), {
+          "tack.yaml": declare("two", "skills: [{path: skills}]", "agents: [{path: agents}]"),
+          "skills/audit/SKILL.md": bareSkillText("audit"),
+          "agents/helper.md": agentText("helper"),
+        });
+        // Alone, each folder passes.
+        for (const folder of [one, two])
+          expect((yield* hostTack(fixture, ["source", "check", folder])).exitCode).toBe(0);
+        const checked = yield* hostTack(fixture, ["source", "check", one, two]);
+        expect(checked.exitCode).toBe(1);
+        expect(
+          Schema.decodeUnknownSync(
+            Schema.Struct({
+              findings: Schema.Array(
+                Schema.Struct({ code: Schema.String, message: Schema.String }),
+              ),
+            }),
+          )(decodeEnvelope(checked.stdout).result).findings.filter(
+            ({ code }) => code === "resource-name-taken",
+          ),
+        ).toEqual(
+          [
+            ["agent", "helper", "agents/helper.md", one, "one", two, "two"],
+            ["skill", "audit", "skills/audit", one, "one", two, "two"],
+            ["agent", "helper", "agents/helper.md", two, "two", one, "one"],
+            ["skill", "audit", "skills/audit", two, "two", one, "one"],
+          ].map(([kind, name, file, folder, label, other, otherLabel]) => ({
+            code: "resource-name-taken",
+            message: taken(
+              kind === "agent" ? "agent" : "skill",
+              name ?? "",
+              { source: label ?? "", path: path.join(folder ?? "", file ?? "") },
+              { source: otherLabel ?? "", path: path.join(other ?? "", file ?? "") },
+            ),
+          })),
+        );
+      }),
+    ),
   );
 
   test.effect(
@@ -281,6 +389,43 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
             "skills/use-tack-well/SKILL.md": bareSkillText("use-tack-well"),
           });
           expectSuccess(yield* hostTack(fixture, ["source", "add", renamed, "--apply"]));
+        }),
+      ),
+  );
+});
+
+it.layer(LiveTestLayer)("an agent description", (test) => {
+  test.effect(
+    "takes the 1,024 characters of a skill's, and source check and source add report one past them as a skill's",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const agents = (length: number) =>
+            seedSource(path.join(path.dirname(fixture.sourceDirectory), `agents-${length}`), {
+              "tack.yaml": declare(`agents-${length}`, "agents: [{path: agents}]"),
+              "agents/writer.md": agentText("writer", { description: "d".repeat(length) }),
+            });
+          const at = yield* agents(1024);
+          const past = yield* agents(1025);
+          expect((yield* hostTack(fixture, ["source", "check", at])).exitCode).toBe(0);
+          expect(
+            decodeEnvelope(
+              (yield* hostTack(fixture, ["source", "add", at])).stdout,
+            ).diagnostics.map(({ code }) => code),
+          ).not.toContain("agent-frontmatter-invalid");
+          const checked = yield* hostTack(fixture, ["source", "check", past]);
+          expect(checked.exitCode).toBe(1);
+          const invalid = {
+            code: "agent-frontmatter-invalid",
+            severity: "error",
+            message: expect.stringContaining("a description of 1 to 1024 characters"),
+          };
+          expect(decodeEnvelope(checked.stdout).result).toMatchObject({ findings: [invalid] });
+          // As for a skill: the preview reports it, and the agent is never linked.
+          expect(
+            decodeEnvelope((yield* hostTack(fixture, ["source", "add", past])).stdout).diagnostics,
+          ).toContainEqual(expect.objectContaining(invalid));
         }),
       ),
   );

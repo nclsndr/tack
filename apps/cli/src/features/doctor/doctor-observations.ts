@@ -13,15 +13,9 @@ import {
   declarationResourceKeyChoice,
   labelClashCode,
 } from "../../domain/sources/source-schema.ts";
-import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
-import {
-  nameClashWarning,
-  type NameClash,
-  setupWarningCodes,
-  type SetupWarning,
-} from "../../domain/hints/setup-warnings.ts";
-import { catalogSelectableEntries, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import { setupWarningCodes, type SetupWarning } from "../../domain/hints/setup-warnings.ts";
+import { declaresNothing } from "../../domain/sources/source-inspection.ts";
+import { sourceGuidanceWarnings } from "../../domain/sources/source-guidance.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
@@ -30,8 +24,6 @@ type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
 const setupCheckOk = {
   "resource-shadowed":
     "No harness reaches two different resources of one name from the user's folder and a project's.",
-  "resource-name-clash":
-    "No two sources, built-in ones included, hold a resource of one kind and name.",
   "projects-unmatched":
     "Every resource that lists projects in its metadata names a registered project.",
   "root-source-unregistered":
@@ -71,35 +63,6 @@ export const setupChecks = (
       next: next(first.next),
     };
   });
-
-/**
- * One `resource-name-clash` warning naming each kind and name that resources of several sources
- * share, a built-in source included: a later pull or edit can bring one, though no command adds
- * one. A bundle's sources are never picked, and a skill Tack generates has no source, so both are
- * left out.
- */
-export const nameClashWarnings = (catalog: Catalog): ReadonlyArray<SetupWarning> => {
-  const groups = catalogSelectableEntries(catalog)
-    .filter(
-      ({ origin, sourceRegistrationId }) =>
-        origin !== "bundle" && sourceRegistrationId !== generatedSkillRegistrationId,
-    )
-    .reduce((byName, { address }) => {
-      const key = kindAndNameKey(address);
-      const addresses = [...(byName.get(key)?.addresses ?? []), address];
-      return byName.set(key, { kind: address.kind, name: address.name, addresses });
-    }, new Map<string, NameClash>());
-  const [first, ...rest] = [...groups]
-    .toSorted(([left], [right]) => compareCodeUnits(left, right))
-    .flatMap(([, clash]) =>
-      new Set(clash.addresses.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
-        ? [clash]
-        : [],
-    );
-  return first === undefined
-    ? []
-    : [nameClashWarning([first, ...rest], (address) => pickReferenceFor(catalog, address))];
-};
 
 const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>
   destination.target._tag === "user" ? ["--user"] : ["--project", destination.target.projectName];
@@ -212,15 +175,27 @@ export const sourcesCheck = (
       next: next(["tack", "catalog"]),
     };
   }
-  const declaringNothing = sources.flatMap((source) =>
-    source.status === "healthy" && (source.warnings ?? []).length > 0 ? [source] : [],
-  );
-  if (declaringNothing.length > 0)
+  const declaringNothing = sources.filter(declaresNothing);
+  // Guidance past a limit leaves its source healthy, with all its links: a warning to its author.
+  const guidance = sourceGuidanceWarnings(sources);
+  if (declaringNothing.length > 0 || guidance.length > 0)
     return {
       id: "sources",
       outcome: "warning",
-      message: `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
-      subjects: sorted(declaringNothing.map(({ registration }) => registration.canonicalPath)),
+      message: [
+        ...(declaringNothing.length === 0
+          ? []
+          : [
+              `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
+            ]),
+        ...guidance.map(({ message }) => message),
+      ].join(" "),
+      subjects: sorted(
+        new Set([
+          ...declaringNothing.map(({ registration }) => registration.canonicalPath),
+          ...guidance.map(({ details }) => details.sourcePath),
+        ]),
+      ),
     };
   return sources.length === 0
     ? {

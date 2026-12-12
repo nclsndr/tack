@@ -144,6 +144,11 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       const { fs, path, root, options, request, run } = yield* profileFixture;
       const file = path.join(root, "identity.tar.gz");
       yield* runBundleExport(options, { reference: "tools:ci", output: file, apply: true });
+      // The source it came from would hold its names.
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: { ...state.data, sources: [] },
+      }));
       const { manifest } = yield* inspectBundle(file);
       const payload = path.join(options.stateDirectory, "bundles", manifest.identity);
       yield* fs.makeDirectory(payload, { recursive: true });
@@ -182,7 +187,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
     }),
   );
   test.effect(
-    "keeps newer originals distinct and maps cross-source required dependencies entirely to bundled bytes",
+    "refuses a bundle whose names its registered originals hold, then maps cross-source required dependencies entirely to bundled bytes",
     () =>
       Effect.gen(function* () {
         const { fs, path, root, options, request, run, write, sourceId } = yield* profileFixture;
@@ -215,7 +220,6 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           apply: true,
         });
         expect(exported.exported, JSON.stringify(exported.plan.findings)).toBe(true);
-        const originals = (yield* readState(options)).data.sources;
         yield* write(
           "source/skills/review/SKILL.md",
           skillText("review", { description: "Newer review", body: "NEWER" }),
@@ -224,11 +228,33 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           "team/skills/lint/SKILL.md",
           skillText("lint", { description: "Newer lint", body: "NEWER" }),
         );
+        // Each name is unique across the state: the originals hold the bundle's names.
+        const before = yield* readState(options);
+        for (const apply of [false, true]) {
+          const refused = yield* run(runBundleApply(options, { ...request, file, apply }));
+          expect(refused.plan.refused).toBe(true);
+          expect(refused.plan.findings).toEqual([
+            {
+              code: "profile-bundle-name-taken",
+              message: expect.stringMatching(
+                new RegExp(
+                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state: the skill lint of the bundle source bundle-[0-9a-z]+, as the skill lint of the source team at ${path.join(root, "team", "skills", "lint")} is named and the skill review of the bundle source bundle-[0-9a-z]+, as the skill review of the source tools at ${path.join(root, "source", "skills", "review")} is named\\. Remove each source that holds one with \`tack source remove <registration ID>\`, then apply the bundle again\\.`,
+                  "u",
+                ),
+              ),
+            },
+          ]);
+          expect(yield* readState(options)).toEqual(before);
+        }
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: { ...state.data, sources: [] },
+        }));
         const result = yield* run(runBundleApply(options, { ...request, file }));
         expect(result.plan.refused, JSON.stringify(result.plan.findings)).toBe(false);
-        expect(
-          (yield* readState(options)).data.sources.filter((source) => source.bundle === undefined),
-        ).toEqual(originals);
+        // Applied again, the bundle's sources hold their own names.
+        const again = yield* run(runBundleApply(options, { ...request, file, force: true }));
+        expect(again.plan.refused, JSON.stringify(again.plan.findings)).toBe(false);
         const review = yield* fs.realPath(
           path.join(request.targetRoots[0], ".agents/skills/review"),
         );

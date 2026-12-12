@@ -23,14 +23,31 @@ it("publishes a payload that decodes with its own schema", () => {
   }
 });
 
-it("counts the catalog instead of copying it, a taken generated name apart from the quarantined", () => {
+it("counts the catalog instead of copying it, each kind of taken name apart from the quarantined", () => {
   const trouble = fixture("trouble");
-  // A skill that takes a generated name is reported as an issue of that resource, as catalog does.
-  const taken = trouble.catalog.issues
-    .filter(({ subject }) => subject._tag === "resource")
-    .slice(0, 1)
-    .map((issue) => ({ ...issue, code: "resource-name-taken" }));
-  expect(taken).toHaveLength(1);
+  // A taken name is reported as an issue of that resource, with its holder, as catalog does: a
+  // skill Tack generates, or a resource of another source.
+  const [first] = trouble.catalog.issues.flatMap(({ subject }) =>
+    subject._tag === "resource" ? [subject] : [],
+  );
+  if (first === undefined) throw new Error("The fixture has no resource issue.");
+  const other = {
+    kind: "skill" as const,
+    name: "lint",
+    source: "team",
+    sourcePath: "/Users/ada/src/team",
+    sourceRegistrationId: first.sourceRegistrationId,
+    path: "/Users/ada/src/team/skills/lint",
+  };
+  const taken = [
+    { _tag: "generated" as const, generatedFor: "the guidance of the source tack" },
+    { _tag: "resource" as const, resource: other },
+    { _tag: "resource" as const, resource: other },
+  ].map((holder) => ({
+    code: "resource-name-taken",
+    message: "Taken.",
+    subject: { ...first, holder },
+  }));
   const report = {
     ...trouble,
     catalog: { ...trouble.catalog, issues: [...trouble.catalog.issues, ...taken] },
@@ -39,6 +56,7 @@ it("counts the catalog instead of copying it, a taken generated name apart from 
   expect(payload.catalog).toEqual({
     quarantined: trouble.catalog.issues.filter(({ subject }) => subject._tag === "resource").length,
     takenGeneratedNames: 1,
+    nameClashes: 2,
     resources: report.catalog.resources.length,
     unavailable: report.catalog.issues.filter(({ subject }) => subject._tag !== "resource").length,
   });

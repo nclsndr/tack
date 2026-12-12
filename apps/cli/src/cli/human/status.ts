@@ -6,6 +6,8 @@ import type {
 } from "../../domain/status/status-schema.ts";
 import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
 import { layerOverrides } from "../../domain/choices/selection.ts";
+import { declaresNothing } from "../../domain/sources/source-inspection.ts";
+import { labelClashCode } from "../../domain/sources/source-schema.ts";
 import {
   resourceAddressIdentity,
   type SelectableAddress,
@@ -355,22 +357,18 @@ const overviewLines = (
   report: StatusPayload,
   style: Style,
   details: boolean,
+  labelClashes: number,
 ): ReadonlyArray<string> => {
   const projectHooks = details ? projectHooksText(report) : undefined;
   const unhealthySources = report.sources.filter(({ status }) => status === "unhealthy").length;
-  const declaringNothing = report.sources.filter(
-    (source) => source.status === "healthy" && (source.warnings ?? []).length > 0,
-  ).length;
-  const { quarantined, takenGeneratedNames, unavailable } = report.catalog;
-  // A label clash and a skill that takes a generated name are errors, whatever the sources' health.
+  const declaringNothing = report.sources.filter(declaresNothing).length;
+  const { quarantined, takenGeneratedNames, nameClashes, unavailable } = report.catalog;
+  // A label clash and a taken name are errors, whatever the sources' health.
   const errors = [
     ...(unhealthySources === 0
       ? []
       : [`${unhealthySources} of ${report.sources.length} sources unhealthy`]),
-    ...sourceErrorCounts(
-      report.sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
-      takenGeneratedNames,
-    ),
+    ...sourceErrorCounts(labelClashes, takenGeneratedNames + nameClashes),
   ];
   const sourceCell =
     errors.length === 0
@@ -594,7 +592,13 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
       sections(
         headerLines(envelope, scopeText(report.scope), style),
         destinationLines(report, style, details),
-        overviewLines(report, style, details),
+        // A label clash is one error, whose diagnostic names every source that shares it.
+        overviewLines(
+          report,
+          style,
+          details,
+          envelope.diagnostics.filter(({ code }) => code === labelClashCode).length,
+        ),
         ...report.namespaces
           .filter(
             (namespace) =>

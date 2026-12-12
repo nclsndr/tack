@@ -82,6 +82,12 @@ export type DeclaredSourceInspection = {
 /** A heads-up about a healthy source. */
 export type SourceWarning = typeof SourceWarningSchema.Type;
 
+/** Whether a source warns that it declares no resources, so nothing from it is cataloged. */
+export const declaresNothing = (source: {
+  readonly status: "healthy" | "unhealthy";
+  readonly warnings?: ReadonlyArray<SourceWarning>;
+}) => (source.warnings ?? []).some(({ code }) => code === "source-declares-no-resources");
+
 /** The label that names one source alone: none when it has no label or shares it with another. */
 export const usableLabelOf = (source: {
   readonly label?: string;

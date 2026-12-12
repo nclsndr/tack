@@ -6,7 +6,6 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { bundleFixture } from "#test/support/bundle-fixture.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { runBundleApply } from "../../src/features/profiles/bundle-apply.ts";
-import { runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 import { readState } from "../../src/services/state-store.ts";
 import { runSyncCommand } from "../../src/features/reconciliation/sync-command.ts";
 import { enableProfileLayer } from "../../src/features/profiles/profile-layer.ts";
@@ -17,15 +16,10 @@ import { readInvocationSnapshot } from "../../src/features/snapshot/command-snap
 it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
   test.effect("retains empty application intent and still requires replacement authorization", () =>
     Effect.gen(function* () {
-      const { fs, path, root, options, request, run, write } = yield* bundleFixture;
+      const { fs, path, root, options, request, run, write, exportAgain } = yield* bundleFixture;
       yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: []\n");
       const file = path.join(root, "empty.tar.gz");
-      const exported = yield* runBundleExport(options, {
-        reference: "tools:ci",
-        output: file,
-        apply: true,
-      });
-      expect(exported.exported, JSON.stringify(exported.plan.findings)).toBe(true);
+      yield* exportAgain(file);
       const first = yield* run(runBundleApply(options, { ...request, file }));
       expect(first.plan.refused).toBe(false);
       const state = yield* readState(options);
@@ -223,7 +217,7 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
     "keeps revisions distinct and leaves earlier payloads retained for ownership and recovery",
     () =>
       Effect.gen(function* () {
-        const { fs, path, root, options, request, run, file } = yield* bundleFixture;
+        const { fs, path, root, options, request, run, file, exportAgain } = yield* bundleFixture;
         yield* run(runBundleApply(options, { ...request, file }));
         const oldState = yield* readState(options);
         const oldProjection = oldState.data.sources.find((source) => source.bundle !== undefined);
@@ -231,10 +225,8 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         const skill = path.join(root, "source/skills/review/SKILL.md");
         yield* fs.writeFileString(skill, (yield* fs.readFileString(skill)) + "\nRevision two\n");
         const second = path.join(root, "revision-two.tar.gz");
-        expect(
-          (yield* runBundleExport(options, { reference: "tools:ci", output: second, apply: true }))
-            .exported,
-        ).toBe(true);
+        yield* exportAgain(second);
+        // The earlier revision, kept for recovery, holds no name against the newer one.
         const newer = yield* run(
           runBundleApply(options, { ...request, file: second, force: true }),
         );
@@ -298,7 +290,6 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         expect(
           after.members.some((member) => ids.includes(member.address.sourceRegistrationId)),
         ).toBe(true);
-        expect(after.members.map((member) => member.address.name)).toContain("notes");
       }),
   );
 });

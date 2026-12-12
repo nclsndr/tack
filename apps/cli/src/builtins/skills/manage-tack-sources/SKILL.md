@@ -35,7 +35,7 @@ skills:
     exclude: ["**/_*/**"]
 ```
 
-`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label every reference writes, the source's own edges included, as in `quality-tools:skill:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description` (one sentence of at most 160 characters, which ends the guidance skill's description), `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `agents` and `hooks` declare resources; each extension adds keys its own skill teaches (`tack extension` lists them). Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes (never edit it). For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
+`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label every reference writes, the source's own edges included, as in `quality-tools:skill:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description` (one sentence, at most 160 characters; limits warn), `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `agents` and `hooks` declare resources; each extension adds keys its own skill teaches (`tack extension` lists them). Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes (never edit it). For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
 
 | Kind  | Name                                                                                         |
 | ----- | -------------------------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ skills:
 | agent | File name without `.md`, equal to `name` in its frontmatter; it also needs a `description`.  |
 | hook  | File name without `.json`; the JSON needs a `description`.                                   |
 
-Names use lowercase letters, digits and single hyphens. Two of one kind and name in one source are both quarantined.
+Names use lowercase letters, digits and single hyphens; a `description` takes at most 1,024 characters. Two of one kind and name in one source are both quarantined.
 
 A resource may carry Tack metadata in its `metadata.tack` YAML string: `activation`, `user-activation`, `projects` and `dependencies`. `depends-on` in `tack.yaml` is the allow list a dependency on another source needs. Read [references/metadata.md](references/metadata.md) before writing either.
 
@@ -51,7 +51,7 @@ A resource may carry Tack metadata in its `metadata.tack` YAML string: `activati
 
 1. Look inside the folder, then ask the person what each folder holds and which ones Tack should serve. `PATH/SKILL.md` makes PATH one skill: offer its parent as a folder of skills, or `tack import add` for a remote repository.
 2. Without `tack.yaml`: preview its declaration with `tack source add PATH --config '<json>'` (or `--config -` from standard input), such as `{"name": "skills", "skills": [{"path": "."}]}`, without `version`: Tack writes it. `tack guide tack-yaml` lists every key. Show the preview, ask once, rerun with `--apply` ([declaration creation](references/tack-yaml.md#declaration-creation)).
-3. Edit an existing `tack.yaml` by hand, then run `tack source check` from inside the source folder, or with its path or label, until clean. A path needs no state; no authored code runs. Errors exit 1.
+3. Edit an existing `tack.yaml` by hand, then run `tack source check` from inside the source folder, or with its path or label, until clean. A path needs no state; no authored code runs.
 4. With an existing `tack.yaml`, `tack source add /absolute/path` previews the registration: its name, counts and issues. `--apply` registers it, links its default resources in every project and for the user, and sets up state when Tack has none. `--config` on such a source fails with `declaration-exists`. A repository that is a source and a project takes both `source add` and `project add`: register the source from its main clone, never from a worktree.
 5. Run `tack catalog --details`, fix every issue and repeat. `doctor` and `status` show health. Deliver with `use-tack`.
 
@@ -61,14 +61,14 @@ A moved source keeps its registration: `tack source relocate SOURCE /new/path`. 
 
 ## Resolve name clashes
 
-A skill or agent name is unique across the sources, built-in ones included: `source add` and `import add` refuse a name another source holds (`resource-name-taken`), and `extension enable` one its built-in skills take. Rename one (folder and `name`); group folders never qualify a name. A clash a later pull or edit brings withholds both default-activated skills until one is renamed, or the operator picks one as `source:kind:name`, with the source label:
+A skill or agent name is unique across the sources, built-in ones included: `source add`, `import add` and `bundle apply` refuse a name another source holds (`resource-name-taken`), and `extension enable` one its built-in skills take. Rename one (folder and `name`); group folders never qualify a name. A clash a later pull or edit brings is the same error everywhere and withholds both default-activated skills until one is renamed, or the operator picks one as `source:kind:name`:
 
 ```sh
 tack pick include base-skills:skill:lint --project PROJECT
 tack pick exclude audit-tools:skill:lint --project PROJECT
 ```
 
-`doctor` warns `resource-name-clash`, and `resource-shadowed` when one is the user's and one a project's. See [the worked example](references/worked-source.md#resolve-name-clashes).
+`doctor` warns `resource-shadowed` when one is the user's and one a project's. See [the worked example](references/worked-source.md#resolve-name-clashes).
 
 ## Fix catalog issues
 

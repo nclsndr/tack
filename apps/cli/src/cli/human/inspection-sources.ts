@@ -12,6 +12,7 @@ import type { Style } from "./style.ts";
 import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
 import { headingLines, issueLines, needAttention, plural, sourceErrorCounts } from "./view.ts";
 import { resourceNameTakenCode } from "../../domain/sources/catalog-schema.ts";
+import { labelClashCode } from "../../domain/sources/source-schema.ts";
 import { type Entry, entryLines, facts, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
@@ -70,8 +71,15 @@ const importsText = (imports: SourceImportFacts) =>
 const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
   const { registration } = source;
   const issue = source.status === "unhealthy" ? source.issue : undefined;
+  // A label clash is an error, which the view lists once among the command's problems.
   const status =
-    source.status === "unhealthy" ? "unhealthy" : sourceLoadsNothing(source) ? "broken" : undefined;
+    source.status === "unhealthy"
+      ? "unhealthy"
+      : sourceLoadsNothing(source)
+        ? "broken"
+        : source.labelOrigin === "clashing"
+          ? "label clash"
+          : undefined;
   // A source without a usable label leads with its folder alone; its ID follows below.
   const label = usableLabelOf(source);
   const name = label === undefined ? "" : ` ${label}`;
@@ -156,9 +164,9 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, envelop
       sourceLoadsNothing(source) === false &&
       source.labelOrigin !== "clashing",
   ).length;
-  // A label clash and a skill that takes a generated name are errors that health alone hides.
+  // A label clash and a taken name are errors that health alone hides.
   const errors = sourceErrorCounts(
-    sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
+    envelope.diagnostics.filter(({ code }) => code === labelClashCode).length,
     envelope.diagnostics.filter(({ code }) => code === resourceNameTakenCode).length,
   );
   return {

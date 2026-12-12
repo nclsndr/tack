@@ -1,14 +1,6 @@
 import { compareCodeUnits } from "@tackup/definitions";
-import { agentSkillLimits } from "../sources/catalog-schema.ts";
 import { oneLine } from "../word-lists.ts";
-import {
-  capped,
-  inputsHash,
-  linkEditRule,
-  maintainersLine,
-  skillFile,
-  writtenLine,
-} from "./skill-text.ts";
+import { inputsHash, linkEditRule, maintainersLine, skillFile, writtenLine } from "./skill-text.ts";
 
 /**
  * The name of the skill Tack generates for the user: the skills and agents linked for the user, by
@@ -61,8 +53,7 @@ const sourceSection = (source: UserResourcesSource): ReadonlyArray<string> => [
     : `- Guidance: load the \`${source.guidanceSkill}\` skill before you edit or rely on one of these.`,
   "",
   ...source.resources.map(
-    (resource) =>
-      `- \`${resource.name}\` (${resource.kind}): ${capped(oneLine(resource.description), agentSkillLimits.description)}`,
+    (resource) => `- \`${resource.name}\` (${resource.kind}): ${oneLine(resource.description)}`,
   ),
   "",
 ];

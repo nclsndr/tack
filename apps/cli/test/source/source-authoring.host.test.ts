@@ -511,11 +511,12 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           const refused = yield* json(root, state, flags);
           expect(refused.classification, flags.join(" ")).toBe("invalid-configuration");
           // The source being added has no registration ID yet: it is named by its folder alone.
+          // The refusal says the registered source keeps its label and nothing was added.
           const added = flags[2] ?? "";
           expect(refused.diagnostics).toEqual([
             {
               code: "source-name-taken",
-              message: `The label team is declared by the source at ${one} (registration ${registration}) and the source at ${added}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them, or remove a registered one with \`tack source remove <registration ID>\`.`,
+              message: `The label team is declared by the source at ${one} (registration ${registration}) already, and a label names one source alone, so the source at ${added} cannot take it. Tack changed nothing. Give it another \`name\`.`,
               severity: "error",
             },
           ]);

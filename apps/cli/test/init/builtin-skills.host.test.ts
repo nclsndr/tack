@@ -132,8 +132,23 @@ it.each(locations)(
     const { run, addThenGiveSkill, link } = await builtinWorld("in-process", base);
     await run(["sync", "--user", "--apply"]);
     const source = await addThenGiveSkill("use-tack");
-    const { resources, ...rest } = decodeCatalog((await run(["catalog"])).result);
-    expect(rest).toEqual({ complete: true, issues: [] });
+    // The shared name is an error, on the source's skill whichever way the paths sort: the
+    // built-in source holds its names first, and its skill is never the one to rename.
+    const { resources, ...rest } = decodeCatalog((await run(["catalog"], 1)).result);
+    expect(rest).toEqual({
+      complete: false,
+      issues: [
+        expect.objectContaining({
+          code: "resource-name-taken",
+          message: expect.stringMatching(
+            new RegExp(
+              `^The skill use-tack of the source source at ${join(source, "skills/use-tack")} has the name of the skill use-tack of the built-in source tack at .+ Rename the skill use-tack of the source source at `,
+              "u",
+            ),
+          ),
+        }),
+      ],
+    });
     const names = resources.map(({ address }) => address.name).sort();
     expect(names).toEqual([
       "author-tack-profiles",
@@ -165,7 +180,7 @@ it.each(locations)(
   async (side, base) => {
     const { run, addThenGiveSkill } = await builtinWorld("in-process", base);
     const source = await addThenGiveSkill("use-tack");
-    const { resources } = decodeCatalog((await run(["catalog"])).result);
+    const { resources } = decodeCatalog((await run(["catalog"], 1)).result);
     const paths = resources.map(({ sourcePath }) => sourcePath);
     expect(paths).toEqual(
       [...paths].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),

@@ -341,17 +341,9 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     if (record !== undefined && duplicates.has(entry) === false)
       contributed.set(record, (contributed.get(record) ?? 0) + 1);
   }
-  return {
+  const resolved = {
     entries: entries.filter((entry) => duplicates.has(entry) === false).sort(entryOrder),
     quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
-    ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
-    unhealthySources,
-    declarations: Object.fromEntries(
-      [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
-        id,
-        records.map((record) => declarationFacts(record, contributed.get(record) ?? 0)),
-      ]),
-    ),
     sources: [...inspections]
       .sort(
         (left, right) =>
@@ -359,6 +351,22 @@ export const resolveCatalog = Effect.fnUntraced(function* (
           compareCodeUnits(left.registration.id, right.registration.id),
       )
       .map((inspection) => publicSourceInspection(inspection)),
+  };
+  // A built-in source holds its names first: the fix of a clash with it names the other side.
+  const shared = sharedResourceNames(resolved, (id) =>
+    inspections.some(({ origin, registration }) => registration.id === id && origin !== "builtin"),
+  );
+  return {
+    ...resolved,
+    ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
+    ...(shared.length === 0 ? {} : { sharedResourceNames: shared }),
+    unhealthySources,
+    declarations: Object.fromEntries(
+      [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
+        id,
+        records.map((record) => declarationFacts(record, contributed.get(record) ?? 0)),
+      ]),
+    ),
   };
 });
 
@@ -468,10 +476,10 @@ export const namedResourcesOf = (
  * agent of its kind holds: one of another source, the built-in ones included, or another of its
  * own source. The names of the skills Tack generates are left to {@link refuseTakenGeneratedNames}.
  */
-export const takenResourceNames = (
+const takenResourceNames = (
   catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
   isAdded: (sourceRegistrationId: string) => boolean,
-): ReadonlyArray<ResourceNameTaken> => {
+) => {
   const resources = namedResourcesOf(catalog);
   const added = resources.filter(({ sourceRegistrationId }) => isAdded(sourceRegistrationId));
   // The sources present hold their names before the added ones.
@@ -484,6 +492,23 @@ export const takenResourceNames = (
     return holder?._tag === "resource" ? [{ resource, holder }] : [];
   });
 };
+
+/**
+ * Each skill or agent of the sources `isChecked` picks out of `catalog` whose name a resource of
+ * another source holds, by {@link takenResourceNames}: a clash a later pull or edit brought, which
+ * every command that reads the sources reports as an error. Two of one name in one source are the
+ * duplicates their quarantine reports. Two sources that bundles provide share names as revisions
+ * of one bundle do, kept side by side for recovery, so they never clash with each other.
+ */
+export const sharedResourceNames = (
+  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+  isChecked: (sourceRegistrationId: string) => boolean,
+) =>
+  takenResourceNames(catalog, isChecked).filter(
+    ({ resource, holder }) =>
+      holder.resource.sourceRegistrationId !== resource.sourceRegistrationId &&
+      (resource.origin !== "bundle" || holder.resource.origin !== "bundle"),
+  );
 
 /**
  * Fails with {@link ResourceNameTakenError} when a skill or agent of the sources `isAdded` picks

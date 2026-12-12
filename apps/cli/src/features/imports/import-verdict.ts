@@ -41,17 +41,11 @@ const shortRevision = (revision: string) => revision.slice(0, 12);
  * The verdict on importing a skill whose name another holds: a skill Tack generates, whose name the
  * catalog would refuse to every command that links, or a skill of another source. The skill is
  * not imported yet: the message names it as the skill to import, and the fix is another skill, or
- * a rename of a source's skill that holds the name.
+ * a rename of a source's skill that holds the name, never of a built-in one.
  */
 export const takenNameVerdict = (taken: ResourceNameTaken) => ({
   code: resourceNameTakenCode,
-  message: resourceNameTakenMessage(taken, {
-    subject: `skill ${taken.resource.name} to import`,
-    fix:
-      taken.holder._tag === "generated"
-        ? "Choose another skill."
-        : "Choose another skill, or rename that one first.",
-  }),
+  message: resourceNameTakenMessage(taken, { toImport: true }),
 });
 
 /**

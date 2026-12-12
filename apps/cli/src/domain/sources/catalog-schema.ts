@@ -235,7 +235,7 @@ export type NamedResource = typeof NamedResourceSchema.Type;
  * What holds a resource name: a skill Tack generates, named by what Tack generates it for, or a
  * skill or agent of a source.
  */
-const NameHolderSchema = Schema.Union([
+export const NameHolderSchema = Schema.Union([
   Schema.TaggedStruct("generated", { generatedFor: Schema.String }),
   Schema.TaggedStruct("resource", { resource: NamedResourceSchema }),
 ]);
@@ -285,50 +285,63 @@ export const renamableGuidedSource = (
  * A skill or agent as a message names it, after its article: its kind, its name, its source and
  * where it is.
  */
-const namedText = (resource: NamedResource) =>
+export const namedResourceText = (resource: NamedResource) =>
   `${resource.kind} ${resource.name} of the ${resource.origin === "builtin" ? "built-in " : ""}source ${resource.source} at ${resource.path}`;
 
 /** How to rename a skill or agent. */
 const renameText = (resource: NamedResource) =>
   `${resource.kind === "skill" ? "its folder" : "its file"} and the name in ${resource.kind === "skill" ? "its SKILL.md" : "its frontmatter"}`;
 
+/** What a message of a taken name is about, besides the name: see {@link resourceNameTakenMessage}. */
+type TakenNameOptions = {
+  readonly renamable?: string;
+  readonly toImport?: boolean;
+};
+
 /**
  * The fix for a taken name: rename the side that can be renamed. A generated skill and a built-in
  * resource cannot be, so only the other side is named; `renamable` is the folder of a source being
- * added whose guidance skill takes the name, which a new `name` in its tack.yaml frees too.
+ * added whose guidance skill takes the name, which a new `name` in its tack.yaml frees too. A skill
+ * to import is not in a source yet: another skill is its fix, and so is a rename of a holder that
+ * can be renamed.
  */
-const takenNameFix = (taken: ResourceNameTaken, renamable: string | undefined) => {
+const takenNameFix = (taken: ResourceNameTaken, options: TakenNameOptions) => {
   const { resource, holder } = taken;
+  const sides = [resource, ...(holder._tag === "resource" ? [holder.resource] : [])].filter(
+    (side) => side.origin !== "builtin",
+  );
+  if (options.toImport === true)
+    return sides.length > 1
+      ? "Choose another skill, or rename that one first."
+      : "Choose another skill.";
   if (holder._tag === "generated")
-    return renamable === undefined
+    return options.renamable === undefined
       ? `Rename that ${resource.kind}: ${renameText(resource)}.`
-      : `Rename that ${resource.kind}, ${renameText(resource)}, or change \`name\` in the tack.yaml of the source at ${renamable}.`;
-  const [only, ...others] = [resource, holder.resource].filter((side) => side.origin !== "builtin");
+      : `Rename that ${resource.kind}, ${renameText(resource)}, or change \`name\` in the tack.yaml of the source at ${options.renamable}.`;
+  const [only, ...others] = sides;
   return only !== undefined && others.length === 0
-    ? `Rename the ${namedText(only)}: ${renameText(only)}.`
+    ? `Rename the ${namedResourceText(only)}: ${renameText(only)}.`
     : "Rename one of them.";
 };
 
 /**
  * Why `taken.resource` cannot join the state or be linked: its holder has its name. Names are
  * unique across Tack's sources, the built-in ones included, and the skills it generates. The fix
- * renames what can be renamed. For a skill not in a source yet, as one to import, `subject` names
- * it after its article, in place of its source, and `fix` replaces the fix.
+ * renames what can be renamed, never a built-in resource. `toImport` names a skill not in a source
+ * yet, one to import, in place of its source.
  */
 export const resourceNameTakenMessage = (
   taken: ResourceNameTaken,
-  options: {
-    readonly renamable?: string;
-    readonly subject?: string;
-    readonly fix?: string;
-  } = {},
+  options: TakenNameOptions = {},
 ) => {
   const { resource, holder } = taken;
   const held =
     holder._tag === "generated"
       ? `the skill Tack generates for ${holder.generatedFor}`
-      : `the ${namedText(holder.resource)}`;
-  return `The ${options.subject ?? namedText(resource)} has the name of ${held}. Each skill or agent name is unique across Tack's sources and the skills Tack generates. ${options.fix ?? takenNameFix(taken, options.renamable)}`;
+      : `the ${namedResourceText(holder.resource)}`;
+  const subject =
+    options.toImport === true ? `skill ${resource.name} to import` : namedResourceText(resource);
+  return `The ${subject} has the name of ${held}. Each skill or agent name is unique across Tack's sources and the skills Tack generates. ${takenNameFix(taken, options)}`;
 };
 
 /** The check to run once the skills of the sources at `sourcePaths` are renamed: one for them all. */
@@ -531,6 +544,11 @@ export type Catalog = {
   readonly quarantined: ReadonlyArray<CatalogQuarantine>;
   /** The source skills that take the name of a skill Tack generates; absent when there is none. */
   readonly takenGeneratedNames?: ReadonlyArray<ResourceNameTaken>;
+  /**
+   * The skills and agents of a source whose name a resource of another source holds, which a later
+   * pull or edit brought: each is an error until one is renamed. Absent when there is none.
+   */
+  readonly sharedResourceNames?: ReadonlyArray<ResourceNameTaken>;
   readonly sources?: ReadonlyArray<import("./source-inspection.ts").SourceInspection>;
   readonly unhealthySources: ReadonlyArray<
     Extract<import("./source-inspection.ts").SourceInspection, { status: "unhealthy" }>

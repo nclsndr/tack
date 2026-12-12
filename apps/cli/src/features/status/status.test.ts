@@ -222,6 +222,8 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
           expect(report.catalog.issues.map((issue) => [issue.subject._tag, issue.code])).toEqual([
             ["source", "source-missing"],
             ["resource", "skill-name-mismatch"],
+            // Both sources hold alpha: one name of two sources is an error until one is renamed.
+            ["resource", "resource-name-taken"],
           ]);
           expect(report.catalog.resources.every((resource) => !("frontmatter" in resource))).toBe(
             true,

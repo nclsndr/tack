@@ -83,7 +83,16 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         Effect.gen(function* () {
           yield* addShadowingSources(fixture);
           expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
-          const warnings = yield* statusWarnings(fixture);
+          // The skill and agent the two sources share are errors; the warnings stand beside them.
+          const status = decodeEnvelope(
+            (yield* hostTack(fixture, ["status", "--project", "workspace"])).stdout,
+          );
+          expect(
+            status.diagnostics
+              .filter(({ severity }) => severity === "error")
+              .map(({ code }) => code),
+          ).toEqual(["resource-name-taken", "resource-name-taken"]);
+          const warnings = status.diagnostics.filter(({ severity }) => severity === "warning");
           expect(warnings.map(({ code }) => code)).toEqual([
             "link-not-ignored",
             "projects-unmatched",

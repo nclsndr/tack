@@ -5,6 +5,7 @@ import {
 } from "@tackup/definitions";
 import { andList } from "../../domain/word-lists.ts";
 import { guidanceSkillOf, guidanceSkillWarnings } from "../../domain/generated/guidance-skill.ts";
+import { guidanceLimitWarnings } from "../../domain/sources/source-guidance.ts";
 import type { GuidedSourceName } from "../../domain/sources/catalog-schema.ts";
 import { NextCommandsSchema, type NextCommands } from "../../domain/hints/next-commands.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
@@ -457,6 +458,7 @@ export const validateDeclaration = Effect.fnUntraced(function* (
 
   const warnings = [
     ...(declaresNothing && kindFolders.length === 0 ? [noResourcesWarning] : []),
+    ...guidanceLimitWarnings(declaration),
     ...guidanceSkillWarnings(declaration),
   ];
   return { canonicalPath, declaration, ...(warnings.length === 0 ? {} : { warnings }) };
@@ -730,12 +732,24 @@ const labelClashMessage = (label: string, sharing: ReadonlyArray<LabelSharer>) =
   `The label ${label} is declared by ${andList(sharing.map(clashingSourceText))}, and a label names one source alone, so none of them has it while they share it. ${labelClashFix(sharing)}`;
 
 /** The label a healthy source declares: its `name`, or the label of the bundle that provided it. */
-const declaredLabelOf = (
+export const declaredLabelOf = (
   inspection: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>,
 ) =>
   inspection.registration.bundle === undefined
     ? inspection.declaration.name
     : bundleSourceLabel(inspection.registration.bundle);
+
+/** The other healthy sources of `inspections` that declare the label `inspection` declares. */
+export const labelSharers = (
+  inspection: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+) =>
+  inspections.filter(
+    (other) =>
+      other !== inspection &&
+      other.status === "healthy" &&
+      declaredLabelOf(other) === declaredLabelOf(inspection),
+  );
 
 /**
  * {@link resolveSourceLabels}, with the other healthy sources that declare the label of each
@@ -748,16 +762,11 @@ const resolveLabels = (
 ): ReadonlyArray<{
   readonly inspection: DeclaredSourceInspection;
   readonly sharing: ReadonlyArray<DeclaredSourceInspection>;
-}> => {
-  const labels = inspections.map((inspection) =>
-    inspection.status === "unhealthy" ? undefined : declaredLabelOf(inspection),
-  );
-  return inspections.map((inspection, index) => {
+}> =>
+  inspections.map((inspection) => {
     if (inspection.status === "unhealthy") return { inspection, sharing: [] };
     const label = declaredLabelOf(inspection);
-    const sharing = inspections.filter(
-      (_other, otherIndex) => otherIndex !== index && labels[otherIndex] === label,
-    );
+    const sharing = labelSharers(inspection, inspections);
     const resolved: DeclaredSourceInspection = {
       ...inspection,
       // A source that shares its label carries none, so a label names one source alone.
@@ -789,7 +798,6 @@ const resolveLabels = (
     };
     return { inspection: resolved, sharing };
   });
-};
 
 /**
  * Adds local labels and reports clashes without changing source health or registration identity.
@@ -882,24 +890,32 @@ export const stageSourceLabels = (
 };
 
 /**
- * Fails with {@link SourceNameTakenError} when `staged`, a source a command stages, shares its
- * label with other sources: the clash its label resolution found, in its words. `next` is the
- * command to run again once the label is free.
+ * Fails with {@link SourceNameTakenError} when `staged`, a source a command would add, move or
+ * switch on, declares the label of `sharing`, sources present: they keep it, and the command
+ * writes nothing. The fix renames the staged source, or, as a built-in one cannot change its name,
+ * the sources that hold its label. `next` is the command to run again once the label is free.
  */
 export const refuseSharedLabel = (
-  staged: { readonly inspection: DeclaredSourceInspection },
+  staged: {
+    readonly inspection: DeclaredSourceInspection;
+    readonly sharing: ReadonlyArray<DeclaredSourceInspection>;
+  },
   next?: NextCommands,
 ) => {
-  const [clash] = staged.inspection.labelIssues ?? [];
-  return clash === undefined
-    ? Effect.void
-    : Effect.fail(
-        new SourceNameTakenError({
-          code: "source-name-taken",
-          message: clash.message,
-          ...(next === undefined ? {} : { next }),
-        }),
-      );
+  const { inspection, sharing } = staged;
+  if (inspection.status === "unhealthy" || sharing.length === 0) return Effect.void;
+  const holders = sharing.map((other) => ({ inspection: other, registered: true }));
+  const fix =
+    inspection.origin === "builtin"
+      ? labelClashFix([{ inspection, registered: true }, ...holders])
+      : "Give it another `name`.";
+  return Effect.fail(
+    new SourceNameTakenError({
+      code: "source-name-taken",
+      message: `The label ${declaredLabelOf(inspection)} is declared by ${andList(holders.map(clashingSourceText))} already, and a label names one source alone, so ${clashingSourceText({ inspection, registered: false })} cannot take it. Tack changed nothing. ${fix}`,
+      ...(next === undefined ? {} : { next }),
+    }),
+  );
 };
 
 /** Inspects sources retained by one validated state snapshot, keeping healthy declarations. */

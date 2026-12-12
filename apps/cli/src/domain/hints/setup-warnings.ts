@@ -8,7 +8,6 @@ import { argvLine, projectAddAnywhere } from "./next-commands.ts";
 /** The code of each setup warning, which is also the ID of its doctor check. */
 export const setupWarningCodes = [
   "resource-shadowed",
-  "resource-name-clash",
   "projects-unmatched",
   "root-source-unregistered",
   "link-not-ignored",
@@ -38,10 +37,6 @@ type SetupSubject =
           readonly rule: SameNameRule | "not-documented";
         }>;
       };
-    }
-  | {
-      readonly code: "resource-name-clash";
-      readonly subject: { readonly clashes: ReadonlyArray<NameClash> };
     }
   | {
       readonly code: "projects-unmatched";
@@ -108,34 +103,6 @@ export const shadowedWarning = (shadow: ShadowedResource, reference: Reference):
     message: `Two different ${project.kind}s named ${project.name} reach the folders of ${andList(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By the documentation of the harness each adapter is named for, ${andList(rules.map(ruleText))}. Run ${argvLine(exclude)} to keep only ${keeps}.`,
     next: exclude,
     subject: { addresses: [user, project], projectName, rules },
-  };
-};
-
-/** Resources of one kind and name that several registered sources hold. */
-export type NameClash = {
-  readonly kind: SelectableAddress["kind"];
-  readonly name: string;
-  readonly addresses: ReadonlyArray<SelectableAddress>;
-};
-
-/**
- * Warns that sources, a built-in one among them or not, hold resources of one kind under one name,
- * which a later pull or edit brought: each name is unique across Tack's sources, so the fix is a
- * rename.
- */
-export const nameClashWarning = (
-  clashes: readonly [NameClash, ...NameClash[]],
-  reference: Reference,
-): SetupWarning => {
-  const held = clashes.map(
-    ({ addresses, kind, name }) =>
-      `${addresses.length} sources hold the ${kind} ${name}: ${andList(addresses.map(reference))}.`,
-  );
-  return {
-    code: "resource-name-clash",
-    message: `${held.join(" ")} Each skill or agent name is unique across Tack's sources: rename all but one of each, never a built-in one: its folder or file, and the name in it. tack catalog lists each reference.`,
-    next: ["tack", "catalog"],
-    subject: { clashes: clashes.map((clash) => ({ ...clash, addresses: [...clash.addresses] })) },
   };
 };
 

@@ -67,14 +67,20 @@ named like one, and `tack extension enable` refuses an extension whose built-in 
 registered source holds. Each refuses with the error `resource-name-taken`, naming both resources
 and their sources, before it writes anything: rename one, its folder and its frontmatter `name`.
 The message names only the one to rename when the other is built in. `tack source check` reports
-the same error for a source not registered yet, when it can read the state.
+the same error for a source not registered yet, when it can read the state, and for a name two of
+the folders it checks share.
 
-The sources a profile bundle provides are the exception: `tack bundle apply` registers them as the
-bundle holds them, without this rule, so one of their names can be another source's too. Such a
-clash behaves as one a pull brings, below.
+The sources a profile bundle provides follow the same rule: `tack bundle apply` refuses, before it
+writes anything, a bundle whose sources take a label or a skill or agent name that a source present
+holds, a built-in one or a skill Tack generates included, with `profile-bundle-name-taken`, naming
+each with both sides. Remove the other source first. A bundle applied again holds its own names,
+and the sources of an earlier revision hold none against it.
 
-A `git pull` or an edit can still bring the same kind and name into two sources. They are two
-healthy resources: a name clash, which renaming one settles for everyone. Until then, a pick reference
+A `git pull` or an edit can still bring the same kind and name into two sources: a name clash. It
+is the error `resource-name-taken`, naming both resources, their sources and the one to rename:
+`tack source check` of either source, `tack source`, `tack catalog`, `tack status` and
+`tack doctor` report it and exit 1, and no summary calls the sources healthy while it stands.
+Both stay healthy resources in the catalog, and renaming one settles it for everyone. Until then, a pick reference
 names one of them by its source, and `tack catalog` prints `source:kind:name` for each. Other human
 views print the shortest unambiguous display name, the bare name, or `source:name` when another
 resource of that kind has it. A link row of `tack status --details` or `tack sync` always names its
@@ -159,11 +165,14 @@ the moment the guidance applies:
 3. each `when` line of its guidance;
 4. the source's `description`.
 
-Tack never cuts what the source's authors wrote: the limits of a `tack.yaml`, a `description` of
-160 characters and `when` lines of 120 characters each and 360 together, counted as the
-description joins them with `; ` ([Source format](./tack-yaml#description-and-guidance)), keep it
-within the 1,024 characters of the Agent Skills format, whatever the number of `when` lines. Only the skill names are shortened, to `and N more`, so they never pass their
-300 characters. Its body holds:
+Within the limits of a `tack.yaml`, a `description` of 160 characters and `when` lines of 120
+characters each and 360 together, counted as the description joins them with `; `
+([Source format](./tack-yaml#description-and-guidance)), the description keeps within the 1,024
+characters of the Agent Skills format and Tack cuts nothing the source's authors wrote; only the
+skill names are shortened, to `and N more`, so they never pass their 300 characters. The limits
+are warnings: past them, the description first leaves out the source's `description`, then cuts
+the `when` lines at the end with `…`, and the warning `source-guidance-shortened` says which. Its
+body holds:
 
 - the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;

@@ -135,9 +135,13 @@ checks the config again, creates the file without overwriting, and registers the
   for each, naming both resources and their sources: rename one, never a built-in one
   ([Name clashes](../selection#name-clashes)).
 - A source added again at the folder it is registered at is not refused for a label or a name it
-  already shares since a later edit: its delivery reports the clash, as a sync does.
-- A `description` or `guidance` past its limit is refused with `declaration-schema-invalid` at its
-  field ([Description and guidance](../tack-yaml#description-and-guidance)).
+  already shares since a later edit: its check reports the clash as an error, as `tack source
+check` does.
+- A `description` or `guidance` past its limit is no refusal: the source registers with the warning
+  `source-guidance-long` at its field
+  ([Description and guidance](../tack-yaml#description-and-guidance)).
+- A label another source declares is refused with `source-name-taken`: the other source keeps it,
+  and nothing is added.
 - When every entry has a problem and finds no resource, the preview is partial with
   `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with that code.
 

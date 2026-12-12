@@ -73,6 +73,14 @@ it.effect.each<AgentRefusal>([
     field: "description",
   },
   {
+    encoded: reviewer(`description: ${"x".repeat(1025)}`),
+    code: "agent-frontmatter-invalid",
+    field: "description",
+    message: expect.stringMatching(
+      /^An agent's frontmatter needs a name and a description of 1 to 1024 characters\. description: /u,
+    ),
+  },
+  {
     encoded: "---\nname: [reviewer]\ndescription: Reviews\n---",
     code: "agent-frontmatter-invalid",
     field: "name",
@@ -110,6 +118,17 @@ it.effect.each<AgentRefusal>([
     expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
       expected,
     );
+  }),
+);
+
+it.effect("reads an agent whose description has the 1,024 characters of a skill's", () =>
+  Effect.gen(function* () {
+    const description = "x".repeat(1024);
+    const parsed = yield* parseAgentDocument({
+      fileStem: "writer",
+      encoded: `---\nname: writer\ndescription: ${description}\n---`,
+    });
+    expect(parsed.description).toBe(description);
   }),
 );
 

@@ -7,12 +7,6 @@ import { orList } from "../word-lists.ts";
 import { BundleDigestSchema, BundleFileSchema } from "./bundle-facts.ts";
 import { Predicate, Schema, SchemaIssue } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
-import {
-  bodyProblems,
-  descriptionProblems,
-  guidanceProblems,
-  whenProblems,
-} from "./source-guidance.ts";
 import { Yaml } from "../runtime-neutral.ts";
 
 /** The one source declaration version Tack reads and writes. */
@@ -65,26 +59,21 @@ const nonBlank = (message: string) =>
 
 /**
  * One piece of a source's guidance for agents: `when` it applies, as one trigger line, and its
- * `body`. Tack inlines each entry in the guidance skill it generates for the source, so each keeps
- * to its limit.
+ * `body`. Tack inlines each entry in the guidance skill it generates for the source; one past its
+ * limit is a warning, never a reason to refuse the source.
  */
 export const GuidanceEntrySchema = Schema.Struct({
-  when: nonBlank("A guidance when must not be empty: say when the guidance applies.").check(
-    Schema.makeFilter(whenProblems),
-  ),
-  body: nonBlank("A guidance body must not be empty.").check(Schema.makeFilter(bodyProblems)),
+  when: nonBlank("A guidance when must not be empty: say when the guidance applies."),
+  body: nonBlank("A guidance body must not be empty."),
 });
 
 /**
- * What a source tells agents about reading, using and editing it, in declaration order, within the
- * limits of its `when` lines and bodies together. A source with nothing to say leaves the key out,
- * so an empty list is refused.
+ * What a source tells agents about reading, using and editing it, in declaration order. A source
+ * with nothing to say leaves the key out, so an empty list is refused.
  */
 export const SourceGuidanceSchema = Schema.Array(GuidanceEntrySchema).check(
   Schema.makeFilter((entries) =>
-    entries.length === 0
-      ? ["guidance needs at least one entry; leave the key out instead."]
-      : guidanceProblems(entries),
+    entries.length === 0 ? ["guidance needs at least one entry; leave the key out instead."] : [],
   ),
 );
 
@@ -157,11 +146,7 @@ export const oneKindAtSourceFolder = Schema.makeFilter(
 export const DeclarationSchema = Schema.Struct({
   version: Schema.Literal(sourceDeclarationVersion),
   name: SourceLabelSchema,
-  description: Schema.optionalKey(
-    nonBlank("A source description must not be empty.").check(
-      Schema.makeFilter(descriptionProblems),
-    ),
-  ),
+  description: Schema.optionalKey(nonBlank("A source description must not be empty.")),
   maintainers: Schema.optionalKey(Schema.Array(MaintainerSchema)),
   "depends-on": Schema.optionalKey(Schema.Array(SourceLabelSchema)),
   guidance: Schema.optionalKey(SourceGuidanceSchema),
@@ -308,7 +293,12 @@ export const declarationIssues = (
 
 /** A heads-up about a healthy source, which never changes its health or an exit code. */
 export const SourceWarningSchema = Schema.Struct({
-  code: Schema.Literals(["source-declares-no-resources", "source-guidance-name-long"]),
+  code: Schema.Literals([
+    "source-declares-no-resources",
+    "source-guidance-name-long",
+    "source-guidance-long",
+    "source-guidance-shortened",
+  ]),
   /** The declaration field the warning concerns, when it concerns one. */
   field: Schema.optionalKey(Schema.String),
   message: Schema.String,

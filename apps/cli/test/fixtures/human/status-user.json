@@ -63,6 +63,7 @@
       "quarantined": 2,
       "resources": 9,
       "takenGeneratedNames": 0,
+      "nameClashes": 0,
       "unavailable": 0
     },
     "destinations": [

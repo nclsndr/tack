@@ -133,12 +133,13 @@ _Avoid_: registered source, when the built-in ones count too
 A skill or agent name another holds: a resource of the same kind in a source present, or, for a
 skill, a generated skill (`tack-user-resources`, or the `<label>-guidance-tk` of a source present
 that gets a guidance skill, a built-in one included). It is the error `resource-name-taken`, whose
-`details.holder` names the holder. `source add`, `source relocate`, `import add` and
-`extension enable` refuse a resource that would take a name. A source skill that takes a generated
-skill's name would take its place in each harness's skills folder, so the catalog keeps it out,
-every read-only command reports it, and every command that links refuses before it writes anything
-until that skill is renamed. A clash a later pull or edit brings between two sources' resources is
-a name clash instead.
+`details.holder` names the holder. `source add`, `source relocate`, `import add`,
+`extension enable` and `bundle apply` refuse a resource that would take a name. A source skill
+that takes a generated skill's name would take its place in each harness's skills folder, so the
+catalog keeps it out, every read-only command reports it, and every command that links refuses
+before it writes anything until that skill is renamed. A clash a later pull or edit brings between
+two sources' resources, a name clash, is the same error, which `source check`, `source`, `catalog`,
+`status` and `doctor` report while both stay in the catalog.
 _Avoid_: reserved name, reserved-name use; collision, which two selected resources needing one
 destination name are
 
@@ -215,11 +216,13 @@ _Avoid_: source selector (a selector chooses the project or the user), source pa
 **Name clash**:
 Two healthy resources of one kind with the same name in different sources. Each skill or agent
 name is unique across the sources, built-in ones included, so `source add`, `source relocate`,
-`import add` and `extension enable` refuse a name another source holds, with `resource-name-taken`;
-a clash exists only when a later pull or edit brings one, and renaming one resource, never a
-built-in one, settles it. Bundle-provided sources are the exception: `bundle apply` registers them
-as the bundle holds them, without this rule, so a clash can arrive with them too. A collision is the
-separate delivery case where two selected resources need one destination name.
+`import add` and `extension enable` refuse a name another source holds, with `resource-name-taken`,
+and `bundle apply` a bundle whose sources take one, with `profile-bundle-name-taken`; the sources
+of bundles hold no name against each other, as revisions of one bundle are kept side by side. A
+clash exists only when a later pull or edit brings one: it is the error `resource-name-taken`, which
+every command that reads the sources reports, and renaming one resource, never a built-in one,
+settles it. A collision is the separate delivery case where two selected resources need one
+destination name.
 _Avoid_: duplicate, collision
 
 **Twin**:
@@ -643,8 +646,8 @@ _Avoid_: error (a diagnostic can be a warning), log line
 **Setup warning**:
 A diagnostic of severity `warning` about how sources, projects and links are set up, where a
 teammate would otherwise lose resources or get someone else's without a word: a shadowed resource,
-a name clash, `projects` metadata no registered project matches, a project root whose `tack.yaml`
-no source reads, or a link Git does not ignore. It never changes the classification or the exit
+`projects` metadata no registered project matches, a project root whose `tack.yaml` no source
+reads, or a link Git does not ignore. It never changes the classification or the exit
 code, names the command or the lines that settle it, and is a doctor check of the same ID.
 _Avoid_: partial outcome, error, refusal
 

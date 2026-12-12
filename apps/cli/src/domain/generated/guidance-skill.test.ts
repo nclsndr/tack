@@ -4,12 +4,12 @@ import { portableNameMaxLength } from "@tackup/definitions";
 import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
 import {
   guidanceBodyLimit,
+  guidanceLimitWarnings,
   guidanceWhenLimit,
   guidanceWhens,
   guidanceWhensLimit,
   sourceDescriptionLimit,
 } from "../sources/source-guidance.ts";
-import { DeclarationSchema } from "../sources/source-schema.ts";
 import {
   guidanceSkillOf,
   guidanceSkillSuffix,
@@ -165,8 +165,8 @@ it("renders within the description limit every input the declaration's limits ta
       ];
     }),
   );
-  const passing = inputs.filter((guidance) =>
-    Schema.is(DeclarationSchema)({ version: 1, name: label, description, guidance }),
+  const passing = inputs.filter(
+    (guidance) => guidanceLimitWarnings({ description, guidance }).length === 0,
   );
   // Inputs at the limit pass, from one line to the most that fit, and many past it do not.
   expect(passing.some((guidance) => guidanceWhens(guidance).length === guidanceWhensLimit)).toBe(
@@ -180,21 +180,63 @@ it("renders within the description limit every input the declaration's limits ta
       const rendered = descriptionOf({ ...handbook, label, skills, guidance, description });
       expect(rendered.length).toBeLessThanOrEqual(agentSkillLimits.description);
       expect((namesPart(rendered) ?? "").length).toBeLessThanOrEqual(skillNamesBudget);
-      // Nothing the author wrote is cut.
+      // Nothing the author wrote is cut, and nothing warns that it is.
       expect(rendered).toContain(guidanceWhens(guidance));
       expect(rendered).toContain(description);
+      expect(guidanceSkillWarnings({ name: label, guidance, description })).toEqual([]);
     }
 });
 
-it("fails as a defect, never with a cut, when a description past the limits would pass the description limit", () => {
-  expect(() =>
-    descriptionOf({
-      ...handbook,
-      description: "d".repeat(agentSkillLimits.description),
-    }),
-  ).toThrow(
-    /^The guidance skill description of team-handbook has \d+ characters, past the 1024 the declaration's limits allow\.$/u,
+it("keeps the worst case within the description limit, shortening only what it must and saying what", () => {
+  // The longest label that names a guidance skill, skill names past their budget, and a
+  // description, when lines and bodies far past their limits.
+  const label = "l".repeat(portableNameMaxLength - guidanceSkillSuffix.length);
+  const skills = Array.from({ length: 40 }, (_, index) => `${index}`.padEnd(64, "s"));
+  const description = "d".repeat(sourceDescriptionLimit * 10);
+  const guidance = Array.from({ length: 30 }, (_, index) => ({
+    when: `${index}`.padEnd(guidanceWhenLimit * 3, "w"),
+    body: "b".repeat(guidanceBodyLimit * 3),
+  }));
+  const whens = guidanceWhens(guidance);
+  const source = { ...handbook, label, skills, guidance, description };
+  const { text, description: rendered } = renderGuidanceSkill({
+    name: guidanceSkillOf({ label, guidance })?.name ?? "",
+    source,
+  });
+  expect(rendered.length).toBeLessThanOrEqual(agentSkillLimits.description);
+  // The source description goes first, then the when lines are cut at the end, with an ellipsis.
+  expect(rendered).not.toContain(description.slice(0, 20));
+  const [warning] = guidanceSkillWarnings({ name: label, guidance, description });
+  const kept = Number(
+    /cuts its when lines after (\d+) characters/u.exec(warning?.message ?? "")?.[1],
   );
+  expect(rendered.endsWith(`, and ${whens.slice(0, kept)}….`)).toBe(true);
+  expect(warning).toEqual({
+    code: "source-guidance-shortened",
+    field: "guidance",
+    message: `The description of the guidance skill cuts its when lines after ${kept} characters and leaves out the source description, to keep within the 1024 characters of a skill description. Shorten the when lines and the description to their limits.`,
+  });
+  // Every body is inlined whole.
+  for (const entry of guidance) expect(text).toContain(entry.body);
+  // With skills whose names leave room unused, the when lines are cut at the same place.
+  const fewer = descriptionOf({ ...source, skills: ["review"] });
+  expect(fewer.endsWith(`, and ${whens.slice(0, kept)}….`)).toBe(true);
+});
+
+it("leaves out only the source description when the when lines fit without it", () => {
+  const description = "d".repeat(sourceDescriptionLimit * 3);
+  const guidance = [{ when: "w".repeat(guidanceWhensLimit), body: "Ask first." }];
+  const rendered = descriptionOf({ ...handbook, guidance, description });
+  expect(rendered).toContain("w".repeat(guidanceWhensLimit));
+  expect(rendered).not.toContain("ddd");
+  expect(guidanceSkillWarnings({ name: handbook.label, guidance, description })).toEqual([
+    {
+      code: "source-guidance-shortened",
+      field: "description",
+      message:
+        "The description of the guidance skill leaves out the source description, to keep within the 1024 characters of a skill description. Shorten the when lines and the description to their limits.",
+    },
+  ]);
 });
 
 it("renders a guidance skill as its source's facts and guidance, then how to reach every other source", () => {

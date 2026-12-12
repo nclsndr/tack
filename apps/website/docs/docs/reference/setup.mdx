@@ -99,8 +99,9 @@ Each agent decides when to load the instructions. A project sync does not instal
 Built-in skills are locked in `tack explore`, at both user and project scope, and `tack pick
 include`, `tack pick exclude` and `tack pick remove` refuse them with `builtin-skill-locked`.
 
-A registered source that provides a skill with a built-in skill's name is a name clash: both stay
-healthy, and you name the built-in one with its source's label, such as `tack:use-tack` or
+A registered source that comes to provide a skill with a built-in skill's name is a name clash, the
+error `resource-name-taken` that names the source's skill as the one to rename: both stay in the
+catalog, and you name the built-in one with its source's label, such as `tack:use-tack` or
 `tack-docs:use-tack-docs`. Each built-in source holds its label while it is present, as any source
 does: `tack` always, `tack-docs` and `tack-scripts` while their extension is on. `tack source add`
 and `tack source relocate` refuse a source that declares one of them (`source-name-taken`), and

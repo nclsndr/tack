@@ -232,14 +232,16 @@ describe("source", () => {
     const output = render(envelope, wide);
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 3 sources · ! partial");
-    expect(output).toContain("2 healthy · 1 unhealthy");
+    // The skill review that a later edit gave guide too is an error the summary counts.
+    expect(output).toContain("2 healthy · 1 unhealthy · 1 taken name");
     // Each row leads with its mark and label, then its folder on the same line.
     expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(2);
     const broken = lines.find((line) => line.startsWith("  ✗"));
     expect(broken).toContain(`${captured.root}/broken`);
     expect(output).toContain("declaration-missing");
     expect(output).toMatch(/id +[0-9a-f-]{36}/);
-    expect(output).toContain("Warnings");
+    expect(output).toContain("Problems");
+    expect(output).toContain("resource-name-taken");
     expect(output).toContain("source-unhealthy");
     expect(hintsIn(output)).toEqual(["tack catalog"]);
   });
@@ -305,10 +307,12 @@ describe("source", () => {
     );
     const output = render(envelope, wide);
     const lines = linesOf(output);
-    // A label the source does not declare is named below its row, with where it came from.
+    // A label the source does not declare is named below its row, with where it came from. A
+    // source in a label clash is no success: it is marked as the error it is.
     expect(lines).toContain("  ✓ tools              /srv/tools");
     expect(lines).toContain("  ✓ shared-team-tools  /srv/team-tools");
-    expect(lines).toContain("  ✓                    /srv/copy/tools");
+    expect(lines).toContain("  ✗                    /srv/copy/tools");
+    expect(output).toMatch(/status +label clash/);
     expect(output).toMatch(/label +tools \(none\)/);
     expect(output).toMatch(/label +shared-team-tools \(derived\)/);
     expect(output).toMatch(/label +tools \(clashing\)/);

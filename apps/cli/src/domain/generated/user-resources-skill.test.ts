@@ -83,16 +83,16 @@ it("renders the same text from the same resources in any order, and records thei
   expect(renderUserResourcesSkill([personal]).inputs).not.toBe(first.inputs);
 });
 
-it("keeps within the limits Tack checks on an authored skill, and cuts a long description", () => {
-  const long = "Reviews ".repeat(400);
+it("keeps within the limits Tack checks on an authored skill, and never cuts a description", () => {
+  // Longer than any a source can hold, which the source check refuses past 1,024 characters.
+  const long = `${"Reviews a change. ".repeat(61)}Ends here.`;
   const { text } = renderUserResourcesSkill([
-    { ...personal, resources: [{ kind: "agent", name: "reviewer", description: long }] },
+    { ...personal, resources: [{ kind: "agent", name: "writer", description: long }] },
   ]);
   const { frontmatter, body } = partsOf(text);
   expect(Schema.decodeUnknownSync(SkillFrontmatterSchema)(frontmatter).name).toBe(
     userResourcesSkillName,
   );
-  const line = body.split("\n").find((entry) => entry.startsWith("- `reviewer`")) ?? "";
-  expect(line.length - "- `reviewer` (agent): ".length).toBe(agentSkillLimits.description);
-  expect(line).toMatch(/…$/u);
+  expect(long.length).toBeGreaterThan(agentSkillLimits.description);
+  expect(body.split("\n")).toContain(`- \`writer\` (agent): ${long}`);
 });

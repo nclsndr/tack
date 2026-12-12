@@ -6,7 +6,14 @@ import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { entryRootPath, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import {
+  entryRootPath,
+  namedResourceText,
+  type Catalog,
+} from "../../domain/sources/catalog-schema.ts";
+import { andList } from "../../domain/word-lists.ts";
+import { sharedResourceNames } from "../sources/catalog.ts";
+import { declaredLabelOf, labelSharers } from "../sources/source.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { readRegisteredProfile } from "./profile-reference.ts";
 import { writeBundlePayload } from "./bundle-retention.ts";
@@ -26,6 +33,53 @@ export const withBundleSources = (
       ...registrations,
     ],
   },
+});
+
+/**
+ * Fails with a {@link BundleError} when a source the bundle provides, one of `incoming`, takes a
+ * label or a skill or agent name that a source present holds, a built-in one included, or the
+ * name of a skill Tack generates: each is unique across Tack's state, so the bundle registers
+ * nothing. It names every such name with both sides. A bundle applied again holds its own names
+ * under the same registrations, so they take none, and the sources of another bundle, such as an
+ * earlier revision, hold none against it.
+ */
+const refuseTakenBundleNames = Effect.fnUntraced(function* (
+  snapshot: CommandSnapshot,
+  incoming: ReadonlySet<string>,
+) {
+  const inspections = yield* snapshot.sourceInspections;
+  const catalog = yield* snapshot.catalog;
+  const isIncoming = (id: string) => incoming.has(id);
+  const labels = inspections.flatMap((inspection) => {
+    if (inspection.status === "unhealthy" || isIncoming(inspection.registration.id) === false)
+      return [];
+    const holders = labelSharers(inspection, inspections).filter(
+      ({ registration }) => isIncoming(registration.id) === false,
+    );
+    return holders.length === 0
+      ? []
+      : [
+          `the label ${declaredLabelOf(inspection)} of a bundle source, which the source at ${andList(holders.map(({ registration }) => registration.canonicalPath))} declares`,
+        ];
+  });
+  // Another bundle's sources, such as an earlier revision kept for recovery, hold no name of it.
+  const resources = sharedResourceNames(catalog, isIncoming).map(
+    ({ resource, holder }) =>
+      `the ${resource.kind} ${resource.name} of the bundle source ${resource.source}, as the ${namedResourceText(holder.resource)} is named`,
+  );
+  const generated = (catalog.takenGeneratedNames ?? []).flatMap(({ resource }) =>
+    isIncoming(resource.sourceRegistrationId)
+      ? [
+          `the skill ${resource.name} of the bundle source ${resource.source}, as a skill Tack generates is named`,
+        ]
+      : [],
+  );
+  const taken = [...labels, ...resources, ...generated];
+  if (taken.length > 0)
+    yield* new BundleError({
+      code: "profile-bundle-name-taken",
+      message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state: ${andList(taken)}. Remove each source that holds one with \`tack source remove <registration ID>\`, then apply the bundle again. A name a built-in source or a skill Tack generates holds stays taken: export the bundle again from a source that renames it.`,
+    });
 });
 
 /** Checks projection semantics in private scratch space, then plans links against retained paths. */
@@ -59,6 +113,7 @@ export const inspectBundleProjection = Effect.fnUntraced(function* (
     canonicalPath: path.join(directory, "sources", source.bundle?.sourceKey ?? ""),
   }));
   const snapshot = yield* makeCommandSnapshot(withBundleSources(state, temporary));
+  yield* refuseTakenBundleNames(snapshot, new Set(registrations.map(({ id }) => id)));
   const owner = registrations.find(
     (source) => source.bundle?.sourceKey === manifest.profile.sourceKey,
   );

@@ -16,6 +16,7 @@ import {
   type CatalogEntry,
   type CatalogEntryOf,
   type CatalogQuarantine,
+  NameHolderSchema,
   resourceNameTakenCode,
   resourceNameTakenMessage,
   type ResourceNameTaken,
@@ -168,6 +169,8 @@ const CatalogIssueSubjectSchema = Schema.Union([
     candidateKind: Schema.optionalKey(ResourceKindSchema),
     candidatePath: CanonicalPathSchema,
     field: Schema.optionalKey(Schema.String),
+    /** Of a `resource-name-taken` issue: what holds the name, a generated skill or a resource. */
+    holder: Schema.optionalKey(NameHolderSchema),
     sourcePath: CanonicalPathSchema,
     sourceRegistrationId: SourceRegistrationIdSchema,
   }),
@@ -354,11 +357,12 @@ export const quarantineIssue = (quarantine: CatalogQuarantine): CatalogIssue => 
 });
 
 /**
- * Projects one skill that takes the name of a skill Tack generates onto its public issue. It is no
- * quarantine: while it lasts, every command that links refuses to run.
+ * Projects one skill or agent whose name another holds onto its public issue, with its holder. It
+ * is no quarantine: while a skill takes a generated skill's name, every command that links refuses
+ * to run; two sources that share a name both stay in the catalog.
  */
-const takenGeneratedNameIssue = (taken: ResourceNameTaken): CatalogIssue => {
-  const { resource } = taken;
+const takenNameIssue = (taken: ResourceNameTaken): CatalogIssue => {
+  const { resource, holder } = taken;
   return {
     code: resourceNameTakenCode,
     message: resourceNameTakenMessage(taken),
@@ -371,6 +375,7 @@ const takenGeneratedNameIssue = (taken: ResourceNameTaken): CatalogIssue => {
       },
       candidateKind: resource.kind,
       candidatePath: resource.path,
+      holder,
       sourcePath: resource.sourcePath,
       sourceRegistrationId: resource.sourceRegistrationId,
     },
@@ -419,7 +424,9 @@ export const catalogReport = (
       })),
     ),
     ...catalog.quarantined.map(quarantineIssue),
-    ...(catalog.takenGeneratedNames ?? []).map(takenGeneratedNameIssue),
+    ...[...(catalog.takenGeneratedNames ?? []), ...(catalog.sharedResourceNames ?? [])].map(
+      takenNameIssue,
+    ),
   ].filter((issue) => scope === undefined || issueConcerns(issue, scope));
   return {
     kind: "catalog",

@@ -261,9 +261,11 @@ tack --json doctor
 never prompts, fetches or repairs, and changes no file. It runs one check per area: `release`,
 `state`, `adapters`, `sources`, `imports`, `profiles`, `profile-definitions`,
 `unregistered-dependency-source`, `projects`, `project-hooks`, `links`, `settings-entries`, `docs`,
-`scripts` and `extensions`, and one per [setup warning](#setup-warnings) it reports: `resource-shadowed`, `resource-name-clash`,
-`projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The `docs` and `scripts`
-checks run only while their extension is on.
+`scripts` and `extensions`, and one per [setup warning](#setup-warnings) it reports:
+`resource-shadowed`, `projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The
+`docs` and `scripts` checks run only while their extension is on. The `sources` check fails on a skill or agent name two
+sources share, which a later pull or edit brought (`resource-name-taken`), naming both and the one
+to rename, and warns about guidance past its limits.
 
 - **`extensions`** fails when an enabled extension needs a package that is not installed beside
   Tack, or is at another version, and names the install command. It is a warning when an extension
@@ -319,13 +321,12 @@ changes the classification or the exit code, and never refuses. Its message name
 settles it, and in JSON its `details` hold the `subject` and that command as the argv `next`. In
 `tack doctor`, each code is a check of the same ID, `ok` when nothing is found.
 
-| Code                       | Reported by                                                   | When                                                                                                                                                                 | Fix it names                                                                           |
-| -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `resource-shadowed`        | `tack sync`, `tack status`, `tack project add`, `tack doctor` | Two different resources of one kind and name reach one harness, one through its user folder and one through a project's folder, such as your `review` and the team's | `tack pick exclude SOURCE:KIND:NAME --project NAME` for the project's one              |
-| `resource-name-clash`      | `tack doctor`                                                 | Two sources, a built-in one among them or not, hold a resource of one kind and name, which a later pull or edit brought                                              | Renaming all but one, never a built-in one; `tack catalog` prints each one's reference |
-| `projects-unmatched`       | `tack sync`, `tack status`, `tack project add`, `tack doctor` | A resource's `projects` metadata names no registered project, so no project selects it by default                                                                    | `tack project add NAME`, or correcting the name                                        |
-| `root-source-unregistered` | `tack project add`, `tack doctor`                             | A project's root holds a `tack.yaml` that no registered source reads, and no registered source declares its name                                                     | `tack source add PATH` with the main clone the warning names                           |
-| `link-not-ignored`         | `tack status`, `tack doctor`                                  | Git neither ignores nor tracks some of the paths Tack keeps in a project: its links, its docs mounts and the mounts it keeps                                         | `tack status --project NAME --details`, which prints every `.gitignore` line           |
+| Code                       | Reported by                                                   | When                                                                                                                                                                 | Fix it names                                                                 |
+| -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `resource-shadowed`        | `tack sync`, `tack status`, `tack project add`, `tack doctor` | Two different resources of one kind and name reach one harness, one through its user folder and one through a project's folder, such as your `review` and the team's | `tack pick exclude SOURCE:KIND:NAME --project NAME` for the project's one    |
+| `projects-unmatched`       | `tack sync`, `tack status`, `tack project add`, `tack doctor` | A resource's `projects` metadata names no registered project, so no project selects it by default                                                                    | `tack project add NAME`, or correcting the name                              |
+| `root-source-unregistered` | `tack project add`, `tack doctor`                             | A project's root holds a `tack.yaml` that no registered source reads, and no registered source declares its name                                                     | `tack source add PATH` with the main clone the warning names                 |
+| `link-not-ignored`         | `tack status`, `tack doctor`                                  | Git neither ignores nor tracks some of the paths Tack keeps in a project: its links, its docs mounts and the mounts it keeps                                         | `tack status --project NAME --details`, which prints every `.gitignore` line |
 
 `resource-shadowed` names, for each adapter, what the harness it is named for does with the pair by
 that harness's own documentation: it uses the user's, uses the project's or lists both, or its
@@ -337,8 +338,7 @@ is `tack pick exclude SOURCE:KIND:NAME --user` for your own one instead. In JSON
 of `projects-unmatched` adds `--repository-cwd PATH`, so each works from any folder. A sync of one
 source (`--source`) reports
 only the warnings about that source's resources, and a sync or status of the user alone reports no
-`projects-unmatched`. `resource-name-clash` is one warning that names every clash, the built-in
-sources included, and leaves out those a [bundle](./bundle) brings.
+`projects-unmatched`.
 
 `link-not-ignored` asks Git about the lines `tack status --details` prints, with
 `git check-ignore --no-index` and `git ls-files`. A path Git tracks is left out: committing the
