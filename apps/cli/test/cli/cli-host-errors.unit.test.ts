@@ -1,4 +1,7 @@
-import { ExtensionError } from "../../src/features/extensions/extensions.ts";
+import {
+  ExtensionError,
+  ExtensionLabelTakenError,
+} from "../../src/features/extensions/extensions.ts";
 import { BundleError } from "../../src/domain/bundles/bundle-error.ts";
 import { ProfileLayerError } from "../../src/features/profiles/profile-layer.ts";
 import { ProjectHooksError } from "../../src/features/choices/project-hooks.ts";
@@ -54,7 +57,22 @@ import {
 import { SourceRemovalError } from "../../src/features/removal/source-removal.ts";
 import { SourceReferenceError } from "../../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../../src/features/sources/source-scaffold.ts";
-import { SkillNameReservedError } from "../../src/features/sources/catalog.ts";
+import {
+  ResourceNameTakenError,
+  SkillNameReservedError,
+} from "../../src/features/sources/catalog.ts";
+
+/** The skill `review` of the source `source`, in its folder under `/Users/ada`. */
+const namedReview = (source: string) => ({
+  kind: "skill" as const,
+  name: "review",
+  source,
+  sourceRegistrationId:
+    source === "kit"
+      ? "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f"
+      : "2d6367a2-6fb0-435b-bf0b-c561c6ce0cf8",
+  path: `/Users/ada/${source}/skills/review`,
+});
 import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { GitCommandError, GitOutputParseError } from "../../src/services/git.ts";
 import { ImportFetchError } from "../../src/services/import-remote.ts";
@@ -222,6 +240,19 @@ const cases: ReadonlyArray<Case> = [
       ["npm", "install", "--global", "@tackup/docs@0.1.0"],
       ["tack", "extension", "enable", "docs"],
     ],
+  },
+  {
+    error: new ExtensionLabelTakenError({
+      code: "source-name-taken",
+      extension: "docs",
+      message: "The label tack-docs of the built-in source of the docs extension is declared too.",
+      next: [["tack", "extension", "enable", "docs"]],
+    }),
+    classification: "invalid-configuration",
+    code: "source-name-taken",
+    message: "The label tack-docs of the built-in source of the docs extension is declared too.",
+    details: { extension: "docs" },
+    next: [["tack", "extension", "enable", "docs"]],
   },
   {
     error: new AdapterDisablementRequiredError({
@@ -574,6 +605,17 @@ const cases: ReadonlyArray<Case> = [
     code: "project-root-not-found",
     message: 'Root /repo is not registered to project "demo".',
     details: { canonicalRoot: "/repo", projectName: "demo" },
+  },
+  {
+    error: new ResourceNameTakenError({
+      code: "resource-name-taken",
+      uses: [{ resource: namedReview("kit"), holder: namedReview("tools") }],
+    }),
+    classification: "invalid-configuration",
+    code: "resource-name-taken",
+    message:
+      "The skill review of the source kit at /Users/ada/kit/skills/review has the name of the skill review of the source tools at /Users/ada/tools/skills/review. Each skill or agent name is unique across Tack's sources: rename one of them.",
+    details: { subject: namedReview("kit"), holder: namedReview("tools") },
   },
   {
     error: new SkillNameReservedError({

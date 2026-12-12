@@ -516,37 +516,8 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         });
       }),
   );
-  test.effect(
-    "source add registers a source named like a built-in one, which takes no label, with or without --config",
-    () =>
-      Effect.gen(function* () {
-        const { root, state, path, write, config } = yield* scratch;
-        yield* write("plain/tack/tack.yaml", "version: 1\nname: tack\nskills: [{ path: . }]\n");
-        yield* write("scaffold/tack/review/SKILL.md", "---\nname: review\ndescription: R\n---\n");
-        yield* run(root, state, ["state", "init"]);
-        const plain = path.join(root, "plain", "tack");
-        const declared = config({ version: 1, name: "tack", skills: [{ path: "." }] });
-        const scaffold = [
-          "source",
-          "add",
-          path.join(root, "scaffold", "tack"),
-          "--config",
-          declared,
-        ];
-        // Neither preview names the source: the label tack belongs to the built-in source.
-        for (const flags of [["source", "add", plain], scaffold]) {
-          const preview = yield* json(root, state, flags);
-          expect(preview.classification, flags.join(" ")).toBe("success");
-          expect(preview.plan, flags.join(" ")).not.toHaveProperty("name");
-        }
-        expect((yield* json(root, state, ["source", "add", plain, "--apply"])).classification).toBe(
-          "success",
-        );
-      }),
-  );
   test.effect.each([
     ["the user's resources skill", "tack-user-resources"],
-    ["the built-in source's guidance skill", "tack-guidance-tk"],
     ["its own guidance skill", "kit-guidance-tk"],
   ])("source add refuses a source with a skill named like %s, writing nothing", ([, name]) =>
     Effect.gen(function* () {
@@ -650,15 +621,11 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
   );
 
   test.effect(
-    "source check reserves the built-in guidance skills with no state, and a registered source's with one",
+    "source check reserves the guidance skill of a registered source, and not before it is registered",
     () =>
       Effect.gen(function* () {
         const { root, state, path, write } = yield* scratch;
         yield* write("kit/tack.yaml", "version: 1\nname: kit\nskills: [{ path: skills }]\n");
-        yield* write(
-          "kit/skills/tack-guidance-tk/SKILL.md",
-          "---\nname: tack-guidance-tk\ndescription: S\n---\n",
-        );
         yield* write(
           "kit/skills/team-guidance-tk/SKILL.md",
           "---\nname: team-guidance-tk\ndescription: S\n---\n",
@@ -677,10 +644,10 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           )(envelope.result)
             .findings.filter(({ code }) => code === "skill-name-reserved")
             .map(({ candidatePath }) => path.basename(candidatePath ?? ""));
-        // No state: the built-in source's guidance skill is reserved, a team's is not.
+        // No state: no source labelled team is present, so its guidance skill's name is free.
         const alone = yield* json(root, state, ["source", "check", kit]);
-        expect(exitCodeForEnvelope(alone)).toBe(1);
-        expect(reserved(alone)).toEqual(["tack-guidance-tk"]);
+        expect(exitCodeForEnvelope(alone)).toBe(0);
+        expect(reserved(alone)).toEqual([]);
         // Once a source named team with guidance is registered, its guidance skill is reserved too.
         yield* write(
           "team/tack.yaml",
@@ -690,7 +657,8 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         yield* run(root, state, ["state", "init"]);
         yield* json(root, state, ["source", "add", path.join(root, "team"), "--apply"]);
         const registered = yield* json(root, state, ["source", "check", kit]);
-        expect(reserved(registered)).toEqual(["team-guidance-tk", "tack-guidance-tk"].toSorted());
+        expect(exitCodeForEnvelope(registered)).toBe(1);
+        expect(reserved(registered)).toEqual(["team-guidance-tk"]);
       }),
   );
 

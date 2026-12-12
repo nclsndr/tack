@@ -103,8 +103,8 @@ A label holds only `a-z`, `0-9` and `-`, so no label reads as a path. A one-word
 registered source carries falls back to the folder of that name in the current folder, when it
 exists: `tack source check kit` then reads `./kit`, and its report says so with the note
 `check-target-folder`. A word that names no source and no folder fails with `source-not-found`. A
-label names one source: of the sources that declare it, the first in Tack's state, by registration
-ID, carries it.
+label names one source: when several sources declare it, none of them carries it, and each is
+named by its registration ID or its folder until one changes its `name`.
 
 A path needs no state. A label or an ID reads the registrations, read-only. These commands take the
 grammar:

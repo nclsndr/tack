@@ -105,23 +105,38 @@ it.layer(LiveTestLayer)("source check", (test) => {
     }),
   );
 
-  test.effect("warns at its line about a description, guidance or name too long to show", () =>
-    Effect.gen(function* () {
-      const { path, root, write } = yield* folders;
-      // A 53-character name leaves the guidance skill's name one character past the limit.
-      yield* write(
-        "long/tack.yaml",
-        `version: 1\nname: ${"l".repeat(53)}\ndescription: ${"d".repeat(201)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1500)}\n  - when: On review.\n    body: ${"b".repeat(549)}\ndocs: []\n`,
-      );
-      const report = yield* checkSource(path.join(root, "long"));
-      expect(
-        report.findings.filter(({ code }) => code !== "source-declares-no-resources"),
-      ).toMatchObject([
-        { code: "source-description-long", severity: "warning", field: "description" },
-        { code: "source-guidance-long", severity: "warning", field: "guidance" },
-        { code: "source-guidance-name-long", severity: "warning", field: "name" },
-      ]);
-    }),
+  test.effect(
+    "fails at its field on a description or guidance past its limit, and warns about a name too long to name a guidance skill",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, write } = yield* folders;
+        yield* write(
+          "long/tack.yaml",
+          `version: 1\nname: long\ndescription: ${"d".repeat(161)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1025)}\n  - when: On review.\n    body: ${"b".repeat(1024)}\ndocs: []\n`,
+        );
+        const long = yield* checkSource(path.join(root, "long"));
+        // The limit of the bodies together is checked once each body keeps to its own.
+        expect(long.findings).toMatchObject([
+          { code: "declaration-schema-invalid", severity: "error", field: "description", line: 3 },
+          {
+            code: "declaration-schema-invalid",
+            severity: "error",
+            field: "guidance[0].body",
+            line: 6,
+          },
+        ]);
+        // A 53-character name leaves the guidance skill's name one character past the limit.
+        yield* write(
+          "named/tack.yaml",
+          `version: 1\nname: ${"l".repeat(53)}\nguidance:\n  - when: Always.\n    body: Branch first.\ndocs: []\n`,
+        );
+        const named = yield* checkSource(path.join(root, "named"));
+        expect(
+          named.findings.filter(({ code }) => code !== "source-declares-no-resources"),
+        ).toMatchObject([
+          { code: "source-guidance-name-long", severity: "warning", field: "name" },
+        ]);
+      }),
   );
 
   test.effect("refuses a skill named as the guidance skill Tack generates for the source", () =>

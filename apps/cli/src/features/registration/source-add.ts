@@ -19,7 +19,7 @@ import {
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
-import { refuseReservedNameUses } from "../sources/catalog.ts";
+import { refuseReservedNameUses, refuseTakenNames } from "../sources/catalog.ts";
 import {
   planSourceScaffold,
   refuseScaffoldInsideSources,
@@ -30,7 +30,6 @@ import {
 } from "../sources/source-scaffold.ts";
 import {
   planSourceRegistration,
-  prospectiveSourceLabel,
   registerSource,
   registrationHolding,
   stageSourceLabels,
@@ -134,14 +133,17 @@ const stageSource = Effect.fnUntraced(function* (base: CommandSnapshot, source: 
 });
 
 /**
- * Refuses a staged source whose state would hold a skill named like a skill Tack generates. A
- * registered source's skill that takes the name of the staged source's guidance skill names
+ * Refuses a staged source whose state would hold a skill named like a skill Tack generates, or
+ * whose skills and agents take a name another of their kind holds, in another source or in its
+ * own. A registered source's skill that takes the name of the staged source's guidance skill names
  * renaming the staged source as a fix too.
  */
 const refuseStagedUses = Effect.fnUntraced(function* (
   staged: Effect.Success<ReturnType<typeof stageSource>>,
 ) {
-  yield* refuseReservedNameUses(yield* staged.snapshot.catalog, staged.guided);
+  const catalog = yield* staged.snapshot.catalog;
+  yield* refuseReservedNameUses(catalog, staged.guided);
+  yield* refuseTakenNames(catalog, (id) => id === staged.registrationId);
 });
 
 /**
@@ -167,8 +169,9 @@ const planStagedDelivery = Effect.fnUntraced(function* (
 });
 
 /**
- * Refuses a source not yet registered whose declared name is the label of a registered source, so
- * two sources would answer to it. A source registered already keeps its registration.
+ * Refuses a source not yet registered whose declared name is the label of a source present, the
+ * built-in ones included, so two sources would answer to it and neither would keep it. A source
+ * registered already keeps its registration.
  */
 const refuseTakenName = Effect.fnUntraced(function* (
   known: ReadonlyArray<DeclaredSourceInspection>,
@@ -178,7 +181,7 @@ const refuseTakenName = Effect.fnUntraced(function* (
   if (holder !== undefined)
     yield* new SourceAddRequestError({
       code: "source-name-taken",
-      message: `The registered source at ${holder.registration.canonicalPath} already has the label ${source.declaration.name}, so this source would share it. Choose another name for this source in its tack.yaml.`,
+      message: `The ${holder.origin === "builtin" ? "built-in" : "registered"} source at ${holder.registration.canonicalPath} already has the label ${source.declaration.name}, so this source would share it. Choose another name for this source in its tack.yaml.`,
     });
 });
 
@@ -201,27 +204,27 @@ const placeScaffold = Effect.fnUntraced(function* (
   base: Effect.Success<ReturnType<typeof previewBase>>,
   scaffold: ScaffoldPlan,
 ) {
-  const found = base.stateExists ? yield* base.snapshot.sourceInspections : [];
+  const found = yield* base.snapshot.sourceInspections;
   yield* refuseScaffoldInsideSources(scaffold.sourcePath, found);
   const source = { canonicalPath: scaffold.sourcePath, declaration: scaffold.declaration };
   yield* refuseTakenName(found, source);
   yield* refuseStagedReservedNameUses(base.snapshot, source);
-  const name = prospectiveSourceLabel(found, source);
-  return name === undefined ? scaffold : { ...scaffold, name };
+  // No source present declares its name, so it takes it.
+  return { ...scaffold, name: source.declaration.name };
 });
 
 /**
  * Reads a source that has its tack.yaml beside the state `base` holds: the source, its
- * registration if it has one, and the registered sources. A source not registered yet whose name
- * a registered source's label holds is refused.
+ * registration if it has one, and the sources present, the built-in ones included. A source not
+ * registered yet whose name the label of a source present holds is refused.
  */
 const readAddedSource = Effect.fnUntraced(function* (
   base: Effect.Success<ReturnType<typeof previewBase>>,
   sourcePath: string,
 ) {
   const { source, existing } = yield* planSourceRegistration(base.snapshot.state, sourcePath);
-  // Without state no source is registered, so the name it would take clashes with none.
-  const known = base.stateExists ? yield* base.snapshot.sourceInspections : [];
+  // Without state, the built-in sources are present still.
+  const known = yield* base.snapshot.sourceInspections;
   if (existing === undefined) yield* refuseTakenName(known, source);
   return { source, existing, known };
 });
@@ -238,16 +241,17 @@ const previewRegistration = Effect.fnUntraced(function* (
   const base = yield* previewBase(stateOptions);
   const { source, existing, known } = yield* readAddedSource(base, sourcePath);
   const inspection = yield* checkSource(source.canonicalPath, known);
+  // A source not registered yet takes its declared name, which no source present declares.
   const name =
     existing === undefined
-      ? prospectiveSourceLabel(known, source)
+      ? source.declaration.name
       : sourceQualifier({ sources: known }, existing.id);
   return {
     _tag: "registration-preview",
     plan: {
       kind: "source-registration-plan",
       sourcePath: source.canonicalPath,
-      ...(name === undefined ? {} : { name }),
+      name,
       alreadyRegistered: existing !== undefined,
       inspection,
     },

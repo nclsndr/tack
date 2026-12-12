@@ -258,6 +258,28 @@ export const renamableGuidedSource = (
 export const reservedNameUseMessage = (use: ReservedNameUse, renamable?: string) =>
   `The skill ${use.name} of the source ${use.source} has the name of the skill Tack generates for ${use.generatedFor}, so Tack cannot link both. ${renamable === undefined ? "Rename that skill: its folder and the name in its SKILL.md." : `Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${renamable}.`}`;
 
+/** A skill or agent of a source, as the rule that each name is unique across the state reads it. */
+export const NamedResourceSchema = Schema.Struct({
+  kind: Schema.Literals(["skill", "agent"]),
+  name: Schema.String,
+  /** The label of its source, or the source's folder when it has no label of its own. */
+  source: Schema.String,
+  sourceRegistrationId: Schema.String,
+  /** Its folder, or its file for an agent. */
+  path: Schema.String,
+});
+export type NamedResource = typeof NamedResourceSchema.Type;
+
+/** The code of a resource refused because another resource of its kind holds its name. */
+export const resourceNameTakenCode = "resource-name-taken";
+
+/**
+ * Why `resource` cannot join the state: `holder`, of the same kind, has its name. Names are unique
+ * across the sources, the built-in ones included.
+ */
+export const resourceNameTakenMessage = (resource: NamedResource, holder: NamedResource) =>
+  `The ${resource.kind} ${resource.name} of the source ${resource.source} at ${resource.path} has the name of the ${holder.kind} ${holder.name} of the source ${holder.source} at ${holder.path}. Each skill or agent name is unique across Tack's sources: rename one of them.`;
+
 /** The check to run once the skills of the sources at `sourcePaths` are renamed: one for them all. */
 export const reservedNameUseCheck = (sourcePaths: ReadonlyArray<string>) => [
   "tack",

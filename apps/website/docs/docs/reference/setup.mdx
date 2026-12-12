@@ -101,7 +101,10 @@ include`, `tack pick exclude` and `tack pick remove` refuse them with `builtin-s
 
 A registered source that provides a skill with a built-in skill's name is a name clash: both stay
 healthy, and you name the built-in one with its source's label, such as `tack:use-tack` or
-`tack-docs:use-tack-docs`. Those labels are reserved whether an extension is on or off. Source
+`tack-docs:use-tack-docs`. Each built-in source holds its label while it is present, as any source
+does: `tack` always, `tack-docs` and `tack-scripts` while their extension is on. `tack source add`
+refuses a source that declares one of them (`source-name-taken`), and `tack extension enable`
+refuses, writing nothing, while a registered source declares its built-in source's label. Source
 registration cannot adopt the built-in source, and relocation cannot move it.
 
 ## Extensions

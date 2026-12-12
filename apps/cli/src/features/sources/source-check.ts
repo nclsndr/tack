@@ -19,9 +19,9 @@ const unregisteredCheckId = "00000000-0000-4000-8000-000000000000";
 
 /**
  * Inspects a directory through catalog discovery without registration or network. `stateSources`
- * holds the sources of the state, when one exists: its skills must not take the names of the skills
- * Tack generates for them, nor theirs the name of its guidance skill, beside the names Tack reserves
- * whatever the state.
+ * holds the sources present, the built-in ones included: its skills must not take the names of the
+ * skills Tack generates for them, nor theirs the name of its guidance skill, nor
+ * `tack-user-resources`.
  */
 export const checkSource = Effect.fn("sources.checkSource")(function* (
   sourcePath: string,

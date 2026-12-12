@@ -129,10 +129,9 @@ const locations = [
 it.each(locations)(
   "keeps same-name resources healthy and refuses a built-in include, with the fixture sorting %s the built-ins",
   async (_, base) => {
-    const { run, addSkill, link } = await builtinWorld("in-process", base);
+    const { run, addThenGiveSkill, link } = await builtinWorld("in-process", base);
     await run(["sync", "--user", "--apply"]);
-    const source = addSkill("use-tack");
-    await run(["source", "add", source, "--apply"]);
+    const source = await addThenGiveSkill("use-tack");
     const { resources, ...rest } = decodeCatalog((await run(["catalog"])).result);
     expect(rest).toEqual({ complete: true, issues: [] });
     const names = resources.map(({ address }) => address.name).sort();
@@ -164,9 +163,8 @@ it.each(locations)(
 it.each(locations)(
   "orders the catalog by source path whichever side the fixture sorts on (%s the built-ins)",
   async (side, base) => {
-    const { run, addSkill } = await builtinWorld("in-process", base);
-    const source = addSkill("use-tack");
-    await run(["source", "add", source, "--apply"]);
+    const { run, addThenGiveSkill } = await builtinWorld("in-process", base);
+    const source = await addThenGiveSkill("use-tack");
     const { resources } = decodeCatalog((await run(["catalog"])).result);
     const paths = resources.map(({ sourcePath }) => sourcePath);
     expect(paths).toEqual(

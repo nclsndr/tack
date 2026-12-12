@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { reservedNameUseMessage } from "../sources/catalog-schema.ts";
-import { reservedNameUses } from "./generated-skill.ts";
+import { nameHolderOf, nameHolders, reservedNameUses } from "./generated-skill.ts";
 
 const guidance = [{ when: "Always.", body: "Branch first." }];
 
@@ -34,17 +34,52 @@ it("finds each skill named like a skill Tack generates, with what Tack generates
   ]);
 });
 
-it.each(["tack", "tack-docs", "tack-scripts"])(
-  "reserves the guidance skill of the built-in source %s with no source given",
-  (label) => {
-    expect(reservedNameUses([], [skill(`${label}-guidance-tk`)])).toEqual([
-      {
-        ...skill(`${label}-guidance-tk`),
-        generatedFor: `the guidance of the source ${label}`,
-      },
-    ]);
-  },
-);
+it("takes the guidance skill names of the built-in sources only from the sources present", () => {
+  const skills = ["tack", "tack-docs", "tack-scripts"].map((label) =>
+    skill(`${label}-guidance-tk`),
+  );
+  expect(reservedNameUses([], skills)).toEqual([]);
+  expect(reservedNameUses([{ label: "tack", labelOrigin: "declared", guidance }], skills)).toEqual([
+    { ...skill("tack-guidance-tk"), generatedFor: "the guidance of the source tack" },
+  ]);
+});
+
+it("names what holds a resource name: a generated skill first, then the first resource of its kind", () => {
+  const resource = (kind: "skill" | "agent", name: string, source: string) => ({
+    kind,
+    name,
+    source,
+    sourceRegistrationId: `id-${source}`,
+    path: `/Users/ada/src/${source}/${name}`,
+  });
+  const holders = nameHolders(
+    [{ label: "team-handbook", labelOrigin: "declared", guidance }],
+    [
+      resource("skill", "review", "tools"),
+      resource("skill", "review", "kit"),
+      resource("skill", "team-handbook-guidance-tk", "kit"),
+    ],
+  );
+  const holderOf = (kind: "skill" | "agent", name: string, source: string) =>
+    nameHolderOf(holders, resource(kind, name, source));
+  expect(holderOf("skill", "team-handbook-guidance-tk", "vendor")).toEqual({
+    _tag: "generated",
+    generatedFor: "the guidance of the source team-handbook",
+  });
+  expect(holderOf("skill", "tack-user-resources", "vendor")).toEqual({
+    _tag: "generated",
+    generatedFor: "the skills and agents linked for the user",
+  });
+  // The first resource of a name holds it, and is not held by itself.
+  expect(holderOf("skill", "review", "kit")).toEqual({
+    _tag: "resource",
+    resource: resource("skill", "review", "tools"),
+  });
+  expect(holderOf("skill", "review", "tools")).toBeUndefined();
+  // Names are held per kind, and a guidance skill needs a source present.
+  expect(holderOf("agent", "review", "kit")).toBeUndefined();
+  expect(holderOf("skill", "tack-docs-guidance-tk", "kit")).toBeUndefined();
+});
 
 it("words a reserved-name use with its skill, its source, the skill Tack generates and the fix", () => {
   expect(

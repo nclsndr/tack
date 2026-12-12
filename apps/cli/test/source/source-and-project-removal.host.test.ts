@@ -1,4 +1,3 @@
-import { compareCodeUnits } from "@tackup/definitions";
 import { skillText } from "#test/support/source-tree.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
@@ -381,7 +380,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
   );
 
   removalIt.effect(
-    "refuses the built-in source, and hands a label two sources declare on once the first is gone",
+    "refuses the built-in source, and gives a label two sources declare to the other once one is gone",
     () =>
       withBuiltIns(
         withRemovalWorld(({ root, tack }) =>
@@ -398,9 +397,10 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
             for (const twin of twins) {
               // Source add refuses a taken name, so each registers under its own.
               yield* write(path.join(twin, "tack.yaml"), declaration(path.basename(twin)));
+              const skill = `x-${path.basename(twin)}`;
               yield* write(
-                path.join(twin, "skills", "x", "SKILL.md"),
-                skillText("x", { description: "X", body: "" }),
+                path.join(twin, "skills", skill, "SKILL.md"),
+                skillText(skill, { description: "X", body: "" }),
               );
               ids.push(
                 registrationOf(
@@ -408,21 +408,21 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
                 ).registration.id,
               );
             }
-            // Both take the same name after registration. The state orders its sources by
-            // registration ID, and the first keeps the label.
+            // Both take the same name after registration, so the label names neither.
             for (const twin of twins)
               yield* write(path.join(twin, "tack.yaml"), declaration("twin"));
-            const [holder, later] = ids.toSorted(compareCodeUnits);
-            const removed = yield* run(tack, ["source", "remove", "twin", "--apply"]);
+            const [gone = "", kept = ""] = ids;
+            expect((yield* run(tack, ["source", "remove", "twin", "--apply"])).exitCode).not.toBe(
+              0,
+            );
+            const removed = yield* run(tack, ["source", "remove", gone, "--apply"]);
             expect(removed.exitCode).toBe(0);
-            expect(removed.envelope.applied).toMatchObject({
-              source: { id: holder, label: "twin" },
-            });
+            expect(removed.envelope.applied).toMatchObject({ source: { id: gone } });
             // Once it is gone, the other source carries the label on the next read.
             expect((yield* run(tack, ["source"])).envelope.result).toMatchObject({
               sources: expect.arrayContaining([
                 expect.objectContaining({
-                  registration: expect.objectContaining({ id: later }),
+                  registration: expect.objectContaining({ id: kept }),
                   label: "twin",
                   labelOrigin: "declared",
                 }),

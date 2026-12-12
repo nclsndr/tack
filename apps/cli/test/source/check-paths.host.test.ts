@@ -399,19 +399,27 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           "tools/ci.yaml",
           "version: 1\nname: ci\nmembers:\n  - tools:skill:missing\n  - tools:skill:review\n  - tools:skill:also-missing\n",
         );
-        yield* f.write("duplicate/tack.yaml", "version: 1\nname: tools\n");
+        // Two other sources share a label, which leaves the profile's source its own.
+        yield* f.write("duplicate/tack.yaml", "version: 1\nname: shared\n");
+        yield* f.write("twin/tack.yaml", "version: 1\nname: shared\n");
         yield* f.write(
           "tools/tack.yaml",
           "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}, {name: empty, path: empty-docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
         );
         yield* f.fs.makeDirectory(f.path.join(f.source, "empty-docs"));
-        const report = yield* checkWithDocs([f.source, f.path.join(f.root, "duplicate")]);
+        const report = yield* checkWithDocs([
+          f.source,
+          f.path.join(f.root, "duplicate"),
+          f.path.join(f.root, "twin"),
+        ]);
         expect(
           report.findings
             .filter((finding) => finding.code === "profile-member-missing")
             .map((finding) => finding.line),
         ).toEqual([4, 6]);
-        expect(report.findings.some((finding) => finding.code === "source-label-clash")).toBe(true);
+        expect(
+          report.findings.filter((finding) => finding.code === "source-label-clash"),
+        ).toHaveLength(2);
         expect(report.checks).toContainEqual({
           kind: "docs",
           path: f.path.join(f.source, "empty-docs"),

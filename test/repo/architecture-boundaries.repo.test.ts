@@ -302,6 +302,8 @@ describe("CLI architecture boundaries", () => {
       // removal refuses different evidence.
       "domain/adapters/adapter-layout.ts": 1,
       "domain/links/link-record-schema.ts": 1,
+      // A guidance skill description within the declaration's limits fits the Agent Skills limit.
+      "domain/generated/guidance-skill.ts": 1,
       // The build constants and the built-in copy are checked before the Effect runtime starts.
       "release.ts": 1,
       "version.ts": 2,

@@ -81,6 +81,14 @@ The docs reader is the package `@tackup/docs`, which installs apart from Tack. U
 `extension-package-version-mismatch` when it is at another version, and names the install command,
 as [Extensions](../setup#extensions) lists.
 
+While an extension is off, its built-in source's label, such as `tack-docs`, and the name of its
+guidance skill, such as `tack-docs-guidance-tk`, are free. `tack extension enable` refuses, writing
+nothing, while a registered source declares that label (`source-name-taken`, which names each such
+source), a registered source's skill has that name (`skill-name-reserved`), or a registered
+source's skill has the name of one of the extension's built-in skills, such as `use-tack-docs`
+(`resource-name-taken`, [Name clashes](../selection#name-clashes)): rename it, or remove the source
+with `tack source remove`, then switch the extension on again.
+
 A link it cannot make is listed under `failures` with the warning `extension-skill-not-linked`, and
 the run is partial (exit 1), with the extension on: run the command again to retry. A
 [fixed profile](../profiles) of the user never holds an extension's skills, so the switch links them

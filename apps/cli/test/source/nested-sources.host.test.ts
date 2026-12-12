@@ -28,7 +28,7 @@ const teamSource = Effect.fnUntraced(function* () {
     "vendor/pack/lib/deep/tack.yaml": declare("deep", "skills: []"),
     // A skill's own example, which is the skill's content.
     "skills/review/example/tack.yaml": declare("example", "skills: []"),
-    // A built-in source Tack ships itself, which a path check refuses.
+    // A built-in source Tack ships itself, which Tack checks.
     "extension/builtin/tack.yaml": declare("tack-docs", "skills: []"),
   });
   // A link to a source outside the team's folder is not the team's to report.

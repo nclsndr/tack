@@ -15,8 +15,8 @@ import type { CheckInput } from "./path-discovery.ts";
 const nestedSourceDepth = 3;
 
 /**
- * Whether the `tack.yaml` text declares a built-in source's name: a path check refuses such a
- * source, as Tack ships it itself, so naming it as one to check could never work.
+ * Whether the `tack.yaml` text declares a built-in source's name, as the folders of the sources
+ * Tack ships do: Tack checks those itself, so the search does not name them as sources to check.
  */
 const declaresBuiltinName = (text: string) => {
   // Text that is not YAML declares no name.

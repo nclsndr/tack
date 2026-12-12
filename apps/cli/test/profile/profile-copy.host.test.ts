@@ -12,7 +12,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { mutateStateFixture, placeSource } from "#test/support/state-fixture.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { readState } from "../../src/services/state-store.ts";
 import {
   collectProfileInput,
@@ -546,14 +546,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         expect(yield* readState(f.options)).toEqual(before);
       }),
   );
-  for (const situation of [
-    "declared",
-    "unnamed",
-    "missing",
-    "duplicate",
-    "reserved",
-    "relocated",
-  ] as const) {
+  for (const situation of ["declared", "unnamed", "missing", "duplicate", "relocated"] as const) {
     test.effect(`save, check and apply agree on ${situation} external names`, () =>
       Effect.gen(function* () {
         const f = yield* profileFixture;
@@ -589,15 +582,10 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         const extras: string[] = [];
         if (situation === "unnamed")
           yield* f.write("team/tack.yaml", "version: 1\nagents: [{path: audit.md}]\n");
-        if (situation === "reserved")
-          yield* f.write("team/tack.yaml", "version: 1\nname: tack\nagents: [{path: audit.md}]\n");
         if (situation === "duplicate") {
           yield* f.write("duplicate/tack.yaml", "version: 1\nname: team\nagents: []\n");
-          // Later in the state than team, it has no label: team keeps its name.
-          const duplicate = yield* registerSource(f.options, {
-            sourcePath: f.path.join(f.root, "duplicate"),
-          });
-          yield* placeSource(f.options, duplicate.registration.id, "last");
+          // It declares team's label too, so neither source has it.
+          yield* registerSource(f.options, { sourcePath: f.path.join(f.root, "duplicate") });
           extras.push(f.path.join(f.root, "duplicate"));
         }
         if (situation === "relocated") {
@@ -623,8 +611,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
               sources: state.data.sources.filter((source) => source.id !== team.registration.id),
             },
           }));
-        const allowed =
-          situation === "declared" || situation === "relocated" || situation === "duplicate";
+        const allowed = situation === "declared" || situation === "relocated";
         const copied = yield* runProfileSaveSelection(f.options, { ...request, name: "after" });
         expect(copied.saved, JSON.stringify(copied.plan.findings)).toBe(allowed);
         const checked = yield* checkPaths([
@@ -632,12 +619,12 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           ...(situation === "missing" ? [] : [companion]),
           ...extras,
         ]);
-        // A check of both folders reports the later one's clash, and nothing about the profile.
+        // A check of both folders reports each one's clash.
         expect(
           checked.findings.filter(({ severity }) => severity === "error").map(({ code }) => code),
         ).toEqual(
           situation === "duplicate"
-            ? ["source-label-clash"]
+            ? expect.arrayContaining(["source-label-clash"])
             : allowed
               ? []
               : expect.arrayContaining([expect.any(String)]),

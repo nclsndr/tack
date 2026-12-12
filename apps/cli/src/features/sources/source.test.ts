@@ -71,117 +71,106 @@ const createSource = Effect.fnUntraced(function* (
 });
 
 it.layer(LiveTestLayer)("source registration", (sourceIt) => {
-  sourceIt.effect("reports declared, reserved, and clashing source labels", () =>
-    withStateFixture(({ options, root }) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const random = yield* SecureRandom.SecureRandom;
-        const builtinPath = yield* createSource(root, "builtin", "version: 1\nname: tack\n");
-        const docsPath = yield* createSource(root, "docs", "version: 1\nname: tack-docs\n");
-        const docsBuiltin = {
-          canonicalPath: yield* fs.realPath(docsPath),
-          id: "00000000-0000-4000-8000-000000000011",
-        };
-        const builtin = {
-          canonicalPath: yield* fs.realPath(builtinPath),
-          id: "00000000-0000-4000-8000-000000000010",
-        };
-        const sources = [
-          yield* createSource(
-            root,
-            "first",
-            "version: 1\nname: personal-brain\nmaintainers: [platform team, ada]\n",
-          ),
-          yield* createSource(root, "second", "version: 1\nname: personal-brain\n"),
-          yield* createSource(root, "local-notes"),
-          yield* createSource(
-            root,
-            "reserved",
-            "version: 1\nname: tack\nskills:\n  - path: skills\n",
-          ),
-          yield* createSource(root, "reserved-scripts", "version: 1\nname: tack-scripts\n"),
-        ];
-        for (const sourcePath of sources) yield* registerSource(options, { sourcePath });
-        const reservedSkill = path.join(root, "reserved", "skills", "reserved");
-        yield* fs.makeDirectory(reservedSkill, { recursive: true });
-        yield* fs.writeFileString(
-          path.join(reservedSkill, "SKILL.md"),
-          skillText("reserved", { description: "Reserved source test", body: "" }),
-        );
-        const inspections = yield* inspectSourcesAt(options).pipe(
-          Effect.provideService(
-            Source,
-            makeSourceService(random, fs, path, [builtin, docsBuiltin]),
-          ),
-        );
-        const byPath = (name: string) =>
-          inspections.find((source) => path.basename(source.registration.canonicalPath) === name);
-        // The source that comes first in the state, by registration ID, keeps the label; the other
-        // loses it, with an issue that names the first and the fix.
-        const [holder, later] = ["first", "second"]
-          .map((name) => byPath(name))
-          .toSorted((left, right) =>
-            (left?.registration.id ?? "").localeCompare(right?.registration.id ?? ""),
+  sourceIt.effect(
+    "gives each source its declared label, and none to any source that shares it, built-in ones included",
+    () =>
+      withStateFixture(({ options, root }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const random = yield* SecureRandom.SecureRandom;
+          const builtinPath = yield* createSource(root, "builtin", "version: 1\nname: tack\n");
+          const builtin = {
+            canonicalPath: yield* fs.realPath(builtinPath),
+            id: "00000000-0000-4000-8000-000000000010",
+          };
+          const sources = [
+            yield* createSource(
+              root,
+              "first",
+              "version: 1\nname: personal-brain\nmaintainers: [platform team, ada]\n",
+            ),
+            yield* createSource(root, "second", "version: 1\nname: personal-brain\n"),
+            yield* createSource(root, "local-notes"),
+            yield* createSource(
+              root,
+              "named-tack",
+              "version: 1\nname: tack\nskills:\n  - path: skills\n",
+            ),
+            // No built-in source of that name is present, so its name is free.
+            yield* createSource(root, "scripts", "version: 1\nname: tack-scripts\n"),
+          ];
+          for (const sourcePath of sources) yield* registerSource(options, { sourcePath });
+          const skill = path.join(root, "named-tack", "skills", "kept");
+          yield* fs.makeDirectory(skill, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(skill, "SKILL.md"),
+            skillText("kept", {
+              description: "A skill of a source that shares its label",
+              body: "",
+            }),
           );
-        expect(holder).toMatchObject({
-          status: "healthy",
-          label: "personal-brain",
-          labelOrigin: "declared",
-        });
-        expect(holder).not.toHaveProperty("labelIssues");
-        expect(byPath("first")).toMatchObject({ maintainers: ["platform team", "ada"] });
-        expect(later).not.toHaveProperty("label");
-        expect(later).toMatchObject({
-          status: "healthy",
-          labelOrigin: "clashing",
-          labelIssues: [
-            {
-              code: "source-label-clash",
-              message: `The source label personal-brain belongs to the source at ${holder?.registration.canonicalPath} (registration ${holder?.registration.id}), which comes first in Tack's state, so this source has no label. Rename \`name\` in this source's tack.yaml, or remove this source with \`tack source remove ${later?.registration.id}\`.`,
-            },
-          ],
-        });
-        expect(byPath("local-notes")).toMatchObject({
-          status: "healthy",
-          label: "local-notes",
-          labelOrigin: "declared",
-        });
-        expect(byPath("reserved")).toMatchObject({
-          status: "healthy",
-          labelOrigin: "none",
-          labelIssues: [{ code: "source-label-reserved" }],
-        });
-        expect(byPath("reserved")).not.toHaveProperty("label");
-        expect(byPath("builtin")).toMatchObject({
-          status: "healthy",
-          label: "tack",
-          labelOrigin: "declared",
-        });
-        expect(byPath("builtin")?.labelIssues).toBeUndefined();
-        // Each built-in source keeps its own label, and an extension's is reserved while it is off.
-        expect(byPath("docs")).toMatchObject({ label: "tack-docs", labelOrigin: "declared" });
-        expect(byPath("docs")?.labelIssues).toBeUndefined();
-        expect(byPath("reserved-scripts")).toMatchObject({
-          labelOrigin: "none",
-          labelIssues: [{ code: "source-label-reserved" }],
-        });
-        expect(inspections.filter((source) => source.status === "unhealthy")).toEqual([]);
-        const catalog = yield* resolveCatalogAt(options).pipe(
-          Effect.provideService(Source, makeSourceService(random, fs, path, [builtin])),
-        );
-        expect(catalog.entries.some((entry) => entry.address.name === "reserved")).toBe(true);
-        expect(
-          catalogReport(catalog).issues.filter((issue) => issue.code === "source-label-reserved"),
-        ).toHaveLength(2);
-        expect(
-          catalogReport(catalog).issues.filter((issue) => issue.code === "source-label-clash"),
-        ).toHaveLength(1);
-        expect(yield* fs.readFileString(path.join(root, "reserved", "tack.yaml"))).toContain(
-          "name: tack",
-        );
-      }),
-    ),
+          const withBuiltin = Effect.provideService(
+            Source,
+            makeSourceService(random, fs, path, [builtin]),
+          );
+          const inspections = yield* inspectSourcesAt(options).pipe(withBuiltin);
+          const byPath = (name: string) =>
+            inspections.find((source) => path.basename(source.registration.canonicalPath) === name);
+          const registered = (name: string) =>
+            `the source at ${byPath(name)?.registration.canonicalPath} (registration ${byPath(name)?.registration.id})`;
+          // Neither source of a shared label keeps it, whatever their order in the state, and each
+          // has the same issue, which names them both, in the state's order, and the fix.
+          const [earlier = "", later = ""] = ["first", "second"].toSorted((left, right) =>
+            (byPath(left)?.registration.id ?? "").localeCompare(
+              byPath(right)?.registration.id ?? "",
+            ),
+          );
+          const shared = `The label personal-brain is declared by ${registered(earlier)} and ${registered(later)}, so none of them has it. Rename \`name\` in one of their tack.yaml files, or remove one of them with \`tack source remove <registration ID>\`.`;
+          for (const name of ["first", "second"]) {
+            expect(byPath(name)).not.toHaveProperty("label");
+            expect(byPath(name)).toMatchObject({
+              status: "healthy",
+              labelOrigin: "clashing",
+              labelIssues: [{ code: "source-label-clash", message: shared }],
+            });
+          }
+          expect(byPath("first")).toMatchObject({ maintainers: ["platform team", "ada"] });
+          expect(byPath("local-notes")).toMatchObject({
+            status: "healthy",
+            label: "local-notes",
+            labelOrigin: "declared",
+          });
+          expect(byPath("local-notes")).not.toHaveProperty("labelIssues");
+          // A built-in source holds its label as any other: one that shares it loses it too.
+          for (const name of ["builtin", "named-tack"]) {
+            expect(byPath(name)).not.toHaveProperty("label");
+            expect(byPath(name)).toMatchObject({
+              status: "healthy",
+              labelOrigin: "clashing",
+              labelIssues: [
+                {
+                  code: "source-label-clash",
+                  message: expect.stringContaining(
+                    `The label tack is declared by ${registered("builtin")} and ${registered("named-tack")}`,
+                  ),
+                },
+              ],
+            });
+          }
+          expect(byPath("scripts")).toMatchObject({
+            label: "tack-scripts",
+            labelOrigin: "declared",
+          });
+          expect(inspections.filter((source) => source.status === "unhealthy")).toEqual([]);
+          const catalog = yield* resolveCatalogAt(options).pipe(withBuiltin);
+          // A source without a label keeps its resources.
+          expect(catalog.entries.some((entry) => entry.address.name === "kept")).toBe(true);
+          expect(
+            catalogReport(catalog).issues.filter((issue) => issue.code === "source-label-clash"),
+          ).toHaveLength(4);
+        }),
+      ),
   );
 
   sourceIt.effect("rejects missing and ID-shaped names and empty maintainer entries", () =>
@@ -722,11 +711,12 @@ it("gives an ordinary source named bundle- a label by the rules of any other, a 
   ]);
   expect(plain).toMatchObject({ label: "bundle-y", labelOrigin: "declared" });
   expect(plain).not.toHaveProperty("labelIssues");
-  expect(bundled).toMatchObject({ label: provided, labelOrigin: "declared" });
-  // The bundle-provided source comes first in the state, so it keeps its label.
-  expect(later).not.toHaveProperty("label");
-  expect(later).toMatchObject({
-    labelOrigin: "clashing",
-    labelIssues: [{ code: "source-label-clash" }],
-  });
+  // An ordinary source that declares a bundle-provided source's label takes it from both.
+  for (const clashing of [bundled, later]) {
+    expect(clashing).not.toHaveProperty("label");
+    expect(clashing).toMatchObject({
+      labelOrigin: "clashing",
+      labelIssues: [{ code: "source-label-clash" }],
+    });
+  }
 });

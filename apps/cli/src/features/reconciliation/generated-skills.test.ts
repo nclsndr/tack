@@ -180,31 +180,36 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
   );
 
   test.effect(
-    "gives no skill to a source of a reserved label, and leaves out an unhealthy one",
+    "gives no skill to the sources of a label they share, and leaves out an unhealthy one",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
-        const impostor = f.path.join(f.root, "impostor");
-        yield* writeUnder(impostor)(
-          "tack.yaml",
-          [
-            "version: 1",
-            "name: tack",
-            "guidance:",
-            "  - when: Always.",
-            "    body: Hello.",
-            "skills: [{ path: skills }]",
-            "",
-          ].join("\n"),
-        );
-        yield* writeUnder(impostor)("skills/format/SKILL.md", bareSkillText("format"));
-        yield* registerSource(f.options, { sourcePath: impostor });
+        for (const [folder, skill] of [
+          ["impostor", "format"],
+          ["twin", "lint"],
+        ]) {
+          const source = f.path.join(f.root, folder ?? "");
+          yield* writeUnder(source)(
+            "tack.yaml",
+            [
+              "version: 1",
+              "name: shared",
+              "guidance:",
+              "  - when: Always.",
+              "    body: Hello.",
+              "skills: [{ path: skills }]",
+              "",
+            ].join("\n"),
+          );
+          yield* writeUnder(source)(`skills/${skill}/SKILL.md`, bareSkillText(skill ?? ""));
+          yield* registerSource(f.options, { sourcePath: source });
+        }
         yield* f.fs.writeFileString(f.path.join(f.handbook, "tack.yaml"), "version: 1\nkind: x\n");
 
         const applied = yield* f.sync(true);
         expect(applied.plan.generatedSkills).toEqual([]);
         expect(
-          yield* f.fs.exists(f.path.join(f.project, ".claude", "skills", "tack-guidance-tk")),
+          yield* f.fs.exists(f.path.join(f.project, ".claude", "skills", "shared-guidance-tk")),
         ).toBe(false);
       }).pipe(Effect.scoped),
   );

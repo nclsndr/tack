@@ -6,10 +6,9 @@ import {
   type GuidedSourceName,
   type ReservedNameUse,
 } from "../../domain/sources/catalog-schema.ts";
-import {
-  isLabelClash,
-  type SourceLabelIssueSchema,
-  type SourceRegistration,
+import type {
+  SourceLabelIssueSchema,
+  SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
 import type { PublicOutcome } from "./public-outcome.ts";
 
@@ -39,7 +38,7 @@ export const reservedNameUseReport = (
   };
 };
 
-/** One error per source that lost its label to a source registered before it. */
+/** One error per source that has no label because another source declares it too. */
 const labelClashDiagnostics = (
   sources: ReadonlyArray<{
     readonly registration: SourceRegistration;
@@ -47,7 +46,7 @@ const labelClashDiagnostics = (
   }>,
 ) =>
   sources.flatMap(({ registration, labelIssues = [] }) =>
-    labelIssues.filter(isLabelClash).map((issue) => ({
+    labelIssues.map((issue) => ({
       code: issue.code,
       message: issue.message,
       severity: "error" as const,
@@ -57,7 +56,7 @@ const labelClashDiagnostics = (
 
 /**
  * Adds to the outcome of a command that reads the sources an error per skill named like a
- * generated one and per source that lost its label to an earlier one; the command still reports
+ * generated one and per source that shares its label with another; the command still reports
  * everything else. An error makes a successful outcome partial, so the command exits 1.
  */
 export const withSourceErrors = (

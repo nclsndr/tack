@@ -353,7 +353,7 @@ const guidanceText = (skill: string) => skill.split("\n## Guidance\n")[1]?.split
  */
 export const authorGuidance: EvalTask = {
   taskId: "author-guidance",
-  version: 1,
+  version: 2,
   title: "Declare a source's description and guidance and make them reach the agents",
   difficulty: "medium",
   tags: ["source-guidance", "authoring"],
@@ -385,11 +385,11 @@ export const authorGuidance: EvalTask = {
         );
       }),
       check("fits", 0.1, false, async ({ context }) => {
-        const skill = await playbookGuidanceSkill(context);
+        // Tack refuses a description past its limit, so what is left to grade is one sentence.
+        const line = descriptionLine(await playbookGuidanceSkill(context));
         return shown(
-          descriptionLine(skill).length <= 200 &&
-            guidanceText(skill).includes("Follow each entry when it applies"),
-          "the description is one sentence and the guidance is inlined",
+          line !== "" && /[.!?]\s+\S/.test(line) === false,
+          `the description is one sentence: ${line}`,
         );
       }),
     ],

@@ -15,24 +15,6 @@ const sourceFolder = Effect.gen(function* () {
 });
 
 it.layer(LiveTestLayer)("check findings", (test) => {
-  test.effect("reports a source that claims the reserved tack label at its declaration", () =>
-    Effect.gen(function* () {
-      const { path, root, write } = yield* sourceFolder;
-      yield* write("tools/tack.yaml", "version: 1\nname: tack\nskills: [{path: skills}]\n");
-      yield* write(
-        "tools/skills/review/SKILL.md",
-        skillText("review", { description: "Review", body: "" }),
-      );
-      const report = yield* checkPaths([path.join(root, "tools")]);
-      expect(report.findings).toContainEqual(
-        expect.objectContaining({
-          code: "source-label-reserved",
-          file: path.join(root, "tools", "tack.yaml"),
-        }),
-      );
-    }),
-  );
-
   test.effect("orders the refusals of two keys beside a . entry on one line by message", () =>
     Effect.gen(function* () {
       const { root, write } = yield* sourceFolder;
@@ -253,12 +235,13 @@ it.layer(LiveTestLayer)("check findings", (test) => {
         "Fix the findings of BASE, or add the folder of base as another target of the same source check.",
     },
     {
-      reason: "a source, from a requester whose reserved name gives it no label",
+      reason: "a source, from a requester whose shared name gives it no label",
       files: {
-        "Kit Tools/tack.yaml": "version: 1\nname: tack\nskills: [{path: skills}]\n",
+        "Kit Tools/tack.yaml": skills("tools"),
         "Kit Tools/skills/release/SKILL.md": gitEdge("kit"),
+        "twin/tack.yaml": "version: 1\nname: tools\n",
       },
-      checked: ["Kit Tools"],
+      checked: ["Kit Tools", "twin"],
       code: "dependency-source-undeclared",
       severity: "error",
       message: "skill release needs kit:skill:git, from kit, which KIT does not declare.",
@@ -290,7 +273,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
   );
 
   test.effect(
-    "gives a label two checked sources declare to the first, and reports the second's clash",
+    "gives a label two checked sources declare to neither, and reports each one's clash",
     () =>
       Effect.gen(function* () {
         const { path, root, write } = yield* sourceFolder;
@@ -303,17 +286,24 @@ it.layer(LiveTestLayer)("check findings", (test) => {
         const report = yield* checkPaths(
           ["kit", "base1", "base2"].map((folder) => path.join(root, folder)),
         );
-        // The edge resolves to the first; the second has no label, an error that names the first.
-        expect(report.findings.filter(({ code }) => code.startsWith("dependency-"))).toEqual([]);
-        expect(report.findings.filter(({ code }) => code === "source-label-clash")).toMatchObject([
-          {
+        // Neither has the label, an error that names both, so the edge resolves to none.
+        expect(
+          report.findings
+            .filter(({ code }) => code.startsWith("dependency-"))
+            .map(({ code }) => code),
+        ).toEqual(["dependency-source-unchecked"]);
+        const clash = expect.stringMatching(
+          new RegExp(
+            `^The label base is declared by the source at ${path.join(root, "base[12]")} \\(registration [0-9a-f-]+\\) and the source at ${path.join(root, "base[12]")} \\(registration [0-9a-f-]+\\), so none of them has it\\.`,
+          ),
+        );
+        expect(report.findings.filter(({ code }) => code === "source-label-clash")).toMatchObject(
+          ["base1", "base2"].map((folder) => ({
             severity: "error",
-            file: path.join(root, "base2", "tack.yaml"),
-            message: expect.stringContaining(
-              `belongs to the source at ${path.join(root, "base1")}`,
-            ),
-          },
-        ]);
+            file: path.join(root, folder, "tack.yaml"),
+            message: clash,
+          })),
+        );
       }),
   );
 

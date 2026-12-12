@@ -24,7 +24,7 @@ export const sourceLabelFacts = {
   label: Schema.optionalKey(Schema.String),
   description: Schema.optionalKey(Schema.String),
   guidance: Schema.optionalKey(SourceGuidanceSchema),
-  labelOrigin: Schema.optionalKey(Schema.Literals(["declared", "derived", "none", "clashing"])),
+  labelOrigin: Schema.optionalKey(Schema.Literals(["declared", "derived", "clashing"])),
   maintainers: Schema.optionalKey(Schema.Array(Schema.String)),
   dependsOn: Schema.optionalKey(Schema.Array(Schema.String)),
   labelIssues: Schema.optionalKey(Schema.Array(SourceLabelIssueSchema)),
@@ -94,7 +94,7 @@ export const usableLabelOf = (source: {
  */
 export const sourceTargetOf = (source: {
   readonly label?: string;
-  readonly labelOrigin?: "declared" | "derived" | "none" | "clashing";
+  readonly labelOrigin?: "declared" | "derived" | "clashing";
   readonly registration: { readonly canonicalPath: string };
 }) => usableLabelOf(source) ?? source.registration.canonicalPath;
 

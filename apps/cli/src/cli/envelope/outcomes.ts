@@ -58,7 +58,6 @@ import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands
 import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
 import { commandLine } from "./command-line.ts";
-import { isLabelClash } from "../../domain/sources/source-schema.ts";
 import type { pickInclude } from "../commands/pick.ts";
 import type { profileList } from "../commands/profiles.ts";
 import type { projectList } from "../commands/projects.ts";
@@ -700,8 +699,9 @@ export const catalogOutcome = (candidate: unknown): PublicOutcome => {
 };
 
 /**
- * Presents source inspection, partial when health or label issues need attention, or when a source
- * loads nothing because every declaration has a problem.
+ * Presents source inspection, partial when health issues need attention, or when a source loads
+ * nothing because every declaration has a problem. A label clash is an error, which
+ * `withSourceErrors` adds.
  */
 export const sourcesOutcome = (
   outcome: OutcomeBuilders<typeof sourceList.payloads, PublicOutcome>,
@@ -724,16 +724,6 @@ export const sourcesOutcome = (
                 },
               ]
             : [],
-        ),
-        // A label clash is an error, which `withSourceErrors` adds.
-        ...sources.flatMap((source) =>
-          (source.labelIssues ?? [])
-            .filter((issue) => isLabelClash(issue) === false)
-            .map((issue) => ({
-              code: issue.code,
-              details: { sourceRegistrationId: source.registration.id },
-              message: issue.message,
-            })),
         ),
       ],
     },

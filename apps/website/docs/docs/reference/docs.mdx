@@ -37,9 +37,9 @@ base; sync afterwards to move the links. A changed label moves them the same way
 previews the old link to remove and the new one to create. Removing a source's last mount also
 removes its folder once it is empty; the destination itself stays.
 
-A source has no mount path when its label is reserved, or when another source, first in Tack's
-state, holds the label it declares, such as a second checkout of one source. Attaching its docs fails
-with `docs-source-unlabeled`, and a sync mounts none of them. Remove the duplicate source with
+A source has no mount path when another source declares the same label, such as a second checkout
+of one source: neither has it. Attaching their docs fails with `docs-source-unlabeled`, and a sync
+mounts none of them. Remove the duplicate source with
 `tack source remove`, or give it another `name`.
 Existing directories and links Tack has no record of are conflicts and are never adopted or
 overwritten.

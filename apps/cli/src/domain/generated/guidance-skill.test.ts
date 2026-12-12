@@ -2,8 +2,14 @@ import { Schema } from "effect";
 import { expect, it } from "vitest";
 import { portableNameMaxLength } from "@tackup/definitions";
 import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
-import { guidanceBodyLimit } from "../sources/source-guidance.ts";
 import {
+  guidanceBodyLimit,
+  guidanceWhenLimit,
+  guidanceWhensLimit,
+  sourceDescriptionLimit,
+} from "../sources/source-guidance.ts";
+import {
+  guidanceSkillDescription,
   guidanceSkillOf,
   guidanceSkillSuffix,
   guidanceSkillWarnings,
@@ -128,45 +134,33 @@ it("names the source's skills within their budget, then how many more it holds",
   );
 });
 
-it("keeps the description limit by cutting the source's description first, then the when lines", () => {
+it("keeps the worst case the declaration's limits allow within the description limit, uncut", () => {
+  // The longest label that names a guidance skill, names past their budget, three when lines at
+  // their limit together, and the longest description.
+  const label = "l".repeat(portableNameMaxLength - guidanceSkillSuffix.length);
   const skills = Array.from({ length: 40 }, (_, index) => `skill-${index}`);
-  const names = namesPart(descriptionOf({ ...handbook, skills })) ?? "";
-  expect(names.length).toBeLessThanOrEqual(skillNamesBudget);
-  expect(names).toMatch(/ and \d+ more$/u);
-  const opening = `Tack source team-handbook: skills ${names}. Load this skill before you create or edit a skill or any other file of this source, and`;
-  // Past the limit, the source's description is cut first, and every when line stays.
-  const long = descriptionOf({ ...handbook, skills, description: "handbook-".repeat(130) });
-  expect(long).toHaveLength(agentSkillLimits.description);
-  expect(long).toMatch(
-    /before you edit any skill or runbook of this source; before you read or use any runbook\. handbook-handbook-.+…$/u,
+  const when = (index: number) => `${index}${"w".repeat(guidanceWhenLimit - 1)}`;
+  const guidance = [0, 1, 2].map((index) => ({ when: when(index), body: "Branch first." }));
+  expect(guidance.reduce((total, entry) => total + entry.when.length, 0)).toBe(guidanceWhensLimit);
+  const description = "d".repeat(sourceDescriptionLimit);
+  const worst = guidanceSkillDescription({ label, skills, guidance, description });
+  expect(label).toHaveLength(52);
+  expect((namesPart(worst) ?? "").length).toBeLessThanOrEqual(skillNamesBudget);
+  expect(worst.length).toBeLessThanOrEqual(agentSkillLimits.description);
+  // Nothing the author wrote is cut.
+  for (const part of [...guidance.map((entry) => entry.when), description])
+    expect(worst).toContain(part);
+});
+
+it("fails as a defect, never with a cut, when a description past the limits would pass the description limit", () => {
+  expect(() =>
+    guidanceSkillDescription({
+      ...handbook,
+      description: "d".repeat(agentSkillLimits.description),
+    }),
+  ).toThrow(
+    /^The guidance skill description of team-handbook has \d+ characters, past the 1024 the declaration's limits allow\.$/u,
   );
-  expect(long.startsWith(opening)).toBe(true);
-  // When lines too long on their own leave no room for the description, and lose their end; the
-  // names stay whole.
-  const whens = descriptionOf({
-    ...handbook,
-    skills,
-    guidance: [{ when: "Before-you-edit-a-file-".repeat(60), body: "Branch first." }],
-  });
-  expect(whens).toHaveLength(agentSkillLimits.description);
-  expect(whens).not.toContain("The team handbook");
-  expect(whens.startsWith(opening)).toBe(true);
-  expect(whens).toMatch(/…$/u);
-  // With room for fewer characters than a cut keeps, 20, a description that does not fit is left
-  // out, and one that fits stays whole.
-  const fixed = `Tack source team-handbook: skills deploy and review. Load this skill before you create or edit a skill or any other file of this source, and `;
-  const room = 19;
-  const when = "x".repeat(agentSkillLimits.description - fixed.length - ".".length - 1 - room);
-  const crowded = { ...handbook, guidance: [{ when, body: "Branch first." }] };
-  expect(descriptionOf(crowded)).toBe(`${fixed}${when}.`);
-  const short = "Deploy and runbooks";
-  expect(descriptionOf({ ...crowded, description: short })).toBe(`${fixed}${when}. ${short}`);
-  // A cut never splits a character in two, wherever it falls.
-  for (const description of ["🧭".repeat(600), `x${"🧭".repeat(600)}`]) {
-    const emoji = descriptionOf({ ...handbook, description });
-    expect(emoji.length).toBeLessThanOrEqual(agentSkillLimits.description);
-    expect(emoji).toMatch(/runbook\. x?🧭+…$/u);
-  }
 });
 
 it("renders a guidance skill as its source's facts and guidance, then how to reach every other source", () => {
@@ -235,21 +229,24 @@ it("names each docs mount of a source, and how to search the files behind it", (
   expect(body).toContain("List one with `find -L MOUNT -type f`");
 });
 
-it("keeps every when line and points to the tack.yaml when the bodies are too long together", () => {
-  const body = "x".repeat(guidanceBodyLimit);
+it("inlines every body, up to the limit of the bodies together", () => {
+  const body = (letter: string) => letter.repeat(guidanceBodyLimit);
   const { text } = renderGuidanceSkill({
     name: "team-handbook-guidance-tk",
     source: {
       ...handbook,
       maintainers: [],
-      guidance: [...handbook.guidance, { when: "Always.", body }],
+      guidance: [
+        { when: "Always.", body: body("x") },
+        { when: "Before any edit.", body: body("y") },
+      ],
     },
   });
-  expect(text).toContain(
-    "Its bodies are too long to show here: read each one in `guidance` of `/Users/ada/src/team-handbook/tack.yaml` when it applies.",
-  );
-  expect(text).toContain("**Always.**");
-  expect(text).not.toContain(body);
+  for (const [when, letter] of [
+    ["Always.", "x"],
+    ["Before any edit.", "y"],
+  ] as const)
+    expect(text).toContain(`**${when}**\n\n> ${body(letter)}\n`);
   expect(text).toContain("- Maintainers: none listed");
 });
 
@@ -285,16 +282,21 @@ it("lists none of a kind the source does not hold", () => {
 
 it("keeps every generated skill within the limits Tack checks on an authored skill", () => {
   // The worst case: the longest label that still names a skill, skills of the longest name, and
-  // description, when lines and characters long enough to pass every limit.
+  // description and when lines at their limits, in characters of two code units too.
   const label = "a".repeat(portableNameMaxLength - guidanceSkillSuffix.length);
   const guidance = [
-    { when: `${"Before you edit a file ".repeat(80)}🧭`, body: "Branch first." },
-    { when: "🧭".repeat(400), body: "Ask first." },
+    { when: `${"Before you edit a file ".repeat(5)}🧭`, body: "Branch first." },
+    { when: "🧭".repeat(guidanceWhenLimit / 2), body: "Ask first." },
+    { when: "w".repeat(guidanceWhenLimit), body: "Ask first." },
   ];
   const skill = guidanceSkillOf({ label, guidance });
   expect(skill).toBeDefined();
   const name = skill?.name ?? "";
-  for (const description of [undefined, "🧭".repeat(2000), "d".repeat(5000)]) {
+  for (const description of [
+    undefined,
+    "🧭".repeat(sourceDescriptionLimit / 2),
+    "d".repeat(sourceDescriptionLimit),
+  ]) {
     const source = {
       ...handbook,
       label,

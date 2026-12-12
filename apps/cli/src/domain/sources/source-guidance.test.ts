@@ -1,55 +1,66 @@
 import { expect, it } from "vitest";
 import {
-  declarationWarnings,
+  bodyProblems,
+  descriptionProblems,
+  guidanceBodiesLimit,
   guidanceBodyLimit,
+  guidanceProblems,
+  guidanceWhenLimit,
+  guidanceWhensLimit,
   sourceDescriptionLimit,
+  whenProblems,
 } from "./source-guidance.ts";
-import type { SourceDeclaration } from "./source-schema.ts";
 
-type Change = Pick<SourceDeclaration, "description" | "guidance">;
+const entry = (when: string, body: string) => ({ when, body });
 
-const entry = (body: string) => ({ when: "Before any edit.", body });
-
-it.each<[string, Change, ReadonlyArray<string>]>([
-  ["no description and no guidance", {}, []],
-  ["a description at the limit", { description: "d".repeat(sourceDescriptionLimit) }, []],
-  [
-    "bodies at the limit together",
-    { guidance: [entry("b".repeat(1024)), entry("b".repeat(1024))] },
-    [],
-  ],
-  [
-    "a description over the limit",
-    { description: "d".repeat(sourceDescriptionLimit + 1) },
-    ["source-description-long"],
-  ],
-  // Two entries under the limit each, over it together: the cap is per source.
-  [
-    "bodies over the limit together",
-    { guidance: [entry("b".repeat(1024)), entry("b".repeat(1025))] },
-    ["source-guidance-long"],
-  ],
-  // Four bytes each: the limit counts the UTF-8 bytes an agent reads, not the characters.
-  [
-    "a body over the limit in bytes",
-    { guidance: [entry("🙂".repeat(513))] },
-    ["source-guidance-long"],
-  ],
-])("warns about %s", (_case, change, codes) => {
-  expect(declarationWarnings(change).map(({ code }) => code)).toEqual(codes);
+it.each([
+  ["a description", descriptionProblems, sourceDescriptionLimit],
+  ["a when line", whenProblems, guidanceWhenLimit],
+  ["a body", bodyProblems, guidanceBodyLimit],
+] as const)("takes %s up to its limit, and refuses one past it", (_case, problems, limit) => {
+  expect(problems("d".repeat(limit))).toEqual([]);
+  expect(problems("d".repeat(limit + 1))).toHaveLength(1);
 });
 
-it("names the limit, each entry's size and what Tack does past it", () => {
-  const [description, guidance] = declarationWarnings({
-    description: "d".repeat(201),
-    guidance: [entry("b".repeat(2000)), entry("b".repeat(49))],
-  });
-  expect(description?.message).toBe(
-    "The description has 201 characters; keep it to one sentence of at most 200 characters, which names what the source holds.",
-  );
-  expect(guidance).toEqual({
-    code: "source-guidance-long",
-    field: "guidance",
-    message: `The guidance bodies have 2049 bytes in all (guidance[0]: 2000, guidance[1]: 49), over the ${guidanceBodyLimit} that a guidance skill inlines. The skill keeps each when line and points agents to this tack.yaml for the bodies: shorten them to inline them.`,
-  });
+it("counts a body in the UTF-8 bytes an agent reads, not in characters", () => {
+  // Four bytes each.
+  expect(bodyProblems("🙂".repeat(guidanceBodyLimit / 4))).toEqual([]);
+  expect(bodyProblems(`${"🙂".repeat(guidanceBodyLimit / 4)}b`)).toHaveLength(1);
+});
+
+it("takes the when lines and the bodies of a source up to their limits together, and refuses more", () => {
+  const whens = guidanceWhensLimit / 3;
+  const bodies = guidanceBodiesLimit / 2;
+  const atLimits = [
+    entry("w".repeat(whens), "b".repeat(bodies)),
+    entry("w".repeat(whens), "b".repeat(bodies)),
+    entry("w".repeat(whens), "b"),
+  ];
+  expect(guidanceProblems(atLimits.slice(0, 2))).toEqual([]);
+  expect(guidanceProblems([...atLimits.slice(0, 2), entry("w".repeat(whens), "")])).toEqual([]);
+  expect(guidanceProblems(atLimits)).toEqual([
+    `The bodies have ${guidanceBodiesLimit + 1} bytes in all (guidance[0]: ${bodies}, guidance[1]: ${bodies}, guidance[2]: 1), over the ${guidanceBodiesLimit} they take together: shorten them.`,
+  ]);
+  expect(
+    guidanceProblems(
+      [...atLimits.slice(0, 2), entry("w".repeat(whens + 1), "")].map((one) => ({
+        ...one,
+        body: "b",
+      })),
+    ),
+  ).toEqual([
+    `The when lines have ${guidanceWhensLimit + 1} characters in all (guidance[0]: ${whens}, guidance[1]: ${whens}, guidance[2]: ${whens + 1}), over the ${guidanceWhensLimit} they take together: shorten them.`,
+  ]);
+});
+
+it("names the size and the limit of a field past it, and what to do", () => {
+  expect(descriptionProblems("d".repeat(161))).toEqual([
+    "The description has 161 characters, over the 160 a source description takes: keep it to one sentence that names what the source holds.",
+  ]);
+  expect(whenProblems("w".repeat(121))).toEqual([
+    "This when has 121 characters, over the 120 one takes: say in one short line when the guidance applies.",
+  ]);
+  expect(bodyProblems("b".repeat(1025))).toEqual([
+    "This body has 1025 bytes, over the 1024 one takes: keep only what agents need, and move the rest to a skill or a doc of the source.",
+  ]);
 });

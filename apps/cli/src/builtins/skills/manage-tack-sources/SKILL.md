@@ -35,7 +35,7 @@ skills:
     exclude: ["**/_*/**"]
 ```
 
-`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label every reference writes, the source's own edges included, as in `quality-tools:skill:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description` (a very short sentence: the guidance skill's description ends with it, after the skill names and `when` lines, and cuts it first), `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `agents` and `hooks` declare resources; each extension adds keys its own skill teaches (`tack extension` lists them). Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes (never edit it). For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
+`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label every reference writes, the source's own edges included, as in `quality-tools:skill:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description` (one sentence of at most 160 characters, which ends the guidance skill's description), `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `agents` and `hooks` declare resources; each extension adds keys its own skill teaches (`tack extension` lists them). Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes (never edit it). For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
 
 | Kind  | Name                                                                                         |
 | ----- | -------------------------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ skills:
 | agent | File name without `.md`, equal to `name` in its frontmatter; it also needs a `description`.  |
 | hook  | File name without `.json`; the JSON needs a `description`.                                   |
 
-Names use lowercase letters, digits and single hyphens. Two resources of one kind and name in one source are both quarantined.
+Names use lowercase letters, digits and single hyphens. Two of one kind and name in one source are both quarantined.
 
 A resource may carry Tack metadata in its `metadata.tack` YAML string: `activation`, `user-activation`, `projects` and `dependencies`. `depends-on` in `tack.yaml` is the allow list a dependency on another source needs. Read [references/metadata.md](references/metadata.md) before writing either.
 
@@ -61,14 +61,14 @@ A moved source keeps its registration: `tack source relocate SOURCE /new/path`. 
 
 ## Resolve name clashes
 
-The same kind and name in different sources gives two healthy resources. A pick names one as `source:kind:name`, with the source label:
+A skill or agent name is unique across the sources, built-in ones included: `source add` and `import add` refuse a name another source holds (`resource-name-taken`), and `extension enable` one its built-in skills take. Rename one (folder and `name`); group folders never qualify a name. A clash a later pull or edit brings withholds both default-activated skills until one is renamed, or the operator picks one as `source:kind:name`, with the source label:
 
 ```sh
 tack pick include base-skills:skill:lint --project PROJECT
 tack pick exclude audit-tools:skill:lint --project PROJECT
 ```
 
-Within one source, rename one skill's folder and frontmatter `name`, or exclude it. Group folder names never qualify a resource. Two default-activated skills with one name are both withheld until the operator includes one or excludes the other. `doctor` warns `resource-name-clash`, and `resource-shadowed` when one is the user's and one a project's. See [the worked example](references/worked-source.md#resolve-name-clashes).
+`doctor` warns `resource-name-clash`, and `resource-shadowed` when one is the user's and one a project's. See [the worked example](references/worked-source.md#resolve-name-clashes).
 
 ## Fix catalog issues
 

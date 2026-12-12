@@ -164,14 +164,15 @@ it("switches several extensions together, or none when one cannot be", async () 
   ]);
 });
 
-it("replaces the link of a skill that is no longer selected", async () => {
+it("replaces the link of a skill that is gone from its source", async () => {
   const { run, addSkill, link } = await builtinWorld("in-process");
   const source = addSkill("use-tack-docs");
   await run(["source", "add", source, "--apply"]);
   await run(["pick", "include", "source:skill:use-tack-docs", "--user"]);
   await run(["sync", "--user", "--apply"]);
   expect(realpathSync(link("use-tack-docs"))).toBe(join(source, "skills", "use-tack-docs"));
-  await run(["pick", "exclude", "source:skill:use-tack-docs", "--user"]);
+  // The source no longer holds the name, which switching docs on would refuse, but its link stays.
+  rmSync(join(source, "skills", "use-tack-docs"), { recursive: true });
   await run(["extension", "enable", "docs"]);
   expect(realpathSync(link("use-tack-docs"))).not.toContain(source);
 });
@@ -229,6 +230,7 @@ const profiledHome = async (
     runIn: (elsewhere: string, args: ReadonlyArray<string>) =>
       runIn({ home: elsewhere, state: join(home, "state") }, args),
     link: (name: string) => join(home, ".claude", "skills", name),
+    statePath: join(home, "state", "state.json"),
     // The user sync links a guidance skill at the home the profile targets: its real path.
     profileLink: (name: string) => join(real, ".claude", "skills", name),
   };
@@ -306,16 +308,26 @@ it("leaves the links of another home under a fixed user profile", async () => {
 });
 
 it.each(switched)(
-  "leaves a fixed user profile's link where a skill of $id belongs",
+  "refuses to switch $id on while a registered source's skill holds the name of one of its skills, writing nothing",
   async ({ id, builtins: [name = ""] }) => {
-    const { run, link } = await profiledHome(false, name, []);
+    const { run, link, statePath } = await profiledHome(false, name, []);
     const target = realpathSync(link(name));
-    expect(await run(["extension", "enable", id], 1)).toMatchObject({
-      applied: { changed: [id] },
-      diagnostics: [{ code: "extension-skill-not-linked", details: { path: link(name) } }],
+    const before = readFileSync(statePath, "utf8");
+    expect(await run(["extension", "enable", id], 2)).toMatchObject({
+      classification: "invalid-configuration",
+      diagnostics: [
+        {
+          code: "resource-name-taken",
+          severity: "error",
+          message: expect.stringMatching(
+            new RegExp(
+              `^The skill ${name} of the source tack-[a-z]+ at .+ has the name of the skill ${name} of the source source at .+\\. Each skill or agent name is unique across Tack's sources: rename one of them\\.$`,
+            ),
+          ),
+        },
+      ],
     });
-    expect(realpathSync(link(name))).toBe(target);
-    expect((await run(["extension", "disable", id])).applied).toMatchObject({ changed: [id] });
+    expect(readFileSync(statePath, "utf8")).toBe(before);
     expect(realpathSync(link(name))).toBe(target);
   },
 );

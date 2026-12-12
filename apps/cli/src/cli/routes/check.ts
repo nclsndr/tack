@@ -45,9 +45,9 @@ const checkedFolder = ({ target, folder }: CheckFallback) => ({
 });
 
 /**
- * Says that a check of paths could not read Tack's state, so it knows no registered source: the
- * names it reserves are those Tack reserves on every machine, and no registered source holds a
- * label. The causes are the errors a command that needs the state fails with.
+ * Says that a check of paths could not read Tack's state, so it knows no registered source: only
+ * the built-in sources hold a label and the name of a guidance skill. The causes are the errors a
+ * command that needs the state fails with.
  */
 const stateUnreadable = (error: NonNullable<CheckTargets["stateUnreadable"]>) => {
   const causes = outcomeForError(error).diagnostics;

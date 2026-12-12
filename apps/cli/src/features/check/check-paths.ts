@@ -6,7 +6,7 @@ import {
   type CheckItem,
 } from "../../domain/check/check-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
-import { isLabelClash, type SourceRegistration } from "../../domain/sources/source-schema.ts";
+import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { checkSource } from "../sources/source-check.ts";
@@ -198,17 +198,15 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       (candidate) => candidate.registration.canonicalPath === directory,
     );
     if (inspected?.status !== "healthy" || catalog === undefined) return;
-    const labelIssues = inspected.labelIssues ?? [];
-    // A source of the state that comes first with the same label holds it, as for the targets.
-    const heldInState = labelIssues.some(isLabelClash)
-      ? []
-      : (
-          stageSourceLabels(options.stateSources ?? [], {
-            canonicalPath: directory,
-            declaration: inspected.declaration,
-          }).staged?.inspection.labelIssues ?? []
-        ).filter(isLabelClash);
-    for (const issue of [...labelIssues, ...heldInState])
+    // A label another target declares clashes; otherwise one a source of the state declares does.
+    const labelIssues =
+      inspected.labelIssues ??
+      stageSourceLabels(options.stateSources ?? [], {
+        canonicalPath: directory,
+        declaration: inspected.declaration,
+      }).staged?.inspection.labelIssues ??
+      [];
+    for (const issue of labelIssues)
       readFailure(path.join(directory, declarationFileName), issue.code, issue.message);
     findings.push(
       ...(yield* dependencyEdgeFindings(

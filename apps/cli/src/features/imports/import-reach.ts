@@ -18,13 +18,9 @@ import { compareCodeUnits } from "@tackup/definitions";
 import { skillFolderPath, type ImportDestination } from "./import-destination.ts";
 import type { ImportCandidate, ImportReach } from "../../domain/imports/import-schema.ts";
 
-const namespaceText = (namespace: Namespace) =>
-  namespace._tag === "user" ? "user" : `project ${namespace.projectName}`;
-
 const reasonText = (
   namespace: Namespace,
   reason: Extract<InitialSelectionDecision, { readonly _tag: "not-selected" }>["reason"],
-  namesTwin: boolean,
 ) =>
   reason === "exclude"
     ? "pick exclude"
@@ -32,13 +28,8 @@ const reasonText = (
       ? namespace._tag === "user"
         ? "user activation is opt-in"
         : "activation is opt-in"
-      : reason === "project-incompatible"
-        ? "metadata.tack.projects does not name this project"
-        : reason === "superseded"
-          ? namesTwin
-            ? "an enabled profile brings another source's skill of this name"
-            : "another source's skill of this name is included"
-          : "an older pick without a source matches several skills";
+      : // Never `superseded`: no other source holds the name of a skill that can be imported.
+        "metadata.tack.projects does not name this project";
 
 /**
  * The skill as the destination's catalog will hold it after the copy: activation, user activation
@@ -70,9 +61,9 @@ export const hypotheticalEntry = (
 
 /**
  * Where one imported skill will be delivered at the next `sync`, computed offline from the state as
- * if the skill were already in the catalog. It runs the selection `sync` runs, so the projects,
- * user decision, collisions and ambiguous picks agree with `sync --all` after the copy. It is
- * information and never changes a verdict.
+ * if the skill were already in the catalog. It runs the selection `sync` runs, so the projects and
+ * user decision agree with `sync --all` after the copy; no other source holds its name, so it
+ * collides with none. It is information and never changes a verdict.
  */
 export const computeReach = (input: {
   readonly state: State;
@@ -106,13 +97,6 @@ export const computeReach = (input: {
         decision.address.name === entry.address.name &&
         decision.address.sourceRegistrationId === entry.sourceRegistrationId,
     );
-    const others = selection.decisions.filter(
-      (decision) =>
-        decision._tag === "selected" &&
-        decision.address.kind === "skill" &&
-        decision.address.name === entry.address.name &&
-        decision.address.sourceRegistrationId !== entry.sourceRegistrationId,
-    );
     const application = profileApplicationFor(state, namespace);
     const fixed =
       application === undefined ||
@@ -123,7 +107,7 @@ export const computeReach = (input: {
         : {
             profile: `${sourceQualifier(catalog, application.sourceRegistrationId)}:${application.profileName}`,
           };
-    return { namespace, selection, own, others, application, fixed };
+    return { namespace, selection, own, application, fixed };
   });
   const delivery = (item: (typeof decided)[number]) => {
     const { own } = item;
@@ -136,14 +120,7 @@ export const computeReach = (input: {
         : { receives: true, reason: undefined };
     if (own === undefined) return { receives: false, reason: "not selected" };
     if (own._tag === "not-selected")
-      return {
-        receives: false,
-        reason: reasonText(
-          item.namespace,
-          own.reason,
-          item.others.some((other) => other._tag === "selected" && other.reason === "profile"),
-        ),
-      };
+      return { receives: false, reason: reasonText(item.namespace, own.reason) };
     return noAdapters
       ? { receives: false, reason: "no adapter is enabled" }
       : { receives: true, reason: undefined };
@@ -187,14 +164,6 @@ export const computeReach = (input: {
           ],
     ),
     user: { receives: userDelivery.receives, reason: userDelivery.reason ?? "selected by default" },
-    collisions: decided
-      .filter((item) => item.application === undefined && item.own?._tag === "selected")
-      .flatMap((item) =>
-        item.others.map((other) => ({
-          namespace: namespaceText(item.namespace),
-          with: `${sourceQualifier(catalog, other.address.sourceRegistrationId)}:${other.address.name}`,
-        })),
-      ),
     undeclaredDependencies: (candidate.upstreamTack?.dependencies ?? [])
       .filter(
         (dependency) =>

@@ -12,9 +12,13 @@ import {
 } from "../../domain/sources/declaration-facts.ts";
 import {
   catalogEntryPath,
+  entryRootPath,
   GuidedSourceNameSchema,
   isEntryOfKind,
+  NamedResourceSchema,
+  resourceNameTakenCode,
   ReservedNameUseSchema,
+  type NamedResource,
   reservedNameUseMessage,
   skillNameReservedCode,
   sourceDeclarations,
@@ -30,7 +34,12 @@ import {
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { reservedNameUses } from "../../domain/generated/generated-skill.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
+import {
+  nameHolderOf,
+  nameHolders,
+  reservedNameUses,
+} from "../../domain/generated/generated-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 
@@ -382,6 +391,119 @@ export const refuseReservedNameUses = (
           uses: [first, ...rest],
           ...(guided === undefined ? {} : { guided }),
         }),
+      );
+};
+
+/** Whether a skill or agent shares its address with another of its source, which quarantines both. */
+const isDuplicate = (quarantine: CatalogQuarantine) =>
+  quarantine.code === "skill-address-duplicate" || quarantine.code === "resource-address-duplicate";
+
+/**
+ * Every skill and agent of `catalog` by its name, its source's label and its path: each entry, and
+ * each one a duplicate of its address in its own source quarantines, in the catalog's order.
+ */
+export const namedResourcesOf = (
+  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+): ReadonlyArray<NamedResource> => {
+  const named = (
+    kind: NamedResource["kind"] | undefined,
+    name: string,
+    sourceRegistrationId: string,
+    path: string,
+  ): ReadonlyArray<NamedResource> =>
+    kind === undefined
+      ? []
+      : [
+          {
+            kind,
+            name,
+            source: sourceQualifier(catalog, sourceRegistrationId),
+            sourceRegistrationId,
+            path,
+          },
+        ];
+  const kindOf = (kind: string) => (kind === "skill" || kind === "agent" ? kind : undefined);
+  return [
+    ...catalog.entries.flatMap((entry) =>
+      named(
+        kindOf(entry.address.kind),
+        entry.address.name,
+        entry.sourceRegistrationId,
+        entryRootPath(entry),
+      ),
+    ),
+    ...catalog.quarantined.flatMap((quarantine) =>
+      quarantine.address === undefined || isDuplicate(quarantine) === false
+        ? []
+        : named(
+            kindOf(quarantine.address.kind),
+            quarantine.address.name,
+            quarantine.sourceRegistrationId,
+            // A duplicate's quarantine holds the skill's folder, and the file of another kind.
+            quarantine.address.kind === "skill"
+              ? quarantine.directoryPath
+              : // Coverage skip: a duplicate's quarantine always holds its file.
+                /* v8 ignore next -- @preserve */
+                (quarantine.filePath ?? quarantine.directoryPath),
+          ),
+    ),
+  ];
+};
+
+/** One resource refused because another of its kind holds its name. */
+const ResourceNameTakenSchema = Schema.Struct({
+  resource: NamedResourceSchema,
+  holder: NamedResourceSchema,
+});
+
+/**
+ * Each skill and agent of the sources `isAdded` picks out of `catalog` whose name another skill or
+ * agent of its kind holds: one of another source, the built-in ones included, or another of its
+ * own source. The names of the skills Tack generates are left to {@link refuseReservedNameUses}.
+ */
+const takenNameUses = (
+  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+  isAdded: (sourceRegistrationId: string) => boolean,
+): ReadonlyArray<typeof ResourceNameTakenSchema.Type> => {
+  const resources = namedResourcesOf(catalog);
+  const added = resources.filter(({ sourceRegistrationId }) => isAdded(sourceRegistrationId));
+  // The sources present hold their names before the added ones.
+  const holders = nameHolders(
+    [],
+    [...resources.filter((resource) => added.includes(resource) === false), ...added],
+  );
+  return added.flatMap((resource) => {
+    const holder = nameHolderOf(holders, resource);
+    return holder?._tag === "resource" ? [{ resource, holder: holder.resource }] : [];
+  });
+};
+
+/**
+ * A skill or agent that a command would add while another of its kind holds its name: names are
+ * unique across the state, so the command writes nothing.
+ */
+export class ResourceNameTakenError extends Schema.TaggedError<ResourceNameTakenError>()(
+  "ResourceNameTakenError",
+  {
+    code: Schema.Literal(resourceNameTakenCode),
+    /** Each reported as its own error, with its own message. */
+    uses: Schema.NonEmptyArray(ResourceNameTakenSchema),
+  },
+) {}
+
+/**
+ * Fails with {@link ResourceNameTakenError} when a skill or agent of the sources `isAdded` picks
+ * out of `catalog` takes a name another holds, before a command writes anything.
+ */
+export const refuseTakenNames = (
+  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+  isAdded: (sourceRegistrationId: string) => boolean,
+) => {
+  const [first, ...rest] = takenNameUses(catalog, isAdded);
+  return first === undefined
+    ? Effect.void
+    : Effect.fail(
+        new ResourceNameTakenError({ code: resourceNameTakenCode, uses: [first, ...rest] }),
       );
 };
 

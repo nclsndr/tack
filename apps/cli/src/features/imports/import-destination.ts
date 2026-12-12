@@ -1,4 +1,4 @@
-import { builtinSourceNames, compareCodeUnits } from "@tackup/definitions";
+import { compareCodeUnits } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path } from "effect";
 import { declaredPathSyntaxIssue } from "../sources/declared-path.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
@@ -105,19 +105,14 @@ export const resolveDestinationSource = Effect.fnUntraced(function* (
   sourceText: string,
 ): Effect.fn.Return<HealthyInspection, ImportError, FileSystem.FileSystem | Path.Path> {
   const named = inspections.filter(
-    (inspection) =>
-      inspection.registration.id === sourceText ||
-      (inspection.label === sourceText && inspection.origin !== "builtin"),
+    (inspection) => inspection.registration.id === sourceText || inspection.label === sourceText,
   );
   // A path, or a one-word label that no source carries and that names a registered folder.
   const matches =
     named.length > 0
       ? named
       : Option.toArray(yield* resolveSourceReference(inspections, sourceText).pipe(Effect.option));
-  if (
-    builtinSourceNames.includes(sourceText) ||
-    matches.some((match) => match.origin === "builtin")
-  )
+  if (matches.some((match) => match.origin === "builtin"))
     return yield* importFailure(
       "import-destination-invalid",
       "The built-in source is not a destination. Import into a source you own.",

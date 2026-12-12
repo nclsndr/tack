@@ -41,15 +41,12 @@ Delivery at the next sync
                   team-notes:ci --project ci --target-root /home/me/code/ci
                   --force`
     User          yes · selected by default
-    Clashes       project demo: acme:creator has the same name, so sync delivers
-                  neither
     Dependencies  acme:helper not declared in depends-on of team-notes, which
                   blocks the skill
 
   pdf
     Projects  none registered
     User      no · user activation is opt-in
-    Clashes   none
 
 Next
   tack import add github:anthropics/skills --skill creator --skill pdf --into \

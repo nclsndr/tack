@@ -46,12 +46,13 @@ const capture = Effect.gen(function* () {
         `version: 1\nname: ${name}\nskills:\n  - path: skills\ndocs:\n  - name: ${name}\n    path: notes\n`,
       );
       yield* write(path.join(source, "notes", "index.md"), "# Notes\n");
-      yield* write(
-        path.join(source, "skills", "review", "SKILL.md"),
-        "---\nname: review\ndescription: Review\n---\n",
-      );
       return source;
     });
+  const writeReview = (source: string) =>
+    write(
+      path.join(source, "skills", "review", "SKILL.md"),
+      "---\nname: review\ndescription: Review\n---\n",
+    );
   const handbook = yield* docsSource("handbook");
   const guide = yield* docsSource("guide");
   const broken = yield* docsSource("broken");
@@ -89,9 +90,12 @@ const capture = Effect.gen(function* () {
   yield* record("projectInspectEmpty", "project");
   yield* record("projectHooksEmpty", "project", "hooks");
   yield* record("docsListNoProject", "docs", "--project", "nope");
+  yield* writeReview(handbook);
   yield* invoke("source", "add", handbook, "--apply");
   yield* invoke("source", "add", guide, "--apply");
   yield* invoke("source", "add", broken, "--apply");
+  // A later edit gives each the skill review, a name `source add` refuses to share.
+  yield* Effect.forEach([guide, broken], writeReview);
   yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
   yield* record("projectHooksOff", "project", "hooks");

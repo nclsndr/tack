@@ -10,6 +10,8 @@ import { guideTopics } from "../../src/domain/guides/guide-schema.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { skillText, write } from "#test/support/source-tree.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { registerSource } from "../../src/features/sources/source.ts";
 
 /*
  * Two sources, `team` and `me`, both provide the skill `review`; `team` also provides `lint` and the
@@ -45,7 +47,8 @@ const fixture = Effect.gen(function* () {
     runHost({ args: ["--state-dir", stateDirectory, ...arguments_], git, env: { HOME: root } });
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", team, "--apply"]);
-  yield* tack(["source", "add", me, "--apply"]);
+  // Its review takes the name of team's, which `source add` refuses, as a later edit would.
+  yield* registerSource(stateOptionsAt(stateDirectory, root), { sourcePath: me });
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   /** The values completion offers for the last word `partial` after `words`, in this state. */
   const complete = (words: ReadonlyArray<string>, partial: string) =>

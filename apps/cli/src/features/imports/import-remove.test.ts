@@ -13,6 +13,7 @@ import {
   withImportWorld,
   type ImportWorld,
 } from "#test/support/import-world.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { mutateState, readState } from "../../services/state-store.ts";
 
 import { harnessLink } from "../../domain/links/link-record-schema.ts";
@@ -306,11 +307,21 @@ it.layer(LiveTestLayer)("import remove", (test) => {
   test.effect("a bare name imported into two sources asks for a qualified reference", () =>
     withImportWorld({ declaration, files, commits: [commit] }, (world) =>
       Effect.gen(function* () {
-        yield* importPdf(world);
         yield* addSource(world, "other", declare("other", "skills: [{ path: skills }]"), {
           "skills/b/SKILL.md": skillText("b"),
         });
         yield* applyImport(world.options, importRequest({ into: "other", skills: ["pdf"] }));
+        // Import refuses a name another source holds, so the second import runs while the first
+        // source is out of the state, as two imports apart from each other would leave them.
+        const { sources } = (yield* readState(world.options)).data;
+        const withSources = (kept: typeof sources) =>
+          mutateStateFixture(world.options, (state) => ({
+            ...state,
+            data: { ...state.data, sources: kept },
+          }));
+        yield* withSources(sources.filter(({ canonicalPath }) => canonicalPath === world.root));
+        yield* importPdf(world);
+        yield* withSources(sources);
         const error = yield* planImportRemoval(world.options, "pdf", false).pipe(Effect.flip);
         expect(error).toMatchObject({
           code: "import-not-found",

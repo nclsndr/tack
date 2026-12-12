@@ -1,4 +1,3 @@
-import { placeSource } from "#test/support/state-fixture.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { runHost } from "#test/support/host-runner.ts";
@@ -75,48 +74,30 @@ it.layer(LiveTestLayer)("profile list", (test) => {
       }),
   );
 
-  test.effect("omits the reference of a source whose label an earlier source holds", () =>
-    Effect.gen(function* () {
-      const f = yield* fixture;
-      const twin = f.path.join(f.root, "twin");
-      yield* seedSource(twin, profileSourceFiles());
-      const { registration } = yield* registerSource(f.options, { sourcePath: twin });
-      yield* placeSource(f.options, registration.id, "last");
-      const { profiles } = Schema.decodeUnknownSync(ProfileListPayloadSchema)(
-        decodeEnvelope(yield* f.list("--json")).result,
-      );
-      expect(profiles.map((profile) => profile.reference)).toHaveLength(2);
-      expect(profiles.map((profile) => profile.reference)).toEqual(
-        expect.arrayContaining(["tools:ci", undefined]),
-      );
-    }),
-  );
-
-  test.effect("lists a source without a label by path only and skips a source it cannot read", () =>
-    Effect.gen(function* () {
-      const f = yield* fixture;
-      const reserved = f.path.join(f.root, "reserved");
-      const gone = f.path.join(f.root, "gone");
-      yield* seedSource(
-        reserved,
-        profileSourceFiles({
-          "tack.yaml":
-            "version: 1\nname: tack\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
-        }),
-      );
-      yield* seedSource(gone, profileSourceFiles());
-      const reservedId = (yield* registerSource(f.options, { sourcePath: reserved })).registration
-        .id;
-      yield* registerSource(f.options, { sourcePath: gone });
-      yield* f.fs.remove(gone, { recursive: true });
-      const { profiles } = Schema.decodeUnknownSync(ProfileListPayloadSchema)(
-        decodeEnvelope(yield* f.list("--json")).result,
-      );
-      expect(profiles.map(({ reference, source }) => [reference, source])).toEqual([
-        [undefined, { path: reserved, registrationId: reservedId }],
-        ["tools:ci", { label: "tools", path: f.source, registrationId: f.sourceId }],
-      ]);
-    }),
+  test.effect(
+    "lists the sources of a label they share by path only, without a reference, and skips a source it cannot read",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const twin = f.path.join(f.root, "twin");
+        const gone = f.path.join(f.root, "gone");
+        // The twin declares tools, the label of the fixture's source, so neither has it.
+        yield* seedSource(twin, profileSourceFiles());
+        yield* seedSource(gone, profileSourceFiles());
+        const twinId = (yield* registerSource(f.options, { sourcePath: twin })).registration.id;
+        yield* registerSource(f.options, { sourcePath: gone });
+        yield* f.fs.remove(gone, { recursive: true });
+        const { profiles } = Schema.decodeUnknownSync(ProfileListPayloadSchema)(
+          decodeEnvelope(yield* f.list("--json")).result,
+        );
+        expect(profiles.map(({ reference, source }) => [reference, source])).toEqual(
+          expect.arrayContaining([
+            [undefined, { path: twin, registrationId: twinId }],
+            [undefined, { path: f.source, registrationId: f.sourceId }],
+          ]),
+        );
+        expect(profiles).toHaveLength(2);
+      }),
   );
 
   test.effect("reports a broken declaration as a finding beside the valid ones", () =>

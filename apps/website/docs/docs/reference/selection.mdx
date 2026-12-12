@@ -60,7 +60,15 @@ neither resource is linked, and an include or an exclude of one settles it. Laye
 
 ## Name clashes
 
-The same kind and name in two sources are two healthy resources: a name clash. A pick reference
+Each skill name, and each agent name, is unique across Tack's sources, the built-in ones included.
+`tack source add` refuses a source whose skill or agent has the name of another source's skill or
+agent, `tack import add` refuses a skill named like one, and `tack extension enable` refuses an
+extension whose built-in skill has a name a registered source holds. Each refuses with the error
+`resource-name-taken`, naming both resources and their sources, before it writes anything: rename
+one, its folder and its frontmatter `name`.
+
+A `git pull` or an edit can still bring the same kind and name into two sources. They are two
+healthy resources: a name clash, which renaming one settles for everyone. Until then, a pick reference
 names one of them by its source, and `tack catalog` prints `source:kind:name` for each. Other human
 views print the shortest unambiguous display name, the bare name, or `source:name` when another
 resource of that kind has it. A link row of `tack status --details` or `tack sync` always names its
@@ -145,10 +153,11 @@ the moment the guidance applies:
 3. each `when` line of its guidance;
 4. the source's `description`.
 
-It keeps to the 1,024 characters of the Agent Skills format: past them, the source's description is
-cut first, and left out when fewer than 20 characters of it would stay, so the `when` lines stay;
-only `when` lines too long on their own lose their end. The skill names never pass their 300
-characters. Its body holds:
+Tack never cuts what the source's authors wrote: the limits of a `tack.yaml`, a `description` of
+160 characters and `when` lines of 120 characters each and 360 together
+([Source format](./tack-yaml#description-and-guidance)), keep it within the 1,024 characters of the
+Agent Skills format. Only the skill names are shortened, to `and N more`, so they never pass their
+300 characters. Its body holds:
 
 - the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;
@@ -157,9 +166,8 @@ characters. Its body holds:
   `git ls-files` do not enter these symbolic links;
 - a Skills and agents section: every skill and agent of the source, by kind, in the order of its
   `tack.yaml`, so the full list is there when the description says `and N more`;
-- a Guidance section: every `guidance` entry in declaration order, its `when` in bold and its body
-  as a quote. When the bodies pass 2,048 bytes together, it keeps every `when` and names the
-  `tack.yaml` that holds the bodies;
+- a Guidance section: every `guidance` entry in declaration order, its `when` in bold and its whole
+  body as a quote;
 - an Other sources section: `realpath FILE`, `tack source`, `tack source --json` and
   `tack catalog --details` to learn about any other source, and the rule to change a linked file in
   its source, never through a copy.
@@ -170,8 +178,8 @@ place, and those a folder declaration finds, with its `include` and `exclude` pa
 at the folder's place. Adding, removing or reordering a skill or agent changes the skill, which
 `tack status` then reports as stale.
 
-A source gets none when it declares no guidance, or when it has no label: a source before it in
-Tack's state holds the label it declares (`source-label-clash`). When `<label>-guidance-tk` would pass the 64 characters of a skill name, which a label over
+A source gets none when it declares no guidance, or when it has no label: another source declares
+the same label, so neither has it (`source-label-clash`). When `<label>-guidance-tk` would pass the 64 characters of a skill name, which a label over
 52 characters makes it do, it gets none either, and the source check warns with
 `source-guidance-name-long`. The built-in sources declare guidance, so the user gets
 `tack-guidance-tk`, and `tack-docs-guidance-tk` or `tack-scripts-guidance-tk` while that extension is
@@ -199,11 +207,11 @@ with its link. Do not edit them: the next sync rewrites them.
 
 ### Reserved names
 
-A source skill may not take the name of a skill Tack generates: `tack-user-resources`,
-`tack-guidance-tk`, `tack-docs-guidance-tk` and `tack-scripts-guidance-tk` whether their extensions
-are on or not, and the `<label>-guidance-tk` name of each registered source with guidance. Such a
-skill is an error, `skill-name-reserved`, never a quarantine: its link and the generated skill's
-would take the same place. While one exists:
+A source skill may not take the name of a skill Tack generates: `tack-user-resources`, and the
+`<label>-guidance-tk` name of each source present with guidance: each registered source's, the
+built-in source's `tack-guidance-tk`, and `tack-docs-guidance-tk` or `tack-scripts-guidance-tk`
+while that extension is on. Such a skill is an error, `skill-name-reserved`, never a quarantine:
+its link and the generated skill's would take the same place. While one exists:
 
 - every command that links refuses before it plans and writes nothing: `sync`, `init`,
   `adapter enable`, `extension enable` and `extension disable`, `project add`, `project rename`,
@@ -219,8 +227,13 @@ would take the same place. While one exists:
   with a reserved name, never as a quarantined candidate or a healthy source, and `status` then
   suggests no `sync`, which would refuse.
 
-`source check` reserves the built-in names even without state, and the names of the registered
-sources' guidance skills when a state exists. It also fails, as `source add` would refuse it, when
+While an extension is off, a registered source's skill may take the name of its built-in source's
+guidance skill; `tack extension enable` then refuses with `skill-name-reserved` and writes nothing,
+until that skill is renamed. `tack import add` never imports a skill named like a skill Tack
+generates: its candidate's verdict is `skill-name-reserved`.
+
+`source check` takes the names of the built-in source's guidance skill even when the state cannot
+be read, and those of the other sources present when a state exists. It also fails, as `source add` would refuse it, when
 a registered source's skill is named like the guidance skill of the checked source; a registered
 source's own skills never count against it. Other names stay free, such as `writing-guidance`, or
 `writing-guidance-tk` while no registered source labelled `writing` declares guidance.

@@ -62,9 +62,10 @@ const fixture = async () => {
       join(directory, "tack.yaml"),
       `version: 1\nname: ${label}\nskills:\n  - path: skills\n`,
     );
-    skill(directory, "review");
   }
+  skill(sources.alpha, "review");
   skill(sources.alpha, "solo");
+  skill(sources.beta, "beta-only");
 
   const run = async (args: ReadonlyArray<string>) => {
     const result = await Effect.runPromise(
@@ -80,6 +81,8 @@ const fixture = async () => {
     expect(added.exitCode).toBe(0);
     ids[label] = decodeRegistration(added.envelope.applied).registration.id;
   }
+  // A later edit gives beta alpha's review, a name `source add` refuses to share.
+  skill(sources.beta, "review");
 
   const statePath = join(stateDirectory, "state.json");
   const picks = async (): Promise<ReadonlyArray<{ address: Address; decision: string }>> =>

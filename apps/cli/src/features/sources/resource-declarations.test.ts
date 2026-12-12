@@ -974,17 +974,24 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       ),
   );
 
-  test.effect.each(["tack-user-resources", "tack-guidance-tk", "tack-docs-guidance-tk"])(
-    "reserves %s in any source",
-    (name) =>
+  test.effect.each([
+    { name: "tack-user-resources", reserved: true },
+    // No built-in source is present here, so the names of their guidance skills are free.
+    { name: "tack-guidance-tk", reserved: false },
+    { name: "tack-docs-guidance-tk", reserved: false },
+  ])(
+    "reserves $name in any source: $reserved, with no built-in source present",
+    ({ name, reserved }) =>
       withSource(
         declare("source", "skills: [{ path: skills }]"),
         { [`skills/${name}/SKILL.md`]: bareSkillText(name) },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual([]);
-            expect(catalog.reservedNameUses?.map((use) => use.name)).toEqual([name]);
+            expect(resources(catalog)).toEqual(reserved ? [] : [`skill/${name}`]);
+            expect(catalog.reservedNameUses?.map((use) => use.name)).toEqual(
+              reserved ? [name] : undefined,
+            );
           }),
       ),
   );

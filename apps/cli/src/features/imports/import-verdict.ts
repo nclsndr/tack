@@ -1,5 +1,12 @@
 import { Effect, FileSystem, Path } from "effect";
-import type { Catalog } from "../../domain/sources/catalog-schema.ts";
+import {
+  resourceNameTakenCode,
+  skillNameReservedCode,
+  type Catalog,
+} from "../../domain/sources/catalog-schema.ts";
+import { nameHolderOf, nameHolders } from "../../domain/generated/generated-skill.ts";
+import { namedResourcesOf } from "../sources/catalog.ts";
+import type { GuidedSource } from "../../domain/generated/guidance-skill.ts";
 import { patternSelector } from "../sources/resource-declarations.ts";
 import { segmentsBelow, skillFolderPath, type ImportDestination } from "./import-destination.ts";
 import type { ImportCandidate } from "../../domain/imports/import-schema.ts";
@@ -27,6 +34,15 @@ export type ImportOrigin = {
 };
 
 const shortRevision = (revision: string) => revision.slice(0, 12);
+
+/**
+ * The verdict on a skill named like a skill Tack generates for `generatedFor`: the catalog would
+ * hold its copy as a reserved-name use, which stops every command that links.
+ */
+export const generatedNameVerdict = (name: string, generatedFor: string) => ({
+  code: skillNameReservedCode,
+  message: `${name} is the name of the skill Tack generates for ${generatedFor}, so Tack could not link both. Choose another skill.`,
+});
 
 /**
  * Removing the earlier import of a skill, which an import of it from another revision needs first.
@@ -59,12 +75,15 @@ export const declarationSelects = (
 };
 
 /**
- * The destination's verdict for one candidate name: the destination's catalog, its imports section
- * and its patterns decide, so the verdict equals what the catalog does after a manual copy.
+ * The destination's verdict for one candidate name: the names the state holds, those of the skills
+ * Tack generates and of the other sources' skills, then the destination's catalog, its imports
+ * section and its patterns decide, so the verdict equals what the catalog does after a manual copy.
  */
 export const destinationVerdict = Effect.fnUntraced(function* (input: {
   readonly destination: ImportDestination;
-  readonly catalog: Pick<Catalog, "entries" | "quarantined">;
+  /** The sources present, whose guidance skills' names no skill may take. */
+  readonly sources: ReadonlyArray<GuidedSource>;
+  readonly catalog: Pick<Catalog, "entries" | "quarantined" | "sources">;
   readonly records: ReadonlyArray<ImportRecord>;
   readonly origin: ImportOrigin;
   readonly candidate: Pick<ImportCandidate, "name" | "folder">;
@@ -75,6 +94,20 @@ export const destinationVerdict = Effect.fnUntraced(function* (input: {
   const { name } = candidate;
   const target = skillFolderPath(destination.folder, name);
   const own = destination.inspection.registration.id;
+  // A skill of the destination itself is named below, by its folder.
+  const holder = nameHolderOf(
+    nameHolders(
+      input.sources,
+      namedResourcesOf(catalog).filter(({ sourceRegistrationId }) => sourceRegistrationId !== own),
+    ),
+    { kind: "skill", name, path: path.join(destination.root, target) },
+  );
+  if (holder?._tag === "generated") return generatedNameVerdict(name, holder.generatedFor);
+  if (holder?._tag === "resource")
+    return {
+      code: resourceNameTakenCode,
+      message: `${name} is the name of the skill ${name} of the source ${holder.resource.source} at ${holder.resource.path}. A skill name is unique across Tack's sources: choose another skill, or rename that one first.`,
+    };
   const relativeOf = (directory: string) =>
     path.relative(destination.root, directory).split(path.sep).join("/");
   const existing = [

@@ -248,10 +248,13 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             path.join(alternateSource, "tack.yaml"),
             "version: 1\nname: alternate-source\nskills:\n  - path: skills\n",
           );
+          yield* writeSkill(alternateSource, "alternate");
+          expectSuccess(yield* hostTack(fixture, ["source", "add", alternateSource, "--apply"]));
+          // A later edit gives it a skill named like one the project already selects, which
+          // `source add` refuses: its sync links neither.
           yield* writeSkill(alternateSource, "collision");
-          // Its skill takes a name the project already selects, so its delivery links neither.
           const collided = expectPartial(
-            yield* hostTack(fixture, ["source", "add", alternateSource, "--apply"]),
+            yield* hostTack(fixture, ["sync", "--all", "--source", "alternate-source", "--apply"]),
           );
           expect(collided.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
             "selection-collision",

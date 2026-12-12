@@ -148,8 +148,22 @@ it.layer(LiveTestLayer)("import destination", (test) => {
             );
             expect(unknown).toMatchObject({ code: "import-destination-invalid" });
             expect(unknown.message).toContain("Registered sources: personal-brain");
-            const builtin = yield* resolveDestinationSource(inspections, "tack").pipe(Effect.flip);
+            // The built-in source is refused by its label; without it, its name is free.
+            const builtinSource = {
+              status: "healthy",
+              origin: "builtin",
+              label: "tack",
+              labelOrigin: "declared",
+              declaration: { version: 1, name: "tack" },
+              registration: { id: "00000000-0000-4000-8000-000000000010", canonicalPath: "/tack" },
+            } as const;
+            const builtin = yield* resolveDestinationSource(
+              [...inspections, builtinSource],
+              "tack",
+            ).pipe(Effect.flip);
             expect(builtin.message).toContain("built-in");
+            const absent = yield* resolveDestinationSource(inspections, "tack").pipe(Effect.flip);
+            expect(absent.message).toContain("No registered source is named");
           }),
       ),
   );
@@ -271,7 +285,7 @@ it.layer(LiveTestLayer)("import destination", (test) => {
   );
 
   test.effect(
-    "a label two registrations declare names the first, and the other shows by registration ID",
+    "a label two registrations declare names neither: each shows by registration ID",
     () =>
       withDestination(
         declare("personal-brain", "skills: [{ path: skills }]"),
@@ -288,13 +302,11 @@ it.layer(LiveTestLayer)("import destination", (test) => {
             );
             yield* registerSource(options, { sourcePath: twin });
             const inspections = yield* inspectSources(yield* readState(options));
-            expect(inspections.map(sourceDisplayName)).toEqual([
-              "personal-brain",
-              inspections[1]?.registration.id,
-            ]);
-            expect(
-              (yield* resolveDestinationSource(inspections, "personal-brain")).registration.id,
-            ).toBe(inspections[0]?.registration.id);
+            expect(inspections.map(sourceDisplayName)).toEqual(
+              inspections.map(({ registration }) => registration.id),
+            );
+            const byId = inspections[1]?.registration.id ?? "";
+            expect((yield* resolveDestinationSource(inspections, byId)).registration.id).toBe(byId);
           }),
       ),
   );

@@ -156,7 +156,7 @@ export const sourcesCheck = (
   // A skill named like a generated one stops every link, so it fails the check like an unhealthy source.
   const reservedUses = resourceIssues.filter((issue) => issue.code === skillNameReservedCode);
   const quarantined = resourceIssues.filter((issue) => issue.code !== skillNameReservedCode);
-  // So does a source that lost its label to one registered before it.
+  // So does a label several sources declare, which each of them reports in the same words.
   const clashes = status.catalog.issues.filter(
     (issue) => issue.subject._tag === "source" && issue.code === labelClashCode,
   );
@@ -177,7 +177,7 @@ export const sourcesCheck = (
               ...undeclared,
             ]),
         ...reservedUses.map((issue) => issue.message),
-        ...clashes.map((issue) => issue.message),
+        ...new Set(clashes.map((issue) => issue.message)),
       ].join(" "),
       subjects: sorted(
         new Set([

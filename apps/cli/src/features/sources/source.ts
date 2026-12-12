@@ -1,10 +1,9 @@
 import {
-  builtinSourceNames,
   extensionOfBuiltinSource,
   SourceRegistrationIdSchema,
   compareCodeUnits,
 } from "@tackup/definitions";
-import { declarationWarnings } from "../../domain/sources/source-guidance.ts";
+import { andList } from "../../domain/word-lists.ts";
 import { guidanceSkillOf, guidanceSkillWarnings } from "../../domain/generated/guidance-skill.ts";
 import type { GuidedSourceName } from "../../domain/sources/catalog-schema.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
@@ -442,7 +441,6 @@ export const validateDeclaration = Effect.fnUntraced(function* (
 
   const warnings = [
     ...(declaresNothing && kindFolders.length === 0 ? [noResourcesWarning] : []),
-    ...declarationWarnings(declaration),
     ...guidanceSkillWarnings(declaration),
   ];
   return { canonicalPath, declaration, ...(warnings.length === 0 ? {} : { warnings }) };
@@ -676,72 +674,62 @@ const inspectSource = (registration: SourceRegistration, sourceService: Source["
 /** The registration ID of a source not registered yet, which no command can name it by. */
 const unregisteredId = "";
 
-/**
- * Why the source registered as `source` has no label: `holder` comes first in Tack's state with the
- * same label. A source not registered yet can only be renamed; a registered one can be removed.
- */
-const labelClashMessage = (label: string, holder: SourceRegistration, source: SourceRegistration) =>
-  `The source label ${label} belongs to the source at ${holder.canonicalPath} (registration ${holder.id}), which comes first in Tack's state, so this source has no label. Rename \`name\` in this source's tack.yaml${source.id === unregisteredId ? "" : `, or remove this source with \`tack source remove ${source.id}\``}.`;
+/** A source in a label clash: its folder, and its registration ID once it has one. */
+const clashingSourceText = (registration: SourceRegistration) =>
+  registration.id === unregisteredId
+    ? `the source at ${registration.canonicalPath}`
+    : `the source at ${registration.canonicalPath} (registration ${registration.id})`;
+
+/** Why every source of `sharing`, which all declare `label`, has no label, and the fix. */
+const labelClashMessage = (label: string, sharing: ReadonlyArray<SourceRegistration>) =>
+  `The label ${label} is declared by ${andList(sharing.map(clashingSourceText))}, so none of them has it. Rename \`name\` in one of their tack.yaml files, or remove one of them with \`tack source remove <registration ID>\`.`;
+
+/** The label a healthy source declares: its `name`, or the label of the bundle that provided it. */
+export const declaredLabelOf = (
+  inspection: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>,
+) =>
+  inspection.registration.bundle === undefined
+    ? inspection.declaration.name
+    : bundleSourceLabel(inspection.registration.bundle);
 
 /**
- * {@link resolveSourceLabels}, with the source that holds the label of each source that lost its
- * label to it, found once here.
+ * {@link resolveSourceLabels}, with the other healthy sources that declare the label of each
+ * source, found once here.
  */
 const resolveLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ): ReadonlyArray<{
   readonly inspection: DeclaredSourceInspection;
-  readonly holder: DeclaredSourceInspection | undefined;
+  readonly sharing: ReadonlyArray<DeclaredSourceInspection>;
 }> => {
-  const candidates = inspections.map((inspection) => {
-    if (inspection.status === "unhealthy") return undefined;
-    const label =
-      inspection.registration.bundle === undefined
-        ? inspection.declaration.name
-        : bundleSourceLabel(inspection.registration.bundle);
-    const reserved = inspection.origin !== "builtin" && builtinSourceNames.includes(label);
-    return { label, reserved, origin: "declared" as const };
-  });
+  const labels = inspections.map((inspection) =>
+    inspection.status === "unhealthy" ? undefined : declaredLabelOf(inspection),
+  );
   return inspections.map((inspection, index) => {
-    if (inspection.status === "unhealthy") return { inspection, holder: undefined };
-    const candidate = candidates[index];
-    const label = candidate?.label;
-    const reserved = candidate?.reserved === true;
-    // The earliest other source that keeps the same label holds it.
-    const holderIndex =
-      label === undefined || reserved || builtinSourceNames.includes(label)
-        ? -1
-        : candidates.findIndex(
-            (other, otherIndex) =>
-              otherIndex < index && other?.label === label && other.reserved === false,
-          );
-    const holder = holderIndex === -1 ? undefined : inspections[holderIndex];
-    const labelIssues =
-      candidate?.reserved === true
-        ? [
-            {
-              code: "source-label-reserved" as const,
-              message: `The source label ${candidate.label} is reserved for a built-in source. Use its registration ID or choose another name.`,
-            },
-          ]
-        : holder !== undefined && label !== undefined
-          ? [
-              {
-                code: labelClashCode,
-                message: labelClashMessage(label, holder.registration, inspection.registration),
-              },
-            ]
-          : [];
+    if (inspection.status === "unhealthy") return { inspection, sharing: [] };
+    const label = declaredLabelOf(inspection);
+    const sharing = inspections.filter(
+      (_other, otherIndex) => otherIndex !== index && labels[otherIndex] === label,
+    );
     const resolved: DeclaredSourceInspection = {
       ...inspection,
-      // A source whose label another holds carries none, so a label names one source alone.
-      ...(label === undefined || reserved || holder !== undefined ? {} : { label }),
-      labelOrigin:
-        reserved || label === undefined
-          ? "none"
-          : holder !== undefined
-            ? "clashing"
-            : (candidate?.origin ?? "none"),
+      // A source that shares its label carries none, so a label names one source alone.
+      ...(sharing.length === 0
+        ? { label, labelOrigin: "declared" }
+        : {
+            labelOrigin: "clashing",
+            labelIssues: [
+              {
+                code: labelClashCode,
+                message: labelClashMessage(
+                  label,
+                  inspections
+                    .filter((other) => other === inspection || sharing.includes(other))
+                    .map((other) => other.registration),
+                ),
+              },
+            ],
+          }),
       ...(inspection.declaration.description === undefined
         ? {}
         : { description: inspection.declaration.description }),
@@ -751,19 +739,17 @@ const resolveLabels = (
       maintainers: inspection.declaration.maintainers ?? [],
       dependsOn:
         ("depends-on" in inspection.declaration ? inspection.declaration["depends-on"] : []) ?? [],
-      ...(labelIssues.length === 0 ? {} : { labelIssues }),
     };
-    return { inspection: resolved, holder };
+    return { inspection: resolved, sharing };
   });
 };
 
 /**
  * Adds local labels and reports clashes without changing source health or registration identity.
- * When healthy sources declare one label, the first in `inspections`, the order of the state's
- * registrations, keeps it; each later one has none, with a `source-label-clash` issue that names
- * the source holding it. A built-in source's name is reserved on any other source and gives it no
- * label at all; a name beginning `bundle-` follows the same rules as any other, against the labels
- * of bundle-provided sources too.
+ * When healthy sources declare one label, none of them keeps it: each has none, with a
+ * `source-label-clash` issue that names every source that declares it. A built-in source holds its
+ * label as any other source does, and a name beginning `bundle-` follows the same rules as any
+ * other, against the labels of bundle-provided sources too.
  */
 export const resolveSourceLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
@@ -777,8 +763,8 @@ type StagedSource = { readonly canonicalPath: string; readonly declaration: Sour
  * Stages `source` among the sources of `inspections` with the declaration it has or would have,
  * and resolves their labels. A registered source keeps its registration and its place; one not
  * registered yet comes last, as Tack's state would list it, under `registrationId`, or with no ID
- * when it has none yet. Returns every source resolved, the staged one with the source that holds
- * its label when another does, and as `guided` the name of its guidance skill, if it gets one.
+ * when it has none yet. Returns every source resolved, the staged one with the other sources that
+ * declare its label, and as `guided` the name of its guidance skill, if it gets one.
  */
 export const stageSourceLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
@@ -812,23 +798,13 @@ export const stageSourceLabels = (
 };
 
 /**
- * The label a source not yet registered would take beside `inspections`, resolved as
- * `resolveSourceLabels` resolves the registered ones. Undefined when its declared name is
- * reserved or shared, so a `SOURCE:NAME` reference would need its registration ID.
- */
-export const prospectiveSourceLabel = (
-  inspections: ReadonlyArray<DeclaredSourceInspection>,
-  source: StagedSource,
-) => stageSourceLabels(inspections, source).staged?.inspection.label;
-
-/**
- * The registered source whose label a source not yet registered would share beside `inspections`,
- * as `resolveSourceLabels` finds a clash; undefined when its declared name clashes with none.
+ * The first source of `inspections` that declares the label a source not yet registered would
+ * take, as `resolveSourceLabels` finds a clash; undefined when its declared name clashes with none.
  */
 export const sourceHoldingLabel = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
   source: StagedSource,
-) => stageSourceLabels(inspections, source).staged?.holder;
+) => stageSourceLabels(inspections, source).staged?.sharing[0];
 
 /** Inspects sources retained by one validated state snapshot, keeping healthy declarations. */
 export const inspectSources = Effect.fnUntraced(function* (state: State) {

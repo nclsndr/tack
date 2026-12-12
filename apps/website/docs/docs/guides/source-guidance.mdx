@@ -62,22 +62,20 @@ export const rewriteOutput = [
 ].join("\n");
 
 export const longGuidanceOutput = [
-  "tack source check · ✓ success",
+  "tack source check · ✗ domain",
   "",
-  "Checks 1 · errors 0 · warnings 1",
+  "Checks 1 · errors 1 · warnings 0",
   "",
   "source ~/code/team-handbook",
-  "  skill: 1",
+  "  skill: 0",
   "  agent: 0",
   "  script: 0",
   "  docs: 0",
   "",
-  "~/code/team-handbook/tack.yaml:4",
-  "  The guidance bodies have 2380 bytes in all (guidance[0]: 2360, guidance[1]:",
-  "  20), over the 2048 that a guidance skill inlines. The skill keeps each when",
-  "  line and points agents to this tack.yaml for the bodies: shorten them to",
-  "  inline them.",
-  "  warning source-guidance-long",
+  "~/code/team-handbook/tack.yaml:5",
+  "  guidance[0].body: This body has 1340 bytes, over the 1024 one takes: keep only",
+  "  what agents need, and move the rest to a skill or a doc of the source.",
+  "  error declaration-schema-invalid",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
@@ -167,8 +165,9 @@ Change a linked file in its source, never through a copy. The `manage-tack-sourc
 The description keeps to the 1,024 characters of a skill description. The skill names take at most
 300 characters: past them, it names the first ones and counts the rest, such as `and 12 more`, and
 the body's Skills and agents section lists every skill and agent in the order of the `tack.yaml`.
-Past the limit, the source's description is cut first, then the `when` lines lose their end. So
-keep the description very short: the skill names already say much of what the source holds.
+Tack never cuts what you wrote: the limits of the three keys keep the description within its 1,024
+characters. Keep the description very short: the skill names already say much of what the source
+holds.
 
 As with every skill, the agent decides whether to load it. The skill holds this source alone: its
 Other sources section names the `tack` commands an agent runs to learn about any other one. A source
@@ -176,11 +175,11 @@ without guidance gets no such skill, and an agent reads its description with `ta
 
 ## The three keys
 
-| Key           | What to write                                                                                              | Limit                      |
-| ------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `description` | A very short sentence that names what the source holds. An agent that adds a skill picks the source by it. | 200 characters             |
-| `guidance`    | Entries, in the order agents read them. `when` is one line; `body` says what to do, in Markdown.           | 2,048 bytes for all bodies |
-| `maintainers` | Who to contact about the source. Tack shows it and never interprets it: it grants no permission.           | None                       |
+| Key           | What to write                                                                                              | Limit                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `description` | A very short sentence that names what the source holds. An agent that adds a skill picks the source by it. | 160 characters                                                                    |
+| `guidance`    | Entries, in the order agents read them. `when` is one line; `body` says what to do, in Markdown.           | Each `when` 120 characters, 360 together; each `body` 1,024 bytes, 2,048 together |
+| `maintainers` | Who to contact about the source. Tack shows it and never interprets it: it grants no permission.           | None                                                                              |
 
 Guidance is not only for edits. It can say which skills are the team's and which are one person's,
 or what a runbook assumes before an agent follows it. Write each `when` as the moment it applies:
@@ -191,13 +190,15 @@ an entry without `when` or `body` makes the source unhealthy.
 
 ## Check the source
 
-Run the check after each edit. Past a limit, it warns with `source-description-long` or
-`source-guidance-long`. Here the first guidance entry holds a long release checklist:
+Run the check after each edit. Past a limit, it reports the error `declaration-schema-invalid` at
+the field, with its size and the limit, and `tack source add` refuses the source; a registered
+source that passes one is unhealthy until you shorten it. Here the first guidance entry holds a
+long release checklist:
 
 <Terminal commands={["tack source check ~/code/team-handbook"]} output={longGuidanceOutput} />
 
-Past 2,048 bytes, the skill keeps every `when` line and tells the agent to read the bodies in the
-`tack.yaml`. The skill's name is the source's name with `-guidance-tk`, and a skill name takes 64
+Keep a body to what agents need at that moment, and move a long checklist to a skill or a doc of
+the source, which the body can name. The skill's name is the source's name with `-guidance-tk`, and a skill name takes 64
 characters, so a name over 52 characters is too long: past that, the source gets no guidance skill, and the check warns with
 `source-guidance-name-long`. Shorten the name then, or agents never see the guidance.
 
@@ -280,9 +281,9 @@ Preview the rewrite with `tack sync --project app`, then apply it:
   into the skills folder of every enabled adapter.
 - A project gets the guidance skill of each source it links a skill, agent or docs resource from.
   You get `tack-user-resources` once you link at least one skill or agent that is not built in.
-- `tack-user-resources`, the built-in sources' guidance skills and the `LABEL-guidance-tk` name of
-  each registered source with guidance are reserved: a source skill with one of them stops every
-  sync until you rename it ([Reserved names](../reference/selection#reserved-names)).
+- `tack-user-resources` and the `LABEL-guidance-tk` name of each source present with guidance, the
+  built-in ones included, are reserved: a source skill with one of them stops every sync until you
+  rename it ([Reserved names](../reference/selection#reserved-names)).
 - When a source drops its guidance, the next sync removes its guidance skill.
 
 ## Next

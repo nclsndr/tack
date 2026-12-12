@@ -3,7 +3,7 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt, placeSource } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
 import { registerSource } from "../../features/sources/source.ts";
@@ -281,8 +281,8 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
             .id,
         );
       }
-      // Two, later in the state than one, has no label, so its agent has no portable name.
-      const two = yield* placeSource(options, ids[1] ?? "", "last");
+      // Two shares one's label, so neither has it, and its agent has no portable name.
+      const two = ids[1] ?? "";
       const style = makeStyle({ color: false, width: 140, homeDirectory: root });
       const audit = (yield* loadExplorer(options, style, undefined)).entries.find(
         (entry) => entry.title === "audit" && entry.address?.sourceRegistrationId === two,

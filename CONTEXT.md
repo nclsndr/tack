@@ -70,9 +70,10 @@ The short name by which operators and other sources refer to a source. It is the
 source's own declaration, which every `tack.yaml` must carry. It never comes from the folder, so
 it is the same on every machine. It names a source's folder in docs mount paths, so a mount path is
 the same for every teammate. It is never stored in state, picks, reader routes or history. A label
-names one source: when several declare it, the first in Tack's state keeps it, and each other one
-has none, the error `source-label-clash`. `tack source add` refuses a name a registered source
-holds.
+names one source: when several declare it, none of them keeps it, and each has the error
+`source-label-clash`. A built-in source holds its label as any source present does. `tack source
+add` refuses a name a source present holds, and `tack extension enable` refuses while a registered
+source declares the label of the extension's built-in source.
 _Avoid_: source ID, registration ID
 
 **Maintainers**:
@@ -122,8 +123,8 @@ No generated skill maps every source: an agent learns about another source throu
 _Avoid_: built-in skill, which a built-in source ships; source map, generated map
 
 **Reserved-name use**:
-A source skill named like a generated skill: `tack-user-resources`, the `<label>-guidance-tk` of a
-built-in source, or that of a registered source that gets a guidance skill. Both would take one
+A source skill named like a generated skill: `tack-user-resources`, or the `<label>-guidance-tk` of
+a source present that gets a guidance skill, a built-in one included. Both would take one
 place in each harness's skills folder, so the catalog keeps the source skill out, every read-only
 command reports the error `skill-name-reserved`, and every command that links refuses before it
 writes anything until that skill is renamed.
@@ -200,7 +201,10 @@ folder of that name in the current folder.
 _Avoid_: source selector (a selector chooses the project or the user), source path
 
 **Name clash**:
-Two healthy resources of one kind with the same name in different sources. A collision is the
+Two healthy resources of one kind with the same name in different sources. Each skill or agent
+name is unique across the sources, built-in ones included, so `source add`, `import add` and
+`extension enable` refuse a name another source holds, with `resource-name-taken`; a clash exists
+only when a later pull or edit brings one, and renaming one resource settles it. A collision is the
 separate delivery case where two selected resources need one destination name.
 _Avoid_: duplicate, collision
 

@@ -1,4 +1,4 @@
-import { mutateStateFixture, placeSource, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
@@ -12,58 +12,73 @@ import { Git } from "../../src/services/git.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 
 /**
- * A project `demo` with one root and two sources that both declare themselves `personal-brain`:
- * `first`, first in the state, holds the label, and `second` has none.
+ * A project `demo` with one root and two sources, `first` labelled `personal-brain` and `second`
+ * labelled `secondName`: when that is `personal-brain` too, neither has the label.
  */
-const world = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "tack-docs-sel-" }));
-  const options = stateOptionsAt(path.join(root, "state"), root);
-  yield* initializeState(options);
-  const projectRoot = path.join(root, "project");
-  yield* fs.makeDirectory(projectRoot);
-  const project = {
-    name: "demo",
-    gitCommonDirectory: path.join(root, "git"),
-    roots: [projectRoot],
-  };
-  yield* mutateStateFixture(options, (state) => ({
-    ...state,
-    data: { ...state.data, enabledExtensions: ["docs"], projects: [project] },
-  }));
-  const ids: Array<string> = [];
-  for (const name of ["first", "second"]) {
-    const source = path.join(root, name);
-    yield* fs.makeDirectory(path.join(source, "knowledge"), { recursive: true });
-    yield* fs.writeFileString(path.join(source, "knowledge", "a.md"), "# A\n");
-    yield* fs.writeFileString(
-      path.join(source, "tack.yaml"),
-      `version: 1\nname: personal-brain\ndocs:\n  - name: ${name}-handbook\n    path: knowledge\n`,
+const worldWith = (secondName: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.realPath(
+      yield* fs.makeTempDirectoryScoped({ prefix: "tack-docs-sel-" }),
     );
-    const registered = (yield* registerSource(options, { sourcePath: source })).registration.id;
-    ids.push(yield* placeSource(options, registered, name === "first" ? "first" : "last"));
-  }
-  return { fs, path, root, options, project, projectRoot, ids };
-});
+    const options = stateOptionsAt(path.join(root, "state"), root);
+    yield* initializeState(options);
+    const projectRoot = path.join(root, "project");
+    yield* fs.makeDirectory(projectRoot);
+    const project = {
+      name: "demo",
+      gitCommonDirectory: path.join(root, "git"),
+      roots: [projectRoot],
+    };
+    yield* mutateStateFixture(options, (state) => ({
+      ...state,
+      data: { ...state.data, enabledExtensions: ["docs"], projects: [project] },
+    }));
+    const ids: Array<string> = [];
+    for (const name of ["first", "second"]) {
+      const source = path.join(root, name);
+      yield* fs.makeDirectory(path.join(source, "knowledge"), { recursive: true });
+      yield* fs.writeFileString(path.join(source, "knowledge", "a.md"), "# A\n");
+      yield* fs.writeFileString(
+        path.join(source, "tack.yaml"),
+        `version: 1\nname: ${name === "first" ? "personal-brain" : secondName}\ndocs:\n  - name: ${name}-handbook\n    path: knowledge\n`,
+      );
+      ids.push((yield* registerSource(options, { sourcePath: source })).registration.id);
+    }
+    return { fs, path, root, options, project, projectRoot, ids };
+  });
+
+const world = worldWith("team-brain");
 
 it.layer(LiveTestLayer)("docs selection", (test) => {
-  test.effect(
-    "resolves a label two sources declare to the first, and refuses a bare name no source declares",
-    () =>
-      Effect.gen(function* () {
-        const { options, ids } = yield* world;
-        const demo = { projectName: "demo" };
-        yield* attachDocs(options, demo, { reference: "personal-brain:first-handbook" });
-        expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([
-          { sourceRegistrationId: ids[0], name: "first-handbook" },
-        ]);
-        for (const reference of ["personal-brain:second-handbook", "absent"])
-          expect(
-            yield* Effect.flip(attachDocs(options, demo, { reference })),
-            reference,
-          ).toMatchObject({ _tag: "DocsError", code: "docs-resource-unavailable" });
-      }),
+  test.effect("resolves a label to its source, and refuses a bare name no source declares", () =>
+    Effect.gen(function* () {
+      const { options, ids } = yield* world;
+      const demo = { projectName: "demo" };
+      yield* attachDocs(options, demo, { reference: "personal-brain:first-handbook" });
+      expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([
+        { sourceRegistrationId: ids[0], name: "first-handbook" },
+      ]);
+      for (const reference of ["personal-brain:second-handbook", "absent"])
+        expect(
+          yield* Effect.flip(attachDocs(options, demo, { reference })),
+          reference,
+        ).toMatchObject({ _tag: "DocsError", code: "docs-resource-unavailable" });
+    }),
+  );
+
+  test.effect("resolves a label two sources declare to neither", () =>
+    Effect.gen(function* () {
+      const { options } = yield* worldWith("personal-brain");
+      const demo = { projectName: "demo" };
+      for (const reference of ["personal-brain:first-handbook", "personal-brain:second-handbook"])
+        expect(
+          yield* Effect.flip(attachDocs(options, demo, { reference })),
+          reference,
+        ).toMatchObject({ _tag: "DocsError", code: "docs-source-not-registered" });
+      expect(docsSettingsIn(yield* readState(options))[0]?.attachments ?? []).toEqual([]);
+    }),
   );
 
   test.effect("cannot select a project from a directory that does not exist", () =>

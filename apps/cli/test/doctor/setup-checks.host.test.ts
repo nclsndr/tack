@@ -8,6 +8,7 @@ import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
 import {
   addShadowingSources,
   hostTack,
+  registerClashingSource,
   withTackWorld,
   type TackWorld,
 } from "#test/support/tack-world.ts";
@@ -66,7 +67,8 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
               tack: ["activation: opt-in"],
             }),
           });
-          expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+          // Its skill takes the name of the world source's, which `source add` refuses.
+          yield* registerClashingSource(fixture, team);
           // The project's own repository declares a source nobody registered.
           yield* fileSystem.writeFileString(
             path.join(fixture.primaryRoot, "tack.yaml"),

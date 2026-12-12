@@ -68,6 +68,21 @@ export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
     );
     return source;
   };
+  /**
+   * Registers the source with no skill, then gives it the skill `name`, as a later edit would:
+   * `source add` refuses a source whose skill takes a name another source holds, such as a built-in
+   * skill's. Returns the source's folder.
+   */
+  const addThenGiveSkill = async (name: string) => {
+    const source = join(root, "source");
+    mkdirSync(join(source, "skills"), { recursive: true });
+    writeFileSync(
+      join(source, "tack.yaml"),
+      "version: 1\nname: source\nskills:\n  - path: skills\n",
+    );
+    await run(["source", "add", source, "--apply"]);
+    return addSkill(name);
+  };
   const link = (name: string, adapter = ".agents") => join(home, adapter, "skills", name);
   await run(["state", "init"]);
   // Only the setting: `adapter enable --apply` would also link the built-in skills.
@@ -76,5 +91,5 @@ export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
       Effect.provide(LiveTestLayer),
     ),
   );
-  return { root, home, run, runIn, text, addSkill, link };
+  return { root, home, run, runIn, text, addSkill, addThenGiveSkill, link };
 };

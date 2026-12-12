@@ -6,6 +6,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { runHost } from "#test/support/host-runner.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { registerSource } from "../../src/features/sources/source.ts";
 
 /*
  * Two sources, `team` and `me`, both provide the skill `review`; `team` also provides `lint`, which
@@ -65,7 +66,8 @@ const fixture = Effect.gen(function* () {
   yield* tack(["state", "init"]);
   yield* tack(["extension", "enable", "docs"]);
   yield* tack(["source", "add", team, "--apply"]);
-  yield* tack(["source", "add", me, "--apply"]);
+  // Its review takes the name of team's, which `source add` refuses, as a later edit would.
+  yield* registerSource(stateOptionsAt(stateDirectory, root), { sourcePath: me });
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude"]);
   return { tack };

@@ -5,7 +5,7 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { bareSkillText, seedSource, profileSourceFiles } from "#test/support/source-tree.ts";
-import { mutateStateFixture, placeSource } from "#test/support/state-fixture.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
 import { ProfileLayerChangeSchema } from "../../src/features/profiles/profile-layer.ts";
 
@@ -405,7 +405,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
   );
 
   test.effect(
-    "names a layer by its registration when an earlier source holds its label or its source is gone",
+    "names a layer by its registration when another source declares its label or its source is gone",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
@@ -413,20 +413,18 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         const named = (name: string) =>
           `version: 1\nname: ${name}\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n`;
         yield* seedSource(twin, profileSourceFiles({ "tack.yaml": named("twin") }));
-        const registered = yield* registerSource(f.options, { sourcePath: twin });
-        const registration = {
-          id: yield* placeSource(f.options, registered.registration.id, "last"),
-        };
+        const { registration } = yield* registerSource(f.options, { sourcePath: twin });
         yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
         yield* f.json("profile", "enable", "twin:ci", "--project", "ci");
-        // The twin takes the label tools, which the source before it in the state holds: it has none.
+        // The twin takes the label tools, which the first source declares: neither has it.
         yield* f.write("twin/tack.yaml", named("tools"));
 
         const unlabeled = yield* f.json("profile", "disable", "twin:ci", "--project", "ci");
         expect(unlabeled.diagnostics[0]).toMatchObject({
           code: "profile-layer-not-found",
-          message: expect.stringContaining(`tools:ci, ${registration.id}:ci`),
+          message: expect.stringContaining(`${registration.id}:ci`),
         });
+        expect(unlabeled.diagnostics[0]?.message).toContain(`${f.sourceId}:ci`);
         const missing = yield* f.json("profile", "disable", "tools:gone", "--project", "ci");
         expect(missing.diagnostics[0]).toMatchObject({
           code: "profile-layer-not-found",

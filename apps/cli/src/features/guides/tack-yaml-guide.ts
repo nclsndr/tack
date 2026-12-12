@@ -5,6 +5,13 @@ import { guidanceSkillName } from "../../domain/generated/guidance-skill.ts";
 import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
 import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
 import { DeclarationSchema, GuidanceEntrySchema } from "../../domain/sources/source-schema.ts";
+import {
+  guidanceBodiesLimit,
+  guidanceBodyLimit,
+  guidanceWhenLimit,
+  guidanceWhensLimit,
+  sourceDescriptionLimit,
+} from "../../domain/sources/source-guidance.ts";
 import { BundleSupportEntrySchema } from "../profiles/bundle-support.ts";
 import { authoringJsonSchema } from "./authoring-schema.ts";
 import { docsEntrySchema } from "../sources/docs-discovery.ts";
@@ -21,11 +28,11 @@ const declarationKeys = {
   version:
     "`1`, the one version Tack reads. JSON for `source add --config` may leave it out: Tack writes it into the `tack.yaml`.",
   name: `The source label: lowercase letters, digits and single hyphens, at most ${portableNameMaxLength} characters. \`depends-on\` and \`source:kind:name\` references name the source by it on every machine.`,
-  description: `A very short sentence, at most 200 characters, that says what the source holds, such as its skills or runbooks. \`tack source --json\` shows it, and so does the source's \`${guidanceSkillName("LABEL")}\` skill when it declares guidance, last in its description and cut first.`,
+  description: `A very short sentence, at most ${sourceDescriptionLimit} characters, that says what the source holds, such as its skills or runbooks. \`tack source --json\` shows it, and so does the source's \`${guidanceSkillName("LABEL")}\` skill when it declares guidance, last in its description.`,
   maintainers:
     "A list of the people or teams to contact about the source, such as `Ada <ada@example.com>`. It grants no permission.",
   "depends-on": "A list of source names whose resources this source's resources may depend on.",
-  guidance: `A list of guidance entries for agents, each a \`when\` and a \`body\`: how to read, use or edit the source. Sync generates a \`${guidanceSkillName("LABEL")}\` skill that carries them.`,
+  guidance: `A list of guidance entries for agents, each a \`when\` and a \`body\`: how to read, use or edit the source. Each \`when\` takes at most ${guidanceWhenLimit} characters and ${guidanceWhensLimit} together, each \`body\` at most ${guidanceBodyLimit} bytes and ${guidanceBodiesLimit} together. Sync generates a \`${guidanceSkillName("LABEL")}\` skill that carries them in full.`,
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
   agents:
     "A list of folder entries, each a folder of `.md` agents or one `.md` file, linked untranslated for harnesses that read the Claude Code format.",

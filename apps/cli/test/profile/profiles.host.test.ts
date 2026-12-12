@@ -515,7 +515,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     }),
   );
   test.effect(
-    "names what a member that is not a reference meant, and reads a shared source name as the first source",
+    "names what a member that is not a reference meant, and reads a shared source name as no source",
     () =>
       Effect.gen(function* () {
         const { root, path, write, check, options } = yield* fixture;
@@ -542,13 +542,14 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
           yield* write(`${dir}/tack.yaml`, "version: 1\nname: team\nagents: []\n");
           yield* registerSource(options, { sourcePath: path.join(root, dir) });
         }
-        // The label names the first of the two in the state, which has no skill review.
+        // The label two sources share names neither, and each reports the clash.
         const findings = (yield* check()).findings;
         expect(findings).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ code: "profile-member-missing", field: "members[0]" }),
+            expect.objectContaining({ code: "profile-member-source-renamed", field: "members[0]" }),
           ]),
         );
+        expect(findings.filter(({ code }) => code === "source-label-clash")).toHaveLength(2);
       }),
   );
   test.effect("preserves resource dependency rules and reports blocked chains", () =>

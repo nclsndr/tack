@@ -194,23 +194,114 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
     ),
   );
 
-  test.effect("a name present in another registered source is importable", () =>
-    withImportWorld(
-      {
-        declaration: declare("personal-brain", "skills: [{ path: skills }]"),
-        files: { "skills/a/SKILL.md": skillText("a") },
-        commits: [pdfCommit],
-      },
-      (world) =>
-        Effect.gen(function* () {
-          yield* addSource(world, "acme-src", declare("acme-src", "skills: [{ path: skills }]"), {
-            "skills/pdf/SKILL.md": skillText("pdf"),
-          });
-          const candidate = yield* verdictOf(world, "pdf");
-          expect(candidate?.verdict).toEqual({ importable: true });
-          expect((yield* manualCopy(world, "skills", "pdf", pdfFiles)).accepted).toBe(true);
-        }),
-    ),
+  test.effect(
+    "a name of a skill Tack generates is refused, before anything is written, as the catalog would refuse its copy",
+    () =>
+      withImportWorld(
+        {
+          declaration: declare(
+            "personal-brain",
+            "guidance: [{when: Always., body: Ask first.}]",
+            "skills: [{ path: skills }]",
+          ),
+          files: { "skills/a/SKILL.md": skillText("a") },
+          commits: [
+            {
+              files: Object.fromEntries(
+                [
+                  "personal-brain-guidance-tk",
+                  "team-guidance-tk",
+                  "tack-user-resources",
+                  // No source present here is labelled tack-scripts, so its guidance name is free.
+                  "tack-scripts-guidance-tk",
+                ].map((name) => [`skills/${name}/SKILL.md`, skillText(name)]),
+              ),
+            },
+          ],
+        },
+        (world) =>
+          Effect.gen(function* () {
+            yield* addSource(
+              world,
+              "team",
+              declare("team", "guidance: [{when: Always., body: Ask first.}]", "skills: []"),
+              {},
+            );
+            const plan = yield* previewImport(
+              world.options,
+              importRequest({ into: "personal-brain" }),
+            );
+            const verdicts = Object.fromEntries(
+              plan.candidates.map((candidate) => [candidate.name, candidate.verdict]),
+            );
+            expect(verdicts).toEqual({
+              "personal-brain-guidance-tk": {
+                importable: false,
+                code: "skill-name-reserved",
+                message:
+                  "personal-brain-guidance-tk is the name of the skill Tack generates for the guidance of the source personal-brain, so Tack could not link both. Choose another skill.",
+              },
+              "team-guidance-tk": expect.objectContaining({
+                importable: false,
+                code: "skill-name-reserved",
+              }),
+              "tack-user-resources": expect.objectContaining({
+                importable: false,
+                code: "skill-name-reserved",
+                message: expect.stringContaining("the skills and agents linked for the user"),
+              }),
+              "tack-scripts-guidance-tk": { importable: true },
+            });
+            const before = yield* snapshotTree(world.root);
+            const refused = yield* applyImport(
+              world.options,
+              importRequest({ into: "personal-brain", skills: ["team-guidance-tk"] }),
+            ).pipe(Effect.flip);
+            expect(refused).toMatchObject({ code: "import-candidate-not-importable" });
+            expect(changedPaths(before, yield* snapshotTree(world.root))).toEqual([]);
+            // A copy by hand is a reserved-name use of the catalog.
+            yield* manualCopy(world, "skills", "team-guidance-tk", {
+              "SKILL.md": skillText("team-guidance-tk"),
+            });
+            expect(
+              (yield* resolveCatalogAt(world.options)).reservedNameUses?.map(({ name }) => name),
+            ).toEqual(["team-guidance-tk"]);
+          }),
+      ),
+  );
+
+  test.effect(
+    "a name another registered source's skill holds is refused, naming it, before anything is written",
+    () =>
+      withImportWorld(
+        {
+          declaration: declare("personal-brain", "skills: [{ path: skills }]"),
+          files: { "skills/a/SKILL.md": skillText("a") },
+          commits: [pdfCommit],
+        },
+        (world) =>
+          Effect.gen(function* () {
+            const other = yield* addSource(
+              world,
+              "acme-src",
+              declare("acme-src", "skills: [{ path: skills }]"),
+              { "skills/pdf/SKILL.md": skillText("pdf") },
+            );
+            const candidate = yield* verdictOf(world, "pdf");
+            expect(candidate?.verdict).toEqual({
+              importable: false,
+              code: "resource-name-taken",
+              message: `pdf is the name of the skill pdf of the source acme-src at ${other}/skills/pdf. A skill name is unique across Tack's sources: choose another skill, or rename that one first.`,
+            });
+            const before = yield* snapshotTree(world.root);
+            const refused = yield* applyImport(
+              world.options,
+              importRequest({ into: "personal-brain", skills: ["pdf"] }),
+            ).pipe(Effect.flip);
+            expect(refused).toMatchObject({ code: "import-candidate-not-importable" });
+            expect(changedPaths(before, yield* snapshotTree(world.root))).toEqual([]);
+          }),
+      ),
   );
 
   test.effect("a nested SKILL.md is content: importable and one skill in the catalog", () =>

@@ -102,8 +102,8 @@ export const resolveCheckTargets = Effect.fnUntraced(function* (
   const stateSnapshot = readInvocationSnapshot(stateOptions).pipe(
     Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
   );
-  // A source check of paths reads the state only for the names it reserves: a state it cannot
-  // read leaves the names Tack reserves on every machine, and the result says why.
+  // A source check of paths reads the state only for the labels and generated names of its
+  // sources: a state it cannot read leaves the built-in sources alone, and the result says why.
   const { snapshot, stateUnreadable } =
     pathsOnly === true && verb === "profile"
       ? { snapshot: undefined, stateUnreadable: undefined }

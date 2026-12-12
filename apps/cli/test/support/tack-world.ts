@@ -9,6 +9,7 @@ import { runGit } from "./git.ts";
 import { tackProcess } from "./tack-process.ts";
 import { agentText, declare, hookText, seedSource, skillText } from "./source-tree.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
+import { registerSource } from "../../src/features/sources/source.ts";
 
 export type TackWorld = {
   readonly entrypoint: string;
@@ -76,6 +77,17 @@ export const addAgentSource = Effect.fnUntraced(function* (
 });
 
 /**
+ * Registers the source folder `folder` in the world's state alone, as it stands once a later edit,
+ * such as a pull, gives a registered source a skill or agent whose name another source holds:
+ * `source add` refuses such a source, so a test of a clash that appears after registration
+ * registers it this way. Nothing is delivered; a sync links it. Returns the registration ID.
+ */
+export const registerClashingSource = (fixture: TackWorld, folder: string) =>
+  registerSource(fixture.options, { sourcePath: folder }).pipe(
+    Effect.map(({ registration }) => registration.id),
+  );
+
+/**
  * Turns on Claude Code, Codex and Cursor, the last of which documents no same-name rule, and
  * registers two sources beside the world's own: `ada`, a personal source whose `review` skill
  * and `reviewer` agent are linked for the user only, and `team`, whose skill and agent of the same
@@ -101,7 +113,9 @@ export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWor
     "agents/reviewer.md": agentText("reviewer"),
   });
   expectSuccess(yield* hostTack(fixture, ["source", "add", ada, "--apply"]));
-  expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+  // Its skill and agent take the names of ada's, which `source add` refuses; a sync delivers it.
+  const id = yield* registerClashingSource(fixture, team);
+  expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--source", id, "--apply"]));
 });
 
 /**

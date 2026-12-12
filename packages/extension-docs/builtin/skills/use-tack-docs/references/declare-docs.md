@@ -65,7 +65,7 @@ A bare `tack source add` on a folder without `tack.yaml` suggests a declaration 
 
 Two sources may each declare docs named `handbook`. A bare `handbook` is then ambiguous: choose one with `tack docs attach quality-tools:handbook --project PROJECT`, the source by its label or registration ID. Both can be attached and mounted side by side, at `.tack/docs/LABEL/handbook` each.
 
-A source has no mount path when its label is reserved, or when another source, first in Tack's state, holds the label it declares, such as a second checkout of one source: attaching its docs fails with `docs-source-unlabeled`, and a sync mounts none of them. Remove the duplicate with `tack source remove`, or change its `name`.
+A source has no mount path when another source declares the same label, such as a second checkout of one source: neither has it, attaching their docs fails with `docs-source-unlabeled`, and a sync mounts none of them. Remove the duplicate with `tack source remove`, or change its `name`.
 
 ## The guidance skill
 
