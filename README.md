@@ -93,7 +93,8 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
   [docs resources and the reader](https://tackup.dev/docs/reference/docs) and the
   [automation contract](https://tackup.dev/docs/reference/automation).
 
-The [glossary](CONTEXT.md) defines source, resource identity, scope and activation.
+The [examples](examples/README.md) are small, complete sources to read or copy. The
+[glossary](CONTEXT.md) defines source, resource identity, scope and activation.
 
 ## Contributing
 
