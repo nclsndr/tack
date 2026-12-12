@@ -23,22 +23,22 @@ it("publishes a payload that decodes with its own schema", () => {
   }
 });
 
-it("counts the catalog instead of copying it, a reserved-name use apart from the quarantined", () => {
+it("counts the catalog instead of copying it, a taken generated name apart from the quarantined", () => {
   const trouble = fixture("trouble");
-  // A skill named like a generated one is reported as an issue of that resource, as catalog does.
-  const reserved = trouble.catalog.issues
+  // A skill that takes a generated name is reported as an issue of that resource, as catalog does.
+  const taken = trouble.catalog.issues
     .filter(({ subject }) => subject._tag === "resource")
     .slice(0, 1)
-    .map((issue) => ({ ...issue, code: "skill-name-reserved" }));
-  expect(reserved).toHaveLength(1);
+    .map((issue) => ({ ...issue, code: "resource-name-taken" }));
+  expect(taken).toHaveLength(1);
   const report = {
     ...trouble,
-    catalog: { ...trouble.catalog, issues: [...trouble.catalog.issues, ...reserved] },
+    catalog: { ...trouble.catalog, issues: [...trouble.catalog.issues, ...taken] },
   };
   const payload = statusPayload(report);
   expect(payload.catalog).toEqual({
     quarantined: trouble.catalog.issues.filter(({ subject }) => subject._tag === "resource").length,
-    reservedNameUses: 1,
+    takenGeneratedNames: 1,
     resources: report.catalog.resources.length,
     unavailable: report.catalog.issues.filter(({ subject }) => subject._tag !== "resource").length,
   });

@@ -1,17 +1,11 @@
 import { Schema } from "effect";
 import { SkillNameSchema, agentSkillLimits } from "../sources/catalog-schema.ts";
-import type { Guidance } from "../sources/source-guidance.ts";
+import { guidanceWhens, type Guidance } from "../sources/source-guidance.ts";
 import { usableLabelOf, type SourceWarning } from "../sources/source-inspection.ts";
 import type { SourceDeclaration } from "../sources/source-schema.ts";
+import { oneLine } from "../word-lists.ts";
 import { portableNameMaxLength } from "@tackup/definitions";
-import {
-  inputsHash,
-  linkEditRule,
-  maintainersLine,
-  oneLine,
-  skillFile,
-  writtenLine,
-} from "./skill-text.ts";
+import { inputsHash, linkEditRule, maintainersLine, skillFile, writtenLine } from "./skill-text.ts";
 
 /** What decides whether a source gets a guidance skill, and its name. */
 export type GuidedSource = {
@@ -167,13 +161,6 @@ const otherSources = [
   linkEditRule,
 ];
 
-/** A `when` line as the clause of a sentence: no final period, and a lowercase first word. */
-const whenClause = (when: string) => {
-  const line = oneLine(when).replace(/\.$/u, "");
-  // An acronym such as API keeps its case: only a capital before a lowercase letter goes down.
-  return line.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase());
-};
-
 /**
  * The most characters the skill names of a guidance skill's description take, separators and the
  * closing `and N more` included. It keeps room under the description limit for the `when` lines,
@@ -200,11 +187,12 @@ const namesWithinBudget = (names: readonly [string, ...ReadonlyArray<string>]) =
 /**
  * The description of a source's guidance skill, one sentence per part, in the order an agent needs
  * them: the source's skills by name, within {@link skillNamesBudget}; the moment to load it, before
- * an edit of the source, and each `when` line of its guidance; then the source's own description.
- * Nothing the author wrote is cut: the limits of a label, of the `when` lines and of a description
- * keep it within the description limit of the Agent Skills format, so a longer one is a defect.
+ * an edit of the source, and its `when` lines as {@link guidanceWhens} joins them; then the
+ * source's own description. Nothing the author wrote is cut: the limits of a label, of the `when`
+ * lines as joined here and of a description keep it within the description limit of the Agent
+ * Skills format, so a longer one is a defect.
  */
-export const guidanceSkillDescription = (
+const guidanceSkillDescription = (
   source: Pick<GuidanceSkillSource, "label" | "skills" | "guidance" | "description">,
 ) => {
   const [first, ...others] = source.skills;
@@ -212,7 +200,7 @@ export const guidanceSkillDescription = (
     first === undefined
       ? `Tack source ${source.label}.`
       : `Tack source ${source.label}: ${others.length === 0 ? "skill" : "skills"} ${namesWithinBudget([first, ...others])}.`;
-  const load = `Load this skill before you create or edit a skill or any other file of this source, and ${source.guidance.map((entry) => whenClause(entry.when)).join("; ")}.`;
+  const load = `Load this skill before you create or edit a skill or any other file of this source, and ${guidanceWhens(source.guidance)}.`;
   const description = [
     opening,
     load,

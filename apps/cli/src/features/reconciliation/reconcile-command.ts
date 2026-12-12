@@ -53,7 +53,7 @@ import { selectionWarnings } from "./selection-warnings.ts";
 import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import { isLinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
-import { refuseReservedNameUses } from "../sources/catalog.ts";
+import { refuseTakenGeneratedNames } from "../sources/catalog.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
@@ -115,7 +115,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const { state } = snapshot;
   // A skill named like a generated one stops every plan before it starts: nothing is linked.
   const catalog = yield* snapshot.catalog;
-  yield* refuseReservedNameUses(catalog);
+  yield* refuseTakenGeneratedNames(catalog);
   const selection = yield* selectTargets(state, stateOptions, {
     cwd: options.cwd,
     selector: options.selector,

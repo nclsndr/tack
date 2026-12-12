@@ -1,12 +1,5 @@
-import {
-  builtinSourceIdOf,
-  extensionManifests,
-  type ExtensionId,
-  compareCodeUnits,
-} from "@tackup/definitions";
-import { andList } from "../../domain/word-lists.ts";
-import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
-import { declaredLabelOf } from "../sources/source.ts";
+import { builtinSourceIdOf, type ExtensionId, compareCodeUnits } from "@tackup/definitions";
+import { refuseSharedLabel } from "../sources/source.ts";
 import { refuseTakenNames } from "../sources/catalog.ts";
 import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
@@ -28,7 +21,6 @@ import {
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import {
   enabledExtensionsOf,
-  ExtensionLabelTakenError,
   requireInstallable,
   switchedState,
   type ExtensionChange,
@@ -346,39 +338,6 @@ const settleTargets = Effect.fnUntraced(function* (
 });
 
 /**
- * Refuses to switch on the first of some extensions whose built-in source's label another source
- * of `inspections`, the sources once they are on, declares too: neither would keep it.
- */
-const refuseTakenLabels = (
-  inspections: ReadonlyArray<DeclaredSourceInspection>,
-  extensions: ReadonlyArray<ExtensionId>,
-) => {
-  const taken = extensions
-    .map((extension) => {
-      const label = extensionManifests[extension].builtinSourceName;
-      const takers = inspections.flatMap((inspection) =>
-        inspection.status === "healthy" &&
-        inspection.registration.id !== builtinSourceIdOf(extension) &&
-        declaredLabelOf(inspection) === label
-          ? [inspection.registration]
-          : [],
-      );
-      return { extension, label, takers };
-    })
-    .find(({ takers }) => takers.length > 0);
-  return taken === undefined
-    ? Effect.void
-    : Effect.fail(
-        new ExtensionLabelTakenError({
-          code: "source-name-taken",
-          message: `The label ${taken.label} of the built-in source of the ${taken.extension} extension is declared by ${andList(taken.takers.map((source) => `the source at ${source.canonicalPath} (registration ${source.id})`))} too, so switching ${taken.extension} on would leave none of them with it. Rename \`name\` in the tack.yaml of each, or remove each with \`tack source remove <registration ID>\`, then switch ${taken.extension} on again.`,
-          extension: taken.extension,
-          next: [["tack", "extension", "enable", ...extensions]],
-        }),
-      );
-};
-
-/**
  * Switches extensions on, once what they need is installed, then links their built-in skills, and
  * nothing else a sync would change. One that cannot be installed leaves every switch as it was. A
  * link it cannot make is reported, and the same command tries again. A sync makes their mounts, and
@@ -402,7 +361,15 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         // every plan refuses, leaves everything as it was.
         const on = switchedState(snapshot.state, extensions, true);
         const onSnapshot = yield* makeCommandSnapshot(on.state, snapshot);
-        yield* refuseTakenLabels(yield* onSnapshot.sourceInspections, extensions);
+        // A built-in source whose label another source declares shares it, as the label
+        // resolution of the switched state found: none of them would keep it.
+        yield* Effect.forEach(
+          (yield* onSnapshot.sourceInspections).filter((inspection) =>
+            sources.has(inspection.registration.id),
+          ),
+          (inspection) =>
+            refuseSharedLabel({ inspection }, [["tack", "extension", "enable", ...extensions]]),
+        );
         yield* refuseTakenNames(yield* onSnapshot.catalog, (id) => sources.has(id));
         const after = yield* planAll(stateOptions, cwd, onSnapshot);
         const change = yield* writer.checkpoint(() => Effect.succeed(on));

@@ -124,15 +124,18 @@ checks the config again, creates the file without overwriting, and registers the
   source, so `tack source add` refuses it with `declaration-inside-source` until that source
   excludes the folder.
 - A source whose declared `name` is the label of a source present, a built-in one included, such
-  as `tack`, is refused with `source-name-taken`, which names the source that holds it: choose
+  as `tack`, is refused with `source-name-taken`, classification `invalid-configuration`, which
+  names every source that declares the label, the one being added by its folder alone: choose
   another `name`. A source registered already keeps its registration.
 - A source whose registration would leave a skill named like a skill Tack generates, of its own or
-  of a registered source, is refused with `skill-name-reserved`
-  ([Reserved names](../selection#reserved-names)).
+  of a registered source, is refused with `resource-name-taken`, which names the generated skill as
+  the holder ([Generated skill names](../selection#generated-skill-names)).
 - A source with a skill or agent named like a skill or agent of the same kind in a source present,
   a built-in one or the source itself included, is refused with `resource-name-taken`, one error
-  for each, naming both resources and their sources: rename one
+  for each, naming both resources and their sources: rename one, never a built-in one
   ([Name clashes](../selection#name-clashes)).
+- A source added again at the folder it is registered at is not refused for a label or a name it
+  already shares since a later edit: its delivery reports the clash, as a sync does.
 - A `description` or `guidance` past its limit is refused with `declaration-schema-invalid` at its
   field ([Description and guidance](../tack-yaml#description-and-guidance)).
 - When every entry has a problem and finds no resource, the preview is partial with
@@ -211,8 +214,10 @@ code, and a report whose only findings are nested sources asks for no file fix.
 A check whose every target is a path needs no state, so CI runs `tack source check .` without
 `tack init`. When a state exists, it reads the registered sources, read-only, only to refuse a skill
 named like a skill Tack generates for one of them, or a skill of theirs named like the checked
-source's guidance skill (`skill-name-reserved`), and a label one of them holds
-(`source-label-clash`). A state that cannot be read leaves the sources Tack ships, the built-in
+source's guidance skill, and, for a checked source not registered yet, a skill or agent named like
+one of theirs (each `resource-name-taken`), and a label one of them holds (`source-label-clash`).
+Targets that share a label with each other and with registered sources have one clash, which names
+them all; a target not registered is named by its folder, with no registration ID. A state that cannot be read leaves the sources Tack ships, the built-in
 `tack` source with its label and its guidance skill's name, and the check warns with `check-state-unreadable`, whose `details.causes` holds the code
 a command that needs the state fails with, such as `state-corrupt`. Dependency edges and profile linkage then use only the source folders passed in the
 same check, plus the built-in skills: pass companion sources together. A target named by label or
@@ -271,7 +276,11 @@ tack source relocate /path/to/my-source /path/to/moved-source   # by its old fol
 `tack source relocate` changes the registration at once and keeps its registration ID, so the
 picks and docs attachments that name the source stay. Existing links keep their recorded source
 until the next `tack sync` replaces them, and that sync also moves the docs mounts. The built-in
-source cannot be relocated.
+source cannot be relocated. The source at its new folder meets the rules `tack source add` applies
+before it writes anything: a label another source declares is refused with `source-name-taken`, a
+skill or agent another source holds, or a skill named like a skill Tack generates, with
+`resource-name-taken` ([Name clashes](../selection#name-clashes)). Its own skills and agents move
+with it, so they never count against it.
 
 ## tack source remove
 

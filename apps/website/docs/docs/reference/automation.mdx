@@ -83,8 +83,8 @@ that failed, to standard error before the output; the envelope is the same eithe
 ## The status payload
 
 `tack status` publishes a trimmed payload: `catalog` holds only the counts `resources`,
-`quarantined`, `reservedNameUses` (source skills named like a skill Tack generates, which are
-errors and no quarantined candidates) and `unavailable` (run `tack catalog` for the resources), and each destination names
+`quarantined`, `takenGeneratedNames` (source skills that take the name of a skill Tack generates,
+which are errors and no quarantined candidates) and `unavailable` (run `tack catalog` for the resources), and each destination names
 its resource once as `address` (`candidates` for a `selection-conflict`) and carries `observed`, what
 is on disk, only when it is not `matching`. A healthy link has `_tag: "matching"`; every other `_tag`
 needs attention, and `expected-absent` means a link is expected and missing. `descriptions`
@@ -155,15 +155,18 @@ resources and no docs carries the warning `source-declares-no-resources` in the 
 entry in `tack source` and `tack status`, and in the `sources` check of `tack doctor`, as does
 `source-guidance-name-long` for a name too long to name its guidance skill
 ([Description and guidance](./tack-yaml#description-and-guidance)). A warning changes no exit code. A
-source skill named like a skill Tack generates, such as `tack-user-resources` or
-`<label>-guidance-tk` after a registered source with guidance, is the error `skill-name-reserved`,
-with the skill in `details.subject`: every command that links fails with it, classification
-`invalid-configuration`, and the read-only commands report it and exit 1
-([Reserved names](./selection#reserved-names)). `tack source add` and `tack extension enable`
-refuse a skill or agent whose name another source's resource of that kind holds with the error
-`resource-name-taken`, classification `invalid-configuration`, one diagnostic for each, with the
-refused resource in `details.subject` and the holder in `details.holder`; `tack import add` gives
-such a skill the verdict `resource-name-taken` ([Name clashes](./selection#name-clashes)). A `description` or `guidance` past its limit is the
+skill or agent whose name another holds is the error `resource-name-taken`, classification
+`invalid-configuration`, one diagnostic for each, with the resource in `details.subject` and its
+holder in `details.holder`: `{ "_tag": "generated", "generatedFor": … }` for a skill Tack
+generates, or `{ "_tag": "resource", "resource": … }` for another source's skill or agent. A source
+skill named like a skill Tack generates, such as `tack-user-resources` or `<label>-guidance-tk`
+after a registered source with guidance, fails every command that links, and the read-only
+commands report it and exit 1 ([Generated skill names](./selection#generated-skill-names)).
+`tack source add`, `tack source relocate` and `tack extension enable` refuse a skill or agent whose
+name another source's resource of that kind holds; `tack import add` gives such a skill the verdict
+`resource-name-taken` ([Name clashes](./selection#name-clashes)). A label another source declares
+is refused by `tack source add`, `tack source relocate` and `tack extension enable` with
+`source-name-taken`, classification `invalid-configuration`. A `description` or `guidance` past its limit is the
 error `declaration-schema-invalid` at its field.
 
 ## Help

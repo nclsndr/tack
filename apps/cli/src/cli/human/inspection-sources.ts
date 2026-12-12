@@ -11,7 +11,7 @@ import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
 import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
 import { headingLines, issueLines, needAttention, plural, sourceErrorCounts } from "./view.ts";
-import { skillNameReservedCode } from "../../domain/sources/catalog-schema.ts";
+import { resourceNameTakenCode } from "../../domain/sources/catalog-schema.ts";
 import { type Entry, entryLines, facts, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
@@ -156,10 +156,10 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, envelop
       sourceLoadsNothing(source) === false &&
       source.labelOrigin !== "clashing",
   ).length;
-  // A label clash and a skill named like a generated one are errors that health alone hides.
+  // A label clash and a skill that takes a generated name are errors that health alone hides.
   const errors = sourceErrorCounts(
     sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
-    envelope.diagnostics.filter(({ code }) => code === skillNameReservedCode).length,
+    envelope.diagnostics.filter(({ code }) => code === resourceNameTakenCode).length,
   );
   return {
     scope: plural(sources.length, "source"),

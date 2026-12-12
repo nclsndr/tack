@@ -100,7 +100,8 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
           const [first, second] = [world, twin].toSorted((left, right) =>
             compareCodeUnits(left.id, right.id),
           );
-          const message = `The label source is declared by ${named(first ?? world)} and ${named(second ?? twin)}, so none of them has it. Rename \`name\` in one of their tack.yaml files, or remove one of them with \`tack source remove <registration ID>\`.`;
+          const sharing = `${named(first ?? world)} and ${named(second ?? twin)}`;
+          const message = `The label source is declared by ${sharing}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them, or remove one of them with \`tack source remove <registration ID>\`.`;
           // The sync links what the picks select, and no guidance skill of either source.
           expect((yield* hostTack(fixture, ["sync", "--all", "--apply"])).exitCode).toBe(1);
           const projectSkills = path.join(fixture.primaryRoot, ".claude", "skills");
@@ -166,16 +167,38 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
             "tack.yaml": guided("source"),
             "skills/notes/SKILL.md": bareSkillText("notes"),
           });
-          const unregistered = yield* hostTack(fixture, ["source", "check", fresh]);
-          expect(unregistered.exitCode).toBe(1);
-          expect(decodeEnvelope(unregistered.stdout).result).toMatchObject({
-            findings: [
-              {
-                code: "source-label-clash",
-                message: expect.stringContaining(`and the source at ${fresh}, so none of them`),
-              },
-            ],
+          // Targets that share the label with each other and with registered sources make one
+          // clash that names them all, each target not registered by its folder alone, with no
+          // registration ID it does not have.
+          const other = yield* seedSource(path.join(path.dirname(twin.path), "other"), {
+            "tack.yaml": guided("source"),
+            "skills/lint/SKILL.md": bareSkillText("lint"),
           });
+          const registeredSharers = `${named(first ?? world)}, ${named(second ?? twin)}`;
+          const together = `The label source is declared by ${registeredSharers}, the source at ${fresh}, and the source at ${other}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them, or remove a registered one with \`tack source remove <registration ID>\`.`;
+          for (const targets of [[fresh], [fresh, other]]) {
+            const unregistered = yield* hostTack(fixture, ["source", "check", ...targets]);
+            expect(unregistered.exitCode).toBe(1);
+            expect(
+              Schema.decodeUnknownSync(
+                Schema.Struct({
+                  findings: Schema.Array(
+                    Schema.Struct({ code: Schema.String, message: Schema.String }),
+                  ),
+                }),
+              )(decodeEnvelope(unregistered.stdout).result).findings.filter(
+                ({ code }) => code === "source-label-clash",
+              ),
+            ).toEqual(
+              targets.map(() => ({
+                code: "source-label-clash",
+                message:
+                  targets.length === 1
+                    ? `The label source is declared by ${registeredSharers}, and the source at ${fresh}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them, or remove a registered one with \`tack source remove <registration ID>\`.`
+                    : together,
+              })),
+            );
+          }
           // The text view lists each source's error once, among the problems.
           const text = yield* humanTack(fixture, ["source"]);
           expect(text.split("The label source is declared by")).toHaveLength(3);
@@ -284,8 +307,12 @@ it.layer(LiveTestLayer)("the label of a built-in source", (test) => {
             expect(decodeEnvelope(refused.stdout).diagnostics).toMatchObject([
               {
                 code: "source-name-taken",
+                // The fix names only the source being added, by its folder: the built-in source
+                // cannot change its name, and the added one has no registration to remove.
                 message: expect.stringMatching(
-                  /^The built-in source at .+ already has the label tack, so this source would share it\./,
+                  new RegExp(
+                    `^The label tack is declared by the built-in source at .+ and the source at ${operands[0]}, and a label names one source alone, so none of them has it while they share it\\. A built-in source cannot change its name: rename \`name\` in the tack\\.yaml of the source at ${operands[0]}\\.$`,
+                  ),
                 ),
               },
             ]);
@@ -299,7 +326,7 @@ it.layer(LiveTestLayer)("the label of a built-in source", (test) => {
           const taken = yield* hostTack(fixture, ["source", "add", takesGuidance]);
           expect(taken.exitCode).toBe(2);
           expect(decodeEnvelope(taken.stdout).diagnostics).toMatchObject([
-            { code: "skill-name-reserved" },
+            { code: "resource-name-taken" },
           ]);
         }),
       ),
@@ -340,7 +367,13 @@ it.layer(LiveTestLayer)("the label of a built-in source", (test) => {
               {
                 code: "source-name-taken",
                 severity: "error",
-                message: `The label tack-docs of the built-in source of the docs extension is declared by the source at ${registration.canonicalPath} (registration ${registration.id}) too, so switching docs on would leave none of them with it. Rename \`name\` in the tack.yaml of each, or remove each with \`tack source remove <registration ID>\`, then switch docs on again.`,
+                // The clash the label resolution of the switched state finds, whose fix names
+                // only the registered source.
+                message: expect.stringMatching(
+                  new RegExp(
+                    `^The label tack-docs is declared by the built-in source at .+ and the source at ${registration.canonicalPath} \\(registration ${registration.id}\\), and a label names one source alone, so none of them has it while they share it\\. A built-in source cannot change its name: rename \`name\` in the tack\\.yaml of the source at ${registration.canonicalPath} \\(registration ${registration.id}\\), or remove each registered one with \`tack source remove <registration ID>\`\\.$`,
+                  ),
+                ),
               },
             ],
             next: ["tack extension enable docs"],
@@ -380,9 +413,9 @@ it.layer(LiveTestLayer)("the label of a built-in source", (test) => {
             classification: "invalid-configuration",
             diagnostics: [
               {
-                code: "skill-name-reserved",
+                code: "resource-name-taken",
                 message: expect.stringContaining(
-                  "The skill tack-docs-guidance-tk of the source vendor has the name of the skill Tack generates for the guidance of the source tack-docs",
+                  "has the name of the skill Tack generates for the guidance of the source tack-docs",
                 ),
               },
             ],

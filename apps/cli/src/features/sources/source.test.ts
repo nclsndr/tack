@@ -126,7 +126,7 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
               byPath(right)?.registration.id ?? "",
             ),
           );
-          const shared = `The label personal-brain is declared by ${registered(earlier)} and ${registered(later)}, so none of them has it. Rename \`name\` in one of their tack.yaml files, or remove one of them with \`tack source remove <registration ID>\`.`;
+          const shared = `The label personal-brain is declared by ${registered(earlier)} and ${registered(later)}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them, or remove one of them with \`tack source remove <registration ID>\`.`;
           for (const name of ["first", "second"]) {
             expect(byPath(name)).not.toHaveProperty("label");
             expect(byPath(name)).toMatchObject({
@@ -151,9 +151,8 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
               labelIssues: [
                 {
                   code: "source-label-clash",
-                  message: expect.stringContaining(
-                    `The label tack is declared by ${registered("builtin")} and ${registered("named-tack")}`,
-                  ),
+                  // The fix names only the source that can change: never the built-in one.
+                  message: `The label tack is declared by the built-in source at ${byPath("builtin")?.registration.canonicalPath} and ${registered("named-tack")}, and a label names one source alone, so none of them has it while they share it. A built-in source cannot change its name: rename \`name\` in the tack.yaml of ${registered("named-tack")}, or remove each registered one with \`tack source remove <registration ID>\`.`,
                 },
               ],
             });

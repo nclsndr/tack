@@ -165,10 +165,19 @@ export const MetadataCarrierSchema = Schema.StructWithRest(
   [Schema.Record(Schema.String, Schema.String)],
 );
 
+/**
+ * The quarantine code of a resource whose kind and name another of its own source has too: one for
+ * a skill, one for any other kind.
+ */
+export const addressDuplicateCodes = {
+  skill: "skill-address-duplicate",
+  other: "resource-address-duplicate",
+} as const;
+
 /** Stable reasons for excluding one discovered skill from the catalog. */
 export const CatalogQuarantineReasonSchema = Schema.Literals([
-  "skill-address-duplicate",
-  "resource-address-duplicate",
+  addressDuplicateCodes.skill,
+  addressDuplicateCodes.other,
   "resource-unreadable",
   "resource-boundary-violation",
   "declaration-invalid",
@@ -207,27 +216,45 @@ export const CatalogQuarantineReasonSchema = Schema.Literals([
   "skill-name-mismatch",
 ]);
 
-/**
- * A reserved-name use: a source skill named like a skill Tack generates, and what Tack generates
- * that skill for. Both would take the same place in every agent harness's skills folder, so the
- * catalog holds neither the skill nor a quarantine of it, and no command links anything while one
- * exists.
- */
-export const ReservedNameUseSchema = Schema.Struct({
-  /** The skill's name, which is the name of a skill Tack generates. */
+/** A skill or agent of a source, as the rule that each name is unique across the state reads it. */
+const NamedResourceSchema = Schema.Struct({
+  kind: Schema.Literals(["skill", "agent"]),
   name: Schema.String,
   /** The label of its source, or the source's folder when it has no label of its own. */
   source: Schema.String,
   sourcePath: Schema.String,
   sourceRegistrationId: Schema.String,
-  /** The skill's folder. */
+  /** Its folder, or its file for an agent. */
   path: Schema.String,
-  generatedFor: Schema.String,
+  /** `builtin` when its source ships with Tack, `bundle` when a profile bundle provided it. */
+  origin: Schema.optionalKey(Schema.Literals(["builtin", "bundle"])),
 });
-export type ReservedNameUse = typeof ReservedNameUseSchema.Type;
+export type NamedResource = typeof NamedResourceSchema.Type;
 
-/** The code of every report of a reserved-name use: a catalog issue, a check finding, an error. */
-export const skillNameReservedCode = "skill-name-reserved";
+/**
+ * What holds a resource name: a skill Tack generates, named by what Tack generates it for, or a
+ * skill or agent of a source.
+ */
+const NameHolderSchema = Schema.Union([
+  Schema.TaggedStruct("generated", { generatedFor: Schema.String }),
+  Schema.TaggedStruct("resource", { resource: NamedResourceSchema }),
+]);
+export type NameHolder = typeof NameHolderSchema.Type;
+
+/**
+ * A skill or agent whose name another holds: names are unique across Tack's sources and the skills
+ * it generates, per kind. A skill that takes a generated skill's name would take the same place in
+ * every harness's skills folder, so the catalog keeps it out and no command links anything while
+ * it lasts; a name another source's resource holds is refused when a command adds it.
+ */
+export const ResourceNameTakenSchema = Schema.Struct({
+  resource: NamedResourceSchema,
+  holder: NameHolderSchema,
+});
+export type ResourceNameTaken = typeof ResourceNameTakenSchema.Type;
+
+/** The code of every report of a taken name: a catalog issue, a check finding, an error. */
+export const resourceNameTakenCode = "resource-name-taken";
 
 /**
  * A source being added or checked, at `sourcePath`, and the name of the guidance skill Tack would
@@ -240,48 +267,72 @@ export const GuidedSourceNameSchema = Schema.Struct({
 export type GuidedSourceName = typeof GuidedSourceNameSchema.Type;
 
 /**
- * The folder of `guided` when `use` is a skill of another source that takes the name of its
+ * The folder of `guided` when `taken` is a skill of another source that takes the name of its
  * guidance skill, so changing `name` in that source's tack.yaml fixes it too; otherwise undefined.
  */
 export const renamableGuidedSource = (
-  use: ReservedNameUse,
+  taken: ResourceNameTaken,
   guided: GuidedSourceName | undefined,
 ) =>
-  guided !== undefined && use.name === guided.skill && use.sourcePath !== guided.sourcePath
+  guided !== undefined &&
+  taken.holder._tag === "generated" &&
+  taken.resource.name === guided.skill &&
+  taken.resource.sourcePath !== guided.sourcePath
     ? guided.sourcePath
     : undefined;
 
 /**
- * What a reserved-name use is, and the fix: rename the source skill, or, when `renamable` is the
- * folder of the source whose guidance skill takes that name, change that source's `name`.
+ * A skill or agent as a message names it, after its article: its kind, its name, its source and
+ * where it is.
  */
-export const reservedNameUseMessage = (use: ReservedNameUse, renamable?: string) =>
-  `The skill ${use.name} of the source ${use.source} has the name of the skill Tack generates for ${use.generatedFor}, so Tack cannot link both. ${renamable === undefined ? "Rename that skill: its folder and the name in its SKILL.md." : `Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${renamable}.`}`;
+const namedText = (resource: NamedResource) =>
+  `${resource.kind} ${resource.name} of the ${resource.origin === "builtin" ? "built-in " : ""}source ${resource.source} at ${resource.path}`;
 
-/** A skill or agent of a source, as the rule that each name is unique across the state reads it. */
-export const NamedResourceSchema = Schema.Struct({
-  kind: Schema.Literals(["skill", "agent"]),
-  name: Schema.String,
-  /** The label of its source, or the source's folder when it has no label of its own. */
-  source: Schema.String,
-  sourceRegistrationId: Schema.String,
-  /** Its folder, or its file for an agent. */
-  path: Schema.String,
-});
-export type NamedResource = typeof NamedResourceSchema.Type;
-
-/** The code of a resource refused because another resource of its kind holds its name. */
-export const resourceNameTakenCode = "resource-name-taken";
+/** How to rename a skill or agent. */
+const renameText = (resource: NamedResource) =>
+  `${resource.kind === "skill" ? "its folder" : "its file"} and the name in ${resource.kind === "skill" ? "its SKILL.md" : "its frontmatter"}`;
 
 /**
- * Why `resource` cannot join the state: `holder`, of the same kind, has its name. Names are unique
- * across the sources, the built-in ones included.
+ * The fix for a taken name: rename the side that can be renamed. A generated skill and a built-in
+ * resource cannot be, so only the other side is named; `renamable` is the folder of a source being
+ * added whose guidance skill takes the name, which a new `name` in its tack.yaml frees too.
  */
-export const resourceNameTakenMessage = (resource: NamedResource, holder: NamedResource) =>
-  `The ${resource.kind} ${resource.name} of the source ${resource.source} at ${resource.path} has the name of the ${holder.kind} ${holder.name} of the source ${holder.source} at ${holder.path}. Each skill or agent name is unique across Tack's sources: rename one of them.`;
+const takenNameFix = (taken: ResourceNameTaken, renamable: string | undefined) => {
+  const { resource, holder } = taken;
+  if (holder._tag === "generated")
+    return renamable === undefined
+      ? `Rename that ${resource.kind}: ${renameText(resource)}.`
+      : `Rename that ${resource.kind}, ${renameText(resource)}, or change \`name\` in the tack.yaml of the source at ${renamable}.`;
+  const [only, ...others] = [resource, holder.resource].filter((side) => side.origin !== "builtin");
+  return only !== undefined && others.length === 0
+    ? `Rename the ${namedText(only)}: ${renameText(only)}.`
+    : "Rename one of them.";
+};
+
+/**
+ * Why `taken.resource` cannot join the state or be linked: its holder has its name. Names are
+ * unique across Tack's sources, the built-in ones included, and the skills it generates. The fix
+ * renames what can be renamed. For a skill not in a source yet, as one to import, `subject` names
+ * it after its article, in place of its source, and `fix` replaces the fix.
+ */
+export const resourceNameTakenMessage = (
+  taken: ResourceNameTaken,
+  options: {
+    readonly renamable?: string;
+    readonly subject?: string;
+    readonly fix?: string;
+  } = {},
+) => {
+  const { resource, holder } = taken;
+  const held =
+    holder._tag === "generated"
+      ? `the skill Tack generates for ${holder.generatedFor}`
+      : `the ${namedText(holder.resource)}`;
+  return `The ${options.subject ?? namedText(resource)} has the name of ${held}. Each skill or agent name is unique across Tack's sources and the skills Tack generates. ${options.fix ?? takenNameFix(taken, options.renamable)}`;
+};
 
 /** The check to run once the skills of the sources at `sourcePaths` are renamed: one for them all. */
-export const reservedNameUseCheck = (sourcePaths: ReadonlyArray<string>) => [
+export const renamedSourcesCheck = (sourcePaths: ReadonlyArray<string>) => [
   "tack",
   "source",
   "check",
@@ -478,8 +529,8 @@ export const catalogEntryPath = (entry: CatalogEntry): string => {
 export type Catalog = {
   readonly entries: ReadonlyArray<CatalogEntry>;
   readonly quarantined: ReadonlyArray<CatalogQuarantine>;
-  /** The source skills named like a skill Tack generates; absent when there is none. */
-  readonly reservedNameUses?: ReadonlyArray<ReservedNameUse>;
+  /** The source skills that take the name of a skill Tack generates; absent when there is none. */
+  readonly takenGeneratedNames?: ReadonlyArray<ResourceNameTaken>;
   readonly sources?: ReadonlyArray<import("./source-inspection.ts").SourceInspection>;
   readonly unhealthySources: ReadonlyArray<
     Extract<import("./source-inspection.ts").SourceInspection, { status: "unhealthy" }>

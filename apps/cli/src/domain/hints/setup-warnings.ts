@@ -118,7 +118,11 @@ export type NameClash = {
   readonly addresses: ReadonlyArray<SelectableAddress>;
 };
 
-/** Warns that registered sources hold resources of one kind under one name. */
+/**
+ * Warns that sources, a built-in one among them or not, hold resources of one kind under one name,
+ * which a later pull or edit brought: each name is unique across Tack's sources, so the fix is a
+ * rename.
+ */
 export const nameClashWarning = (
   clashes: readonly [NameClash, ...NameClash[]],
   reference: Reference,
@@ -129,7 +133,7 @@ export const nameClashWarning = (
   );
   return {
     code: "resource-name-clash",
-    message: `${held.join(" ")} Name the one you mean by its source in a pick, and keep two of one name out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
+    message: `${held.join(" ")} Each skill or agent name is unique across Tack's sources: rename all but one of each, never a built-in one: its folder or file, and the name in it. tack catalog lists each reference.`,
     next: ["tack", "catalog"],
     subject: { clashes: clashes.map((clash) => ({ ...clash, addresses: [...clash.addresses] })) },
   };

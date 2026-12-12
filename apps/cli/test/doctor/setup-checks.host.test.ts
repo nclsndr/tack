@@ -54,6 +54,27 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
   );
 
   doctorIt.effect(
+    "warns about a name a source shares with a built-in skill, and says to rename the other one",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const mine = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "mine"), {
+            "tack.yaml": declare("mine", "skills: [{path: skills}]"),
+            "skills/use-tack/SKILL.md": skillText("use-tack", { tack: ["activation: opt-in"] }),
+          });
+          // A later edit gives it the name of a built-in skill, which `source add` refuses.
+          yield* registerClashingSource(fixture, mine);
+          const clash = (yield* doctorChecks(fixture))["resource-name-clash"];
+          expect(clash?.outcome).toBe("warning");
+          expect(clash?.message).toBe(
+            "2 sources hold the skill use-tack: tack:skill:use-tack and mine:skill:use-tack. Each skill or agent name is unique across Tack's sources: rename all but one of each, never a built-in one: its folder or file, and the name in it. tack catalog lists each reference.",
+          );
+        }),
+      ),
+  );
+
+  doctorIt.effect(
     "warns about a name two sources share, an unregistered root source and unignored links",
     () =>
       withTackWorld((fixture) =>

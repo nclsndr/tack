@@ -1,8 +1,10 @@
 import { Effect, FileSystem, Path } from "effect";
 import {
   resourceNameTakenCode,
-  skillNameReservedCode,
+  resourceNameTakenMessage,
   type Catalog,
+  type NamedResource,
+  type ResourceNameTaken,
 } from "../../domain/sources/catalog-schema.ts";
 import { nameHolderOf, nameHolders } from "../../domain/generated/generated-skill.ts";
 import { namedResourcesOf } from "../sources/catalog.ts";
@@ -36,12 +38,20 @@ export type ImportOrigin = {
 const shortRevision = (revision: string) => revision.slice(0, 12);
 
 /**
- * The verdict on a skill named like a skill Tack generates for `generatedFor`: the catalog would
- * hold its copy as a reserved-name use, which stops every command that links.
+ * The verdict on importing a skill whose name another holds: a skill Tack generates, whose name the
+ * catalog would refuse to every command that links, or a skill of another source. The skill is
+ * not imported yet: the message names it as the skill to import, and the fix is another skill, or
+ * a rename of a source's skill that holds the name.
  */
-export const generatedNameVerdict = (name: string, generatedFor: string) => ({
-  code: skillNameReservedCode,
-  message: `${name} is the name of the skill Tack generates for ${generatedFor}, so Tack could not link both. Choose another skill.`,
+export const takenNameVerdict = (taken: ResourceNameTaken) => ({
+  code: resourceNameTakenCode,
+  message: resourceNameTakenMessage(taken, {
+    subject: `skill ${taken.resource.name} to import`,
+    fix:
+      taken.holder._tag === "generated"
+        ? "Choose another skill."
+        : "Choose another skill, or rename that one first.",
+  }),
 });
 
 /**
@@ -94,20 +104,23 @@ export const destinationVerdict = Effect.fnUntraced(function* (input: {
   const { name } = candidate;
   const target = skillFolderPath(destination.folder, name);
   const own = destination.inspection.registration.id;
+  const resource: NamedResource = {
+    kind: "skill",
+    name,
+    source: destination.name,
+    sourcePath: destination.root,
+    sourceRegistrationId: own,
+    path: path.join(destination.root, target),
+  };
   // A skill of the destination itself is named below, by its folder.
   const holder = nameHolderOf(
     nameHolders(
       input.sources,
       namedResourcesOf(catalog).filter(({ sourceRegistrationId }) => sourceRegistrationId !== own),
     ),
-    { kind: "skill", name, path: path.join(destination.root, target) },
+    resource,
   );
-  if (holder?._tag === "generated") return generatedNameVerdict(name, holder.generatedFor);
-  if (holder?._tag === "resource")
-    return {
-      code: resourceNameTakenCode,
-      message: `${name} is the name of the skill ${name} of the source ${holder.resource.source} at ${holder.resource.path}. A skill name is unique across Tack's sources: choose another skill, or rename that one first.`,
-    };
+  if (holder !== undefined) return takenNameVerdict({ resource, holder });
   const relativeOf = (directory: string) =>
     path.relative(destination.root, directory).split(path.sep).join("/");
   const existing = [

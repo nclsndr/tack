@@ -6,6 +6,7 @@ import {
   guidanceBodyLimit,
   guidanceProblems,
   guidanceWhenLimit,
+  guidanceWhens,
   guidanceWhensLimit,
   sourceDescriptionLimit,
   whenProblems,
@@ -28,28 +29,43 @@ it("counts a body in the UTF-8 bytes an agent reads, not in characters", () => {
   expect(bodyProblems(`${"🙂".repeat(guidanceBodyLimit / 4)}b`)).toHaveLength(1);
 });
 
+it("measures the when lines as the guidance skill's description joins them, separators included", () => {
+  expect(
+    guidanceWhens([entry("Before  you\nedit.", "b"), entry("API changes.", "b"), entry("x", "b")]),
+  ).toBe("before you edit; API changes; x");
+  // Sixty lines of six characters are 360 characters, and 478 once joined: past the limit.
+  const many = Array.from({ length: 60 }, (_, index) =>
+    entry(`when${`${index}`.padStart(2, "0")}`, "b"),
+  );
+  expect(guidanceProblems(many)).toEqual([
+    `The when lines take 478 characters in all as the guidance skill's description joins them, with 2 for each "; " between two (${many.map((_, index) => `guidance[${index}]: 6`).join(", ")}), over the ${guidanceWhensLimit} they take together: shorten them, or merge some.`,
+  ]);
+});
+
 it("takes the when lines and the bodies of a source up to their limits together, and refuses more", () => {
-  const whens = guidanceWhensLimit / 3;
+  // Three lines and the two separators between them fill the limit.
+  const whens = 119;
+  const last = guidanceWhensLimit - 4 - 2 * whens;
   const bodies = guidanceBodiesLimit / 2;
   const atLimits = [
     entry("w".repeat(whens), "b".repeat(bodies)),
     entry("w".repeat(whens), "b".repeat(bodies)),
-    entry("w".repeat(whens), "b"),
+    entry("w".repeat(last), "b"),
   ];
   expect(guidanceProblems(atLimits.slice(0, 2))).toEqual([]);
-  expect(guidanceProblems([...atLimits.slice(0, 2), entry("w".repeat(whens), "")])).toEqual([]);
+  expect(guidanceProblems([...atLimits.slice(0, 2), entry("w".repeat(last), "")])).toEqual([]);
   expect(guidanceProblems(atLimits)).toEqual([
     `The bodies have ${guidanceBodiesLimit + 1} bytes in all (guidance[0]: ${bodies}, guidance[1]: ${bodies}, guidance[2]: 1), over the ${guidanceBodiesLimit} they take together: shorten them.`,
   ]);
   expect(
     guidanceProblems(
-      [...atLimits.slice(0, 2), entry("w".repeat(whens + 1), "")].map((one) => ({
+      [...atLimits.slice(0, 2), entry("w".repeat(last + 1), "")].map((one) => ({
         ...one,
         body: "b",
       })),
     ),
   ).toEqual([
-    `The when lines have ${guidanceWhensLimit + 1} characters in all (guidance[0]: ${whens}, guidance[1]: ${whens}, guidance[2]: ${whens + 1}), over the ${guidanceWhensLimit} they take together: shorten them.`,
+    `The when lines take ${guidanceWhensLimit + 1} characters in all as the guidance skill's description joins them, with 2 for each "; " between two (guidance[0]: ${whens}, guidance[1]: ${whens}, guidance[2]: ${last + 1}), over the ${guidanceWhensLimit} they take together: shorten them, or merge some.`,
   ]);
 });
 

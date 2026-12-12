@@ -127,17 +127,25 @@ An empty `description`, an empty `guidance` list, or an entry whose `when` or `b
 missing makes the source unhealthy with `declaration-schema-invalid`, at the entry's field, such as
 `guidance[1].body`. So does text past a limit, which the error names with the field's size:
 
-| Field                   | Limit                         |
-| ----------------------- | ----------------------------- |
-| `description`           | 160 characters                |
-| each `guidance[N].when` | 120 characters                |
-| every `when` together   | 360 characters, at `guidance` |
-| each `guidance[N].body` | 1,024 bytes of UTF-8          |
-| every `body` together   | 2,048 bytes, at `guidance`    |
+| Field                   | Limit                                                                    |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `description`           | 160 characters                                                           |
+| each `guidance[N].when` | 120 characters                                                           |
+| every `when` together   | 360 characters, at `guidance`, with the `; ` that joins each to the next |
+| each `guidance[N].body` | 1,024 bytes of UTF-8                                                     |
+| every `body` together   | 2,048 bytes, at `guidance`                                               |
+
+The `when` lines count as the guidance skill's description says them: each without a final period,
+joined by `; `, so many short lines fill the limit sooner than their characters alone, and every
+`tack.yaml` within the limits gets a description within 1,024 characters.
 
 `tack source check` reports each as an error and `tack source add` refuses it, with or without
-`--config`, before it writes anything; a registered source that passes one later is unhealthy until
-it is shortened. The guidance skill inlines every body in full. `tack source check` warns with `source-guidance-name-long` when the source's name with
+`--config`, before it writes anything. A registered source that passes one later, by an edit or a
+pull, is unhealthy until it is shortened, as for any declaration that does not decode: `tack sync`
+then plans the removal of every link of the source, each with the cause `source-unhealthy`, and
+links nothing of it. A description over 160 characters, `when` lines over 360 together, or bodies
+over 2,048 bytes together, which an earlier release took, make a source unhealthy after an upgrade
+in the same way: shorten them before you sync. The guidance skill inlines every body in full. `tack source check` warns with `source-guidance-name-long` when the source's name with
 `-guidance-tk` would pass the 64 characters of a skill name, as a name over 52 characters makes it:
 the source then gets no guidance skill, and agents never see its guidance, so shorten the name. A Tack release older than these keys refuses a source that uses them with
 `declaration-schema-invalid`.

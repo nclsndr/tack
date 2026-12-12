@@ -1,7 +1,4 @@
-import {
-  ExtensionError,
-  ExtensionLabelTakenError,
-} from "../../src/features/extensions/extensions.ts";
+import { ExtensionError } from "../../src/features/extensions/extensions.ts";
 import { BundleError } from "../../src/domain/bundles/bundle-error.ts";
 import { ProfileLayerError } from "../../src/features/profiles/profile-layer.ts";
 import { ProjectHooksError } from "../../src/features/choices/project-hooks.ts";
@@ -49,6 +46,7 @@ import {
   RemovalRootNotFoundError,
 } from "../../src/domain/reconciliation/removal-schema.ts";
 import {
+  SourceNameTakenError,
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
   SourceStorageError,
@@ -57,16 +55,14 @@ import {
 import { SourceRemovalError } from "../../src/features/removal/source-removal.ts";
 import { SourceReferenceError } from "../../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../../src/features/sources/source-scaffold.ts";
-import {
-  ResourceNameTakenError,
-  SkillNameReservedError,
-} from "../../src/features/sources/catalog.ts";
+import { ResourceNameTakenError } from "../../src/features/sources/catalog.ts";
 
 /** The skill `review` of the source `source`, in its folder under `/Users/ada`. */
 const namedReview = (source: string) => ({
   kind: "skill" as const,
   name: "review",
   source,
+  sourcePath: `/Users/ada/${source}`,
   sourceRegistrationId:
     source === "kit"
       ? "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f"
@@ -103,13 +99,16 @@ const storageFailure = "Tack could not safely access persisted data.";
 
 /** One case per registered tag: the specific code, the feature's message and its safe fields. */
 /** A skill of the source vendor-kit named `name`, which Tack generates for `generatedFor`. */
-const reservedUse = (name: string, generatedFor: string) => ({
-  name,
-  source: "vendor-kit",
-  sourcePath: "/Users/ada/src/vendor-kit",
-  sourceRegistrationId: "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f",
-  path: `/Users/ada/src/vendor-kit/skills/${name}`,
-  generatedFor,
+const generatedNameTaken = (name: string, generatedFor: string) => ({
+  resource: {
+    kind: "skill" as const,
+    name,
+    source: "vendor-kit",
+    sourcePath: "/Users/ada/src/vendor-kit",
+    sourceRegistrationId: "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f",
+    path: `/Users/ada/src/vendor-kit/skills/${name}`,
+  },
+  holder: { _tag: "generated" as const, generatedFor },
 });
 
 const cases: ReadonlyArray<Case> = [
@@ -242,16 +241,14 @@ const cases: ReadonlyArray<Case> = [
     ],
   },
   {
-    error: new ExtensionLabelTakenError({
+    error: new SourceNameTakenError({
       code: "source-name-taken",
-      extension: "docs",
-      message: "The label tack-docs of the built-in source of the docs extension is declared too.",
+      message: "The label tack-docs is declared by two sources.",
       next: [["tack", "extension", "enable", "docs"]],
     }),
     classification: "invalid-configuration",
     code: "source-name-taken",
-    message: "The label tack-docs of the built-in source of the docs extension is declared too.",
-    details: { extension: "docs" },
+    message: "The label tack-docs is declared by two sources.",
     next: [["tack", "extension", "enable", "docs"]],
   },
   {
@@ -609,24 +606,35 @@ const cases: ReadonlyArray<Case> = [
   {
     error: new ResourceNameTakenError({
       code: "resource-name-taken",
-      uses: [{ resource: namedReview("kit"), holder: namedReview("tools") }],
+      uses: [
+        {
+          resource: namedReview("kit"),
+          holder: { _tag: "resource", resource: namedReview("tools") },
+        },
+      ],
     }),
     classification: "invalid-configuration",
     code: "resource-name-taken",
     message:
-      "The skill review of the source kit at /Users/ada/kit/skills/review has the name of the skill review of the source tools at /Users/ada/tools/skills/review. Each skill or agent name is unique across Tack's sources: rename one of them.",
-    details: { subject: namedReview("kit"), holder: namedReview("tools") },
+      "The skill review of the source kit at /Users/ada/kit/skills/review has the name of the skill review of the source tools at /Users/ada/tools/skills/review. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename one of them.",
+    details: {
+      subject: namedReview("kit"),
+      holder: { _tag: "resource", resource: namedReview("tools") },
+    },
   },
   {
-    error: new SkillNameReservedError({
-      code: "skill-name-reserved",
-      uses: [reservedUse("tack-guidance-tk", "the guidance of the source tack")],
+    error: new ResourceNameTakenError({
+      code: "resource-name-taken",
+      uses: [generatedNameTaken("tack-guidance-tk", "the guidance of the source tack")],
     }),
     classification: "invalid-configuration",
-    code: "skill-name-reserved",
+    code: "resource-name-taken",
     message:
-      "The skill tack-guidance-tk of the source vendor-kit has the name of the skill Tack generates for the guidance of the source tack, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.",
-    details: { subject: reservedUse("tack-guidance-tk", "the guidance of the source tack") },
+      "The skill tack-guidance-tk of the source vendor-kit at /Users/ada/src/vendor-kit/skills/tack-guidance-tk has the name of the skill Tack generates for the guidance of the source tack. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename that skill: its folder and the name in its SKILL.md.",
+    details: {
+      subject: generatedNameTaken("tack-guidance-tk", "the guidance of the source tack").resource,
+      holder: { _tag: "generated", generatedFor: "the guidance of the source tack" },
+    },
     next: [["tack", "source", "check", "/Users/ada/src/vendor-kit"]],
   },
   {
@@ -808,19 +816,19 @@ const cases: ReadonlyArray<Case> = [
 ];
 
 describe("CLI error registry", () => {
-  it("reports one error per skill named like a generated skill, and checks each source once", () => {
+  it("reports one error per skill that takes a generated skill's name, and checks each source once", () => {
     const outcome = outcomeForError(
-      new SkillNameReservedError({
-        code: "skill-name-reserved",
+      new ResourceNameTakenError({
+        code: "resource-name-taken",
         uses: [
-          reservedUse("tack-user-resources", "the skills and agents linked for the user"),
-          reservedUse("tack-guidance-tk", "the guidance of the source tack"),
+          generatedNameTaken("tack-user-resources", "the skills and agents linked for the user"),
+          generatedNameTaken("tack-guidance-tk", "the guidance of the source tack"),
         ],
       }),
     );
     expect(outcome.diagnostics.map(({ code, severity }) => `${severity}:${code}`)).toEqual([
-      "error:skill-name-reserved",
-      "error:skill-name-reserved",
+      "error:resource-name-taken",
+      "error:resource-name-taken",
     ]);
     expect(outcome.next).toEqual([["tack", "source", "check", "/Users/ada/src/vendor-kit"]]);
   });

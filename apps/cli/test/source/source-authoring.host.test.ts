@@ -495,16 +495,27 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         yield* run(root, state, ["state", "init"]);
         const one = path.join(root, "one", "team");
         yield* json(root, state, ["source", "add", one, "--apply"]);
+        const [registration] = Schema.decodeUnknownSync(
+          Schema.Struct({
+            sources: Schema.Array(
+              Schema.Struct({ registration: Schema.Struct({ id: Schema.String }) }),
+            ),
+          }),
+        )((yield* json(root, state, ["source"])).result).sources.map(
+          (source) => source.registration.id,
+        );
         const declared = config({ version: 1, name: "team", skills: [{ path: "." }] });
         const scaffold = ["source", "add", path.join(root, "two", "team"), "--config", declared];
         const plain = ["source", "add", path.join(root, "three", "team")];
         for (const flags of [scaffold, [...scaffold, "--apply"], plain, [...plain, "--apply"]]) {
           const refused = yield* json(root, state, flags);
-          expect(refused.classification, flags.join(" ")).toBe("invalid-invocation");
+          expect(refused.classification, flags.join(" ")).toBe("invalid-configuration");
+          // The source being added has no registration ID yet: it is named by its folder alone.
+          const added = flags[2] ?? "";
           expect(refused.diagnostics).toEqual([
             {
               code: "source-name-taken",
-              message: `The registered source at ${one} already has the label team, so this source would share it. Choose another name for this source in its tack.yaml.`,
+              message: `The label team is declared by the source at ${one} (registration ${registration}) and the source at ${added}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them, or remove a registered one with \`tack source remove <registration ID>\`.`,
               severity: "error",
             },
           ]);
@@ -551,9 +562,9 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         expect(refused.classification, flags.join(" ")).toBe("invalid-configuration");
         expect(refused.diagnostics, flags.join(" ")).toMatchObject([
           {
-            code: "skill-name-reserved",
+            code: "resource-name-taken",
             severity: "error",
-            message: expect.stringContaining(`The skill ${name} of the source kit has the name`),
+            message: expect.stringContaining(`The skill ${name} of the source kit at `),
           },
         ]);
       }
@@ -591,12 +602,12 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         const before = yield* fs.readFileString(stateFile);
         const team = path.join(root, "team");
         // Renaming the skill of tools or the source team fixes it, and the check of team fails.
-        const message = `The skill team-guidance-tk of the source tools has the name of the skill Tack generates for the guidance of the source team, so Tack cannot link both. Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${team}.`;
+        const message = `The skill team-guidance-tk of the source tools at ${path.join(root, "tools", "skills", "team-guidance-tk")} has the name of the skill Tack generates for the guidance of the source team. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename that skill, its folder and the name in its SKILL.md, or change \`name\` in the tack.yaml of the source at ${team}.`;
         for (const apply of [[], ["--apply"]]) {
           const refused = yield* json(root, state, ["source", "add", team, ...apply]);
           expect(refused).toMatchObject({
             classification: "invalid-configuration",
-            diagnostics: [{ code: "skill-name-reserved", message }],
+            diagnostics: [{ code: "resource-name-taken", message }],
             next: [`tack source check ${team}`],
           });
         }
@@ -608,7 +619,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           checks: [{ kind: "source", details: expect.arrayContaining(["skill: 1"]) }],
           findings: [
             {
-              code: "skill-name-reserved",
+              code: "resource-name-taken",
               severity: "error",
               message,
               file: path.join(team, "tack.yaml"),
@@ -621,7 +632,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
   );
 
   test.effect(
-    "source check reserves the guidance skill of a registered source, and not before it is registered",
+    "source check counts the guidance skill name of a registered source as taken, and not before it is registered",
     () =>
       Effect.gen(function* () {
         const { root, state, path, write } = yield* scratch;
@@ -631,7 +642,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           "---\nname: team-guidance-tk\ndescription: S\n---\n",
         );
         const kit = path.join(root, "kit");
-        const reserved = (envelope: Effect.Success<ReturnType<typeof json>>) =>
+        const taken = (envelope: Effect.Success<ReturnType<typeof json>>) =>
           Schema.decodeUnknownSync(
             Schema.Struct({
               findings: Schema.Array(
@@ -642,13 +653,13 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
               ),
             }),
           )(envelope.result)
-            .findings.filter(({ code }) => code === "skill-name-reserved")
+            .findings.filter(({ code }) => code === "resource-name-taken")
             .map(({ candidatePath }) => path.basename(candidatePath ?? ""));
         // No state: no source labelled team is present, so its guidance skill's name is free.
         const alone = yield* json(root, state, ["source", "check", kit]);
         expect(exitCodeForEnvelope(alone)).toBe(0);
-        expect(reserved(alone)).toEqual([]);
-        // Once a source named team with guidance is registered, its guidance skill is reserved too.
+        expect(taken(alone)).toEqual([]);
+        // Once a source named team with guidance is registered, its guidance skill holds the name.
         yield* write(
           "team/tack.yaml",
           "version: 1\nname: team\nguidance:\n  - when: Always.\n    body: Branch first.\nskills: [{ path: skills }]\n",
@@ -658,7 +669,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         yield* json(root, state, ["source", "add", path.join(root, "team"), "--apply"]);
         const registered = yield* json(root, state, ["source", "check", kit]);
         expect(exitCodeForEnvelope(registered)).toBe(1);
-        expect(reserved(registered)).toEqual(["team-guidance-tk"]);
+        expect(taken(registered)).toEqual(["team-guidance-tk"]);
       }),
   );
 

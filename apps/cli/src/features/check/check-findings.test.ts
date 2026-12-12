@@ -292,11 +292,9 @@ it.layer(LiveTestLayer)("check findings", (test) => {
             .filter(({ code }) => code.startsWith("dependency-"))
             .map(({ code }) => code),
         ).toEqual(["dependency-source-unchecked"]);
-        const clash = expect.stringMatching(
-          new RegExp(
-            `^The label base is declared by the source at ${path.join(root, "base[12]")} \\(registration [0-9a-f-]+\\) and the source at ${path.join(root, "base[12]")} \\(registration [0-9a-f-]+\\), so none of them has it\\.`,
-          ),
-        );
+        // Neither target is registered, so the message names each by its folder, without an ID,
+        // and offers no removal.
+        const clash = `The label base is declared by the source at ${path.join(root, "base1")} and the source at ${path.join(root, "base2")}, and a label names one source alone, so none of them has it while they share it. Rename \`name\` in the tack.yaml of one of them.`;
         expect(report.findings.filter(({ code }) => code === "source-label-clash")).toMatchObject(
           ["base1", "base2"].map((folder) => ({
             severity: "error",

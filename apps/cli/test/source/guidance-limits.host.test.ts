@@ -38,8 +38,18 @@ const limits = [
     limit: "the when lines together",
     field: "guidance",
     named: guidanceWhensLimit,
+    // The three "; " between the four lines take six characters of the limit.
     fields: (extra: number) => ({
-      guidance: guidance([90, 90, 90, guidanceWhensLimit - 270 + extra], []),
+      guidance: guidance([90, 90, 90, guidanceWhensLimit - 270 - 6 + extra], []),
+    }),
+  },
+  {
+    limit: "many short when lines together",
+    field: "guidance",
+    named: guidanceWhensLimit,
+    // 44 lines of 6, a last one of 8 and the 44 "; " between them fill the limit.
+    fields: (extra: number) => ({
+      guidance: guidance([...Array.from({ length: 44 }, () => 6), 8 + extra], []),
     }),
   },
   {
@@ -140,6 +150,61 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
         expect(listed.result).toMatchObject({
           sources: [{ status: "unhealthy", issue: { code: "declaration-schema-invalid" } }],
         });
+      }),
+  );
+
+  test.effect(
+    "refuse sixty when lines of six characters, which pass the description limit once joined, with the limit's error",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "tack-limits-" }),
+        );
+        const write = writeUnder(root);
+        const json = (arguments_: ReadonlyArray<string>) =>
+          runHost({
+            args: ["--state-dir", path.join(root, "state"), "--json", ...arguments_],
+            git: fakeGit(root, [{ path: root }]),
+            env: { HOME: root },
+          }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+        yield* json(["state", "init"]);
+        // A 40-character label, twelve long skill names and the longest description: the 360
+        // characters of the when lines are 478 once joined, past what the description can hold.
+        const skills = Array.from({ length: 12 }, (_, index) => `${index}`.padEnd(60, "s"));
+        yield* write(
+          "kit/tack.yaml",
+          JSON.stringify({
+            version: 1,
+            name: "k".repeat(40),
+            description: "d".repeat(sourceDescriptionLimit),
+            guidance: guidance(
+              Array.from({ length: 60 }, () => 6),
+              [],
+            ),
+            skills: [{ path: "skills" }],
+          }),
+        );
+        for (const skill of skills)
+          yield* write(`kit/skills/${skill}/SKILL.md`, bareSkillText(skill));
+        const kit = path.join(root, "kit");
+        const refusal = {
+          code: "declaration-schema-invalid",
+          message: expect.stringContaining("The when lines take 478 characters in all "),
+        };
+
+        const checked = yield* json(["source", "check", kit]);
+        expect(checked.classification).toBe("domain");
+        expect(checked.result).toMatchObject({
+          findings: [{ ...refusal, field: "guidance", severity: "error" }],
+        });
+        for (const operands of [[kit], [kit, "--apply"]]) {
+          const refused = yield* json(["source", "add", ...operands]);
+          expect(refused.classification).toBe("invalid-configuration");
+          expect(refused.diagnostics).toEqual([expect.objectContaining(refusal)]);
+        }
+        expect((yield* json(["source"])).result).toMatchObject({ sources: [] });
       }),
   );
 });

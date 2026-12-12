@@ -237,17 +237,17 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
             expect(verdicts).toEqual({
               "personal-brain-guidance-tk": {
                 importable: false,
-                code: "skill-name-reserved",
+                code: "resource-name-taken",
                 message:
-                  "personal-brain-guidance-tk is the name of the skill Tack generates for the guidance of the source personal-brain, so Tack could not link both. Choose another skill.",
+                  "The skill personal-brain-guidance-tk to import has the name of the skill Tack generates for the guidance of the source personal-brain. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Choose another skill.",
               },
               "team-guidance-tk": expect.objectContaining({
                 importable: false,
-                code: "skill-name-reserved",
+                code: "resource-name-taken",
               }),
               "tack-user-resources": expect.objectContaining({
                 importable: false,
-                code: "skill-name-reserved",
+                code: "resource-name-taken",
                 message: expect.stringContaining("the skills and agents linked for the user"),
               }),
               "tack-scripts-guidance-tk": { importable: true },
@@ -259,12 +259,14 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
             ).pipe(Effect.flip);
             expect(refused).toMatchObject({ code: "import-candidate-not-importable" });
             expect(changedPaths(before, yield* snapshotTree(world.root))).toEqual([]);
-            // A copy by hand is a reserved-name use of the catalog.
+            // A copy by hand takes a generated name in the catalog.
             yield* manualCopy(world, "skills", "team-guidance-tk", {
               "SKILL.md": skillText("team-guidance-tk"),
             });
             expect(
-              (yield* resolveCatalogAt(world.options)).reservedNameUses?.map(({ name }) => name),
+              (yield* resolveCatalogAt(world.options)).takenGeneratedNames?.map(
+                ({ resource }) => resource.name,
+              ),
             ).toEqual(["team-guidance-tk"]);
           }),
       ),
@@ -291,7 +293,7 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
             expect(candidate?.verdict).toEqual({
               importable: false,
               code: "resource-name-taken",
-              message: `pdf is the name of the skill pdf of the source acme-src at ${other}/skills/pdf. A skill name is unique across Tack's sources: choose another skill, or rename that one first.`,
+              message: `The skill pdf to import has the name of the skill pdf of the source acme-src at ${other}/skills/pdf. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Choose another skill, or rename that one first.`,
             });
             const before = yield* snapshotTree(world.root);
             const refused = yield* applyImport(

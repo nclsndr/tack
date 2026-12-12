@@ -16,9 +16,9 @@ import {
   type CatalogEntry,
   type CatalogEntryOf,
   type CatalogQuarantine,
-  reservedNameUseMessage,
-  skillNameReservedCode,
-  type ReservedNameUse,
+  resourceNameTakenCode,
+  resourceNameTakenMessage,
+  type ResourceNameTaken,
 } from "./catalog-schema.ts";
 import { sourceLabelFacts, sourceOrigin } from "./source-inspection.ts";
 import { SourceIssueSchema, SourceRegistrationSchema } from "./source-schema.ts";
@@ -354,21 +354,28 @@ export const quarantineIssue = (quarantine: CatalogQuarantine): CatalogIssue => 
 });
 
 /**
- * Projects one skill named like a skill Tack generates onto its public issue. It is no quarantine:
- * while it lasts, every command that links refuses to run.
+ * Projects one skill that takes the name of a skill Tack generates onto its public issue. It is no
+ * quarantine: while it lasts, every command that links refuses to run.
  */
-const reservedNameUseIssue = (use: ReservedNameUse): CatalogIssue => ({
-  code: skillNameReservedCode,
-  message: reservedNameUseMessage(use),
-  subject: {
-    _tag: "resource",
-    address: { kind: "skill", name: use.name, sourceRegistrationId: use.sourceRegistrationId },
-    candidateKind: "skill",
-    candidatePath: use.path,
-    sourcePath: use.sourcePath,
-    sourceRegistrationId: use.sourceRegistrationId,
-  },
-});
+const takenGeneratedNameIssue = (taken: ResourceNameTaken): CatalogIssue => {
+  const { resource } = taken;
+  return {
+    code: resourceNameTakenCode,
+    message: resourceNameTakenMessage(taken),
+    subject: {
+      _tag: "resource",
+      address: {
+        kind: resource.kind,
+        name: resource.name,
+        sourceRegistrationId: resource.sourceRegistrationId,
+      },
+      candidateKind: resource.kind,
+      candidatePath: resource.path,
+      sourcePath: resource.sourcePath,
+      sourceRegistrationId: resource.sourceRegistrationId,
+    },
+  };
+};
 
 /** Projects one unhealthy source onto its public issue. */
 const unhealthySourceIssue = (source: Catalog["unhealthySources"][number]): CatalogIssue => ({
@@ -412,7 +419,7 @@ export const catalogReport = (
       })),
     ),
     ...catalog.quarantined.map(quarantineIssue),
-    ...(catalog.reservedNameUses ?? []).map(reservedNameUseIssue),
+    ...(catalog.takenGeneratedNames ?? []).map(takenGeneratedNameIssue),
   ].filter((issue) => scope === undefined || issueConcerns(issue, scope));
   return {
     kind: "catalog",

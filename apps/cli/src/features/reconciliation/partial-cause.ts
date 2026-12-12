@@ -12,7 +12,7 @@ import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { type ProjectInspection, type TargetSelection } from "../projects/project.ts";
 import type { CatalogIssue } from "../../domain/sources/catalog-report.ts";
-import { skillNameReservedCode } from "../../domain/sources/catalog-schema.ts";
+import { resourceNameTakenCode } from "../../domain/sources/catalog-schema.ts";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import {
   SelectableAddressSchema,
@@ -201,12 +201,12 @@ export type PartialCauseCode = PartialCause["code"];
 
 /**
  * One cause per catalog candidate an issue kept out. Source issues are not repeated here: each
- * unhealthy source is its own `source-unhealthy` cause. Nor is a skill named like a generated one:
- * it is an error of its own, which the command reports beside its causes.
+ * unhealthy source is its own `source-unhealthy` cause. Nor is a skill that takes the name of a
+ * generated one: it is an error of its own, which the command reports beside its causes.
  */
 export const catalogCauses = (issues: ReadonlyArray<CatalogIssue>): ReadonlyArray<PartialCause> =>
   issues.flatMap(({ code, message, subject }): ReadonlyArray<PartialCause> => {
-    if (subject._tag !== "resource" || code === skillNameReservedCode) return [];
+    if (subject._tag !== "resource" || code === resourceNameTakenCode) return [];
     const { _tag, ...candidate } = subject;
     return [{ code: "catalog-quarantined", subject: { ...candidate, issue: { code, message } } }];
   });

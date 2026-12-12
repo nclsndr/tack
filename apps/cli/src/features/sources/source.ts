@@ -6,6 +6,7 @@ import {
 import { andList } from "../../domain/word-lists.ts";
 import { guidanceSkillOf, guidanceSkillWarnings } from "../../domain/generated/guidance-skill.ts";
 import type { GuidedSourceName } from "../../domain/sources/catalog-schema.ts";
+import { NextCommandsSchema, type NextCommands } from "../../domain/hints/next-commands.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { bundleIntegrityIssue } from "./bundle-integrity.ts";
@@ -107,6 +108,21 @@ export class SourcePathConflictError extends Schema.TaggedError<SourcePathConfli
     conflictingRegistrationId: Schema.String,
     registrationId: Schema.String,
     sourcePath: Schema.String,
+  },
+) {}
+
+/**
+ * Why a command would leave a source sharing its label with another source, so that none of them
+ * keeps it: `source add` and `source relocate` refuse the source, `extension enable` the extension.
+ * The sources' `tack.yaml` files hold the fix, and the command writes nothing.
+ */
+export class SourceNameTakenError extends Schema.TaggedError<SourceNameTakenError>()(
+  "SourceNameTakenError",
+  {
+    code: Schema.Literal("source-name-taken"),
+    message: Schema.String,
+    /** The command to run again once the label is free, as argv. */
+    next: Schema.optionalKey(NextCommandsSchema),
   },
 ) {}
 
@@ -674,18 +690,47 @@ const inspectSource = (registration: SourceRegistration, sourceService: Source["
 /** The registration ID of a source not registered yet, which no command can name it by. */
 const unregisteredId = "";
 
-/** A source in a label clash: its folder, and its registration ID once it has one. */
-const clashingSourceText = (registration: SourceRegistration) =>
-  registration.id === unregisteredId
-    ? `the source at ${registration.canonicalPath}`
-    : `the source at ${registration.canonicalPath} (registration ${registration.id})`;
+/** A source that declares a label, and whether it is registered, so a command can name it. */
+type LabelSharer = {
+  readonly inspection: Pick<DeclaredSourceInspection, "registration" | "origin">;
+  readonly registered: boolean;
+};
 
-/** Why every source of `sharing`, which all declare `label`, has no label, and the fix. */
-const labelClashMessage = (label: string, sharing: ReadonlyArray<SourceRegistration>) =>
-  `The label ${label} is declared by ${andList(sharing.map(clashingSourceText))}, so none of them has it. Rename \`name\` in one of their tack.yaml files, or remove one of them with \`tack source remove <registration ID>\`.`;
+/**
+ * A source in a label clash: its folder, then that it is built in, or its registration ID once it
+ * has one.
+ */
+const clashingSourceText = ({ inspection, registered }: LabelSharer) =>
+  inspection.origin === "builtin"
+    ? `the built-in source at ${inspection.registration.canonicalPath}`
+    : registered === false
+      ? `the source at ${inspection.registration.canonicalPath}`
+      : `the source at ${inspection.registration.canonicalPath} (registration ${inspection.registration.id})`;
+
+/**
+ * The fix for a label clash: a new `name` in a `tack.yaml`, or the removal of a registered source.
+ * A built-in source cannot change its name, so when one shares it, every other source must give
+ * it up.
+ */
+const labelClashFix = (sharing: ReadonlyArray<LabelSharer>) => {
+  const others = sharing.filter(({ inspection }) => inspection.origin !== "builtin");
+  const removable = others.filter(({ registered }) => registered === true).length;
+  const remove = "with `tack source remove <registration ID>`";
+  if (others.length === sharing.length)
+    return `Rename \`name\` in the tack.yaml of one of them${removable === 0 ? "" : `, or remove ${removable === sharing.length ? "one of them" : "a registered one"} ${remove}`}.`;
+  return `A built-in source cannot change its name: rename \`name\` in the tack.yaml of ${andList(others.map(clashingSourceText))}${removable === 0 ? "" : `, or remove each registered one ${remove}`}.`;
+};
+
+/**
+ * Why every source of `sharing`, which all declare `label`, has none of it while they share it,
+ * and the fix, which names only a source that can change: never a built-in one. Every report of a
+ * label clash, and every refusal of a command that would make one, words it so.
+ */
+const labelClashMessage = (label: string, sharing: ReadonlyArray<LabelSharer>) =>
+  `The label ${label} is declared by ${andList(sharing.map(clashingSourceText))}, and a label names one source alone, so none of them has it while they share it. ${labelClashFix(sharing)}`;
 
 /** The label a healthy source declares: its `name`, or the label of the bundle that provided it. */
-export const declaredLabelOf = (
+const declaredLabelOf = (
   inspection: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>,
 ) =>
   inspection.registration.bundle === undefined
@@ -694,10 +739,12 @@ export const declaredLabelOf = (
 
 /**
  * {@link resolveSourceLabels}, with the other healthy sources that declare the label of each
- * source, found once here.
+ * source, found once here. `isRegistered` tells a source registered in Tack's state from one a
+ * command stages, which a message names by its folder alone.
  */
 const resolveLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
+  isRegistered: (inspection: DeclaredSourceInspection) => boolean = () => true,
 ): ReadonlyArray<{
   readonly inspection: DeclaredSourceInspection;
   readonly sharing: ReadonlyArray<DeclaredSourceInspection>;
@@ -725,7 +772,7 @@ const resolveLabels = (
                   label,
                   inspections
                     .filter((other) => other === inspection || sharing.includes(other))
-                    .map((other) => other.registration),
+                    .map((other) => ({ inspection: other, registered: isRegistered(other) })),
                 ),
               },
             ],
@@ -756,55 +803,104 @@ export const resolveSourceLabels = (
 ): ReadonlyArray<DeclaredSourceInspection> =>
   resolveLabels(inspections).map(({ inspection }) => inspection);
 
-/** A source folder and the declaration it has or would have, which may not be registered yet. */
-type StagedSource = { readonly canonicalPath: string; readonly declaration: SourceDeclaration };
+/**
+ * A source folder and the declaration it has or would have, which may not be registered yet, and
+ * the registration ID it is staged under, if any.
+ */
+type StagedSource = {
+  readonly canonicalPath: string;
+  readonly declaration: SourceDeclaration;
+  readonly registrationId?: string;
+};
 
 /**
- * Stages `source` among the sources of `inspections` with the declaration it has or would have,
- * and resolves their labels. A registered source keeps its registration and its place; one not
- * registered yet comes last, as Tack's state would list it, under `registrationId`, or with no ID
- * when it has none yet. Returns every source resolved, the staged one with the other sources that
- * declare its label, and as `guided` the name of its guidance skill, if it gets one.
+ * Stages `sources` among the sources of `inspections`, each with the declaration it has or would
+ * have, and resolves their labels. A staged source takes the place of the source of `inspections`
+ * at its folder, or under its registration ID, and keeps that registration at its folder, as a
+ * relocated source does; any other comes last, as Tack's state would list it, under its
+ * `registrationId`, or with no ID when it has none yet, and a message names it by its folder.
+ * Returns every source resolved, and each staged one, in the order of `inspections`, with the
+ * other sources that declare its label and as `guided` the name of its guidance skill, if it gets
+ * one.
  */
 export const stageSourceLabels = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
-  source: StagedSource & { readonly registrationId?: string },
+  sources: ReadonlyArray<StagedSource>,
 ) => {
-  const atPath = (inspection: DeclaredSourceInspection) =>
-    inspection.registration.canonicalPath === source.canonicalPath;
-  const staged: DeclaredSourceInspection = {
+  const isStaged = (source: StagedSource, registration: SourceRegistration) =>
+    registration.canonicalPath === source.canonicalPath ||
+    registration.id === source.registrationId;
+  const asStaged = (
+    source: StagedSource,
+    inspection: Pick<DeclaredSourceInspection, "registration" | "origin">,
+  ): DeclaredSourceInspection => ({
     status: "healthy",
     declaration: source.declaration,
-    registration: inspections.find(atPath)?.registration ?? {
-      id: source.registrationId ?? unregisteredId,
-      canonicalPath: source.canonicalPath,
-    },
-  };
+    registration: { ...inspection.registration, canonicalPath: source.canonicalPath },
+    ...(inspection.origin === undefined ? {} : { origin: inspection.origin }),
+  });
+  const present = inspections.map((inspection) => {
+    const source = sources.find((staged) => isStaged(staged, inspection.registration));
+    return source === undefined ? inspection : asStaged(source, inspection);
+  });
+  const added = sources
+    .filter((source) =>
+      inspections.every((inspection) => isStaged(source, inspection.registration) === false),
+    )
+    .map((source) =>
+      asStaged(source, {
+        registration: {
+          id: source.registrationId ?? unregisteredId,
+          canonicalPath: source.canonicalPath,
+        },
+      }),
+    );
   const resolved = resolveLabels(
-    inspections.some(atPath)
-      ? inspections.map((inspection) => (atPath(inspection) ? staged : inspection))
-      : [...inspections, staged],
+    [...present, ...added],
+    (inspection) => added.includes(inspection) === false,
   );
-  const resolvedStaged = resolved.find(({ inspection }) => atPath(inspection));
-  const guidance = guidanceSkillOf({ ...resolvedStaged?.inspection });
   return {
     inspections: resolved.map(({ inspection }) => inspection),
-    staged: resolvedStaged,
-    guided:
-      guidance === undefined
-        ? undefined
-        : ({ sourcePath: source.canonicalPath, skill: guidance.name } satisfies GuidedSourceName),
+    staged: resolved
+      .filter(({ inspection }) =>
+        sources.some((source) => source.canonicalPath === inspection.registration.canonicalPath),
+      )
+      .map((resolution) => {
+        const guidance = guidanceSkillOf({ ...resolution.inspection });
+        return {
+          ...resolution,
+          guided:
+            guidance === undefined
+              ? undefined
+              : ({
+                  sourcePath: resolution.inspection.registration.canonicalPath,
+                  skill: guidance.name,
+                } satisfies GuidedSourceName),
+        };
+      }),
   };
 };
 
 /**
- * The first source of `inspections` that declares the label a source not yet registered would
- * take, as `resolveSourceLabels` finds a clash; undefined when its declared name clashes with none.
+ * Fails with {@link SourceNameTakenError} when `staged`, a source a command stages, shares its
+ * label with other sources: the clash its label resolution found, in its words. `next` is the
+ * command to run again once the label is free.
  */
-export const sourceHoldingLabel = (
-  inspections: ReadonlyArray<DeclaredSourceInspection>,
-  source: StagedSource,
-) => stageSourceLabels(inspections, source).staged?.sharing[0];
+export const refuseSharedLabel = (
+  staged: { readonly inspection: DeclaredSourceInspection },
+  next?: NextCommands,
+) => {
+  const [clash] = staged.inspection.labelIssues ?? [];
+  return clash === undefined
+    ? Effect.void
+    : Effect.fail(
+        new SourceNameTakenError({
+          code: "source-name-taken",
+          message: clash.message,
+          ...(next === undefined ? {} : { next }),
+        }),
+      );
+};
 
 /** Inspects sources retained by one validated state snapshot, keeping healthy declarations. */
 export const inspectSources = Effect.fnUntraced(function* (state: State) {

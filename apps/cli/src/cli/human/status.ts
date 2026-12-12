@@ -361,15 +361,15 @@ const overviewLines = (
   const declaringNothing = report.sources.filter(
     (source) => source.status === "healthy" && (source.warnings ?? []).length > 0,
   ).length;
-  const { quarantined, reservedNameUses, unavailable } = report.catalog;
-  // A label clash and a skill named like a generated one are errors, whatever the sources' health.
+  const { quarantined, takenGeneratedNames, unavailable } = report.catalog;
+  // A label clash and a skill that takes a generated name are errors, whatever the sources' health.
   const errors = [
     ...(unhealthySources === 0
       ? []
       : [`${unhealthySources} of ${report.sources.length} sources unhealthy`]),
     ...sourceErrorCounts(
       report.sources.filter(({ labelOrigin }) => labelOrigin === "clashing").length,
-      reservedNameUses,
+      takenGeneratedNames,
     ),
   ];
   const sourceCell =
@@ -560,9 +560,9 @@ const handMadeSteps = (report: StatusPayload, style: Style): ReadonlyArray<strin
 const nextSteps = (report: StatusPayload, style: Style): ReadonlyArray<string> => {
   // The selector flags that reproduce this status request.
   const flags = selectorFlags(report.selection.selector);
-  // A skill named like a generated one stops every sync: the check its error names is the step.
+  // A skill that takes a generated name stops every sync: the check its error names is the step.
   const undelivered =
-    report.catalog.reservedNameUses === 0 &&
+    report.catalog.takenGeneratedNames === 0 &&
     report.destinations.some(
       ({ _tag }) =>
         _tag === "expected-absent" ||

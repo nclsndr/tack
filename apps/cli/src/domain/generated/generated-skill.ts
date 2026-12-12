@@ -1,4 +1,5 @@
-import type { NamedResource, ReservedNameUse } from "../sources/catalog-schema.ts";
+import { kindAndNameKey } from "../choices/choice-schema.ts";
+import type { NamedResource, NameHolder, ResourceNameTaken } from "../sources/catalog-schema.ts";
 import { guidanceSkillOf, type GuidedSource } from "./guidance-skill.ts";
 import { userResourcesSkillName } from "./user-resources-skill.ts";
 
@@ -15,21 +16,13 @@ export const generatedSkillAddress = (name: string) =>
 /** What Tack generates the guidance skill of the source labelled `label` for. */
 const guidanceOf = (label: string) => `the guidance of the source ${label}`;
 
-/** What holds a resource name: a skill Tack generates, or a skill or agent of a source. */
-export type NameHolder =
-  | { readonly _tag: "generated"; readonly generatedFor: string }
-  | { readonly _tag: "resource"; readonly resource: NamedResource };
-
-/** Holders are kept by the kind and the name they hold. */
-const nameKey = (kind: NamedResource["kind"], name: string) => JSON.stringify([kind, name]);
-
 /**
  * What holds each resource name of the state, by kind: each skill Tack generates, for the user's
  * linked resources and for the guidance of each of `sources` that gets a guidance skill, the
  * built-in sources present among them included; then each of `resources`, the first of a name. A
- * name of one kind belongs to one holder across the state: `source add`, `import add` and
- * `extension enable` refuse a resource whose name another holds, and the generated names alone are
- * the rule every command applies ({@link reservedNameUses}).
+ * name of one kind belongs to one holder across the state: `source add`, `source relocate`,
+ * `import add` and `extension enable` refuse a resource whose name another holds, and every
+ * command refuses a skill that takes a generated name ({@link takenGeneratedNames}).
  */
 export const nameHolders = (
   sources: ReadonlyArray<GuidedSource>,
@@ -39,12 +32,9 @@ export const nameHolders = (
   new Map<string, NameHolder>([
     ...resources
       .toReversed()
-      .map(
-        (resource) =>
-          [nameKey(resource.kind, resource.name), { _tag: "resource", resource }] as const,
-      ),
+      .map((resource) => [kindAndNameKey(resource), { _tag: "resource", resource }] as const),
     [
-      nameKey("skill", userResourcesSkillName),
+      kindAndNameKey({ kind: "skill", name: userResourcesSkillName }),
       { _tag: "generated", generatedFor: "the skills and agents linked for the user" },
     ] as const,
     ...sources.flatMap((source) => {
@@ -53,7 +43,7 @@ export const nameHolders = (
         ? []
         : [
             [
-              nameKey("skill", skill.name),
+              kindAndNameKey({ kind: "skill", name: skill.name }),
               { _tag: "generated", generatedFor: guidanceOf(skill.label) },
             ] as const,
           ];
@@ -65,23 +55,23 @@ export const nameHolderOf = (
   holders: ReadonlyMap<string, NameHolder>,
   resource: Pick<NamedResource, "kind" | "name" | "path">,
 ) => {
-  const holder = holders.get(nameKey(resource.kind, resource.name));
+  const holder = holders.get(kindAndNameKey(resource));
   return holder?._tag === "resource" && holder.resource.path === resource.path ? undefined : holder;
 };
 
 /**
- * The reserved-name uses among `skills`: each whose name is one Tack reserves for a skill it
- * generates, given `sources`, the sources whose guidance skills Tack can generate. This is the one
- * rule every command applies, the catalog to the registered sources and `source add` and
+ * The skills among `skills` that take the name of a skill Tack generates, given `sources`, the
+ * sources whose guidance skills Tack can generate, each with what Tack generates it for. This is
+ * the one rule every command applies, the catalog to the registered sources and `source add` and
  * `source check` to the state with their source in it.
  */
-export const reservedNameUses = (
+export const takenGeneratedNames = (
   sources: ReadonlyArray<GuidedSource>,
-  skills: ReadonlyArray<Omit<ReservedNameUse, "generatedFor">>,
-): ReadonlyArray<ReservedNameUse> => {
+  skills: ReadonlyArray<NamedResource>,
+): ReadonlyArray<ResourceNameTaken> => {
   const holders = nameHolders(sources);
-  return skills.flatMap((skill) => {
-    const holder = nameHolderOf(holders, { kind: "skill", ...skill });
-    return holder?._tag === "generated" ? [{ ...skill, generatedFor: holder.generatedFor }] : [];
+  return skills.flatMap((resource) => {
+    const holder = nameHolderOf(holders, resource);
+    return holder?._tag === "generated" ? [{ resource, holder }] : [];
   });
 };

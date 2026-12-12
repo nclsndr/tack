@@ -7,14 +7,14 @@ import { bareSkillText, declare, seedSource, write } from "#test/support/source-
 import { hostTack, humanTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 /** The message Tack gives the world source's skill named like the user's resources skill. */
-const reservedUse =
-  "The skill tack-user-resources of the source source has the name of the skill Tack generates for the skills and agents linked for the user, so Tack cannot link both. Rename that skill: its folder and the name in its SKILL.md.";
+const takenName = (fixture: TackWorld) =>
+  `The skill tack-user-resources of the source source at ${fixture.sourceDirectory}/skills/tack-user-resources has the name of the skill Tack generates for the skills and agents linked for the user. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename that skill: its folder and the name in its SKILL.md.`;
 
 /**
  * The world, linked for Claude Code, then given a skill named like the user's resources skill in
- * its registered source: a reserved-name use every command meets.
+ * its registered source: a taken generated name every command meets.
  */
-const withReservedUse = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, E, R>) =>
+const withTakenName = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, E, R>) =>
   withTackWorld((fixture) =>
     Effect.gen(function* () {
       expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
@@ -29,7 +29,7 @@ const withReservedUse = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, 
 
 it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
   test.effect("stops every command that links before it plans, and writes nothing", () =>
-    withReservedUse((fixture) =>
+    withTakenName((fixture) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -60,7 +60,9 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
           expect(run.exitCode, command.join(" ")).toBe(2);
           expect(decodeEnvelope(run.stdout)).toMatchObject({
             classification: "invalid-configuration",
-            diagnostics: [{ code: "skill-name-reserved", message: reservedUse, severity: "error" }],
+            diagnostics: [
+              { code: "resource-name-taken", message: takenName(fixture), severity: "error" },
+            ],
             next: [`tack source check ${fixture.sourceDirectory}`],
           });
           // Each refuses before it writes: no setting, registration or rename, and no link.
@@ -72,7 +74,7 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
   );
 
   test.effect("is an error each read-only command reports beside the rest, and exits 1", () =>
-    withReservedUse((fixture) =>
+    withTakenName((fixture) =>
       Effect.gen(function* () {
         for (const command of [["status", "--all"], ["catalog"], ["source"]]) {
           const run = yield* hostTack(fixture, command);
@@ -81,15 +83,14 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
           // The report itself is whole: it still lists what it lists without the skill.
           expect(envelope.result, command.join(" ")).not.toBeNull();
           expect(
-            envelope.diagnostics.filter(({ code }) => code === "skill-name-reserved"),
+            envelope.diagnostics.filter(({ code }) => code === "resource-name-taken"),
             command.join(" "),
           ).toEqual([
-            {
-              code: "skill-name-reserved",
-              message: reservedUse,
+            expect.objectContaining({
+              code: "resource-name-taken",
+              message: takenName(fixture),
               severity: "error",
-              details: { subject: expect.objectContaining({ name: "tack-user-resources" }) },
-            },
+            }),
           ]);
         }
         // The text summaries count it apart from quarantined candidates, never call the sources
@@ -99,19 +100,21 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
         const path = yield* Path.Path;
         yield* fs.remove(path.join(fixture.primaryRoot, ".claude", "skills", "valid"));
         const status = (yield* humanTack(fixture, ["status", "--all"])).replaceAll(/\s+/g, " ");
-        expect(status).toContain("1 skill with a reserved name");
+        expect(status).toContain("1 skill with a generated skill's name");
         expect(status).toContain("1 needs attention");
         expect(status).not.toContain("all healthy");
         expect(status).not.toContain("quarantined");
         expect(status).not.toContain("tack sync");
         expect(status).toContain("Next tack source check");
         const sources = (yield* humanTack(fixture, ["source"])).replaceAll(/\s+/g, " ");
-        expect(sources).toContain("1 skill with a reserved name");
+        expect(sources).toContain("1 skill with a generated skill's name");
         expect(sources).not.toContain("all healthy");
         const check = yield* hostTack(fixture, ["source", "check", fixture.sourceDirectory]);
         expect(check.exitCode).toBe(1);
         expect(decodeEnvelope(check.stdout).result).toMatchObject({
-          findings: [{ code: "skill-name-reserved", message: reservedUse, severity: "error" }],
+          findings: [
+            { code: "resource-name-taken", message: takenName(fixture), severity: "error" },
+          ],
         });
         const doctor = yield* hostTack(fixture, ["doctor"]);
         expect(doctor.exitCode).toBe(1);
@@ -119,7 +122,7 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
           expect.objectContaining({
             code: "doctor-check-failed",
             details: { check: "sources" },
-            message: reservedUse,
+            message: takenName(fixture),
             severity: "error",
           }),
         );
@@ -156,9 +159,9 @@ it.layer(LiveTestLayer)("a skill named like a skill Tack generates", (test) => {
         expect(envelope.result).toMatchObject({
           findings: [
             {
-              code: "skill-name-reserved",
+              code: "resource-name-taken",
               message: expect.stringContaining(
-                "The skill tack-guidance-tk of the source vendor has the name of the skill Tack generates for the guidance of the source tack",
+                "has the name of the skill Tack generates for the guidance of the source tack",
               ),
             },
           ],

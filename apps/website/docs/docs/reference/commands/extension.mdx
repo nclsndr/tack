@@ -84,7 +84,8 @@ as [Extensions](../setup#extensions) lists.
 While an extension is off, its built-in source's label, such as `tack-docs`, and the name of its
 guidance skill, such as `tack-docs-guidance-tk`, are free. `tack extension enable` refuses, writing
 nothing, while a registered source declares that label (`source-name-taken`, which names each such
-source), a registered source's skill has that name (`skill-name-reserved`), or a registered
+source), a registered source's skill has that name (`resource-name-taken`, naming the generated
+skill), or a registered
 source's skill has the name of one of the extension's built-in skills, such as `use-tack-docs`
 (`resource-name-taken`, [Name clashes](../selection#name-clashes)): rename it, or remove the source
 with `tack source remove`, then switch the extension on again.

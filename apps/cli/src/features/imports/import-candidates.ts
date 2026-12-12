@@ -10,7 +10,7 @@ import type {
 import { compareCodeUnits } from "@tackup/definitions";
 import { SkillNameSchema } from "../../domain/sources/catalog-schema.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
-import { generatedNameVerdict } from "./import-verdict.ts";
+import { takenNameVerdict } from "./import-verdict.ts";
 import { type DiscoveredSkillFolder, unsafeRelativePath } from "./import-discovery.ts";
 import { isTextBytes, writeSkillFiles, type SkillFile } from "./import-files.ts";
 import { sanitizeForDisplay } from "./import-location.ts";
@@ -136,12 +136,9 @@ const catalogVerdict = (identity: SkillIdentity, files: ReadonlyArray<SkillFile>
       }
       // Of the names of the skills Tack generates, only the user's resources skill's is taken
       // whatever the destination; the destination's verdict finds the others.
-      const reserved = catalog.reservedNameUses?.[0];
-      if (reserved !== undefined)
-        return {
-          importable: false,
-          ...generatedNameVerdict(reserved.name, reserved.generatedFor),
-        } satisfies CatalogVerdict;
+      const taken = catalog.takenGeneratedNames?.[0];
+      if (taken !== undefined)
+        return { importable: false, ...takenNameVerdict(taken) } satisfies CatalogVerdict;
       const reason = catalog.quarantined[0];
       return {
         importable: false,

@@ -75,6 +75,17 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   const sources: ReadonlyArray<DeclaredSourceInspection> =
     snapshot === undefined ? [] : yield* snapshot.sourceInspections;
   const catalog = snapshot === undefined ? undefined : yield* snapshot.catalog;
+  // Every healthy source of the check staged among the sources of the state at once, so a label
+  // that targets share with each other and with registered sources is one clash naming them all,
+  // and a target not registered is named by its folder, without an ID.
+  const { staged: labelled } = stageSourceLabels(
+    options.stateSources ?? [],
+    sources.flatMap((source) =>
+      source.status === "healthy"
+        ? [{ canonicalPath: source.registration.canonicalPath, declaration: source.declaration }]
+        : [],
+    ),
+  );
   const unresolvedEdges = catalog === undefined ? [] : unresolvedDependencyEdges(catalog);
   const checks: CheckItem[] = [];
   const findings: CheckFinding[] = [];
@@ -198,14 +209,9 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       (candidate) => candidate.registration.canonicalPath === directory,
     );
     if (inspected?.status !== "healthy" || catalog === undefined) return;
-    // A label another target declares clashes; otherwise one a source of the state declares does.
-    const labelIssues =
-      inspected.labelIssues ??
-      stageSourceLabels(options.stateSources ?? [], {
-        canonicalPath: directory,
-        declaration: inspected.declaration,
-      }).staged?.inspection.labelIssues ??
-      [];
+    const labelIssues = labelled
+      .filter(({ inspection }) => inspection.registration.canonicalPath === directory)
+      .flatMap(({ inspection }) => inspection.labelIssues ?? []);
     for (const issue of labelIssues)
       readFailure(path.join(directory, declarationFileName), issue.code, issue.message);
     findings.push(

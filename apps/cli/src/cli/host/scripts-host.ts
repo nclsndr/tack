@@ -1,6 +1,7 @@
 import { type ScriptEntryView, ScriptsHost, type StateHandle } from "@tackup/definitions";
 import { Effect, Layer } from "effect";
 import {
+  addressDuplicateCodes,
   type CatalogEntry,
   isEntryOfKind,
   resourceAddressIdentity,
@@ -107,7 +108,7 @@ export const ScriptsHostLive = Layer.succeed(
                 (entry) =>
                   entry.address !== undefined &&
                   resourceAddressIdentity(entry.address) === identity &&
-                  entry.code === "resource-address-duplicate",
+                  entry.code === addressDuplicateCodes.other,
               ),
               entries: catalog.entries
                 .filter((entry) => isEntryOfKind(entry, "script"))

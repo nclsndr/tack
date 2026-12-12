@@ -1,8 +1,5 @@
 import { sha256 } from "@tackup/definitions";
 
-/** One line of text: any run of white space, line breaks included, becomes one space. */
-export const oneLine = (text: string) => text.trim().replace(/\s+/g, " ");
-
 /**
  * `text` cut to `limit` UTF-16 code units, with an ellipsis in place of what it cuts. Code units
  * are never fewer than characters, so the result keeps to `limit` however a harness counts. A cut

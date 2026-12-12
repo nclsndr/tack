@@ -5,11 +5,12 @@ import { SkillFrontmatterSchema, agentSkillLimits } from "../sources/catalog-sch
 import {
   guidanceBodyLimit,
   guidanceWhenLimit,
+  guidanceWhens,
   guidanceWhensLimit,
   sourceDescriptionLimit,
 } from "../sources/source-guidance.ts";
+import { DeclarationSchema } from "../sources/source-schema.ts";
 import {
-  guidanceSkillDescription,
   guidanceSkillOf,
   guidanceSkillSuffix,
   guidanceSkillWarnings,
@@ -134,27 +135,60 @@ it("names the source's skills within their budget, then how many more it holds",
   );
 });
 
-it("keeps the worst case the declaration's limits allow within the description limit, uncut", () => {
-  // The longest label that names a guidance skill, names past their budget, three when lines at
-  // their limit together, and the longest description.
+/** Guidance of `count` entries whose `when` lines have `length` characters, the last one `last`. */
+const whensOf = (count: number, length: number, last = length) =>
+  Array.from({ length: count }, (_, index) => ({
+    when: "w".repeat(index === count - 1 ? last : length),
+    body: "Branch first.",
+  }));
+
+it("renders within the description limit every input the declaration's limits take, uncut", () => {
+  // The longest label that names a guidance skill, skill names that fill their budget, and the
+  // longest description, with 1 to 200 when lines of every length: those that fill the limit of
+  // the when lines together exactly, and those just past it.
   const label = "l".repeat(portableNameMaxLength - guidanceSkillSuffix.length);
-  const skills = Array.from({ length: 40 }, (_, index) => `skill-${index}`);
-  const when = (index: number) => `${index}${"w".repeat(guidanceWhenLimit - 1)}`;
-  const guidance = [0, 1, 2].map((index) => ({ when: when(index), body: "Branch first." }));
-  expect(guidance.reduce((total, entry) => total + entry.when.length, 0)).toBe(guidanceWhensLimit);
   const description = "d".repeat(sourceDescriptionLimit);
-  const worst = guidanceSkillDescription({ label, skills, guidance, description });
-  expect(label).toHaveLength(52);
-  expect((namesPart(worst) ?? "").length).toBeLessThanOrEqual(skillNamesBudget);
-  expect(worst.length).toBeLessThanOrEqual(agentSkillLimits.description);
-  // Nothing the author wrote is cut.
-  for (const part of [...guidance.map((entry) => entry.when), description])
-    expect(worst).toContain(part);
+  const nameSets = [
+    Array.from({ length: 40 }, (_, index) => `skill-${index}`),
+    Array.from({ length: 12 }, (_, index) => `${index}`.padEnd(portableNameMaxLength, "s")),
+  ];
+  const separators = (count: number) => 2 * (count - 1);
+  const inputs = Array.from({ length: 200 }, (_, index) => index + 1).flatMap((count) =>
+    Array.from({ length: guidanceWhenLimit }, (_, index) => index + 1).flatMap((length) => {
+      // The last line takes what the others leave of the limit, so the whole fills it exactly.
+      const fill = guidanceWhensLimit - separators(count) - length * (count - 1);
+      return [
+        whensOf(count, length),
+        ...(fill >= 1 && fill <= guidanceWhenLimit
+          ? [whensOf(count, length, fill), whensOf(count, length, fill + 1)]
+          : []),
+      ];
+    }),
+  );
+  const passing = inputs.filter((guidance) =>
+    Schema.is(DeclarationSchema)({ version: 1, name: label, description, guidance }),
+  );
+  // Inputs at the limit pass, from one line to the most that fit, and many past it do not.
+  expect(passing.some((guidance) => guidanceWhens(guidance).length === guidanceWhensLimit)).toBe(
+    true,
+  );
+  // One-character lines and their separators fill the limit at 120 lines.
+  expect(Math.max(...passing.map((guidance) => guidance.length))).toBe(120);
+  expect(passing.length).toBeLessThan(inputs.length);
+  for (const guidance of passing)
+    for (const skills of nameSets) {
+      const rendered = descriptionOf({ ...handbook, label, skills, guidance, description });
+      expect(rendered.length).toBeLessThanOrEqual(agentSkillLimits.description);
+      expect((namesPart(rendered) ?? "").length).toBeLessThanOrEqual(skillNamesBudget);
+      // Nothing the author wrote is cut.
+      expect(rendered).toContain(guidanceWhens(guidance));
+      expect(rendered).toContain(description);
+    }
 });
 
 it("fails as a defect, never with a cut, when a description past the limits would pass the description limit", () => {
   expect(() =>
-    guidanceSkillDescription({
+    descriptionOf({
       ...handbook,
       description: "d".repeat(agentSkillLimits.description),
     }),
@@ -287,8 +321,9 @@ it("keeps every generated skill within the limits Tack checks on an authored ski
   const guidance = [
     { when: `${"Before you edit a file ".repeat(5)}🧭`, body: "Branch first." },
     { when: "🧭".repeat(guidanceWhenLimit / 2), body: "Ask first." },
-    { when: "w".repeat(guidanceWhenLimit), body: "Ask first." },
+    { when: "w".repeat(guidanceWhenLimit - 1), body: "Ask first." },
   ];
+  expect(guidanceWhens(guidance)).toHaveLength(guidanceWhensLimit);
   const skill = guidanceSkillOf({ label, guidance });
   expect(skill).toBeDefined();
   const name = skill?.name ?? "";

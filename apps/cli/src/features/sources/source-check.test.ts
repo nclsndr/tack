@@ -154,7 +154,7 @@ it.layer(LiveTestLayer)("source check", (test) => {
       const report = yield* checkSource(root);
       expect(findingsOf(report)).toEqual([
         {
-          code: "skill-name-reserved",
+          code: "resource-name-taken",
           file: path.join(root, "skills", "team-handbook-guidance-tk"),
         },
       ]);

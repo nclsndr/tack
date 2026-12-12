@@ -32,7 +32,7 @@ const declarationKeys = {
   maintainers:
     "A list of the people or teams to contact about the source, such as `Ada <ada@example.com>`. It grants no permission.",
   "depends-on": "A list of source names whose resources this source's resources may depend on.",
-  guidance: `A list of guidance entries for agents, each a \`when\` and a \`body\`: how to read, use or edit the source. Each \`when\` takes at most ${guidanceWhenLimit} characters and ${guidanceWhensLimit} together, each \`body\` at most ${guidanceBodyLimit} bytes and ${guidanceBodiesLimit} together. Sync generates a \`${guidanceSkillName("LABEL")}\` skill that carries them in full.`,
+  guidance: `A list of guidance entries for agents, each a \`when\` and a \`body\`: how to read, use or edit the source. Each \`when\` takes at most ${guidanceWhenLimit} characters and ${guidanceWhensLimit} together, with the \`; \` that joins them, each \`body\` at most ${guidanceBodyLimit} bytes and ${guidanceBodiesLimit} together. Sync generates a \`${guidanceSkillName("LABEL")}\` skill that carries them in full.`,
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
   agents:
     "A list of folder entries, each a folder of `.md` agents or one `.md` file, linked untranslated for harnesses that read the Claude Code format.",

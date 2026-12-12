@@ -77,7 +77,6 @@ export class SourceAddRequestError extends Schema.TaggedError<SourceAddRequestEr
       "config-unreadable",
       "config-not-json",
       "config-imports-not-allowed",
-      "source-name-taken",
     ]),
     message: Schema.String,
     /** The commands the message names as the fix. */

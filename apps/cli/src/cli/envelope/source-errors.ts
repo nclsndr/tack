@@ -1,10 +1,10 @@
 import {
   renamableGuidedSource,
-  reservedNameUseCheck,
-  reservedNameUseMessage,
-  skillNameReservedCode,
+  renamedSourcesCheck,
+  resourceNameTakenCode,
+  resourceNameTakenMessage,
   type GuidedSourceName,
-  type ReservedNameUse,
+  type ResourceNameTaken,
 } from "../../domain/sources/catalog-schema.ts";
 import type {
   SourceLabelIssueSchema,
@@ -13,28 +13,34 @@ import type {
 import type { PublicOutcome } from "./public-outcome.ts";
 
 /**
- * One error per source skill named like a skill Tack generates, each naming the skill, its source,
- * the generated skill and the fix, and the check of those sources, to run after the rename. A
- * command that refuses and one that reports the reserved-name uses word them the same. A skill
- * that takes the name of the guidance skill of `guided`, a source being added, names renaming
- * that source as the other fix, and the check is of that source, which fails until either is done.
+ * One error per skill or agent whose name another holds, each naming the resource, its holder and
+ * the fix. A command that refuses and one that reports the taken names word them the same. Of the
+ * skills that take a generated skill's name, which no command links past, `next` is the check of
+ * their sources, to run after the rename. A skill that takes the name of the guidance skill of
+ * `guided`, a source being added, names renaming that source as the other fix, and the check is of
+ * that source, which fails until either is done.
  */
-export const reservedNameUseReport = (
-  uses: ReadonlyArray<ReservedNameUse>,
+export const nameTakenReport = (
+  uses: ReadonlyArray<ResourceNameTaken>,
   guided?: GuidedSourceName,
 ) => {
-  const fixes = uses.map((use) => ({ use, renamable: renamableGuidedSource(use, guided) }));
+  const fixes = uses.map((taken) => ({ taken, renamable: renamableGuidedSource(taken, guided) }));
+  const generated = fixes.filter(({ taken }) => taken.holder._tag === "generated");
   return {
-    diagnostics: fixes.map(({ use, renamable }) => ({
-      code: skillNameReservedCode,
-      message: reservedNameUseMessage(use, renamable),
+    diagnostics: fixes.map(({ taken, renamable }) => ({
+      code: resourceNameTakenCode,
+      message: resourceNameTakenMessage(taken, renamable === undefined ? {} : { renamable }),
       severity: "error" as const,
-      details: { subject: { ...use } },
+      details: { subject: { ...taken.resource }, holder: { ...taken.holder } },
     })),
     next:
-      uses.length === 0
+      generated.length === 0
         ? []
-        : [reservedNameUseCheck(fixes.map(({ use, renamable }) => renamable ?? use.sourcePath))],
+        : [
+            renamedSourcesCheck(
+              generated.map(({ taken, renamable }) => renamable ?? taken.resource.sourcePath),
+            ),
+          ],
   };
 };
 
@@ -55,18 +61,18 @@ const labelClashDiagnostics = (
   );
 
 /**
- * Adds to the outcome of a command that reads the sources an error per skill named like a
- * generated one and per source that shares its label with another; the command still reports
+ * Adds to the outcome of a command that reads the sources an error per skill that takes the name
+ * of a generated one and per source that shares its label with another; the command still reports
  * everything else. An error makes a successful outcome partial, so the command exits 1.
  */
 export const withSourceErrors = (
   outcome: PublicOutcome,
   catalog: {
-    readonly reservedNameUses?: ReadonlyArray<ReservedNameUse> | undefined;
+    readonly takenGeneratedNames?: ReadonlyArray<ResourceNameTaken> | undefined;
     readonly sources?: Parameters<typeof labelClashDiagnostics>[0] | undefined;
   },
 ): PublicOutcome => {
-  const uses = reservedNameUseReport(catalog.reservedNameUses ?? []);
+  const uses = nameTakenReport(catalog.takenGeneratedNames ?? []);
   const diagnostics = [...uses.diagnostics, ...labelClashDiagnostics(catalog.sources ?? [])];
   if (diagnostics.length === 0) return outcome;
   return {

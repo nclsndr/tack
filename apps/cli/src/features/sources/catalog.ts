@@ -11,16 +11,16 @@ import {
   type DeclarationRecord,
 } from "../../domain/sources/declaration-facts.ts";
 import {
+  addressDuplicateCodes,
   catalogEntryPath,
   entryRootPath,
   GuidedSourceNameSchema,
   isEntryOfKind,
-  NamedResourceSchema,
   resourceNameTakenCode,
-  ReservedNameUseSchema,
+  resourceNameTakenMessage,
+  ResourceNameTakenSchema,
   type NamedResource,
-  reservedNameUseMessage,
-  skillNameReservedCode,
+  type ResourceNameTaken,
   sourceDeclarations,
   type Catalog,
   type CatalogEntry,
@@ -38,7 +38,7 @@ import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import {
   nameHolderOf,
   nameHolders,
-  reservedNameUses,
+  takenGeneratedNames,
 } from "../../domain/generated/generated-skill.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
@@ -212,33 +212,37 @@ const entryOrder = (left: CatalogEntry, right: CatalogEntry) =>
   compareCodeUnits(catalogEntryPath(left), catalogEntryPath(right));
 
 /**
- * Splits parsed entries into those the catalog keeps and the skills named like a skill Tack
- * generates for `inspections`, each with its reserved-name use, named by its source's label.
+ * Splits parsed entries into those the catalog keeps and the skills that take the name of a skill
+ * Tack generates for `inspections`, each with its taken name, named by its source's label.
  */
-const withoutReservedNameUses = (
+const withoutTakenGeneratedNames = (
   parsed: ReadonlyArray<CatalogEntry>,
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ) => {
   const skills = parsed.filter((entry) => isEntryOfKind(entry, "skill"));
-  const found = reservedNameUses(
+  const found = takenGeneratedNames(
     inspections,
     inspections.flatMap((inspection) =>
       skills
         .filter((entry) => entry.sourceRegistrationId === inspection.registration.id)
-        .map((entry) => ({
+        .map((entry): NamedResource => ({
+          kind: "skill",
           name: entry.address.name,
           source: sourceTargetOf(inspection),
           sourcePath: entry.sourcePath,
           sourceRegistrationId: entry.sourceRegistrationId,
+          // No origin: the fix names only this skill, and no built-in skill takes a generated name.
           path: entry.directoryPath,
         })),
     ),
   );
-  const uses = found.flatMap((use) =>
-    skills.filter((entry) => entry.directoryPath === use.path).map((entry) => ({ entry, use })),
+  const uses = found.flatMap((taken) =>
+    skills
+      .filter((entry) => entry.directoryPath === taken.resource.path)
+      .map((entry) => ({ entry, taken })),
   );
-  const reserved = new Set<CatalogEntry>(uses.map(({ entry }) => entry));
-  return { entries: parsed.filter((entry) => reserved.has(entry) === false), uses };
+  const takers = new Set<CatalogEntry>(uses.map(({ entry }) => entry));
+  return { entries: parsed.filter((entry) => takers.has(entry) === false), uses };
 };
 
 const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
@@ -248,9 +252,9 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
   );
 
 /**
- * Resolves the unified resource catalog for one validated source-inspection snapshot. A skill named
- * like a skill Tack generates for `inspections` is a reserved-name use: the catalog holds it in
- * `reservedNameUses` and among its declaration's problems, never as an entry.
+ * Resolves the unified resource catalog for one validated source-inspection snapshot. A skill that
+ * takes the name of a skill Tack generates for `inspections` is held in `takenGeneratedNames` and
+ * among its declaration's problems, never as an entry.
  */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
@@ -297,11 +301,11 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     }
     recordsOf.set(inspection.registration.id, [...discovery.records, ...docs.records]);
   }
-  const { entries, uses } = withoutReservedNameUses(parsedEntries, inspections);
-  for (const { entry, use } of uses)
+  const { entries, uses } = withoutTakenGeneratedNames(parsedEntries, inspections);
+  for (const { entry, taken } of uses)
     declarationOf.get(entry)?.problems.push({
-      code: skillNameReservedCode,
-      message: reservedNameUseMessage(use),
+      code: resourceNameTakenCode,
+      message: resourceNameTakenMessage(taken),
       candidatePath: entry.directoryPath,
     });
   const groups = entries.reduce((grouped, entry) => {
@@ -319,7 +323,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     const quarantine = catalogQuarantine(
       { canonicalPath: entry.sourcePath, id: entry.sourceRegistrationId },
       entry.directoryPath,
-      entry.address.kind === "skill" ? "skill-address-duplicate" : "resource-address-duplicate",
+      entry.address.kind === "skill" ? addressDuplicateCodes.skill : addressDuplicateCodes.other,
       "More than one valid resource has the same exact address.",
       entry.address,
       catalogEntryPath(entry),
@@ -340,7 +344,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
   return {
     entries: entries.filter((entry) => duplicates.has(entry) === false).sort(entryOrder),
     quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
-    ...(uses.length === 0 ? {} : { reservedNameUses: uses.map(({ use }) => use) }),
+    ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
     unhealthySources,
     declarations: Object.fromEntries(
       [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
@@ -359,48 +363,57 @@ export const resolveCatalog = Effect.fnUntraced(function* (
 });
 
 /**
- * A source skill named like a skill Tack generates: no command links anything while one exists,
- * since its link and the generated skill's would take the same place in every harness folder.
+ * A skill or agent that a command would add, or that the state holds, while another holds its
+ * name: names are unique across Tack's sources and the skills it generates. A skill that takes a
+ * generated skill's name stops every command that links, since its link and the generated skill's
+ * would take the same place in every harness folder; a command that adds a resource whose name
+ * another resource holds writes nothing.
  */
-export class SkillNameReservedError extends Schema.TaggedError<SkillNameReservedError>()(
-  "SkillNameReservedError",
+export class ResourceNameTakenError extends Schema.TaggedError<ResourceNameTakenError>()(
+  "ResourceNameTakenError",
   {
-    code: Schema.Literal(skillNameReservedCode),
+    code: Schema.Literal(resourceNameTakenCode),
     /** Each reported as its own error, with its own message. */
-    uses: Schema.NonEmptyArray(ReservedNameUseSchema),
-    /** The source being added and its guidance skill's name, which a use may take. */
+    uses: Schema.NonEmptyArray(ResourceNameTakenSchema),
+    /** The source being added and its guidance skill's name, which a skill may take. */
     guided: Schema.optionalKey(GuidedSourceNameSchema),
   },
 ) {}
 
-/**
- * Fails with {@link SkillNameReservedError} when `catalog` holds a reserved-name use, before a
- * command plans or writes any link; a catalog without one passes. `guided` is the source being
- * added, when it gets a guidance skill, so a registered skill that takes its name names it.
- */
-export const refuseReservedNameUses = (
-  catalog: Pick<Catalog, "reservedNameUses">,
-  guided?: GuidedSourceName,
-) => {
-  const [first, ...rest] = catalog.reservedNameUses ?? [];
+/** Fails with {@link ResourceNameTakenError} for `uses`, unless there is none. */
+const refuseUses = (uses: ReadonlyArray<ResourceNameTaken>, guided?: GuidedSourceName) => {
+  const [first, ...rest] = uses;
   return first === undefined
     ? Effect.void
     : Effect.fail(
-        new SkillNameReservedError({
-          code: skillNameReservedCode,
+        new ResourceNameTakenError({
+          code: resourceNameTakenCode,
           uses: [first, ...rest],
           ...(guided === undefined ? {} : { guided }),
         }),
       );
 };
 
+/**
+ * Fails with {@link ResourceNameTakenError} when `catalog` holds a skill that takes the name of a
+ * skill Tack generates, before a command plans or writes any link; a catalog without one passes.
+ * `guided` is the source being added, when it gets a guidance skill, so a registered skill that
+ * takes its name names it.
+ */
+export const refuseTakenGeneratedNames = (
+  catalog: Pick<Catalog, "takenGeneratedNames">,
+  guided?: GuidedSourceName,
+) => refuseUses(catalog.takenGeneratedNames ?? [], guided);
+
 /** Whether a skill or agent shares its address with another of its source, which quarantines both. */
 const isDuplicate = (quarantine: CatalogQuarantine) =>
-  quarantine.code === "skill-address-duplicate" || quarantine.code === "resource-address-duplicate";
+  quarantine.code === addressDuplicateCodes.skill ||
+  quarantine.code === addressDuplicateCodes.other;
 
 /**
- * Every skill and agent of `catalog` by its name, its source's label and its path: each entry, and
- * each one a duplicate of its address in its own source quarantines, in the catalog's order.
+ * Every skill and agent of `catalog` by its name, its source's label, folder and origin, and its
+ * path: each entry, and each one a duplicate of its address in its own source quarantines, in the
+ * catalog's order.
  */
 export const namedResourcesOf = (
   catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
@@ -408,29 +421,29 @@ export const namedResourcesOf = (
   const named = (
     kind: NamedResource["kind"] | undefined,
     name: string,
-    sourceRegistrationId: string,
+    source: { readonly sourceRegistrationId: string; readonly sourcePath: string },
     path: string,
-  ): ReadonlyArray<NamedResource> =>
-    kind === undefined
-      ? []
-      : [
-          {
-            kind,
-            name,
-            source: sourceQualifier(catalog, sourceRegistrationId),
-            sourceRegistrationId,
-            path,
-          },
-        ];
+  ): ReadonlyArray<NamedResource> => {
+    if (kind === undefined) return [];
+    const origin = catalog.sources?.find(
+      ({ registration }) => registration.id === source.sourceRegistrationId,
+    )?.origin;
+    return [
+      {
+        kind,
+        name,
+        source: sourceQualifier(catalog, source.sourceRegistrationId),
+        sourcePath: source.sourcePath,
+        sourceRegistrationId: source.sourceRegistrationId,
+        path,
+        ...(origin === undefined ? {} : { origin }),
+      },
+    ];
+  };
   const kindOf = (kind: string) => (kind === "skill" || kind === "agent" ? kind : undefined);
   return [
     ...catalog.entries.flatMap((entry) =>
-      named(
-        kindOf(entry.address.kind),
-        entry.address.name,
-        entry.sourceRegistrationId,
-        entryRootPath(entry),
-      ),
+      named(kindOf(entry.address.kind), entry.address.name, entry, entryRootPath(entry)),
     ),
     ...catalog.quarantined.flatMap((quarantine) =>
       quarantine.address === undefined || isDuplicate(quarantine) === false
@@ -438,7 +451,7 @@ export const namedResourcesOf = (
         : named(
             kindOf(quarantine.address.kind),
             quarantine.address.name,
-            quarantine.sourceRegistrationId,
+            quarantine,
             // A duplicate's quarantine holds the skill's folder, and the file of another kind.
             quarantine.address.kind === "skill"
               ? quarantine.directoryPath
@@ -450,21 +463,15 @@ export const namedResourcesOf = (
   ];
 };
 
-/** One resource refused because another of its kind holds its name. */
-const ResourceNameTakenSchema = Schema.Struct({
-  resource: NamedResourceSchema,
-  holder: NamedResourceSchema,
-});
-
 /**
  * Each skill and agent of the sources `isAdded` picks out of `catalog` whose name another skill or
  * agent of its kind holds: one of another source, the built-in ones included, or another of its
- * own source. The names of the skills Tack generates are left to {@link refuseReservedNameUses}.
+ * own source. The names of the skills Tack generates are left to {@link refuseTakenGeneratedNames}.
  */
-const takenNameUses = (
+export const takenResourceNames = (
   catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
   isAdded: (sourceRegistrationId: string) => boolean,
-): ReadonlyArray<typeof ResourceNameTakenSchema.Type> => {
+): ReadonlyArray<ResourceNameTaken> => {
   const resources = namedResourcesOf(catalog);
   const added = resources.filter(({ sourceRegistrationId }) => isAdded(sourceRegistrationId));
   // The sources present hold their names before the added ones.
@@ -474,22 +481,9 @@ const takenNameUses = (
   );
   return added.flatMap((resource) => {
     const holder = nameHolderOf(holders, resource);
-    return holder?._tag === "resource" ? [{ resource, holder: holder.resource }] : [];
+    return holder?._tag === "resource" ? [{ resource, holder }] : [];
   });
 };
-
-/**
- * A skill or agent that a command would add while another of its kind holds its name: names are
- * unique across the state, so the command writes nothing.
- */
-export class ResourceNameTakenError extends Schema.TaggedError<ResourceNameTakenError>()(
-  "ResourceNameTakenError",
-  {
-    code: Schema.Literal(resourceNameTakenCode),
-    /** Each reported as its own error, with its own message. */
-    uses: Schema.NonEmptyArray(ResourceNameTakenSchema),
-  },
-) {}
 
 /**
  * Fails with {@link ResourceNameTakenError} when a skill or agent of the sources `isAdded` picks
@@ -498,14 +492,7 @@ export class ResourceNameTakenError extends Schema.TaggedError<ResourceNameTaken
 export const refuseTakenNames = (
   catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
   isAdded: (sourceRegistrationId: string) => boolean,
-) => {
-  const [first, ...rest] = takenNameUses(catalog, isAdded);
-  return first === undefined
-    ? Effect.void
-    : Effect.fail(
-        new ResourceNameTakenError({ code: resourceNameTakenCode, uses: [first, ...rest] }),
-      );
-};
+) => refuseUses(takenResourceNames(catalog, isAdded));
 
 /**
  * Adds what each source's declarations contribute to the catalog's source inspections. It reads

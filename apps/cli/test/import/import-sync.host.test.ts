@@ -102,7 +102,7 @@ describe("parity with source add", () => {
       expect(refused.envelope.diagnostics).toMatchObject([
         {
           code: "import-candidate-not-importable",
-          message: expect.stringContaining(`pdf is the name of ${taken}.`),
+          message: expect.stringContaining(`The skill pdf to import has the name of ${taken}.`),
         },
       ]);
     }

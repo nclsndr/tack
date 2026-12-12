@@ -1,7 +1,6 @@
 import { Effect, Path } from "effect";
 import type { SourceCheckReport } from "../../domain/sources/source-check.ts";
-import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
-import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import type { SourceDeclaration, SourceRegistration } from "../../domain/sources/source-schema.ts";
 import { stateAutoInitializes, type StateOptions } from "../../services/state-store.ts";
 import { projectRegistrationNext } from "../projects/checkout.ts";
 import {
@@ -19,7 +18,7 @@ import {
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
-import { refuseReservedNameUses, refuseTakenNames } from "../sources/catalog.ts";
+import { refuseTakenGeneratedNames, refuseTakenNames } from "../sources/catalog.ts";
 import {
   planSourceScaffold,
   refuseScaffoldInsideSources,
@@ -30,11 +29,11 @@ import {
 } from "../sources/source-scaffold.ts";
 import {
   planSourceRegistration,
+  refuseSharedLabel,
   registerSource,
   registrationHolding,
   stageSourceLabels,
   Source,
-  sourceHoldingLabel,
   type SourceMutationResult,
   type SourceRegistrationPlanSchema,
 } from "../sources/source.ts";
@@ -99,65 +98,79 @@ const deliveryOf = (cwd: string, sourceRegistrationId: string) => ({
   source: sourceRegistrationId,
 });
 
-/** A source being added: its folder and the declaration it has or would have. */
+/** A source being added or relocated: its folder and the declaration it has or would have. */
 type AddedSource = { readonly canonicalPath: string; readonly declaration: SourceDeclaration };
 
 /**
- * The snapshot of `base` with a source staged in it: the registration it has, or one with a
- * provisional ID, and the declaration it has or would have. Its catalog is the one the state would
- * hold once the source is registered. `guided` names the source's guidance skill, if it gets one.
+ * The snapshot of `base` with a source staged in it: the registration it has, `moved` to its
+ * folder for a relocation, or one with a provisional ID, and the declaration it has or would have.
+ * Its catalog is the one the state would hold once the source is registered or relocated. `kept`
+ * says the source keeps the registration it has at its folder, as when it is added again.
  */
-const stageSource = Effect.fnUntraced(function* (base: CommandSnapshot, source: AddedSource) {
-  const existing = yield* registrationHolding(base.state, source.canonicalPath);
-  const registration = existing ?? {
-    id: yield* (yield* Source).nextRegistrationId,
-    canonicalPath: source.canonicalPath,
-  };
-  const state =
+const stageSource = Effect.fnUntraced(function* (
+  base: CommandSnapshot,
+  source: AddedSource,
+  moved?: SourceRegistration,
+) {
+  const existing = moved ?? (yield* registrationHolding(base.state, source.canonicalPath));
+  const registration: SourceRegistration =
     existing === undefined
-      ? {
-          ...base.state,
-          data: { ...base.state.data, sources: [...base.state.data.sources, registration] },
-        }
-      : base.state;
-  // A registered source takes the declaration it has or would have.
-  const { inspections, guided } = stageSourceLabels(yield* base.sourceInspections, {
-    ...source,
-    registrationId: registration.id,
-  });
+      ? { id: yield* (yield* Source).nextRegistrationId, canonicalPath: source.canonicalPath }
+      : { ...existing, canonicalPath: source.canonicalPath };
+  const { sources } = base.state.data;
+  const state = {
+    ...base.state,
+    data: {
+      ...base.state.data,
+      sources:
+        existing === undefined
+          ? [...sources, registration]
+          : sources.map((other) => (other.id === registration.id ? registration : other)),
+    },
+  };
+  const { inspections, staged } = stageSourceLabels(yield* base.sourceInspections, [
+    { ...source, registrationId: registration.id },
+  ]);
   return {
     snapshot: yield* stagedCommandSnapshot(state, inspections),
     registrationId: registration.id,
-    guided,
+    staged,
+    kept: existing?.canonicalPath === source.canonicalPath,
   };
 });
 
 /**
- * Refuses a staged source whose state would hold a skill named like a skill Tack generates, or
- * whose skills and agents take a name another of their kind holds, in another source or in its
- * own. A registered source's skill that takes the name of the staged source's guidance skill names
- * renaming the staged source as a fix too.
+ * Stages a source being added or relocated in `base` and refuses it, before anything is written,
+ * when it breaks a rule of names: its label is one another source declares, the built-in ones
+ * included; a skill anywhere in the state it would make takes the name of a skill Tack generates;
+ * or one of its skills or agents takes a name another of its kind holds, in another source or in
+ * its own. A source added again at its own folder keeps what it has, as a sync reports it: only
+ * the generated names, which every command refuses, apply to it. A registered source's skill that
+ * takes the name of the staged source's guidance skill names renaming the staged source as a fix
+ * too. `moved` is the registration a relocation moves to the source's folder.
  */
-const refuseStagedUses = Effect.fnUntraced(function* (
-  staged: Effect.Success<ReturnType<typeof stageSource>>,
+export const stageNamedSource = Effect.fnUntraced(function* (
+  base: CommandSnapshot,
+  source: AddedSource,
+  moved?: SourceRegistration,
 ) {
+  const staged = yield* stageSource(base, source, moved);
+  if (staged.kept === false) yield* Effect.forEach(staged.staged, (one) => refuseSharedLabel(one));
   const catalog = yield* staged.snapshot.catalog;
-  yield* refuseReservedNameUses(catalog, staged.guided);
-  yield* refuseTakenNames(catalog, (id) => id === staged.registrationId);
+  const [guided] = staged.staged.flatMap((one) => (one.guided === undefined ? [] : [one.guided]));
+  yield* refuseTakenGeneratedNames(catalog, guided);
+  if (staged.kept === false) yield* refuseTakenNames(catalog, (id) => id === staged.registrationId);
+  return staged;
 });
 
 /**
- * Plans the delivery of a source that is not registered yet, or whose `tack.yaml` is not written
- * yet, against `base` with the source staged in it. A skill named like a skill Tack generates,
- * anywhere in the state the source would make, refuses it as it refuses every plan.
+ * Plans the delivery of a staged source that is not registered yet, or whose `tack.yaml` is not
+ * written yet, against the state with the source in it.
  */
 const planStagedDelivery = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
-  base: CommandSnapshot,
-  source: AddedSource,
+  staged: Effect.Success<ReturnType<typeof stageSource>>,
 ) {
-  const staged = yield* stageSource(base, source);
-  yield* refuseStagedUses(staged);
   return {
     plan: yield* planSync(
       stateOptions,
@@ -169,64 +182,19 @@ const planStagedDelivery = Effect.fnUntraced(function* (
 });
 
 /**
- * Refuses a source not yet registered whose declared name is the label of a source present, the
- * built-in ones included, so two sources would answer to it and neither would keep it. A source
- * registered already keeps its registration.
- */
-const refuseTakenName = Effect.fnUntraced(function* (
-  known: ReadonlyArray<DeclaredSourceInspection>,
-  source: AddedSource,
-) {
-  const holder = sourceHoldingLabel(known, source);
-  if (holder !== undefined)
-    yield* new SourceAddRequestError({
-      code: "source-name-taken",
-      message: `The ${holder.origin === "builtin" ? "built-in" : "registered"} source at ${holder.registration.canonicalPath} already has the label ${source.declaration.name}, so this source would share it. Choose another name for this source in its tack.yaml.`,
-    });
-});
-
-/**
- * Refuses, before anything is written, a source whose registration would leave a skill named like
- * a skill Tack generates anywhere in the state: one of its skills, or a registered source's.
- */
-const refuseStagedReservedNameUses = Effect.fnUntraced(function* (
-  base: CommandSnapshot,
-  source: AddedSource,
-) {
-  yield* refuseStagedUses(yield* stageSource(base, source));
-});
-
-/**
  * Places a planned declaration among the registered sources: refuses one that a registered source
- * reaches, and names the source by the label it would take beside them.
+ * reaches or that breaks a rule of names, and names the source by the label it would take beside
+ * them. Returns the plan and the source staged in the state.
  */
 const placeScaffold = Effect.fnUntraced(function* (
   base: Effect.Success<ReturnType<typeof previewBase>>,
   scaffold: ScaffoldPlan,
 ) {
-  const found = yield* base.snapshot.sourceInspections;
-  yield* refuseScaffoldInsideSources(scaffold.sourcePath, found);
+  yield* refuseScaffoldInsideSources(scaffold.sourcePath, yield* base.snapshot.sourceInspections);
   const source = { canonicalPath: scaffold.sourcePath, declaration: scaffold.declaration };
-  yield* refuseTakenName(found, source);
-  yield* refuseStagedReservedNameUses(base.snapshot, source);
+  const staged = yield* stageNamedSource(base.snapshot, source);
   // No source present declares its name, so it takes it.
-  return { ...scaffold, name: source.declaration.name };
-});
-
-/**
- * Reads a source that has its tack.yaml beside the state `base` holds: the source, its
- * registration if it has one, and the sources present, the built-in ones included. A source not
- * registered yet whose name the label of a source present holds is refused.
- */
-const readAddedSource = Effect.fnUntraced(function* (
-  base: Effect.Success<ReturnType<typeof previewBase>>,
-  sourcePath: string,
-) {
-  const { source, existing } = yield* planSourceRegistration(base.snapshot.state, sourcePath);
-  // Without state, the built-in sources are present still.
-  const known = yield* base.snapshot.sourceInspections;
-  if (existing === undefined) yield* refuseTakenName(known, source);
-  return { source, existing, known };
+  return { plan: { ...scaffold, name: source.declaration.name }, staged };
 });
 
 /**
@@ -239,7 +207,10 @@ const previewRegistration = Effect.fnUntraced(function* (
   sourcePath: string,
 ) {
   const base = yield* previewBase(stateOptions);
-  const { source, existing, known } = yield* readAddedSource(base, sourcePath);
+  const { source, existing } = yield* planSourceRegistration(base.snapshot.state, sourcePath);
+  // Without state, the built-in sources are present still.
+  const known = yield* base.snapshot.sourceInspections;
+  const staged = yield* stageNamedSource(base.snapshot, source);
   const inspection = yield* checkSource(source.canonicalPath, known);
   // A source not registered yet takes its declared name, which no source present declares.
   const name =
@@ -256,7 +227,7 @@ const previewRegistration = Effect.fnUntraced(function* (
       inspection,
     },
     initialization: base.initialization,
-    delivery: yield* planStagedDelivery(stateOptions, base.snapshot, source),
+    delivery: yield* planStagedDelivery(stateOptions, staged),
   } satisfies SourceAddition;
 });
 
@@ -266,8 +237,8 @@ const previewRegistration = Effect.fnUntraced(function* (
  * tack.yaml previews its check; for a folder without one, the preview shows the tack.yaml its
  * config declares, and `apply` writes it before registering. Either preview shows the delivery.
  * A config that does not validate fails with each of its issues. A tack.yaml that a registered
- * source's declaration reaches is refused before either. A declaration in which every entry has a
- * problem and finds no resource is never written.
+ * source's declaration reaches, and a source that breaks a rule of names, are refused before
+ * either. A declaration in which every entry has a problem and finds no resource is never written.
  */
 export const addSource = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -281,36 +252,32 @@ export const addSource = Effect.fnUntraced(function* (
   if (scaffold === undefined && request.apply === false)
     return yield* previewRegistration(stateOptions, request.sourcePath);
   const base = scaffold === undefined ? undefined : yield* previewBase(stateOptions);
-  const plan =
+  const placed =
     scaffold === undefined || base === undefined ? undefined : yield* placeScaffold(base, scaffold);
   // A declaration that would load nothing previews as partial and never applies.
-  const loadsNothing = plan === undefined ? undefined : scaffoldLoadsNothing(plan);
-  if (plan !== undefined && base !== undefined && request.apply === false)
+  const loadsNothing = placed === undefined ? undefined : scaffoldLoadsNothing(placed.plan);
+  if (placed !== undefined && base !== undefined && request.apply === false)
     return loadsNothing === undefined
       ? ({
           _tag: "scaffold-preview",
-          plan,
+          plan: placed.plan,
           loadsNothing,
           initialization: base.initialization,
-          delivery: yield* planStagedDelivery(stateOptions, base.snapshot, {
-            canonicalPath: plan.sourcePath,
-            declaration: plan.declaration,
-          }),
+          delivery: yield* planStagedDelivery(stateOptions, placed.staged),
         } satisfies SourceAddition)
       : ({
           _tag: "scaffold-preview",
-          plan,
+          plan: placed.plan,
           loadsNothing,
           initialization: undefined,
           delivery: undefined,
         } satisfies SourceAddition);
   if (loadsNothing !== undefined) return yield* loadsNothing;
+  const plan = placed === undefined ? undefined : placed.plan;
   if (plan === undefined) {
     const current = yield* previewBase(stateOptions);
-    yield* refuseStagedReservedNameUses(
-      current.snapshot,
-      (yield* readAddedSource(current, request.sourcePath)).source,
-    );
+    const { source } = yield* planSourceRegistration(current.snapshot.state, request.sourcePath);
+    yield* stageNamedSource(current.snapshot, source);
   } else {
     // State that cannot be read refuses before the tack.yaml is written; absent default state is
     // initialized by the registration.

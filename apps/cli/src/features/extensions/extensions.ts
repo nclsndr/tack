@@ -35,21 +35,6 @@ export class ExtensionError extends Schema.TaggedError<ExtensionError>()("Extens
 }) {}
 
 /**
- * Why an extension cannot be switched on: a registered source declares the label of its built-in
- * source, so neither would keep it. The sources' `tack.yaml` files hold the fix.
- */
-export class ExtensionLabelTakenError extends Schema.TaggedError<ExtensionLabelTakenError>()(
-  "ExtensionLabelTakenError",
-  {
-    code: Schema.Literal("source-name-taken"),
-    message: Schema.String,
-    extension: ExtensionIdSchema,
-    /** The command to run again once the label is free, as argv. */
-    next: NextCommandsSchema,
-  },
-) {}
-
-/**
  * What this run finds of one extension's payload package: part of a checkout or a release,
  * installed beside Tack at a version, or missing.
  */

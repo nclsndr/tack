@@ -1,11 +1,11 @@
 import { compareCodeUnits } from "@tackup/definitions";
 import { agentSkillLimits } from "../sources/catalog-schema.ts";
+import { oneLine } from "../word-lists.ts";
 import {
   capped,
   inputsHash,
   linkEditRule,
   maintainersLine,
-  oneLine,
   skillFile,
   writtenLine,
 } from "./skill-text.ts";

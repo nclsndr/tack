@@ -44,7 +44,7 @@ import { sourceLabelFacts } from "../sources/source-inspection.ts";
 import {
   SelectableAddressSchema,
   resourceAddressIdentity,
-  skillNameReservedCode,
+  resourceNameTakenCode,
   type CatalogEntryOf,
 } from "../sources/catalog-schema.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
@@ -453,10 +453,10 @@ const StatusCatalogCountsSchema = Schema.Struct({
   /** Declared candidates Tack could not use. `tack catalog` lists each with its cause. */
   quarantined: Schema.Number,
   /**
-   * Source skills named like a skill Tack generates: each is an error, and no command links
-   * anything until it is renamed. They are no quarantined candidates.
+   * Source skills that take the name of a skill Tack generates: each is an error, and no command
+   * links anything until it is renamed. They are no quarantined candidates.
    */
-  reservedNameUses: Schema.Number,
+  takenGeneratedNames: Schema.Number,
   /** Sources that supplied no resources. `tack catalog` names them. */
   unavailable: Schema.Number,
 }).annotate({
@@ -565,12 +565,14 @@ const payloadDestination = (destination: StatusDestination): StatusPayloadDestin
 /** Projects the complete status report onto the payload `status --json` publishes. */
 export const statusPayload = (report: StatusReport): StatusPayload => {
   const ofResources = report.catalog.issues.filter(({ subject }) => subject._tag === "resource");
-  const reservedNameUses = ofResources.filter(({ code }) => code === skillNameReservedCode).length;
+  const takenGeneratedNames = ofResources.filter(
+    ({ code }) => code === resourceNameTakenCode,
+  ).length;
   return {
     ...report,
     catalog: {
-      quarantined: ofResources.length - reservedNameUses,
-      reservedNameUses,
+      quarantined: ofResources.length - takenGeneratedNames,
+      takenGeneratedNames,
       resources: report.catalog.resources.length,
       unavailable: report.catalog.issues.length - ofResources.length,
     },

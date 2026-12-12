@@ -2,7 +2,7 @@ import { Effect, Path } from "effect";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { SourceCheckReport, SourceFinding } from "../../domain/sources/source-check.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { resolveCatalog } from "./catalog.ts";
+import { resolveCatalog, takenResourceNames } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { Source, stageSourceLabels } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
@@ -10,8 +10,8 @@ import { declarationFileName } from "./declaration-file.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import {
   renamableGuidedSource,
-  reservedNameUseMessage,
-  skillNameReservedCode,
+  resourceNameTakenCode,
+  resourceNameTakenMessage,
 } from "../../domain/sources/catalog-schema.ts";
 
 /** The registration ID a checked source not registered yet takes in the catalog it is staged in. */
@@ -103,28 +103,47 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
     (source) => source.registration.canonicalPath === canonicalPath,
   );
   const registrationId = registered?.registration.id ?? unregisteredCheckId;
-  const { inspections, guided } = stageSourceLabels(stateSources, {
-    canonicalPath,
-    declaration,
-    registrationId,
-  });
+  const { inspections, staged } = stageSourceLabels(stateSources, [
+    { canonicalPath, declaration, registrationId },
+  ]);
+  const [guided] = staged.flatMap((one) => (one.guided === undefined ? [] : [one.guided]));
   const catalog = yield* resolveCatalog(inspections);
   const declarationFile = path.join(canonicalPath, declarationFileName);
-  const findings = (catalog.reservedNameUses ?? []).flatMap((use): ReadonlyArray<SourceFinding> => {
-    const renamable = renamableGuidedSource(use, guided);
-    return renamable === undefined
-      ? []
-      : [
-          {
-            code: skillNameReservedCode,
-            message: reservedNameUseMessage(use, renamable),
-            severity: "error",
-            field: "name",
-            file: declarationFile,
-            candidatePath: use.path,
-          },
-        ];
-  });
+  const generatedNames = (catalog.takenGeneratedNames ?? []).flatMap(
+    (taken): ReadonlyArray<SourceFinding> => {
+      const renamable = renamableGuidedSource(taken, guided);
+      return renamable === undefined
+        ? []
+        : [
+            {
+              code: resourceNameTakenCode,
+              message: resourceNameTakenMessage(taken, { renamable }),
+              severity: "error",
+              field: "name",
+              file: declarationFile,
+              candidatePath: taken.resource.path,
+            },
+          ];
+    },
+  );
+  // A source not registered yet takes no name another source holds, as `source add` refuses it;
+  // a registered one reports a later clash as a sync does. Two of one name in the source itself
+  // are reported as the duplicates they are.
+  const resourceNames = (
+    registered === undefined ? takenResourceNames(catalog, (id) => id === registrationId) : []
+  )
+    .filter(
+      ({ holder }) =>
+        holder._tag === "resource" && holder.resource.sourceRegistrationId !== registrationId,
+    )
+    .map((taken): SourceFinding => ({
+      code: resourceNameTakenCode,
+      message: resourceNameTakenMessage(taken),
+      severity: "error",
+      file: declarationFile,
+      candidatePath: taken.resource.path,
+    }));
+  const findings = [...generatedNames, ...resourceNames];
   const rows = catalog.declarations?.[registrationId] ?? [];
   const entries = rows.map((row, position) => {
     const key = resourceKinds[row.kind].declarationKey;

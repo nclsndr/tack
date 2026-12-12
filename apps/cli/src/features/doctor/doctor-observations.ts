@@ -1,7 +1,4 @@
-import {
-  reservedNameUseCheck,
-  skillNameReservedCode,
-} from "../../domain/sources/catalog-schema.ts";
+import { renamedSourcesCheck, resourceNameTakenCode } from "../../domain/sources/catalog-schema.ts";
 import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
 import { compareCodeUnits, plural, selectorFlags, skippedCheck, sorted } from "@tackup/definitions";
@@ -33,7 +30,8 @@ type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
 const setupCheckOk = {
   "resource-shadowed":
     "No harness reaches two different resources of one name from the user's folder and a project's.",
-  "resource-name-clash": "No two registered sources hold a resource of one kind and name.",
+  "resource-name-clash":
+    "No two sources, built-in ones included, hold a resource of one kind and name.",
   "projects-unmatched":
     "Every resource that lists projects in its metadata names a registered project.",
   "root-source-unregistered":
@@ -75,15 +73,16 @@ export const setupChecks = (
   });
 
 /**
- * One `resource-name-clash` warning naming each kind and name that resources of several
- * registered sources share. The built-in and generated sources take reserved names, and a bundle's sources
- * are never picked, so all three are left out.
+ * One `resource-name-clash` warning naming each kind and name that resources of several sources
+ * share, a built-in source included: a later pull or edit can bring one, though no command adds
+ * one. A bundle's sources are never picked, and a skill Tack generates has no source, so both are
+ * left out.
  */
 export const nameClashWarnings = (catalog: Catalog): ReadonlyArray<SetupWarning> => {
   const groups = catalogSelectableEntries(catalog)
     .filter(
       ({ origin, sourceRegistrationId }) =>
-        origin === undefined && sourceRegistrationId !== generatedSkillRegistrationId,
+        origin !== "bundle" && sourceRegistrationId !== generatedSkillRegistrationId,
     )
     .reduce((byName, { address }) => {
       const key = kindAndNameKey(address);
@@ -153,9 +152,10 @@ export const sourcesCheck = (
   );
   const unhealthy = sources.filter((source) => source.status === "unhealthy");
   const resourceIssues = status.catalog.issues.filter((issue) => issue.subject._tag === "resource");
-  // A skill named like a generated one stops every link, so it fails the check like an unhealthy source.
-  const reservedUses = resourceIssues.filter((issue) => issue.code === skillNameReservedCode);
-  const quarantined = resourceIssues.filter((issue) => issue.code !== skillNameReservedCode);
+  // A skill that takes a generated name stops every link, so it fails the check like an unhealthy
+  // source.
+  const takenNames = resourceIssues.filter((issue) => issue.code === resourceNameTakenCode);
+  const quarantined = resourceIssues.filter((issue) => issue.code !== resourceNameTakenCode);
   // So does a label several sources declare, which each of them reports in the same words.
   const clashes = status.catalog.issues.filter(
     (issue) => issue.subject._tag === "source" && issue.code === labelClashCode,
@@ -165,7 +165,7 @@ export const sourcesCheck = (
       ? [source.issue.message]
       : [],
   );
-  if (unhealthy.length > 0 || reservedUses.length > 0 || clashes.length > 0)
+  if (unhealthy.length > 0 || takenNames.length > 0 || clashes.length > 0)
     return {
       id: "sources",
       outcome: "failed",
@@ -176,19 +176,19 @@ export const sourcesCheck = (
               `${plural(unhealthy.length, "registered source")} of ${sources.length} unhealthy; inspect them, then relocate or remove what moved.`,
               ...undeclared,
             ]),
-        ...reservedUses.map((issue) => issue.message),
+        ...takenNames.map((issue) => issue.message),
         ...new Set(clashes.map((issue) => issue.message)),
       ].join(" "),
       subjects: sorted(
         new Set([
           ...unhealthy.map(({ registration }) => registration.canonicalPath),
-          ...reservedUses.map((issue) => issue.subject.sourcePath),
+          ...takenNames.map((issue) => issue.subject.sourcePath),
           ...clashes.map((issue) => issue.subject.sourcePath),
         ]),
       ),
       next: next(
-        unhealthy.length === 0 && reservedUses.length > 0
-          ? reservedNameUseCheck(reservedUses.map((issue) => issue.subject.sourcePath))
+        unhealthy.length === 0 && takenNames.length > 0
+          ? renamedSourcesCheck(takenNames.map((issue) => issue.subject.sourcePath))
           : ["tack", "source"],
       ),
     };

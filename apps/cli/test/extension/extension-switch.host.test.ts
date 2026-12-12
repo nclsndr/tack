@@ -321,7 +321,8 @@ it.each(switched)(
           severity: "error",
           message: expect.stringMatching(
             new RegExp(
-              `^The skill ${name} of the source tack-[a-z]+ at .+ has the name of the skill ${name} of the source source at .+\\. Each skill or agent name is unique across Tack's sources: rename one of them\\.$`,
+              // The fix names only the registered source's skill: a built-in one cannot be renamed.
+              `^The skill ${name} of the built-in source tack-[a-z]+ at .+ has the name of the skill ${name} of the source source at (.+)\\. Each skill or agent name is unique across Tack's sources and the skills Tack generates\\. Rename the skill ${name} of the source source at \\1: its folder and the name in its SKILL\\.md\\.$`,
             ),
           ),
         },

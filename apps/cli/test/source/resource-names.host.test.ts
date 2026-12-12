@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { agentText, bareSkillText, declare, seedSource } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, declare, seedSource, write } from "#test/support/source-tree.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
 /** The message of a resource refused because another of its kind holds its name. */
@@ -12,7 +12,7 @@ const taken = (
   added: { readonly source: string; readonly path: string },
   holder: { readonly source: string; readonly path: string },
 ) =>
-  `The ${kind} ${name} of the source ${added.source} at ${added.path} has the name of the ${kind} ${name} of the source ${holder.source} at ${holder.path}. Each skill or agent name is unique across Tack's sources: rename one of them.`;
+  `The ${kind} ${name} of the source ${added.source} at ${added.path} has the name of the ${kind} ${name} of the source ${holder.source} at ${holder.path}. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename one of them.`;
 
 it.layer(LiveTestLayer)("a skill or agent name", (test) => {
   test.effect(
@@ -89,6 +89,129 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
           }
           expect(yield* fs.readFileString(stateFile)).toBe(before);
           expect(yield* fs.exists(path.join(bare, "tack.yaml"))).toBe(false);
+          // source check reports what source add refuses, as it reads the state.
+          const checked = yield* hostTack(fixture, ["source", "check", kit]);
+          expect(checked.exitCode).toBe(1);
+          expect(
+            Schema.decodeUnknownSync(
+              Schema.Struct({
+                findings: Schema.Array(
+                  Schema.Struct({ code: Schema.String, message: Schema.String }),
+                ),
+              }),
+            )(decodeEnvelope(checked.stdout).result).findings.filter(
+              ({ code }) => code === "resource-name-taken",
+            ),
+          ).toEqual([
+            {
+              code: "resource-name-taken",
+              message: taken(
+                "agent",
+                "release",
+                { source: "kit", path: path.join(kit, "agents", "release.md") },
+                { source: "helpers", path: path.join(helpers, "agents", "release.md") },
+              ),
+            },
+            {
+              code: "resource-name-taken",
+              message: taken(
+                "skill",
+                "valid",
+                { source: "kit", path: path.join(kit, "skills", "valid") },
+                { source: "source", path: path.join(world, "skills", "valid") },
+              ),
+            },
+          ]);
+        }),
+      ),
+  );
+
+  test.effect(
+    "taken by a later edit does not refuse the source added again, which reports it as a sync does",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const later = yield* seedSource(
+            path.join(path.dirname(fixture.sourceDirectory), "later"),
+            {
+              "tack.yaml": declare("later", "skills: [{path: skills}]"),
+              "skills/lint/SKILL.md": bareSkillText("lint"),
+            },
+          );
+          expectSuccess(yield* hostTack(fixture, ["source", "add", later, "--apply"]));
+          // A later edit gives it the world source's skill name.
+          yield* write(`${later}/skills/valid/SKILL.md`, bareSkillText("valid"));
+          for (const apply of [[], ["--apply"]]) {
+            const again = decodeEnvelope(
+              (yield* hostTack(fixture, ["source", "add", later, ...apply])).stdout,
+            );
+            expect(again.classification, apply.join(" ")).not.toBe("invalid-configuration");
+            expect(again.diagnostics.map(({ code }) => code)).not.toContain("resource-name-taken");
+          }
+          // A check of it, as of any registered source, leaves the later clash to sync.
+          const checked = decodeEnvelope(
+            (yield* hostTack(fixture, ["source", "check", later])).stdout,
+          );
+          expect(JSON.stringify(checked.result)).not.toContain("resource-name-taken");
+        }),
+      ),
+  );
+
+  test.effect(
+    "and the label are checked by source relocate as by source add, before it writes anything",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const beside = (name: string) => path.join(path.dirname(fixture.sourceDirectory), name);
+          const kit = yield* seedSource(beside("kit"), {
+            "tack.yaml": declare("kit", "skills: [{path: skills}]"),
+            "skills/lint/SKILL.md": bareSkillText("lint"),
+          });
+          expectSuccess(yield* hostTack(fixture, ["source", "add", kit, "--apply"]));
+          const stateFile = path.join(fixture.stateDirectory, "state.json");
+          const before = yield* fs.readFileString(stateFile);
+          // A folder whose skill the world source holds, one named like the world source, and
+          // one with a skill named like the skill Tack generates for the user.
+          const takesSkill = yield* seedSource(beside("takes-skill"), {
+            "tack.yaml": declare("kit", "skills: [{path: skills}]"),
+            "skills/valid/SKILL.md": bareSkillText("valid"),
+          });
+          const takesLabel = yield* seedSource(beside("takes-label"), {
+            "tack.yaml": declare("source", "skills: [{path: skills}]"),
+            "skills/lint/SKILL.md": bareSkillText("lint"),
+          });
+          const takesGenerated = yield* seedSource(beside("takes-generated"), {
+            "tack.yaml": declare("kit", "skills: [{path: skills}]"),
+            "skills/tack-user-resources/SKILL.md": bareSkillText("tack-user-resources"),
+          });
+          for (const [folder, code] of [
+            [takesSkill, "resource-name-taken"],
+            [takesLabel, "source-name-taken"],
+            [takesGenerated, "resource-name-taken"],
+          ] as const) {
+            const refused = yield* hostTack(fixture, ["source", "relocate", "kit", folder]);
+            expect(refused.exitCode, folder).toBe(2);
+            expect(decodeEnvelope(refused.stdout), folder).toMatchObject({
+              classification: "invalid-configuration",
+              diagnostics: [{ code }],
+            });
+            expect(yield* fs.readFileString(stateFile), folder).toBe(before);
+          }
+          // Its own skills move with it, so a folder that keeps them relocates.
+          const moved = yield* seedSource(beside("moved"), {
+            "tack.yaml": declare("kit", "skills: [{path: skills}]"),
+            "skills/lint/SKILL.md": bareSkillText("lint"),
+          });
+          expect(
+            expectSuccess(yield* hostTack(fixture, ["source", "relocate", "kit", moved])).applied,
+          ).toMatchObject({ relocated: true });
+          // A relocation to the folder it is registered at changes nothing, as a source added again.
+          expect(
+            expectSuccess(yield* hostTack(fixture, ["source", "relocate", "kit", moved])).applied,
+          ).toMatchObject({ relocated: false });
         }),
       ),
   );
@@ -106,11 +229,15 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
           });
           const refused = yield* hostTack(fixture, ["source", "add", builtin]);
           expect(refused.exitCode).toBe(2);
+          // The fix names only the skill of the source being added: a built-in one cannot change.
+          const own = path.join(builtin, "skills", "use-tack");
           expect(decodeEnvelope(refused.stdout).diagnostics).toMatchObject([
             {
               code: "resource-name-taken",
               message: expect.stringMatching(
-                /^The skill use-tack of the source mine at .+ has the name of the skill use-tack of the source tack at /,
+                new RegExp(
+                  `^The skill use-tack of the source mine at ${own} has the name of the skill use-tack of the built-in source tack at .+\\. Rename the skill use-tack of the source mine at ${own}: its folder and the name in its SKILL\\.md\\.$`,
+                ),
               ),
             },
           ]);

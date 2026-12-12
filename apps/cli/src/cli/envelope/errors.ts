@@ -12,10 +12,7 @@ import type {
   ChoiceProjectRemovingError,
   ChoiceUserLinkedError,
 } from "../../features/choices/choice.ts";
-import type {
-  ExtensionError,
-  ExtensionLabelTakenError,
-} from "../../features/extensions/extensions.ts";
+import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { ProfileLayerError } from "../../features/profiles/profile-layer.ts";
 import type { ProjectHooksError } from "../../features/choices/project-hooks.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
@@ -44,6 +41,7 @@ import type {
   RemovalRootNotFoundError,
 } from "../../domain/reconciliation/removal-schema.ts";
 import type {
+  SourceNameTakenError,
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
   SourceStorageError,
@@ -52,14 +50,7 @@ import type {
 import type { SourceRemovalError } from "../../features/removal/source-removal.ts";
 import type { SourceReferenceError } from "../../features/sources/source-reference.ts";
 import type { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
-import type {
-  ResourceNameTakenError,
-  SkillNameReservedError,
-} from "../../features/sources/catalog.ts";
-import {
-  resourceNameTakenCode,
-  resourceNameTakenMessage,
-} from "../../domain/sources/catalog-schema.ts";
+import type { ResourceNameTakenError } from "../../features/sources/catalog.ts";
 import type { ImportError } from "../../features/imports/import-error.ts";
 import type { ImportFetchError } from "../../services/import-remote.ts";
 import type { GitCommandError, GitOutputParseError } from "../../services/git.ts";
@@ -76,7 +67,7 @@ import type { NextCommands } from "../../domain/hints/next-commands.ts";
 import { invocation } from "./command-line.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { oneLine } from "./one-line.ts";
-import { reservedNameUseReport } from "./source-errors.ts";
+import { nameTakenReport } from "./source-errors.ts";
 import type { PublicOutcome } from "./public-outcome.ts";
 
 /** Reports host configuration that cannot be resolved before command dispatch. */
@@ -108,7 +99,6 @@ export type HostFailure =
   | ChoiceProjectRemovingError
   | ChoiceUserLinkedError
   | ExtensionError
-  | ExtensionLabelTakenError
   | ExtensionFailure
   | ExplorerInterruptedError
   | GitCommandError
@@ -130,9 +120,9 @@ export type HostFailure =
   | ResourceReferenceError
   | RemovalProjectNotFoundError
   | RemovalRootNotFoundError
-  | SkillNameReservedError
   | ResourceNameTakenError
   | SourceAddRequestError
+  | SourceNameTakenError
   | SourcePathConflictError
   | SourceRegistrationNotFoundError
   | SourceReferenceError
@@ -278,12 +268,6 @@ export const errorRegistry: ErrorRegistry = {
     details: (error) => safeFields(error, ["next"]),
     next: (error) => error.next,
   },
-  // The sources' files hold the fix, as for a skill named like a generated one.
-  ExtensionLabelTakenError: {
-    classification: "invalid-configuration",
-    details: (error) => safeFields(error, ["next"]),
-    next: (error) => error.next,
-  },
   // An extension words its own failure; its details are already public JSON.
   ExtensionFailure: {
     classification: (error) => error.classification,
@@ -381,24 +365,19 @@ export const errorRegistry: ErrorRegistry = {
       `Root ${error.canonicalRoot} is not registered to project "${error.projectName}".`,
   },
   // The sources' files hold the fix, as for a declaration that does not validate.
-  SkillNameReservedError: {
-    classification: "invalid-configuration",
-    diagnostics: (error) => reservedNameUseReport(error.uses, error.guided).diagnostics,
-    next: (error) => reservedNameUseReport(error.uses, error.guided).next,
-  },
-  // The sources' files hold the fix, as for a skill named like a generated one.
   ResourceNameTakenError: {
     classification: "invalid-configuration",
-    diagnostics: (error) =>
-      error.uses.map(({ resource, holder }) => ({
-        code: resourceNameTakenCode,
-        message: resourceNameTakenMessage(resource, holder),
-        severity: "error" as const,
-        details: { subject: { ...resource }, holder: { ...holder } },
-      })),
+    diagnostics: (error) => nameTakenReport(error.uses, error.guided).diagnostics,
+    next: (error) => nameTakenReport(error.uses, error.guided).next,
   },
   SourceAddRequestError: {
     classification: "invalid-invocation",
+    details: (error) => safeFields(error, ["next"]),
+    next: (error) => error.next ?? [],
+  },
+  // The sources' files hold the fix, as for a resource name another source holds.
+  SourceNameTakenError: {
+    classification: "invalid-configuration",
     details: (error) => safeFields(error, ["next"]),
     next: (error) => error.next ?? [],
   },

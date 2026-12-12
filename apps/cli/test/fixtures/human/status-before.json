@@ -71,8 +71,8 @@
   "result": {
     "catalog": {
       "quarantined": 2,
-      "reservedNameUses": 0,
       "resources": 9,
+      "takenGeneratedNames": 0,
       "unavailable": 0
     },
     "destinations": [

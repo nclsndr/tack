@@ -175,11 +175,11 @@ without guidance gets no such skill, and an agent reads its description with `ta
 
 ## The three keys
 
-| Key           | What to write                                                                                              | Limit                                                                             |
-| ------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `description` | A very short sentence that names what the source holds. An agent that adds a skill picks the source by it. | 160 characters                                                                    |
-| `guidance`    | Entries, in the order agents read them. `when` is one line; `body` says what to do, in Markdown.           | Each `when` 120 characters, 360 together; each `body` 1,024 bytes, 2,048 together |
-| `maintainers` | Who to contact about the source. Tack shows it and never interprets it: it grants no permission.           | None                                                                              |
+| Key           | What to write                                                                                              | Limit                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `description` | A very short sentence that names what the source holds. An agent that adds a skill picks the source by it. | 160 characters                                                                                               |
+| `guidance`    | Entries, in the order agents read them. `when` is one line; `body` says what to do, in Markdown.           | Each `when` 120 characters, 360 together with the `; ` between them; each `body` 1,024 bytes, 2,048 together |
+| `maintainers` | Who to contact about the source. Tack shows it and never interprets it: it grants no permission.           | None                                                                                                         |
 
 Guidance is not only for edits. It can say which skills are the team's and which are one person's,
 or what a runbook assumes before an agent follows it. Write each `when` as the moment it applies:
@@ -282,8 +282,8 @@ Preview the rewrite with `tack sync --project app`, then apply it:
 - A project gets the guidance skill of each source it links a skill, agent or docs resource from.
   You get `tack-user-resources` once you link at least one skill or agent that is not built in.
 - `tack-user-resources` and the `LABEL-guidance-tk` name of each source present with guidance, the
-  built-in ones included, are reserved: a source skill with one of them stops every sync until you
-  rename it ([Reserved names](../reference/selection#reserved-names)).
+  built-in ones included, are taken like any skill name: a source skill with one of them stops every
+  sync until you rename it ([Generated skill names](../reference/selection#generated-skill-names)).
 - When a source drops its guidance, the next sync removes its guidance skill.
 
 ## Next

@@ -72,7 +72,8 @@ it is the same on every machine. It names a source's folder in docs mount paths,
 the same for every teammate. It is never stored in state, picks, reader routes or history. A label
 names one source: when several declare it, none of them keeps it, and each has the error
 `source-label-clash`. A built-in source holds its label as any source present does. `tack source
-add` refuses a name a source present holds, and `tack extension enable` refuses while a registered
+add` and `tack source relocate` refuse a name a source present holds (`source-name-taken`), and
+`tack extension enable` refuses while a registered
 source declares the label of the extension's built-in source.
 _Avoid_: source ID, registration ID
 
@@ -104,15 +105,15 @@ load it before an edit of the source, then gives each `when` of its guidance and
 description, so an agent loads it before an edit and when the guidance applies. Its body holds the
 source's description, real path, maintainers, docs mounts, every skill and agent and guidance,
 then the `tack` commands that tell an agent about any other source. It is not a resource: no source declares it, no choice selects
-it, and its name is reserved: a source skill named like it is the error `skill-name-reserved`, and
-no command links anything until that skill is renamed. `status` reports a copy whose text a sync would change as stale.
+it, but it holds its name as a source's skill does: a source skill named like it takes a name, the
+error `resource-name-taken`, and no command links anything until that skill is renamed. `status` reports a copy whose text a sync would change as stale.
 _Avoid_: source skill, per-source map, sources skill
 
 **User's resources skill**:
 The skill Tack generates for the user alone, `tack-user-resources`, once the user links a skill or
 agent that is not built in: it lists each of them by what it does, with its source's label, folder, maintainers and
-guidance skill. It holds no guidance body. Like a guidance skill, it is not a resource, and its
-name is reserved.
+guidance skill. It holds no guidance body. Like a guidance skill, it is not a resource, and it
+holds its name.
 _Avoid_: user sources skill, user map
 
 **Generated skill**:
@@ -122,13 +123,24 @@ report every generated skill under `generatedSkills`, and the text view under "G
 No generated skill maps every source: an agent learns about another source through the `tack` CLI.
 _Avoid_: built-in skill, which a built-in source ships; source map, generated map
 
-**Reserved-name use**:
-A source skill named like a generated skill: `tack-user-resources`, or the `<label>-guidance-tk` of
-a source present that gets a guidance skill, a built-in one included. Both would take one
-place in each harness's skills folder, so the catalog keeps the source skill out, every read-only
-command reports the error `skill-name-reserved`, and every command that links refuses before it
-writes anything until that skill is renamed.
-_Avoid_: collision, which two selected resources needing one destination name are
+**Source present**:
+A source the state reads: each registered source, and each built-in source while it is on, the
+core's always and an extension's while that extension is on. A command that adds, moves or checks
+a source stages it among the sources present. A label and a resource name are held among them.
+_Avoid_: registered source, when the built-in ones count too
+
+**Taken name**:
+A skill or agent name another holds: a resource of the same kind in a source present, or, for a
+skill, a generated skill (`tack-user-resources`, or the `<label>-guidance-tk` of a source present
+that gets a guidance skill, a built-in one included). It is the error `resource-name-taken`, whose
+`details.holder` names the holder. `source add`, `source relocate`, `import add` and
+`extension enable` refuse a resource that would take a name. A source skill that takes a generated
+skill's name would take its place in each harness's skills folder, so the catalog keeps it out,
+every read-only command reports it, and every command that links refuses before it writes anything
+until that skill is renamed. A clash a later pull or edit brings between two sources' resources is
+a name clash instead.
+_Avoid_: reserved name, reserved-name use; collision, which two selected resources needing one
+destination name are
 
 **Source dependency**:
 A source's declaration that its resources may depend on resources from another named source.
@@ -202,9 +214,11 @@ _Avoid_: source selector (a selector chooses the project or the user), source pa
 
 **Name clash**:
 Two healthy resources of one kind with the same name in different sources. Each skill or agent
-name is unique across the sources, built-in ones included, so `source add`, `import add` and
-`extension enable` refuse a name another source holds, with `resource-name-taken`; a clash exists
-only when a later pull or edit brings one, and renaming one resource settles it. A collision is the
+name is unique across the sources, built-in ones included, so `source add`, `source relocate`,
+`import add` and `extension enable` refuse a name another source holds, with `resource-name-taken`;
+a clash exists only when a later pull or edit brings one, and renaming one resource, never a
+built-in one, settles it. Bundle-provided sources are the exception: `bundle apply` registers them
+as the bundle holds them, without this rule, so a clash can arrive with them too. A collision is the
 separate delivery case where two selected resources need one destination name.
 _Avoid_: duplicate, collision
 
