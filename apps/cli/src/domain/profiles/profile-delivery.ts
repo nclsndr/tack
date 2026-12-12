@@ -1,8 +1,10 @@
 import { Schema } from "effect";
 import { adapterDescriptor } from "../adapters/adapter.ts";
 import {
+  deliversKindTo,
   deliversKind,
   hookSettingsPath,
+  sharedHookSettingsPath,
   managedLinkDestinationPath,
 } from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
@@ -63,11 +65,22 @@ export const profileDelivery = (
   {
     enabledAdapters: adapters,
     enabledExtensions,
+    projects = [],
   }: {
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
+    /** The registered projects, whose shared hook files decide where a project's hooks go. */
+    readonly projects?: ReadonlyArray<{
+      readonly name: string;
+      readonly sharedHookFiles?: ReadonlyArray<AdapterId>;
+    }>;
   },
 ) => {
+  const { namespace } = application;
+  const sharedHookFiles =
+    namespace._tag === "user"
+      ? []
+      : (projects.find(({ name }) => name === namespace.projectName)?.sharedHookFiles ?? []);
   const results = application.inventory.flatMap((address): ReadonlyArray<DeliveryResult> => {
     const name = deliveryMemberName(address);
     const kind = address.kind;
@@ -95,24 +108,33 @@ export const profileDelivery = (
           canonicalPath,
         };
         const descriptor = adapterDescriptor(adapter);
-        if (deliversKind(descriptor, target, kind) === false) {
+        if (deliversKindTo(adapter, target, kind, sharedHookFiles) === false) {
           // An adapter that takes the kind for the other target type, as Codex takes hooks for
           // the user only, is skipped only where it misses it.
           const { other, where } = targetTypes[target._tag];
           const only = deliversKind(descriptor, { _tag: other }, kind) ? ` ${where}` : "";
+          // A project turns on the shared hook file it skips for, as Codex's `.codex/hooks.json`.
+          const unshared =
+            kind === "hook" && sharedHookSettingsPath(adapter, target) !== undefined
+              ? " that does not share its hooks"
+              : "";
           return {
             _tag: "skipped",
             skip: {
               member: name,
               adapter,
-              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}`,
+              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}${unshared}`,
             },
           };
         }
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
-          : hookSettingsPath(adapter, target);
-        return { _tag: "note", text: `${name}: ${adapter} → ${destination}` };
+          : hookSettingsPath(adapter, target, sharedHookFiles);
+        const shared =
+          isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target)
+            ? ", a file your team may commit"
+            : "";
+        return { _tag: "note", text: `${name}: ${adapter} → ${destination}${shared}` };
       }),
     );
   });

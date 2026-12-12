@@ -1,6 +1,7 @@
 import { ExtensionError } from "../../src/features/extensions/extensions.ts";
 import { BundleError } from "../../src/domain/bundles/bundle-error.ts";
 import { ProfileLayerError } from "../../src/features/profiles/profile-layer.ts";
+import { SharedHookFileError } from "../../src/features/choices/shared-hook-files.ts";
 import { FixedProfileError } from "../../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { hostFailureOf } from "#test/support/extension-failures.ts";
@@ -125,6 +126,15 @@ const cases: ReadonlyArray<Case> = [
     details: {
       findings: [{ code: "profile-undeclared", message: "tools:gone is not declared." }],
     },
+  },
+  {
+    error: new SharedHookFileError({
+      code: "shared-hook-file-unsupported",
+      message: "claude has no hook file a team commits that Tack writes.",
+    }),
+    classification: "invalid-invocation",
+    code: "shared-hook-file-unsupported",
+    message: "claude has no hook file a team commits that Tack writes.",
   },
   {
     error: new ResourceReferenceError({

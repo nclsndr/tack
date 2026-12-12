@@ -38,12 +38,13 @@ const adapterTable = {
     // "Codex doesn't merge them; both can appear": https://learn.chatgpt.com/docs/build-skills
     sameName: { skill: "both" },
     // Codex reads hooks in Claude Code's three levels from `~/.codex/hooks.json`, and in a trusted
-    // project only from `.codex/hooks.json`, a file a team may commit, so Tack writes the user's
-    // only. It runs a new or changed hook once the operator trusts it in `/hooks`. Its command
+    // project only from `.codex/hooks.json`, a file a team may commit, so Tack writes a project's
+    // hooks there only once the operator turns that shared hook file on for the project. It runs a new or changed hook once the operator trusts it in `/hooks`. Its command
     // handlers take `type`, `command`, `timeout`, `statusMessage` and `async`; it skips `prompt` and
     // `agent` handlers, and does not document its `mcp_tool` fields as Claude Code's:
     // https://learn.chatgpt.com/docs/hooks
     userHookSettings: [".codex", "hooks.json"],
+    sharedProjectHookSettings: [".codex", "hooks.json"],
     hookHandlers: { command: ["type", "command", "timeout", "statusMessage", "async"] },
     hookEvents: [
       "SessionStart",

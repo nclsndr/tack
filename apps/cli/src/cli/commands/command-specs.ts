@@ -14,6 +14,8 @@ import {
   projectRefresh,
   projectRemove,
   projectRename,
+  projectShare,
+  projectUnshare,
 } from "./projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
 import { stateClean, stateInit, stateReset } from "./state.ts";
@@ -58,6 +60,8 @@ export const commandSpecs = [
   importList,
   profileEnable,
   profileDisable,
+  projectShare,
+  projectUnshare,
   profileSave,
   bundleExport,
   profileApply,

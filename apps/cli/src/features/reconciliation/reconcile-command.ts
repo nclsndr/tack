@@ -39,7 +39,7 @@ import type { ReconciliationPlan } from "../../domain/reconciliation/reconciliat
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { quarantineIssue } from "../../domain/sources/catalog-report.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
-import { allChoices } from "../../domain/state/state-intent.ts";
+import { allChoices, allSharedHookFiles } from "../../domain/state/state-intent.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
 import {
   sourcesSkillsFor,
@@ -169,6 +169,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     const delivery = profileDelivery(selected.application, {
       enabledAdapters,
       enabledExtensions: state.data.enabledExtensions,
+      projects: state.data.projects,
     });
     return delivery.incomplete === true
       ? [
@@ -217,6 +218,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(plannedResolutions, sourcesSkills.skills),
       targets,
+      sharedHookFiles: allSharedHookFiles(state),
     }),
     managedLinks: plannedManagedLinks(state, catalog),
     userLinks,

@@ -6,10 +6,16 @@ import {
   type ResolvedProfileLayer,
 } from "../../domain/choices/profile-layer.ts";
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { allChoices } from "../../domain/state/state-intent.ts";
+import {
+  allChoices,
+  allSharedHookFiles,
+  sharedHookFilesOf,
+} from "../../domain/state/state-intent.ts";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
+import {
+  deliversKindTo,
+  managedLinkDestinationPath,
+} from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
@@ -290,10 +296,16 @@ const statusNamespace = (
       if (enabledAdapters.length === 0) return [{ address, reason: "no-enabled-adapter" }];
       return enabledAdapters.flatMap((adapter): StatusNamespace["undelivered"] => {
         if (
-          deliversKind(
-            adapterDescriptor(adapter),
+          deliversKindTo(
+            adapter,
             { _tag: namespace._tag === "project" ? "project-root" : "user" },
             address.kind,
+            namespace._tag === "project"
+              ? sharedHookFilesOf(state, {
+                  _tag: "project-root",
+                  projectName: namespace.projectName,
+                })
+              : [],
           ) === false
         )
           return [{ address, adapter, reason: "capability-unsupported" }];
@@ -405,6 +417,7 @@ const statusDestinations = Effect.fnUntraced(function* (
         sourcesSkills,
       ),
       targets,
+      sharedHookFiles: allSharedHookFiles(state),
     }),
     managedLinks,
     userLinks,

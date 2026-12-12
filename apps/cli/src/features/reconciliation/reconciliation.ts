@@ -3,7 +3,9 @@ import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import { linkableKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import type { SharedHookFiles } from "../../domain/state/state-intent.ts";
 import {
+  deliversKindTo,
   deliversKind,
   keptAdapters,
   type KeptAdapter,
@@ -135,6 +137,11 @@ export type PlanReconciliationInput = {
    * already links for the user. Absent, nothing is linked for the user.
    */
   readonly userLinks?: ReadonlyArray<UserLink>;
+  /**
+   * The adapters whose shared hook file each project turned on: Tack delivers the project's hooks
+   * for them. Absent, no project turned one on.
+   */
+  readonly sharedHookFiles?: ReadonlyArray<SharedHookFiles>;
 };
 
 /**
@@ -148,6 +155,7 @@ export const plannerInputCore = (input: {
   readonly enabledAdapters: ReadonlyArray<AdapterId>;
   readonly resolutions: ReadonlyArray<NamespacePlanInput>;
   readonly targets: ReadonlyArray<ManagedLinkTarget>;
+  readonly sharedHookFiles: ReadonlyArray<SharedHookFiles>;
 }): Pick<
   PlanReconciliationInput,
   | "adapters"
@@ -155,8 +163,10 @@ export const plannerInputCore = (input: {
   | "enabledAdapters"
   | "namespaces"
   | "quarantinedAddresses"
+  | "sharedHookFiles"
   | "unhealthySourceIds"
 > => ({
+  sharedHookFiles: input.sharedHookFiles,
   adapters: input.adapters.map(adapterDescriptor),
   enabledAdapters: input.enabledAdapters,
   catalogEntries: catalogLinkableEntries(input.catalog),
@@ -869,7 +879,18 @@ const planUnit = Effect.fnUntraced(function* (
       agent: delivery("agent"),
       // A kept adapter is disabled: it keeps links another harness reads, and writes no hook.
       hook:
-        kept === undefined ? kindDelivery(descriptor, target, "hook") : ("unsupported" as const),
+        kept === undefined &&
+        deliversKindTo(
+          descriptor.id,
+          target,
+          "hook",
+          target._tag === "user"
+            ? []
+            : (input.sharedHookFiles?.find(({ projectName }) => projectName === target.projectName)
+                ?.adapters ?? []),
+        )
+          ? ("delivered" as const)
+          : ("unsupported" as const),
       skill: delivery("skill"),
     } satisfies ReconciliationUnitDelivery,
     ...(kept === undefined ? {} : { keptBy: kept.by }),

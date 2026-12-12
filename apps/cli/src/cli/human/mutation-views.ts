@@ -15,7 +15,7 @@ import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { repeatedByRows } from "./plan.ts";
 import { deliverySections } from "./sync.ts";
-import { displayWidth, padEnd, wrapText } from "./text.ts";
+import { displayWidth, padEnd, paragraph, wrapText } from "./text.ts";
 import { diagnosticLines, headerLines, hintLines, namespaceText, sections } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
@@ -261,6 +261,51 @@ const renameFacts = (
  * move with it and the sync of the project under its new name. A preview names its `--apply`; an
  * application names the status of the project, whose selectors take the new name from now on.
  */
+/**
+ * `tack project share` and `unshare`: whether syncs now write the project's hooks into
+ * the shared hook file of each root, which the team may commit, and the sync that previews it.
+ */
+export const projectSharedHooksView = mutationView<"project-share" | "project-unshare">(
+  (change, style) => {
+    const project = `project ${change.projectName}`;
+    const file =
+      change.files[0] === undefined ? "its shared hook file" : style.path(change.files[0]);
+    const where = change.files.length > 1 ? `${file} and the same file in each other root` : file;
+    return {
+      scope: project,
+      confirmation: change.enabled
+        ? change.changed
+          ? `Each sync of ${project} now writes its hooks for ${change.adapter} into ${where}.`
+          : `${project} already shares its hooks for ${change.adapter}; nothing changed.`
+        : change.changed
+          ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}; the next sync takes out the entries Tack wrote there.`
+          : `${project} does not share its hooks for ${change.adapter}; nothing changed.`,
+      body: [
+        ...(change.enabled
+          ? [
+              paragraph(
+                `Your team may commit that file: whoever commits it gives the hooks Tack writes there to every teammate. Tack writes only its own handlers and keeps the rest of the file.`,
+                { width: style.width, paint: style.yellow },
+              ),
+            ]
+          : []),
+        ...(change.adapterEnabled
+          ? []
+          : [
+              paragraph(
+                `${change.adapter} is not enabled, so no sync writes the file until you enable it.`,
+                { width: style.width },
+              ),
+            ]),
+      ],
+      hints: [
+        ...(change.adapterEnabled ? [] : [commandLine("adapter-enable", change.adapter)]),
+        ...(change.changed ? [commandLine("sync", "--project", change.projectName)] : []),
+      ],
+    };
+  },
+);
+
 export const projectRenameView: HumanView<"project-rename"> = (envelope, payloads, style) => {
   if (envelope.status === "failure") return failureView(envelope, style);
   const applied = Option.getOrUndefined(payloads.applied);

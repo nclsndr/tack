@@ -33,6 +33,15 @@ it("keeps a record of the settings file its adapter writes hooks into for its ta
       settingsPath: "/work/app/.claude/settings.local.json",
     }),
   ).toBeUndefined();
+  // Codex's shared hook file, which a project turns on.
+  expect(
+    failure(SettingsEntryRecordSchema, {
+      ...record,
+      adapter: "codex",
+      target: { _tag: "project-root", projectName: "app", canonicalPath: "/work/app" },
+      settingsPath: "/work/app/.codex/hooks.json",
+    }),
+  ).toBeUndefined();
 });
 
 it.each([

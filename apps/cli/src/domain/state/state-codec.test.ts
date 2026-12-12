@@ -203,6 +203,51 @@ it.effect.each(invalidLayers)("refuses %s", ([, extra]) =>
   }),
 );
 
+it.effect("keeps the shared hook files a project turned on, and writes no key for none", () =>
+  Effect.gen(function* () {
+    const base = runtimeFixture({
+      data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
+    });
+    const shared = (sharedHookFiles: ReadonlyArray<"codex">): State => ({
+      ...base,
+      data: {
+        ...base.data,
+        projects: base.data.projects.map((project) => ({ ...project, sharedHookFiles })),
+      },
+    });
+    const document = yield* encodeState(shared(["codex"]));
+    expect(document.data.projects[0]).toMatchObject({ sharedHookFiles: ["codex"] });
+    expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(shared(["codex"]));
+    expect(JSON.stringify(yield* encodeState(shared([])))).toBe(
+      JSON.stringify(yield* encodeState(base)),
+    );
+  }),
+);
+
+it.effect.each([
+  ["an adapter without a shared hook file", ["claude"]],
+  ["a repeated adapter", ["codex", "codex"]],
+])("refuses a project's shared hook files that name %s", ([, sharedHookFiles]) =>
+  Effect.gen(function* () {
+    const project = {
+      name: "app",
+      gitCommonDirectory: "/app/.git",
+      roots: ["/app"],
+      removingRoots: [],
+    };
+    const document = JSON.parse(JSON.stringify(emptyState()));
+    expect(
+      yield* failsDecoding({
+        ...document,
+        data: { ...document.data, projects: [{ ...project, sharedHookFiles }] },
+      }),
+    ).toBe(true);
+    expect(
+      yield* failsDecoding({ ...document, data: { ...document.data, projects: [project] } }),
+    ).toBe(false);
+  }),
+);
+
 const invalidExtensionData: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ["an unordered switch", { enabledExtensions: ["scripts", "docs"] }],
   ["a repeated switch", { enabledExtensions: ["docs", "docs"] }],

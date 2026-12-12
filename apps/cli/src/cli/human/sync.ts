@@ -19,6 +19,7 @@ import type {
   SkippedHook,
 } from "../../domain/settings-entries/plan-schema.ts";
 import { orList } from "../../domain/word-lists.ts";
+import { sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
 import { actionResource } from "../../domain/settings-entries/planning.ts";
 import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
 
@@ -186,6 +187,12 @@ export const hookEntriesSection = (
             const written = fileApplied(plan, applied);
             return [
               `  ${style.path(plan.settingsPath)}${style.dim(` · ${plan.adapter}${written === false ? " · not written" : ""}`)}`,
+              ...(plan.settingsPath === sharedHookSettingsPath(plan.adapter, plan.target)
+                ? wrapText(
+                    "Your team may commit this file: the hooks Tack writes there reach every teammate who commits it.",
+                    style.width - 4,
+                  ).map((line) => `    ${style.yellow(line)}`)
+                : []),
               ...plan.actions.map((action) => {
                 const notes = entryActionNotes(action, written === true)
                   .map((note) => ` · ${note}`)

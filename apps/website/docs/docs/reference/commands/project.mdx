@@ -1,6 +1,6 @@
 ---
 title: tack project
-description: The tack project command group - list the registered projects, register a Git project and link it, rename it, refresh its worktree roots, and remove it with its links and picks.
+description: The tack project command group - list the registered projects, register a Git project and link it, rename it, share its hooks with its team, refresh its worktree roots, and remove it with its links and picks.
 ---
 
 # tack project
@@ -135,8 +135,8 @@ tack project rename demo app           # preview
 tack project rename demo app --apply
 ```
 
-The project keeps its worktree roots, picks, enabled profiles, fixed profile application, docs
-settings, and docs reviews that no agent has received, and Tack keeps owning the links in its roots: the
+The project keeps its worktree roots, picks, enabled profiles, fixed profile application, the
+hook files it shares, docs settings, and docs reviews that no agent has received, and Tack keeps owning the links in its roots: the
 links on disk do not hold the name, so none changes. `--apply` renames the project, then syncs it
 under the new name, as `tack project add` does: that rewrites its `tack-sources` skill, whose title
 names the project. From then on `--project` selectors take the new name.
@@ -148,6 +148,99 @@ for example the reviews a removed project left behind, the rename is refused wit
 `project-folder-taken` and names the folder: move it away, then rename again. A refusal changes
 nothing. Stop a running `tack docs serve` of the project first: it keeps saving reviews under the old
 name.
+
+## tack project share
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project share. */}
+
+Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first.
+
+```text
+tack project share [flags] <adapter>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument    | Description                                                     |
+| ----------- | --------------------------------------------------------------- |
+| `<adapter>` | The adapter whose project hook file the team may commit: codex. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project share codex --project demo
+```
+
+{/* End of the generated part. */}
+
+Codex reads a project's hooks only from `.codex/hooks.json` in the project root, a file a team may
+commit. Tack writes nothing there until you turn it on for the project:
+
+```sh
+tack project share codex --project app
+tack sync --project app            # preview: the file is marked as one your team may commit
+tack sync --project app --apply
+```
+
+From then on, each sync writes the project's selected [hooks](../tack-yaml#hooks) for Codex into
+that file in every root of the project. Enabling Codex never turns it on. Tack writes only its own
+handlers, beside the team's, and finds them again handler by handler as it does in every settings
+file: an edited handler is `settings-entry-drift`, `--force` replaces only a handler that still runs
+Tack's command, and the team's own hooks are never removed. Whoever commits the file gives those
+hooks to every teammate, and Codex runs a new or changed hook only once each person trusts it in
+`/hooks`.
+
+Claude Code has no such file Tack writes: `tack project share claude` is refused with
+`shared-hook-file-unsupported`, and its project hooks stay in each person's
+`.claude/settings.local.json`.
+
+## tack project unshare
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project unshare. */}
+
+Stop writing a project's hooks into an adapter's shared hook file: the next sync takes out the entries Tack wrote there and keeps everything else.
+
+```text
+tack project unshare [flags] <adapter>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument    | Description                                                     |
+| ----------- | --------------------------------------------------------------- |
+| `<adapter>` | The adapter whose project hook file the team may commit: codex. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project unshare codex --project demo
+```
+
+{/* End of the generated part. */}
+
+Turn the shared hook file off again. The next sync takes out the entries Tack wrote there and keeps
+everything else in the file:
+
+```sh
+tack project unshare codex --project app
+tack sync --project app --apply
+```
 
 ## tack project refresh
 

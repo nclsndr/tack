@@ -70,16 +70,54 @@ export const deliversKind = (
 ) => resourceDirectorySegments(descriptor, target, kind) !== undefined;
 
 /**
+ * A project root's shared hook file for an adapter, the settings file for hooks its team may
+ * commit, such as Codex's `.codex/hooks.json`; absence for the user or an adapter without one.
+ */
+export const sharedHookSettingsPath = (
+  adapter: AdapterId,
+  target: AdapterLayoutTarget,
+): string | undefined => {
+  const segments = adapterDescriptor(adapter).sharedProjectHookSettings;
+  return target._tag === "user" || segments === undefined
+    ? undefined
+    : joinCanonicalPath(target.canonicalPath, segments);
+};
+
+/**
  * The settings file where an adapter writes the entries of the hooks it delivers to a target, or
- * absence when it delivers no hook.
+ * absence when it delivers no hook there.
+ *
+ * @param sharedHookFiles The adapters whose shared hook file the target's project turned on: for
+ * them, a project root's hooks go to that file.
  */
 export const hookSettingsPath = (
   adapter: AdapterId,
   target: AdapterLayoutTarget,
+  sharedHookFiles: ReadonlyArray<AdapterId> = [],
 ): string | undefined => {
+  const shared = sharedHookFiles.includes(adapter)
+    ? sharedHookSettingsPath(adapter, target)
+    : undefined;
+  if (shared !== undefined) return shared;
   const segments = resourceDirectorySegments(adapterDescriptor(adapter), target, "hook");
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
+
+/**
+ * Whether an adapter delivers a kind to a target kind, a hook included in a project that turned the
+ * adapter's shared hook file on.
+ */
+export const deliversKindTo = (
+  adapter: AdapterId,
+  target: TargetKind,
+  kind: HarnessKind,
+  sharedHookFiles: ReadonlyArray<AdapterId> = [],
+) =>
+  deliversKind(adapterDescriptor(adapter), target, kind) ||
+  (kind === "hook" &&
+    target._tag === "project-root" &&
+    sharedHookFiles.includes(adapter) &&
+    adapterDescriptor(adapter).sharedProjectHookSettings !== undefined);
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */
 export const resourceDirectory = (

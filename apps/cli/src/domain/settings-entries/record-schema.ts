@@ -1,6 +1,6 @@
 import { compareCodeUnits } from "@tackup/definitions";
 import { Schema } from "effect";
-import { hookSettingsPath } from "../adapters/adapter-layout.ts";
+import { hookSettingsPath, sharedHookSettingsPath } from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { physicalDestinationIdentity } from "../links/link-record-schema.ts";
@@ -22,7 +22,12 @@ export const SettingsEntryRecordSchema = Schema.Struct({
   entries: HookEntriesSchema,
 }).check(
   Schema.makeFilter((record) =>
-    record.settingsPath === hookSettingsPath(record.adapter, record.target)
+    // A project's hooks go to its shared hook file while the project turns it on, and stay
+    // recorded there after it turns it off, until a sync removes them.
+    [
+      hookSettingsPath(record.adapter, record.target),
+      sharedHookSettingsPath(record.adapter, record.target),
+    ].includes(record.settingsPath)
       ? []
       : [
           "A settings entry record's settings file must be where its adapter writes hooks for its target.",

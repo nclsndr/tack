@@ -14,6 +14,7 @@ import type {
 } from "../../features/choices/choice.ts";
 import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { ProfileLayerError } from "../../features/profiles/profile-layer.ts";
+import type { SharedHookFileError } from "../../features/choices/shared-hook-files.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
 import type {
@@ -104,6 +105,7 @@ export type HostFailure =
   | ImportFetchError
   | InvocationError
   | ProfileLayerError
+  | SharedHookFileError
   | ProjectNotFoundError
   | ProjectRefreshEvidenceError
   | ProjectRegistrationConflictError
@@ -294,6 +296,7 @@ export const errorRegistry: ErrorRegistry = {
     details: ({ findings }) => ({ findings }),
     next: (error) => error.next ?? [],
   },
+  SharedHookFileError: { classification: "invalid-invocation" },
   ProjectNotFoundError: projectNotFound,
   ProjectRefreshEvidenceError: {
     classification: "domain",

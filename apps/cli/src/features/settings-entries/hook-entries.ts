@@ -21,7 +21,10 @@ import {
 } from "../../domain/settings-entries/settings-document.ts";
 import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
-import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
+import {
+  managedLinkTargetIdentity,
+  managedLinkTargetNamespace,
+} from "../../domain/links/managed-link-schema.ts";
 import type { ReconciliationPlan } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
   isEntryOfKind,
@@ -30,6 +33,7 @@ import {
   type HookCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import { sharedHookFilesOf } from "../../domain/state/state-intent.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { writeFileStaged } from "../file-access.ts";
 
@@ -91,20 +95,41 @@ export const planHookEntries = Effect.fnUntraced(function* (
       .filter((entry): entry is HookCatalogEntry => isEntryOfKind(entry, "hook"))
       .map((entry) => [resourceAddressIdentity(entry.address), entry]),
   );
+  // A kept adapter is disabled: it writes no hook, and its records stay as they are.
   const units = plan.units.flatMap((unit) => {
-    const settingsPath = hookSettingsPath(unit.adapter, unit.target);
     const namespace = choiceNamespaceIdentity(managedLinkTargetNamespace(unit.target));
     const resolution = plan.namespaceResolutions.find(
       (each) => choiceNamespaceIdentity(each.namespace) === namespace,
     )?.resolution;
+    if (unit.keptBy !== undefined || resolution === undefined) return [];
+    const settingsPath =
+      unit.delivery.hook === "delivered"
+        ? hookSettingsPath(unit.adapter, unit.target, sharedHookFilesOf(state, unit.target))
+        : undefined;
+    // A file Tack recorded entries in for this adapter and target, and no longer writes hooks to,
+    // such as a shared hook file the project turned off, has every hook taken out of it.
+    const left = [
+      ...new Set(
+        (state.data.settingsEntries ?? [])
+          .filter(
+            (record) =>
+              record.adapter === unit.adapter &&
+              managedLinkTargetIdentity(record.target) === managedLinkTargetIdentity(unit.target) &&
+              record.settingsPath !== settingsPath,
+          )
+          .map((record) => record.settingsPath),
+      ),
+    ];
     const { hookEvents, hookHandlers } = adapterDescriptor(unit.adapter);
-    return settingsPath === undefined || resolution === undefined
-      ? []
-      : [{ ...unit, settingsPath, resolution, events: hookEvents, handlers: hookHandlers }];
+    const unitFile = { ...unit, resolution, events: hookEvents, handlers: hookHandlers };
+    return [
+      ...(settingsPath === undefined ? [] : [{ ...unitFile, settingsPath, delivers: true }]),
+      ...left.map((path) => ({ ...unitFile, settingsPath: path, delivers: false })),
+    ];
   });
   const plans = yield* Effect.forEach(units, (unit) =>
     Effect.gen(function* () {
-      const selected = selectedDependencyAddresses(unit.resolution).flatMap(
+      const selected = (unit.delivers ? selectedDependencyAddresses(unit.resolution) : []).flatMap(
         (address): ReadonlyArray<SelectedHook> => {
           const hook = hooks.get(resourceAddressIdentity(address));
           return hook === undefined || inScope(address) === false

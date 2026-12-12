@@ -1228,6 +1228,8 @@ it.effect("keeps every public command path in agreement with the declared comman
       "project-refresh": [],
       "project-rename": ["demo", "app"],
       "project-remove": ["demo"],
+      "project-share": ["codex", "--project", "demo"],
+      "project-unshare": ["codex", "--project", "demo"],
       catalog: [],
       "pick-include": ["tools:skill:alpha", "--user"],
       "pick-exclude": ["tools:skill:alpha", "--user"],

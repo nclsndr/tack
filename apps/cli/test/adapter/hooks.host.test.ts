@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
+import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, write } from "#test/support/source-tree.ts";
 import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
@@ -305,6 +306,184 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             expect(JSON.parse(yield* fs.readFileString(file)), file).toEqual({
               hooks: { PostToolUse: [own, { matcher: "Edit|Write", hooks: [fmt] }] },
             });
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "writes a project's hooks into Codex's .codex/hooks.json only while the project shares them, beside the team's",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(
+            yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]),
+          );
+          const project = ["--project", "workspace"];
+          const shared = path.join(world.primaryRoot, ".codex", "hooks.json");
+          const local = path.join(world.primaryRoot, ".claude", "settings.local.json");
+          // The team commits its own Codex hooks.
+          const teamGroup = { hooks: [{ type: "command", command: "team-lint" }] };
+          const committed = JSON.stringify({ hooks: { Stop: [teamGroup] } });
+          yield* write(shared, committed);
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", ...project]),
+          );
+
+          // Enabling Codex is not the opt-in: the committed file stays as the team wrote it.
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          /** Whether status lists the hook as one Codex does not get in the project. */
+          const undeliveredForCodex = Effect.fnUntraced(function* () {
+            const status = decodeEnvelope((yield* hostTack(world, ["status", ...project])).stdout);
+            const report = Schema.decodeUnknownSync(StatusPayloadSchema)(status.result);
+            return report.namespaces
+              .flatMap(({ undelivered }) => undelivered)
+              .some(
+                ({ adapter, address, reason }) =>
+                  adapter === "codex" &&
+                  address.kind === "hook" &&
+                  reason === "capability-unsupported",
+              );
+          });
+          expect(yield* undeliveredForCodex()).toBe(true);
+          expect(yield* fs.readFileString(shared)).toBe(committed);
+          expect(JSON.parse(yield* fs.readFileString(local))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
+
+          // Claude Code has no such file Tack writes, its project hooks stay per person, and an
+          // adapter that takes no hook in a project has none either. The project is always named.
+          const refusal = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
+            const run = decodeEnvelope((yield* hostTack(world, ["project", ...args])).stdout);
+            return run.diagnostics.map(({ code, message }) => [code, message]);
+          });
+          expect(yield* refusal(["share", "claude", ...project])).toEqual([
+            [
+              "shared-hook-file-unsupported",
+              "claude has no hook file a team commits that Tack writes. Its project hooks go to each root's .claude/settings.local.json, which stays out of commits.",
+            ],
+          ]);
+          expect(yield* refusal(["share", "cursor", ...project])).toEqual([
+            [
+              "shared-hook-file-unsupported",
+              "cursor has no hook file a team commits that Tack writes. Tack writes no hook for cursor in a project.",
+            ],
+          ]);
+          expect(yield* refusal(["share", "codex"])).toEqual([
+            [
+              "invalid-selector",
+              "A shared hook file belongs to one project: name it with --project.",
+            ],
+          ]);
+
+          const on = expectSuccess(
+            yield* hostTack(world, ["project", "share", "codex", ...project]),
+          );
+          expect(on.applied).toMatchObject({
+            kind: "shared-hook-file-change",
+            enabled: true,
+            changed: true,
+            files: [shared],
+          });
+          const again = expectSuccess(
+            yield* hostTack(world, ["project", "share", "codex", ...project]),
+          );
+          expect(again.applied).toMatchObject({ enabled: true, changed: false });
+          // The preview says the file may be committed, before anything is written.
+          const preview = flat(yield* humanTack(world, ["sync", ...project]));
+          expect(preview).toContain(
+            `${shared} · codex Your team may commit this file: the hooks Tack writes there reach every teammate who commits it. write review-batches`,
+          );
+          expect(yield* fs.readFileString(shared)).toBe(committed);
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({
+            hooks: { Stop: [teamGroup], UserPromptSubmit: [reviewGroup] },
+          });
+          expect(JSON.parse(yield* fs.readFileString(local))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
+          expect(yield* fs.exists(path.join(world.primaryRoot, ".claude", "settings.json"))).toBe(
+            false,
+          );
+          expect(yield* undeliveredForCodex()).toBe(false);
+
+          // The same ownership rules hold: an edited handler is drift, and --force replaces it.
+          const edited = { hooks: [{ type: "command", command: "tack-review", timeout: 60 }] };
+          yield* fs.writeFileString(
+            shared,
+            JSON.stringify({ hooks: { Stop: [teamGroup], UserPromptSubmit: [edited] } }),
+          );
+          const drift = expectPartial(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          expect(drift.diagnostics).toMatchObject([
+            { code: "settings-entry-drift", details: { settingsPath: shared } },
+          ]);
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--force", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({
+            hooks: { Stop: [teamGroup], UserPromptSubmit: [reviewGroup] },
+          });
+
+          // A renamed project keeps sharing its hooks, and Tack keeps owning what it wrote there.
+          expectSuccess(
+            yield* hostTack(world, ["project", "rename", "workspace", "app", "--apply"]),
+          );
+          const renamed = ["--project", "app"];
+          expect(expectSuccess(yield* hostTack(world, ["sync", ...renamed])).diagnostics).toEqual(
+            [],
+          );
+
+          // Turned off, the next sync takes out only Tack's handlers and keeps the team's.
+          const off = expectSuccess(
+            yield* hostTack(world, ["project", "unshare", "codex", ...renamed]),
+          );
+          expect(off.applied).toMatchObject({ enabled: false, changed: true });
+          expect(flat(yield* humanTack(world, ["sync", ...renamed]))).toContain(
+            `${shared} · codex Your team may commit this file: the hooks Tack writes there reach every teammate who commits it. remove review-batches`,
+          );
+          expectSuccess(yield* hostTack(world, ["sync", ...renamed, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({
+            hooks: { Stop: [teamGroup] },
+          });
+          expect(JSON.parse(yield* fs.readFileString(local))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
+          expect(expectSuccess(yield* hostTack(world, ["sync", ...renamed])).diagnostics).toEqual(
+            [],
+          );
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "writes no hook for a disabled adapter whose links another harness keeps, and keeps its entries",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world);
+          expectSuccess(
+            yield* hostTack(world, ["adapter", "enable", "claude", "cursor", "--apply"]),
+          );
+          const project = ["--project", "workspace"];
+          const local = path.join(world.primaryRoot, ".claude", "settings.local.json");
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", ...project]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          // Cursor reads Claude Code's skills folder, so disabling Claude Code keeps its links.
+          expectSuccess(yield* hostTack(world, ["adapter", "disable", "claude", "--apply"]));
+          const kept = decodeEnvelope((yield* hostTack(world, ["sync", ...project])).stdout);
+          expect(JSON.stringify(kept.plan)).toContain('"keptBy":["cursor"]');
+          // Claude Code is off: a deselected hook's entries stay, as adapter disable says.
+          expectSuccess(
+            yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", ...project]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(local))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
         }),
       ),
   );

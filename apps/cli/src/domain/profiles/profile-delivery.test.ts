@@ -68,10 +68,19 @@ it("says where an adapter that takes a kind for the other target type skips it",
     {
       member: `hook ${source}:review`,
       adapter: "codex",
-      reason: "Tack does not write hooks for codex in a project",
+      reason: "Tack does not write hooks for codex in a project that does not share its hooks",
     },
   ]);
   expect(profileDelivery(application({ _tag: "user" }, [hook]), on(["codex"])).skipped).toEqual([]);
+  // A project that shares its hooks for Codex gets them in the file its team may commit.
+  const shared = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
+    ...on(["codex"]),
+    projects: [{ name: "demo", sharedHookFiles: ["codex"] }],
+  });
+  expect(shared.skipped).toEqual([]);
+  expect(shared.notes).toContain(
+    `hook ${source}:review: codex → /work/demo/.codex/hooks.json, a file your team may commit`,
+  );
 });
 
 it("skips a member for an adapter that cannot take its kind, without making delivery incomplete", () => {
