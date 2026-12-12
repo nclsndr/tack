@@ -43,6 +43,8 @@ export const writingCommands = {
   "project refresh": "preview-apply",
   "project remove": "preview-apply",
   "project rename": "preview-apply",
+  "project share": "immediate",
+  "project unshare": "immediate",
   "script history clear": "preview-apply",
   "script types": "preview-apply",
   "source add": "preview-apply",
@@ -69,6 +71,8 @@ const undoes: Partial<Record<WritingCommand, readonly WritingCommand[]>> = {
   "profile disable": ["profile enable"],
   "profile enable": ["profile disable"],
   "project remove": ["project add"],
+  "project share": ["project unshare"],
+  "project unshare": ["project share"],
   "source remove": ["source add"],
 };
 
