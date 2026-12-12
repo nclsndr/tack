@@ -183,14 +183,32 @@ export const projectCommands = [
     view: projectSharedHooksView,
     run: (invocation, { stateOptions, outcome }) =>
       withCommandWriter(stateOptions, (writer) =>
-        setSharedHookFile(writer, invocation, true).pipe(Effect.map(outcome.applied)),
+        setSharedHookFile(
+          writer,
+          {
+            ...invocation,
+            ...(stateOptions.homeDirectory === undefined
+              ? {}
+              : { home: stateOptions.homeDirectory }),
+          },
+          true,
+        ).pipe(Effect.map(outcome.applied)),
       ),
   }),
   implement(projectUnshare, {
     view: projectSharedHooksView,
     run: (invocation, { stateOptions, outcome }) =>
       withCommandWriter(stateOptions, (writer) =>
-        setSharedHookFile(writer, invocation, false).pipe(Effect.map(outcome.applied)),
+        setSharedHookFile(
+          writer,
+          {
+            ...invocation,
+            ...(stateOptions.homeDirectory === undefined
+              ? {}
+              : { home: stateOptions.homeDirectory }),
+          },
+          false,
+        ).pipe(Effect.map(outcome.applied)),
       ),
   }),
   implement(projectRename, {

@@ -14,7 +14,7 @@ import { commandLine } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { repeatedByRows } from "./plan.ts";
-import { deliverySections } from "./sync.ts";
+import { deliverySections, sharedHookFileNote } from "./sync.ts";
 import { displayWidth, padEnd, paragraph, wrapText } from "./text.ts";
 import { diagnosticLines, headerLines, hintLines, namespaceText, sections } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
@@ -257,11 +257,6 @@ const renameFacts = (
 ];
 
 /**
- * `tack project rename`: the project's new name, the roots it keeps, the extension folders that
- * move with it and the sync of the project under its new name. A preview names its `--apply`; an
- * application names the status of the project, whose selectors take the new name from now on.
- */
-/**
  * `tack project share` and `unshare`: whether syncs now write the project's hooks into
  * the shared hook file of each root, which the team may commit, and the sync that previews it.
  */
@@ -278,22 +273,24 @@ export const projectSharedHooksView = mutationView<"project-share" | "project-un
           ? `Each sync of ${project} now writes its hooks for ${change.adapter} into ${where}.`
           : `${project} already shares its hooks for ${change.adapter}; nothing changed.`
         : change.changed
-          ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}; the next sync takes out the entries Tack wrote there.`
+          ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}${change.adapterEnabled ? "; the next sync takes out the entries Tack wrote there" : ""}.`
           : `${project} does not share its hooks for ${change.adapter}; nothing changed.`,
       body: [
         ...(change.enabled
           ? [
-              paragraph(
-                `Your team may commit that file: whoever commits it gives the hooks Tack writes there to every teammate. Tack writes only its own handlers and keeps the rest of the file.`,
-                { width: style.width, paint: style.yellow },
-              ),
+              paragraph(`${sharedHookFileNote} Tack writes only its own handlers there.`, {
+                width: style.width,
+                paint: style.yellow,
+              }),
             ]
           : []),
         ...(change.adapterEnabled
           ? []
           : [
               paragraph(
-                `${change.adapter} is not enabled, so no sync writes the file until you enable it.`,
+                change.enabled
+                  ? `${change.adapter} is not enabled, so no sync writes the file until you enable it.`
+                  : `${change.adapter} is not enabled, so the entries Tack wrote there stay until you enable it and sync.`,
                 { width: style.width },
               ),
             ]),
@@ -306,6 +303,11 @@ export const projectSharedHooksView = mutationView<"project-share" | "project-un
   },
 );
 
+/**
+ * `tack project rename`: the project's new name, the roots it keeps, the extension folders that
+ * move with it and the sync of the project under its new name. A preview names its `--apply`; an
+ * application names the status of the project, whose selectors take the new name from now on.
+ */
 export const projectRenameView: HumanView<"project-rename"> = (envelope, payloads, style) => {
   if (envelope.status === "failure") return failureView(envelope, style);
   const applied = Option.getOrUndefined(payloads.applied);

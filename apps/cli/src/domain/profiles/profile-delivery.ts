@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { sharedHookFilesOf, type SharedHookProject } from "../state/state-intent.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
 import {
   deliversKindTo,
@@ -70,17 +71,16 @@ export const profileDelivery = (
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
     /** The registered projects, whose shared hook files decide where a project's hooks go. */
-    readonly projects?: ReadonlyArray<{
-      readonly name: string;
-      readonly sharedHookFiles?: ReadonlyArray<AdapterId>;
-    }>;
+    readonly projects?: ReadonlyArray<SharedHookProject>;
   },
 ) => {
   const { namespace } = application;
-  const sharedHookFiles =
+  const sharedHookFiles = sharedHookFilesOf(
+    { projects },
     namespace._tag === "user"
-      ? []
-      : (projects.find(({ name }) => name === namespace.projectName)?.sharedHookFiles ?? []);
+      ? namespace
+      : { _tag: "project-root", projectName: namespace.projectName },
+  );
   const results = application.inventory.flatMap((address): ReadonlyArray<DeliveryResult> => {
     const name = deliveryMemberName(address);
     const kind = address.kind;

@@ -200,7 +200,9 @@ hooks to every teammate, and Codex runs a new or changed hook only once each per
 
 Claude Code has no such file Tack writes: `tack project share claude` is refused with
 `shared-hook-file-unsupported`, and its project hooks stay in each person's
-`.claude/settings.local.json`.
+`.claude/settings.local.json`. A project with a root at your home folder cannot share its hooks
+there: that root's `.codex/hooks.json` is your own Codex hook file, and the command is refused with
+`shared-hook-file-is-user-file`.
 
 ## tack project unshare
 

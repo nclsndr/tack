@@ -18,8 +18,8 @@ it("turns a shared hook file on for one project only, and leaves no key once non
   const app = { _tag: "project-root", projectName: "app" } as const;
   const site = { _tag: "project-root", projectName: "site" } as const;
   const shared = withSharedHookFiles(twoProjects, "app", ["codex", "codex"]);
-  expect(sharedHookFilesOf(shared, app)).toEqual(["codex"]);
-  expect(sharedHookFilesOf(shared, site)).toEqual([]);
-  expect(sharedHookFilesOf(shared, { _tag: "user" })).toEqual([]);
+  expect(sharedHookFilesOf(shared.data, app)).toEqual(["codex"]);
+  expect(sharedHookFilesOf(shared.data, site)).toEqual([]);
+  expect(sharedHookFilesOf(shared.data, { _tag: "user" })).toEqual([]);
   expect(withSharedHookFiles(shared, "app", [])).toEqual(twoProjects);
 });

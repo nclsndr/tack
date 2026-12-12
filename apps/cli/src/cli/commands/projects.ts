@@ -7,6 +7,7 @@ import {
   type HelpRow,
 } from "@tackup/definitions";
 import { AdapterIdSchema, type AdapterId } from "../../domain/adapters/adapter-schema.ts";
+import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import { SharedHookFileChangeSchema } from "../../features/choices/shared-hook-files.ts";
 import { Effect } from "effect";
 import { Argument } from "effect/cli";
@@ -162,7 +163,12 @@ export const projectRename = defineCommand({
 /** The grammar of a command that turns one adapter's shared hook file on or off for a project. */
 const sharedHookGrammar = {
   adapter: Argument.Literals("adapter", AdapterIdSchema.literals).pipe(
-    Argument.withDescription("The adapter whose project hook file the team may commit: codex"),
+    Argument.withDescription(
+      `The adapter whose project hook file the team may commit: ${adapterDescriptors
+        .filter((descriptor) => descriptor.sharedProjectHookSettings !== undefined)
+        .map((descriptor) => descriptor.id)
+        .join(", ")}`,
+    ),
   ),
   projectName: projectFlag,
 };

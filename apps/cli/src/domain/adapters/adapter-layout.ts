@@ -70,6 +70,23 @@ export const deliversKind = (
 ) => resourceDirectorySegments(descriptor, target, kind) !== undefined;
 
 /**
+ * Where an adapter writes a target's hooks, under the target: a project root's shared hook file
+ * while its project turned it on, else the adapter's own settings file for the target kind.
+ */
+const hookSegments = (
+  adapter: AdapterId,
+  target: TargetKind,
+  sharedHookFiles: ReadonlyArray<AdapterId>,
+): ReadonlyArray<string> | undefined => {
+  const descriptor = adapterDescriptor(adapter);
+  const shared =
+    target._tag === "project-root" && sharedHookFiles.includes(adapter)
+      ? descriptor.sharedProjectHookSettings
+      : undefined;
+  return shared ?? resourceDirectorySegments(descriptor, target, "hook");
+};
+
+/**
  * A project root's shared hook file for an adapter, the settings file for hooks its team may
  * commit, such as Codex's `.codex/hooks.json`; absence for the user or an adapter without one.
  */
@@ -95,11 +112,7 @@ export const hookSettingsPath = (
   target: AdapterLayoutTarget,
   sharedHookFiles: ReadonlyArray<AdapterId> = [],
 ): string | undefined => {
-  const shared = sharedHookFiles.includes(adapter)
-    ? sharedHookSettingsPath(adapter, target)
-    : undefined;
-  if (shared !== undefined) return shared;
-  const segments = resourceDirectorySegments(adapterDescriptor(adapter), target, "hook");
+  const segments = hookSegments(adapter, target, sharedHookFiles);
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
@@ -113,11 +126,9 @@ export const deliversKindTo = (
   kind: HarnessKind,
   sharedHookFiles: ReadonlyArray<AdapterId> = [],
 ) =>
-  deliversKind(adapterDescriptor(adapter), target, kind) ||
-  (kind === "hook" &&
-    target._tag === "project-root" &&
-    sharedHookFiles.includes(adapter) &&
-    adapterDescriptor(adapter).sharedProjectHookSettings !== undefined);
+  kind === "hook"
+    ? hookSegments(adapter, target, sharedHookFiles) !== undefined
+    : deliversKind(adapterDescriptor(adapter), target, kind);
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */
 export const resourceDirectory = (

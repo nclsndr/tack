@@ -296,7 +296,11 @@ export const errorRegistry: ErrorRegistry = {
     details: ({ findings }) => ({ findings }),
     next: (error) => error.next ?? [],
   },
-  SharedHookFileError: { classification: "invalid-invocation" },
+  // An adapter without the file is a wrong request; a project at the home folder cannot take one.
+  SharedHookFileError: {
+    classification: (error) =>
+      error.code === "shared-hook-file-unsupported" ? "invalid-invocation" : "domain",
+  },
   ProjectNotFoundError: projectNotFound,
   ProjectRefreshEvidenceError: {
     classification: "domain",

@@ -104,7 +104,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
     if (unit.keptBy !== undefined || resolution === undefined) return [];
     const settingsPath =
       unit.delivery.hook === "delivered"
-        ? hookSettingsPath(unit.adapter, unit.target, sharedHookFilesOf(state, unit.target))
+        ? hookSettingsPath(unit.adapter, unit.target, sharedHookFilesOf(state.data, unit.target))
         : undefined;
     // A file Tack recorded entries in for this adapter and target, and no longer writes hooks to,
     // such as a shared hook file the project turned off, has every hook taken out of it.

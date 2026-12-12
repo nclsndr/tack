@@ -77,6 +77,10 @@ const sourcesSkillsSection = (
       ];
 };
 
+/** What the views say of a shared hook file, which a team may commit. */
+export const sharedHookFileNote =
+  "Your team may commit this file: the hooks Tack writes there reach every teammate who commits it.";
+
 /** How each entry action reads in a preview, and once applied. */
 export const entryActionWords = {
   "entry-add": ["write", "wrote"],
@@ -188,10 +192,9 @@ export const hookEntriesSection = (
             return [
               `  ${style.path(plan.settingsPath)}${style.dim(` · ${plan.adapter}${written === false ? " · not written" : ""}`)}`,
               ...(plan.settingsPath === sharedHookSettingsPath(plan.adapter, plan.target)
-                ? wrapText(
-                    "Your team may commit this file: the hooks Tack writes there reach every teammate who commits it.",
-                    style.width - 4,
-                  ).map((line) => `    ${style.yellow(line)}`)
+                ? wrapText(sharedHookFileNote, style.width - 4).map(
+                    (line) => `    ${style.yellow(line)}`,
+                  )
                 : []),
               ...plan.actions.map((action) => {
                 const notes = entryActionNotes(action, written === true)

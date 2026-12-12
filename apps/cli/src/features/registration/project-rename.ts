@@ -137,8 +137,8 @@ const renamedLink = <Link extends LinkEvidence>(link: Link, from: string, to: st
 /**
  * The state with every record of the name `from` under `to`: the registration, which holds the
  * project's picks, profile layers, shared hook files and extension settings, the link records and
- * settings entry records of its roots, and its fixed profile application. No prepared action is renamed: the writer settles them before a
- * rename, and planning reads none.
+ * settings entry records of its roots, and its fixed profile application. No prepared action is
+ * renamed: the writer settles them before a rename, and planning reads none.
  */
 const renamedState = (state: State, from: string, to: string): State => {
   const { profileApplications } = state.data;

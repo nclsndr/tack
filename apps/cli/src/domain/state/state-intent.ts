@@ -71,29 +71,21 @@ export const withProfileLayers = (
  * that file; none for the user target or a project that turned none on.
  */
 export const sharedHookFilesOf = (
-  state: State,
+  state: { readonly projects: ReadonlyArray<SharedHookProject> },
   target:
     | { readonly _tag: "project-root"; readonly projectName: string }
     | { readonly _tag: "user" },
 ): ReadonlyArray<AdapterId> =>
   target._tag === "user"
     ? []
-    : (state.data.projects.find((project) => project.name === target.projectName)
-        ?.sharedHookFiles ?? []);
+    : (state.projects.find((project) => project.name === target.projectName)?.sharedHookFiles ??
+      []);
 
-/** The adapters whose shared hook file one project turned on. */
-export type SharedHookFiles = {
-  readonly projectName: string;
-  readonly adapters: ReadonlyArray<AdapterId>;
+/** The part of a registered project that says which shared hook files it turned on. */
+export type SharedHookProject = {
+  readonly name: string;
+  readonly sharedHookFiles?: ReadonlyArray<AdapterId>;
 };
-
-/** Every project that turned a shared hook file on, with the adapters it turned on. */
-export const allSharedHookFiles = (state: State): ReadonlyArray<SharedHookFiles> =>
-  state.data.projects.flatMap((project) =>
-    project.sharedHookFiles === undefined
-      ? []
-      : [{ projectName: project.name, adapters: project.sharedHookFiles }],
-  );
 
 /** Replaces one project's shared hook files; an empty list leaves no key in the document. */
 export const withSharedHookFiles = (

@@ -606,7 +606,7 @@ describe("project share and unshare", () => {
         "Each sync of project demo now writes its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
       );
       expect(flat(output)).toContain(
-        "Your team may commit that file: whoever commits it gives the hooks Tack writes there to every teammate.",
+        "Your team may commit this file: the hooks Tack writes there reach every teammate who commits it. Tack writes only its own handlers there.",
       );
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
       expectViewContract(envelope, terminal);
@@ -641,6 +641,18 @@ describe("project share and unshare", () => {
       expect(yield* parseHintsIn(output)).toEqual(["adapter enable", "sync"]);
     }),
   );
+
+  it("says the entries stay while the adapter is off after the project stops sharing", () => {
+    const output = flat(
+      view(applied("project-unshare", change({ enabled: false, adapterEnabled: false }))),
+    );
+    expect(output).toContain(
+      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
+    );
+    expect(output).toContain(
+      "codex is not enabled, so the entries Tack wrote there stay until you enable it and sync.",
+    );
+  });
 });
 
 describe("project rename", () => {

@@ -3,7 +3,7 @@ import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import { linkableKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import type { SharedHookFiles } from "../../domain/state/state-intent.ts";
+import { sharedHookFilesOf, type SharedHookProject } from "../../domain/state/state-intent.ts";
 import {
   deliversKindTo,
   deliversKind,
@@ -138,10 +138,10 @@ export type PlanReconciliationInput = {
    */
   readonly userLinks?: ReadonlyArray<UserLink>;
   /**
-   * The adapters whose shared hook file each project turned on: Tack delivers the project's hooks
-   * for them. Absent, no project turned one on.
+   * The registered projects, whose shared hook files decide which adapters take a project's hooks.
+   * Absent, no project turned one on.
    */
-  readonly sharedHookFiles?: ReadonlyArray<SharedHookFiles>;
+  readonly sharedHookProjects?: ReadonlyArray<SharedHookProject>;
 };
 
 /**
@@ -155,7 +155,7 @@ export const plannerInputCore = (input: {
   readonly enabledAdapters: ReadonlyArray<AdapterId>;
   readonly resolutions: ReadonlyArray<NamespacePlanInput>;
   readonly targets: ReadonlyArray<ManagedLinkTarget>;
-  readonly sharedHookFiles: ReadonlyArray<SharedHookFiles>;
+  readonly sharedHookProjects: ReadonlyArray<SharedHookProject>;
 }): Pick<
   PlanReconciliationInput,
   | "adapters"
@@ -163,10 +163,10 @@ export const plannerInputCore = (input: {
   | "enabledAdapters"
   | "namespaces"
   | "quarantinedAddresses"
-  | "sharedHookFiles"
+  | "sharedHookProjects"
   | "unhealthySourceIds"
 > => ({
-  sharedHookFiles: input.sharedHookFiles,
+  sharedHookProjects: input.sharedHookProjects,
   adapters: input.adapters.map(adapterDescriptor),
   enabledAdapters: input.enabledAdapters,
   catalogEntries: catalogLinkableEntries(input.catalog),
@@ -884,10 +884,7 @@ const planUnit = Effect.fnUntraced(function* (
           descriptor.id,
           target,
           "hook",
-          target._tag === "user"
-            ? []
-            : (input.sharedHookFiles?.find(({ projectName }) => projectName === target.projectName)
-                ?.adapters ?? []),
+          sharedHookFilesOf({ projects: input.sharedHookProjects ?? [] }, target),
         )
           ? ("delivered" as const)
           : ("unsupported" as const),
