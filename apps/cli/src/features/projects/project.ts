@@ -1,5 +1,6 @@
 import { compareCodeUnits } from "@tackup/definitions";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
+import { AdapterIdSchema, type AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { Effect, FileSystem, Match, Path, Schema } from "effect";
 import { Git, GitCommandError, GitOutputParseError } from "../../services/git.ts";
 import type { Destination } from "../../services/destination.ts";
@@ -440,6 +441,8 @@ const ProjectInspectionSchema = Schema.Struct({
   anchor: ProjectAnchorInspectionSchema,
   project: ProjectRecordSchema,
   roots: Schema.Array(ProjectRootInspectionSchema),
+  /** The adapters whose shared hook file the project turned on, as `project share` does. */
+  sharedHookFiles: Schema.optionalKey(Schema.Array(AdapterIdSchema)),
 });
 
 /** The read-only observed health of one registered project. */
@@ -524,7 +527,7 @@ export const inspectProjectRoot = (root: string) =>
   );
 
 const inspectProject = Effect.fnUntraced(function* (
-  project: ProjectRecord,
+  project: ProjectRecord & { readonly sharedHookFiles?: ReadonlyArray<AdapterId> },
 ): Effect.fn.Return<ProjectInspection, never, FileSystem.FileSystem | Path.Path> {
   const anchor = yield* inspectCanonicalDirectory(project.gitCommonDirectory, anchorDirectoryCodes);
   const roots = yield* Effect.forEach(project.roots, inspectProjectRoot);
@@ -540,6 +543,7 @@ const inspectProject = Effect.fnUntraced(function* (
           },
     project: projectRecordView(project),
     roots,
+    ...(project.sharedHookFiles === undefined ? {} : { sharedHookFiles: project.sharedHookFiles }),
   };
 });
 

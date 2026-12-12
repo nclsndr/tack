@@ -3,14 +3,16 @@ import {
   InvocationIssue,
   previewApply,
   booleanFlag,
+  optionalFlag,
   optionalStringFlag,
+  ProjectNameSchema,
   type HelpRow,
 } from "@tackup/definitions";
 import { AdapterIdSchema, type AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import { SharedHookFileChangeSchema } from "../../features/choices/shared-hook-files.ts";
 import { Effect } from "effect";
-import { Argument } from "effect/cli";
+import { Argument, Flag } from "effect/cli";
 import {
   ProjectInspectionsPayloadSchema,
   ProjectRegistrationPayloadSchema,
@@ -170,7 +172,12 @@ const sharedHookGrammar = {
         .join(", ")}`,
     ),
   ),
-  projectName: projectFlag,
+  // The flag every project command shares says it can be left out inside the project; this one
+  // cannot, as a shared hook file is turned on explicitly for a named project.
+  projectName: optionalFlag(
+    Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema), Flag.withMetavar("name")),
+    "The registered project, by name; required",
+  ),
 };
 
 const sharedHookRequest = ({
@@ -199,6 +206,8 @@ export const projectShare = defineCommand({
   decode: sharedHookRequest,
   operands: { adapter: "free" },
   writes: "intent",
+  // It refuses a root whose shared hook file is the user's own, so it reads the home folder.
+  userTarget: "always",
   inverse: "project-unshare",
   payloads: { applied: SharedHookFileChangeSchema },
   help: {

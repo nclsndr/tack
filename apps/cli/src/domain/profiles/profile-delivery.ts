@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 import { sharedHookFilesOf, type SharedHookProject } from "../state/state-intent.ts";
+import { adapterRunsHook } from "../settings-entries/planning.ts";
+import { hookEntriesOf } from "../settings-entries/settings-document.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
 import {
   deliversKindTo,
@@ -9,7 +11,11 @@ import {
   managedLinkDestinationPath,
 } from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
-import type { ResourceAddress } from "../sources/catalog-schema.ts";
+import {
+  resourceAddressIdentity,
+  type HookCatalogEntry,
+  type ResourceAddress,
+} from "../sources/catalog-schema.ts";
 import { kindIsOn } from "../extensions/extension-need.ts";
 import { deliveryVerb, isHarnessKind, isLinkableKind, resourceKinds } from "../resources/kinds.ts";
 import { type ExtensionId, profileParts } from "@tackup/definitions";
@@ -67,11 +73,14 @@ export const profileDelivery = (
     enabledAdapters: adapters,
     enabledExtensions,
     projects = [],
+    hooks = [],
   }: {
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
     /** The registered projects, whose shared hook files decide where a project's hooks go. */
     readonly projects?: ReadonlyArray<SharedHookProject>;
+    /** The catalog's hooks, so a hook a harness cannot run whole is listed as skipped for it. */
+    readonly hooks?: ReadonlyArray<HookCatalogEntry>;
   },
 ) => {
   const { namespace } = application;
@@ -127,6 +136,22 @@ export const profileDelivery = (
             },
           };
         }
+        // A hook goes to a harness whole or not at all: one it cannot run is skipped there.
+        const hook = hooks.find(
+          (entry) => resourceAddressIdentity(entry.address) === resourceAddressIdentity(address),
+        );
+        if (
+          hook !== undefined &&
+          adapterRunsHook(adapter, { entries: hookEntriesOf(hook.hooks) }) === false
+        )
+          return {
+            _tag: "skipped",
+            skip: {
+              member: name,
+              adapter,
+              reason: `${adapter} cannot run all of it, so Tack writes none of it`,
+            },
+          };
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
           : hookSettingsPath(adapter, target, sharedHookFiles);

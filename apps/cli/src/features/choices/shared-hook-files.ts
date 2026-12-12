@@ -33,12 +33,17 @@ export type SharedHookFileChange = Omit<typeof SharedHookFileChangeSchema.Type, 
 
 /**
  * Refuses an adapter that has no shared hook file, or a project root whose shared hook file is the
- * user's own, as for a project at the home folder: nothing was written.
+ * user's own, as for a project at the home folder, or one Tack cannot check because the home folder
+ * is unknown: nothing was written.
  */
 export class SharedHookFileError extends Schema.TaggedError<SharedHookFileError>()(
   "SharedHookFileError",
   {
-    code: Schema.Literals(["shared-hook-file-unsupported", "shared-hook-file-is-user-file"]),
+    code: Schema.Literals([
+      "shared-hook-file-unsupported",
+      "shared-hook-file-is-user-file",
+      "shared-hook-file-home-unknown",
+    ]),
     message: Schema.String,
   },
 ) {}
@@ -47,9 +52,15 @@ export class SharedHookFileError extends Schema.TaggedError<SharedHookFileError>
 export type SharedHookFileRequest = {
   readonly projectName: string;
   readonly adapter: AdapterId;
-  /** The operator's canonical home folder, whose hook file no project may share. */
-  readonly home?: string;
 };
+
+/**
+ * Turning the file on, with the operator's home folder, whose hook file no project may share: an
+ * unknown home is refused, never taken as no conflict. Turning it off needs no home.
+ */
+export type SharedHookFileSwitch =
+  | { readonly enabled: true; readonly home: string | undefined }
+  | { readonly enabled: false };
 
 /** The project's own hook file for an adapter without a shared one, named in the refusal. */
 const privateFileText = (descriptor: AdapterDescriptor) =>
@@ -57,10 +68,14 @@ const privateFileText = (descriptor: AdapterDescriptor) =>
     ? `Tack writes no hook for ${descriptor.id} in a project.`
     : `Its project hooks go to each root's ${descriptor.projectHookSettings.join("/")}, which stays out of commits.`;
 
-/** Refuses an adapter without a shared hook file, and a project that cannot take the change. */
+/**
+ * Refuses an adapter without a shared hook file, a project that cannot take the change, and, to
+ * turn it on, a root whose shared hook file is the user's own or a home folder Tack does not know.
+ */
 const requireSharedHookFile = Effect.fnUntraced(function* (
   state: State,
-  { projectName, adapter, home }: SharedHookFileRequest,
+  { projectName, adapter }: SharedHookFileRequest,
+  change: SharedHookFileSwitch,
 ) {
   yield* requireChoiceNamespace(state, { _tag: "project", projectName });
   const descriptor = adapterDescriptor(adapter);
@@ -69,10 +84,13 @@ const requireSharedHookFile = Effect.fnUntraced(function* (
       code: "shared-hook-file-unsupported",
       message: `${adapter} has no hook file a team commits that Tack writes. ${privateFileText(descriptor)}`,
     });
-  const userFile =
-    home === undefined
-      ? undefined
-      : hookSettingsPath(adapter, { _tag: "user", canonicalPath: home });
+  if (change.enabled === false) return undefined;
+  if (change.home === undefined)
+    return yield* new SharedHookFileError({
+      code: "shared-hook-file-home-unknown",
+      message: `Tack does not know your home folder, so it cannot tell whether project ${projectName} has a root there, whose ${adapter} hook file is your own. Set HOME, then try again.`,
+    });
+  const userFile = hookSettingsPath(adapter, { _tag: "user", canonicalPath: change.home });
   if (changeOf(state, { projectName, adapter }, false).files.some((file) => file === userFile))
     return yield* new SharedHookFileError({
       code: "shared-hook-file-is-user-file",
@@ -112,22 +130,24 @@ const changeOf = (
 export const setSharedHookFile = Effect.fn("choices.setSharedHookFile")(function* (
   writer: StateCheckpointWriter,
   request: SharedHookFileRequest,
-  enabled: boolean,
+  change: SharedHookFileSwitch,
 ) {
   const { projectName, adapter } = request;
+  const { enabled } = change;
   // Project roots are canonical, so the home folder is compared as one.
   const fileSystem = yield* FileSystem.FileSystem;
-  const home =
-    request.home === undefined
-      ? undefined
-      : yield* fileSystem.realPath(request.home).pipe(Effect.orElseSucceed(() => request.home));
+  const canonical: SharedHookFileSwitch =
+    change.enabled === false || change.home === undefined
+      ? change
+      : {
+          enabled: true,
+          home: yield* fileSystem
+            .realPath(change.home)
+            .pipe(Effect.orElseSucceed(() => change.home)),
+        };
   return yield* writer.checkpoint((state) =>
     Effect.gen(function* () {
-      yield* requireSharedHookFile(state, {
-        projectName,
-        adapter,
-        ...(home === undefined ? {} : { home }),
-      });
+      yield* requireSharedHookFile(state, request, canonical);
       const current = sharedHookFilesOf(state.data, { _tag: "project-root", projectName });
       const changed = current.includes(adapter) !== enabled;
       const next = changed

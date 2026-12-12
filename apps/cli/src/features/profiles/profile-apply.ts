@@ -1,6 +1,7 @@
 import { projectOnlyParts } from "../../domain/profiles/profile-parts.ts";
 import { Effect, Schema } from "effect";
 import {
+  isEntryOfKind,
   ResourceAddressSchema,
   resourceAddressIdentity,
 } from "../../domain/sources/catalog-schema.ts";
@@ -193,7 +194,10 @@ export const planProfileApply = Effect.fnUntraced(function* (
       ),
     ),
   ];
-  const delivery = profileDelivery(application, snapshot.state.data);
+  const delivery = profileDelivery(application, {
+    ...snapshot.state.data,
+    hooks: (yield* staged.catalog).entries.filter((entry) => isEntryOfKind(entry, "hook")),
+  });
   return {
     ...base,
     direct: inventory.direct,

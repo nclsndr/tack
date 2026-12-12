@@ -428,6 +428,25 @@ export const reachLines = (
               `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not ${deliveryVerb(kind)} ${kindPlurals[kind]} for ${without.join(", ")}.`,
             ]
           : []),
+        // A project gets an adapter's hooks once it shares them in the file its team may commit.
+        ...(kind === "hook"
+          ? unsupported
+              .filter(
+                (adapter) =>
+                  adapterDescriptor(adapter).sharedProjectHookSettings !== undefined &&
+                  plan.units.some(
+                    (unit) =>
+                      unit.adapter === adapter &&
+                      unit.keptBy === undefined &&
+                      unit.target._tag === "project-root" &&
+                      unit.delivery.hook === "unsupported",
+                  ),
+              )
+              .map(
+                (adapter) =>
+                  `\`tack project share ${adapter}\` writes a project's hooks for ${adapter} into the file its team may commit.`,
+              )
+          : []),
         ...(kind === "hook"
           ? reach.flatMap((adapter) => {
               const limit = adapterDescriptor(adapter).hookLimit;

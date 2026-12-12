@@ -40,7 +40,11 @@ it.layer(LiveTestLayer)("sharing a project's hooks", (test) => {
         );
         const { writer, current } = memoryWriter(withProject([home]));
         const refused = yield* Effect.flip(
-          setSharedHookFile(writer, { projectName: "app", adapter: "codex", home }, true),
+          setSharedHookFile(
+            writer,
+            { projectName: "app", adapter: "codex" },
+            { enabled: true, home },
+          ),
         );
         expect(refused).toMatchObject({
           code: "shared-hook-file-is-user-file",
@@ -51,10 +55,27 @@ it.layer(LiveTestLayer)("sharing a project's hooks", (test) => {
         const { writer: other } = memoryWriter(withProject([`${home}/code/app`]));
         const shared = yield* setSharedHookFile(
           other,
-          { projectName: "app", adapter: "codex", home },
-          true,
+          { projectName: "app", adapter: "codex" },
+          { enabled: true, home },
         );
         expect(shared).toMatchObject({ enabled: true, changed: true });
+        // An unknown home folder is a refusal, never a pass; turning the file off needs none.
+        const { writer: unknown } = memoryWriter(withProject([home]));
+        const unchecked = yield* Effect.flip(
+          setSharedHookFile(
+            unknown,
+            { projectName: "app", adapter: "codex" },
+            { enabled: true, home: undefined },
+          ),
+        );
+        expect(unchecked).toMatchObject({ code: "shared-hook-file-home-unknown" });
+        expect(
+          yield* setSharedHookFile(
+            unknown,
+            { projectName: "app", adapter: "codex" },
+            { enabled: false },
+          ),
+        ).toMatchObject({ enabled: false, changed: false });
       }).pipe(Effect.scoped),
   );
 });

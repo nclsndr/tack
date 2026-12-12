@@ -4,6 +4,7 @@ import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/enve
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { runGit } from "#test/support/git.ts";
 import { declare, write } from "#test/support/source-tree.ts";
 import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
 
@@ -333,6 +334,9 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           );
 
           // Enabling Codex is not the opt-in: the committed file stays as the team wrote it.
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).toContain(
+            "`tack project share codex` writes a project's hooks for codex into the file its team may commit.",
+          );
           expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
           /** Whether status lists the hook as one Codex does not get in the project. */
           const undeliveredForCodex = Effect.fnUntraced(function* () {
@@ -391,6 +395,14 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             yield* hostTack(world, ["project", "share", "codex", ...project]),
           );
           expect(again.applied).toMatchObject({ enabled: true, changed: false });
+          // The project list says where Tack writes the project's hooks.
+          const listed = expectSuccess(yield* hostTack(world, ["project"]));
+          expect(listed.result).toMatchObject({
+            projects: [{ project: { name: "workspace" }, sharedHookFiles: ["codex"] }],
+          });
+          expect(flat(yield* humanTack(world, ["project"]))).toContain(
+            "hooks ! shared Tack writes codex hooks into the file your team may commit",
+          );
           // The preview says the file may be committed, before anything is written.
           const preview = flat(yield* humanTack(world, ["sync", ...project]));
           expect(preview).toContain(
@@ -484,6 +496,69 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(JSON.parse(yield* fs.readFileString(local))).toEqual({
             hooks: { UserPromptSubmit: [reviewGroup] },
           });
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "never lets a project rooted at the home folder share the user's own Codex hook file",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* addHookSource(world, {
+            "hooks/guard.json": JSON.stringify({
+              description: "Checks the work before the agent stops.",
+              hooks: { Stop: [{ hooks: [{ type: "command", command: "lab-guard stop" }] }] },
+            }),
+          });
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "codex", "--apply"]));
+          // The operator keeps the home folder in Git, and registers it as a project.
+          yield* runGit(world.homeDirectory, ["init", "-q"]);
+          expectSuccess(
+            yield* hostTack(world, [
+              "project",
+              "add",
+              "home",
+              "--repository-cwd",
+              world.homeDirectory,
+              "--apply",
+            ]),
+          );
+          // The world names its own state folder, as --state-dir and TACK_STATE_DIR do.
+          const refused = decodeEnvelope(
+            (yield* hostTack(world, ["project", "share", "codex", "--project", "home"])).stdout,
+          );
+          const userFile = path.join(world.homeDirectory, ".codex", "hooks.json");
+          expect(refused.diagnostics).toMatchObject([
+            {
+              code: "shared-hook-file-is-user-file",
+              message: expect.stringContaining(`${userFile} is your own codex hook file`),
+            },
+          ]);
+
+          // Even a state that shares it, as a Tack without the refusal left, never lets the
+          // project own the user's file: syncs leave the user's own hooks alone, run after run.
+          const statePath = path.join(world.stateDirectory, "state.json");
+          const document = JSON.parse(yield* fs.readFileString(statePath));
+          document.data.projects = document.data.projects.map(
+            (project: { readonly name: string }) =>
+              project.name === "home" ? { ...project, sharedHookFiles: ["codex"] } : project,
+          );
+          yield* fs.writeFileString(statePath, JSON.stringify(document));
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+          );
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:guard", "--project", "home"]),
+          );
+          for (const run of ["first", "second", "third"]) {
+            yield* hostTack(world, ["sync", "--all", "--apply"]);
+            expect(JSON.parse(yield* fs.readFileString(userFile)), run).toEqual({
+              hooks: { UserPromptSubmit: [reviewGroup] },
+            });
+          }
         }),
       ),
   );

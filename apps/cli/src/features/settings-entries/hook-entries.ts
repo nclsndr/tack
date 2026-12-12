@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { hookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
+import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import type {
@@ -127,7 +127,24 @@ export const planHookEntries = Effect.fnUntraced(function* (
       ...left.map((path) => ({ ...unitFile, settingsPath: path, delivers: false })),
     ];
   });
-  const plans = yield* Effect.forEach(units, (unit) =>
+  // Two targets never own one file. A shared hook file that another target writes too, as the user's
+  // own file is for a project rooted at the home folder, is left as it is.
+  const ownersOf = (settingsPath: string) =>
+    new Set(
+      [...units, ...(state.data.settingsEntries ?? [])]
+        .filter(
+          (each) =>
+            physicalDestinationIdentity(each.settingsPath) ===
+            physicalDestinationIdentity(settingsPath),
+        )
+        .map((each) => managedLinkTargetIdentity(each.target)),
+    );
+  const owned = units.filter(
+    (unit) =>
+      unit.settingsPath !== sharedHookSettingsPath(unit.adapter, unit.target) ||
+      ownersOf(unit.settingsPath).size === 1,
+  );
+  const plans = yield* Effect.forEach(owned, (unit) =>
     Effect.gen(function* () {
       const selected = (unit.delivers ? selectedDependencyAddresses(unit.resolution) : []).flatMap(
         (address): ReadonlyArray<SelectedHook> => {

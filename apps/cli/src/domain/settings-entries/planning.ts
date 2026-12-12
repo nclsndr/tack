@@ -1,3 +1,4 @@
+import { adapterDescriptor } from "../adapters/adapter.ts";
 import type { AdapterId } from "../adapters/adapter-schema.ts";
 import type { ManagedLinkTarget } from "../links/managed-link-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
@@ -66,8 +67,8 @@ const distinct = (values: ReadonlyArray<string>) => [...new Set(values)];
  * harness that runs all of Claude Code's format.
  */
 const unrunParts = (
-  hook: SelectedHook,
-  input: SettingsFileInput,
+  hook: Pick<SelectedHook, "entries">,
+  input: Pick<SettingsFileInput, "events" | "handlers">,
 ): Omit<SkippedHook, "resource"> => {
   // A map, not the record: a handler's type such as `constructor` must not find an inherited member.
   const runs = input.handlers === undefined ? undefined : new Map(Object.entries(input.handlers));
@@ -96,6 +97,20 @@ const unrunParts = (
 /** Whether the harness runs every part of a hook as written. */
 const runsWhole = (parts: Omit<SkippedHook, "resource">) =>
   parts.events.length + parts.handlerTypes.length + parts.handlerKeys.length === 0;
+
+/**
+ * Whether an adapter's harness runs every part of a hook as written, so the adapter gets it: a hook
+ * goes to a harness whole or not at all.
+ */
+export const adapterRunsHook = (adapter: AdapterId, hook: Pick<SelectedHook, "entries">) => {
+  const { hookEvents, hookHandlers } = adapterDescriptor(adapter);
+  return runsWhole(
+    unrunParts(hook, {
+      ...(hookEvents === undefined ? {} : { events: hookEvents }),
+      ...(hookHandlers === undefined ? {} : { handlers: hookHandlers }),
+    }),
+  );
+};
 
 /**
  * Whether the file holds the handler beyond the copies Tack's records account for: one that
