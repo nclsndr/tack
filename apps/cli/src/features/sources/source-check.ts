@@ -184,6 +184,6 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
   // The staged source holds no warning of its declaration, which the caller has: only those of
   // its resources in the catalog.
   const warnings =
-    catalog.sources?.find(({ registration }) => registration.id === registrationId)?.warnings ?? [];
+    catalog.sources.find(({ registration }) => registration.id === registrationId)?.warnings ?? [];
   return { entries, findings, warnings };
 });

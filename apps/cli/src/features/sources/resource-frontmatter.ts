@@ -389,7 +389,7 @@ const agentFrontmatterError = (issue: SchemaIssue.Issue, frontmatter: object) =>
       : "";
   return candidateError(
     "agent-frontmatter-invalid",
-    `An agent's frontmatter needs a name and a non-empty description. ${field}:${first?.message}${digits}`,
+    `An agent's frontmatter needs a name and a non-empty description. ${field}: ${first?.message}${digits}`,
     field,
   );
 };

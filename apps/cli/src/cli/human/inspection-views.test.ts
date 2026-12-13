@@ -156,6 +156,25 @@ const joined = (output: string) => output.replace(/\n */g, "");
 /** The widest terminal the views lay out for: the temporary paths of these tests fit on one line. */
 const wide = 160;
 
+/** The sources a `resource-name-taken` error names: the one that takes the name and its holder. */
+const TakenNameDetailsSchema = Schema.Struct({
+  subject: Schema.Struct({ sourceRegistrationId: Schema.String }),
+  holder: Schema.Struct({
+    resource: Schema.StructWithRest(Schema.Struct({ sourceRegistrationId: Schema.String }), [
+      Schema.Record(Schema.String, Schema.Unknown),
+    ]),
+  }),
+});
+
+/** The folder of each source `tack source` lists. */
+const SourceFoldersSchema = Schema.Struct({
+  sources: Schema.Array(
+    Schema.Struct({
+      registration: Schema.Struct({ id: Schema.String, canonicalPath: Schema.String }),
+    }),
+  ),
+});
+
 const capturedNames = [
   "sourceInspectEmpty",
   "choiceListEmpty",
@@ -248,6 +267,42 @@ describe("source", () => {
     expect(output).toContain("resource-name-taken");
     expect(output).toContain("source-unhealthy");
     expect(hintsIn(output)).toEqual(["tack catalog"]);
+  });
+
+  it("marks only the source that takes a name when a built-in or bundle-provided resource holds it", () => {
+    const envelope = envelopeOf("sourceInspect");
+    const clash = Schema.decodeUnknownSync(TakenNameDetailsSchema)(
+      envelope.diagnostics.find(({ code }) => code === "resource-name-taken")?.details,
+    );
+    const { sources } = Schema.decodeUnknownSync(SourceFoldersSchema)(envelope.result);
+    const folderOf = (id: string) =>
+      sources.find(({ registration }) => registration.id === id)?.registration.canonicalPath;
+    const fromBuiltin = {
+      ...envelope,
+      diagnostics: envelope.diagnostics.map((diagnostic) => {
+        if (diagnostic.code !== "resource-name-taken") return diagnostic;
+        const details = Schema.decodeUnknownSync(TakenNameDetailsSchema)(diagnostic.details);
+        return {
+          ...diagnostic,
+          details: {
+            ...details,
+            holder: {
+              ...details.holder,
+              resource: { ...details.holder.resource, origin: "builtin" },
+            },
+          },
+        };
+      }),
+    };
+    const lines = linesOf(render(fromBuiltin, wide));
+    const rowOf = (id: string) => {
+      const folder = folderOf(id);
+      return folder === undefined ? undefined : lines.find((line) => line.endsWith(folder));
+    };
+    // With the holder taken as built in, only the source that takes the name is marked, as a
+    // built-in source is never the one to rename.
+    expect(rowOf(clash.subject.sourceRegistrationId)?.startsWith("  ✗")).toBe(true);
+    expect(rowOf(clash.holder.resource.sourceRegistrationId)?.startsWith("  ✓")).toBe(true);
   });
 
   it("marks a source whose every declaration loads nothing as broken and points to its check", () => {

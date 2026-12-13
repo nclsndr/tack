@@ -71,25 +71,36 @@ const isTakenDetails = Schema.is(
   Schema.Struct({ subject: Schema.Struct({ sourceRegistrationId: Schema.String }) }),
 );
 
-/** What they say of the resource that holds it, when a source's resource holds it. */
-const isHeldDetails = Schema.is(
+/**
+ * What they say of the resource that holds it, when a registered source's resource holds it: one
+ * with no `origin`, as a built-in or bundle-provided holder carries its origin.
+ */
+const isHeldByRegisteredDetails = Schema.is(
   Schema.Struct({
-    holder: Schema.Struct({ resource: Schema.Struct({ sourceRegistrationId: Schema.String }) }),
+    holder: Schema.Struct({
+      resource: Schema.Struct({
+        sourceRegistrationId: Schema.String,
+        origin: Schema.optionalKey(Schema.Undefined),
+      }),
+    }),
   }),
 );
 
 /**
- * The registration ID of each source whose skill or agent shares a name, by the errors the command
- * reports: the source whose resource takes the name and the one whose resource holds it, as one
- * renamed or removed settles it. None of them is healthy while they share it.
+ * The registration ID of each registered source whose skill or agent shares a name, by the errors
+ * the command reports: the source whose resource takes the name and, when a registered source's
+ * resource holds it, that one too, as renaming either settles it. A built-in or bundle-provided
+ * holder is left out, as it is never the one to rename. None of them is healthy while they share it.
  */
-const takingSources = (diagnostics: PublicEnvelope["diagnostics"]): ReadonlySet<string> =>
+const nameClashSources = (diagnostics: PublicEnvelope["diagnostics"]): ReadonlySet<string> =>
   new Set(
     diagnostics.flatMap(({ code, details }) =>
       code === resourceNameTakenCode && isTakenDetails(details)
         ? [
             details.subject.sourceRegistrationId,
-            ...(isHeldDetails(details) ? [details.holder.resource.sourceRegistrationId] : []),
+            ...(isHeldByRegisteredDetails(details)
+              ? [details.holder.resource.sourceRegistrationId]
+              : []),
           ]
         : [],
     ),
@@ -99,7 +110,7 @@ const takingSources = (diagnostics: PublicEnvelope["diagnostics"]): ReadonlySet<
  * One source, led by its label and its folder on one line, so a copied or matched row holds both:
  * `✓ tools  /sources/team-tools`. A source without a usable label leads with its folder.
  */
-const sourceEntry = (source: SourceListEntry, style: Style, takesName: boolean): SourceRow => {
+const sourceEntry = (source: SourceListEntry, style: Style, sharesName: boolean): SourceRow => {
   const { registration } = source;
   const issue = source.status === "unhealthy" ? source.issue : undefined;
   // A label clash and a taken name are errors, which the view lists once among the command's
@@ -111,7 +122,7 @@ const sourceEntry = (source: SourceListEntry, style: Style, takesName: boolean):
         ? "broken"
         : source.labelOrigin === "clashing"
           ? "label clash"
-          : takesName
+          : sharesName
             ? "name taken"
             : undefined;
   // A source without a usable label leads with its folder alone; its ID follows below.
@@ -192,13 +203,13 @@ const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
 export const sourceInspectView = resultView<"source-list">(({ sources }, envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
   const broken = sources.filter(sourceLoadsNothing);
-  const taking = takingSources(envelope.diagnostics);
+  const clashing = nameClashSources(envelope.diagnostics);
   const healthy = sources.filter(
     (source) =>
       source.status === "healthy" &&
       sourceLoadsNothing(source) === false &&
       source.labelOrigin !== "clashing" &&
-      taking.has(source.registration.id) === false,
+      clashing.has(source.registration.id) === false,
   ).length;
   // A label clash and a taken name are errors that health alone hides.
   const errors = sourceErrorCounts(
@@ -225,7 +236,7 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, envelop
             ),
             ...sourceRows(
               sources.map((source) =>
-                sourceEntry(source, style, taking.has(source.registration.id)),
+                sourceEntry(source, style, clashing.has(source.registration.id)),
               ),
               style,
             ),

@@ -61,7 +61,12 @@ it.effect.each<AgentRefusal>([
     field: "name",
     message: expect.stringMatching(/Quote a name made of digits\.$/),
   },
-  { encoded: reviewer(""), code: "agent-frontmatter-invalid", field: "description" },
+  {
+    encoded: reviewer(""),
+    code: "agent-frontmatter-invalid",
+    field: "description",
+    message: expect.stringContaining("a non-empty description. description: "),
+  },
   {
     encoded: reviewer("description: ''"),
     code: "agent-frontmatter-invalid",
