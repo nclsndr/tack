@@ -7,7 +7,7 @@ import {
   catalogLinkableEntries,
   isLinkableAddress,
   resourceAddressIdentity,
-  sourceDeclarations,
+  sourceResourceNames,
   type Catalog,
   type LinkableCatalogEntry,
   type SkillCatalogEntry,
@@ -30,7 +30,6 @@ import {
   type UserResourcesSource,
 } from "../../domain/generated/user-resources-skill.ts";
 import { usableLabelOf } from "../../domain/sources/source-inspection.ts";
-import { inDeclarationOrder } from "../../domain/sources/declaration-facts.ts";
 import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
 import {
   managedLinkTargetNamespace,
@@ -86,8 +85,8 @@ type LinkedSourcesInput = {
   readonly userLinks: ReadonlyArray<UserLink>;
   readonly sources: ReadonlyArray<SourceInspection>;
   readonly entries: ReadonlyArray<LinkableCatalogEntry>;
-  /** The catalog, for what each healthy source's declarations contribute. */
-  readonly catalog: Pick<Catalog, "declarations">;
+  /** The catalog, for the skills and agents of each healthy source, in `tack.yaml` order. */
+  readonly catalog: Pick<Catalog, "entries" | "declarations">;
   /** Each enabled extension's folders of one project, by the project's name. */
   readonly sourceMounts: ReadonlyArray<
     (state: State, projectName: string) => ReadonlyArray<SourceMount>
@@ -172,30 +171,20 @@ const excludedIn = (state: State, namespace: Namespace) => {
  * its `tack.yaml`.
  */
 const skillSource = (
-  input: Pick<LinkedSourcesInput, "entries" | "catalog">,
+  input: Pick<LinkedSourcesInput, "catalog">,
   inspection: Extract<SourceInspection, { status: "healthy" }>,
   label: string,
   guidance: GuidanceSkillSource["guidance"],
   mounts: ReadonlyArray<{ readonly name: string; readonly path: string }>,
-): GuidanceSkillSource => {
-  const { id } = inspection.registration;
-  const resources = inDeclarationOrder(
-    input.entries.filter((entry) => entry.sourceRegistrationId === id),
-    sourceDeclarations(input.catalog, id),
-  );
-  const named = (kind: LinkableCatalogEntry["address"]["kind"]) =>
-    resources.flatMap(({ address }) => (address.kind === kind ? [address.name] : []));
-  return {
-    label,
-    ...(inspection.description === undefined ? {} : { description: inspection.description }),
-    path: inspection.registration.canonicalPath,
-    maintainers: inspection.maintainers ?? [],
-    guidance,
-    ...(mounts.length === 0 ? {} : { docs: mounts }),
-    skills: named("skill"),
-    agents: named("agent"),
-  };
-};
+): GuidanceSkillSource => ({
+  label,
+  ...(inspection.description === undefined ? {} : { description: inspection.description }),
+  path: inspection.registration.canonicalPath,
+  maintainers: inspection.maintainers ?? [],
+  guidance,
+  ...(mounts.length === 0 ? {} : { docs: mounts }),
+  ...sourceResourceNames(input.catalog, inspection.registration.id),
+});
 
 /** Where the planned skills live: the real state directory, and the path module that joins it. */
 type GeneratedFolders = { readonly path: Path.Path; readonly stateDirectory: string };

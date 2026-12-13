@@ -140,12 +140,13 @@ The `when` lines count as the guidance skill's description says them: each witho
 joined by `; `, so many short lines fill the limit sooner than their characters alone, and every
 `tack.yaml` within the limits gets a description within 1,024 characters.
 
-`tack source check`, `tack source add`, `tack status`, `tack doctor` and the `tack sync` preview
-report each warning, and none changes an exit code: `tack source add` registers the source, with
-or without `--config`. A source past a limit stays healthy, whether it passed it before or after
-registration or an upgrade: it keeps all its links and its guidance skill, which inlines every
-body in full. When the text would push the guidance skill's description past 1,024 characters,
-the description first leaves out the source's `description`, then cuts the `when` lines at the
+`tack source check`, `tack source add`, `tack source relocate`, `tack status`, `tack doctor` and
+the `tack sync` preview report each warning, and none changes an exit code: `tack source add`
+registers the source, with or without `--config`. A source past a limit stays healthy, whether it
+passed it before or after registration or an upgrade: it keeps all its links and its guidance
+skill, which inlines every body in full. Only when the text, beside the skill names the source
+has, would push the guidance skill's description past 1,024 characters does the description first
+leave out the source's `description`, then cut the `when` lines at the
 end with `…`, never inside a character, and the warning `source-guidance-shortened` says which. `tack source check` warns with `source-guidance-name-long` when the source's name with
 `-guidance-tk` would pass the 64 characters of a skill name, as a name over 52 characters makes it:
 the source then gets no guidance skill, and agents never see its guidance, so shorten the name. A Tack release older than these keys refuses a source that uses them with
@@ -289,13 +290,20 @@ harness and passes through. The frontmatter must still be valid YAML: quote a `d
 holds `: `, or write it as a block scalar such as `description: >-`. A file that breaks a rule is
 quarantined:
 
-| Code                        | Cause                                                                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent-name-invalid`        | The file name is not a valid name: lowercase letters, digits and hyphens.                                                                            |
-| `agent-frontmatter-missing` | The file does not open with frontmatter between two `---` lines.                                                                                     |
-| `agent-frontmatter-invalid` | The frontmatter is not valid YAML or not a mapping, lacks `name`, or has a `description` that is empty or over the 1,024 characters a skill's takes. |
-| `agent-name-mismatch`       | The frontmatter `name` differs from the file name.                                                                                                   |
-| `agent-metadata-invalid`    | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                                                      |
+| Code                        | Cause                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `agent-name-invalid`        | The file name is not a valid name: lowercase letters, digits and hyphens.                        |
+| `agent-frontmatter-missing` | The file does not open with frontmatter between two `---` lines.                                 |
+| `agent-frontmatter-invalid` | The frontmatter is not valid YAML or not a mapping, lacks `name`, or has an empty `description`. |
+| `agent-name-mismatch`       | The frontmatter `name` differs from the file name.                                               |
+| `agent-metadata-invalid`    | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).  |
+
+A `description` over the 1,024 characters a skill's takes is no quarantine but the warning
+`agent-description-long`, which names the agent, its file and its size: `tack source check`,
+`tack source add`, `tack status`, `tack doctor` and the `tack sync` preview report it, and none
+changes an exit code. The agent stays in the catalog and linked, and the
+[user's resources skill](./selection#the-users-resources-skill) quotes its description whole, in
+its body. Shorten it to the moment to use the agent: a harness reads every agent's description.
 
 Tack links the file as written, and translates nothing. Only the Claude Code adapter has folders
 for agents: `.claude/agents/NAME.md` in a project and `~/.claude/agents/NAME.md` for you. Every other

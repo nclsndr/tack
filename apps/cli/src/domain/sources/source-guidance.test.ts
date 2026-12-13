@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
+import { agentSkillLimits } from "./catalog-schema.ts";
 import {
+  agentDescriptionWarnings,
   guidanceBodiesLimit,
   guidanceBodyLimit,
   guidanceLimitWarnings,
@@ -7,7 +9,7 @@ import {
   guidanceWhens,
   guidanceWhensLimit,
   sourceDescriptionLimit,
-  sourceGuidanceWarnings,
+  sourceLengthWarnings,
 } from "./source-guidance.ts";
 
 const entry = (when: string, body: string) => ({ when, body });
@@ -120,15 +122,21 @@ it("names the size and the limit of a field past it, and what to do", () => {
   ]);
 });
 
-it("reports each guidance warning of a source with the source it concerns, and leaves the others out", () => {
+it("reports each length warning of a source with the source and field it concerns, and leaves the others out", () => {
   const registration = { id: "00000000-0000-4000-8000-000000000001", canonicalPath: "/srv/team" };
+  const [agent] = agentDescriptionWarnings({
+    name: "writer",
+    path: "/srv/team/agents/writer.md",
+    description: "d".repeat(agentSkillLimits.description + 1),
+  });
   expect(
-    sourceGuidanceWarnings([
+    sourceLengthWarnings([
       {
         registration,
         warnings: [
           { code: "source-declares-no-resources", message: "Nothing." },
           { code: "source-guidance-long", field: "description", message: "Too long." },
+          ...(agent === undefined ? [] : [agent]),
         ],
       },
       { registration },
@@ -136,7 +144,7 @@ it("reports each guidance warning of a source with the source it concerns, and l
   ).toEqual([
     {
       code: "source-guidance-long",
-      message: "The tack.yaml of the source at /srv/team: Too long.",
+      message: "The tack.yaml of the source at /srv/team (description): Too long.",
       severity: "warning",
       details: {
         sourceRegistrationId: registration.id,
@@ -144,5 +152,28 @@ it("reports each guidance warning of a source with the source it concerns, and l
         field: "description",
       },
     },
+    {
+      code: "agent-description-long",
+      message: `The agent writer at /srv/team/agents/writer.md has a description of 1025 characters, over the 1024 of a skill description. Tack still links it: shorten it to when to use the agent, as harnesses read every agent's description.`,
+      severity: "warning",
+      details: {
+        sourceRegistrationId: registration.id,
+        sourcePath: registration.canonicalPath,
+        field: "description",
+        agent: "writer",
+        path: "/srv/team/agents/writer.md",
+      },
+    },
   ]);
+});
+
+it.each([
+  { length: agentSkillLimits.description, warns: false },
+  { length: agentSkillLimits.description + 1, warns: true },
+])("warns about an agent description of $length characters: $warns", ({ length, warns }) => {
+  const description = "d".repeat(length);
+  const path = "/srv/team/agents/writer.md";
+  expect(agentDescriptionWarnings({ name: "writer", path, description })).toHaveLength(
+    warns ? 1 : 0,
+  );
 });

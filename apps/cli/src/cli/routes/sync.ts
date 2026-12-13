@@ -9,7 +9,7 @@ import { runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import { syncOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
-import { withGuidanceWarnings, withSourceErrors } from "../envelope/source-errors.ts";
+import { withLengthWarnings, withSourceErrors } from "../envelope/source-errors.ts";
 import { sync as syncSpec } from "../commands/sync.ts";
 import { renderSync } from "../human/sync.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
@@ -79,9 +79,9 @@ const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, app
     const { takenGeneratedNames, sources } = yield* (yield* readInvocationSnapshot(stateOptions))
       .catalog;
     return withSourceErrors(
-      withGuidanceWarnings(
+      withLengthWarnings(
         withExtensionNeeds(outcome, yield* readExtensionNeeds(stateOptions)),
-        sources ?? [],
+        sources,
       ),
       { takenGeneratedNames, sources },
     );

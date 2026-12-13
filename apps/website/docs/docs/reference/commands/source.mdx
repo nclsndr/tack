@@ -139,7 +139,9 @@ checks the config again, creates the file without overwriting, and registers the
 check` does.
 - A `description` or `guidance` past its limit is no refusal: the source registers with the warning
   `source-guidance-long` at its field
-  ([Description and guidance](../tack-yaml#description-and-guidance)).
+  ([Description and guidance](../tack-yaml#description-and-guidance)). Nor is an agent whose
+  `description` passes the 1,024 characters of a skill's: it registers and links, with the warning
+  `agent-description-long` ([Agents](../tack-yaml#agents)).
 - A label another source declares is refused with `source-name-taken`: the other source keeps it,
   and nothing is added.
 - When every entry has a problem and finds no resource, the preview is partial with
@@ -284,7 +286,10 @@ source cannot be relocated. The source at its new folder meets the rules `tack s
 before it writes anything: a label another source declares is refused with `source-name-taken`, a
 skill or agent another source holds, or a skill named like a skill Tack generates, with
 `resource-name-taken` ([Name clashes](../selection#name-clashes)). Its own skills and agents move
-with it, so they never count against it.
+with it, so they never count against it. Text past a limit at its new folder is no refusal: the
+source moves, with the warnings `source-guidance-long` at the field, `source-guidance-shortened` or
+`agent-description-long`, as `tack source add` gives them
+([Description and guidance](../tack-yaml#description-and-guidance)).
 
 ## tack source remove
 

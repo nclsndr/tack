@@ -6,7 +6,11 @@ import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { entryRootPath, takenNameFact, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import {
+  entryRootPath,
+  takenNameFact,
+  type ResolvedCatalog,
+} from "../../domain/sources/catalog-schema.ts";
 import { andList } from "../../domain/word-lists.ts";
 import { nameClashes } from "../sources/catalog.ts";
 import { clashingSourceText, declaredLabelOf, labelSharers } from "../sources/source.ts";
@@ -251,9 +255,9 @@ export const inspectBundleProjection = Effect.fnUntraced(function* (
       registrations.find((candidate) => candidate.id === source.registration.id) ??
       source.registration,
   }));
-  const finalCatalog: Catalog = {
+  const finalCatalog: ResolvedCatalog = {
     ...catalog,
-    sources: (catalog.sources ?? []).map((source) => ({
+    sources: catalog.sources.map((source) => ({
       ...source,
       registration:
         registrations.find((candidate) => candidate.id === source.registration.id) ??

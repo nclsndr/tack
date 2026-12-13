@@ -305,10 +305,45 @@ export const SourceGuidanceWarningSchema = Schema.Struct({
   message: Schema.String,
 });
 
+/**
+ * A heads-up about an agent of a source whose description passes the characters of a skill
+ * description: the agent stays in the catalog and linked, and its description is quoted whole.
+ */
+export const AgentDescriptionWarningSchema = Schema.Struct({
+  code: Schema.Literal("agent-description-long"),
+  /** The agent's name. */
+  agent: Schema.String,
+  /** The agent's file, whose frontmatter holds the description. */
+  path: Schema.String,
+  field: Schema.Literal("description"),
+  message: Schema.String,
+});
+
+/**
+ * A heads-up about text a source's authors wrote past a limit: its guidance, or an agent's
+ * description. Every command that reads the sources and reports their health says it.
+ */
+export const SourceLengthWarningSchema = Schema.Union([
+  SourceGuidanceWarningSchema,
+  AgentDescriptionWarningSchema,
+]);
+
+/**
+ * Whether `code` is the code of a {@link SourceLengthWarningSchema} warning, whose diagnostic's
+ * message names the source and the field, or the agent and its file, that its details hold.
+ */
+export const isSourceLengthCode = Schema.is(
+  Schema.Union([
+    SourceGuidanceWarningSchema.fields.code,
+    AgentDescriptionWarningSchema.fields.code,
+  ]),
+);
+
 /** A heads-up about a healthy source, which never changes its health or an exit code. */
 export const SourceWarningSchema = Schema.Union([
   Schema.Struct({ code: Schema.Literal("source-declares-no-resources"), message: Schema.String }),
   SourceGuidanceWarningSchema,
+  AgentDescriptionWarningSchema,
 ]);
 
 /**

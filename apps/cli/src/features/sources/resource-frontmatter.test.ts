@@ -73,14 +73,6 @@ it.effect.each<AgentRefusal>([
     field: "description",
   },
   {
-    encoded: reviewer(`description: ${"x".repeat(1025)}`),
-    code: "agent-frontmatter-invalid",
-    field: "description",
-    message: expect.stringMatching(
-      /^An agent's frontmatter needs a name and a description of 1 to 1024 characters\. description: /u,
-    ),
-  },
-  {
     encoded: "---\nname: [reviewer]\ndescription: Reviews\n---",
     code: "agent-frontmatter-invalid",
     field: "name",
@@ -121,9 +113,10 @@ it.effect.each<AgentRefusal>([
   }),
 );
 
-it.effect("reads an agent whose description has the 1,024 characters of a skill's", () =>
+it.effect("reads an agent whose description passes the 1,024 characters of a skill's", () =>
   Effect.gen(function* () {
-    const description = "x".repeat(1024);
+    // Its source warns about it; the catalog keeps the agent, so it stays linked.
+    const description = "x".repeat(1025);
     const parsed = yield* parseAgentDocument({
       fileStem: "writer",
       encoded: `---\nname: writer\ndescription: ${description}\n---`,

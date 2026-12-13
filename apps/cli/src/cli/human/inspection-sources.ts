@@ -71,15 +71,26 @@ const isTakenDetails = Schema.is(
   Schema.Struct({ subject: Schema.Struct({ sourceRegistrationId: Schema.String }) }),
 );
 
+/** What they say of the resource that holds it, when a source's resource holds it. */
+const isHeldDetails = Schema.is(
+  Schema.Struct({
+    holder: Schema.Struct({ resource: Schema.Struct({ sourceRegistrationId: Schema.String }) }),
+  }),
+);
+
 /**
- * The registration ID of each source whose skill or agent takes a name another holds, by the
- * errors the command reports: none of them is healthy while the name is taken.
+ * The registration ID of each source whose skill or agent shares a name, by the errors the command
+ * reports: the source whose resource takes the name and the one whose resource holds it, as one
+ * renamed or removed settles it. None of them is healthy while they share it.
  */
 const takingSources = (diagnostics: PublicEnvelope["diagnostics"]): ReadonlySet<string> =>
   new Set(
     diagnostics.flatMap(({ code, details }) =>
       code === resourceNameTakenCode && isTakenDetails(details)
-        ? [details.subject.sourceRegistrationId]
+        ? [
+            details.subject.sourceRegistrationId,
+            ...(isHeldDetails(details) ? [details.holder.resource.sourceRegistrationId] : []),
+          ]
         : [],
     ),
   );

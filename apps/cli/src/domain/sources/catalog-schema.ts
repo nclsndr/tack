@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { SourceLabelSchema } from "./source-schema.ts";
+import { inDeclarationOrder } from "./declaration-facts.ts";
 import {
   dependencyTargetKinds,
   isLinkableKind,
@@ -570,6 +571,12 @@ export type Catalog = {
   >;
 };
 
+/**
+ * A catalog resolved from the sources present, which holds each of them, with the warnings its
+ * resources in the catalog tell.
+ */
+export type ResolvedCatalog = Catalog & Required<Pick<Catalog, "sources">>;
+
 /** What one source's declarations contribute, in the order of its `tack.yaml`; none when unknown. */
 export const sourceDeclarations = (
   catalog: Pick<Catalog, "declarations">,
@@ -591,6 +598,25 @@ export const catalogLinkableEntries = (catalog: {
   catalog.entries.filter((entry): entry is LinkableCatalogEntry =>
     isLinkableKind(entry.address.kind),
   );
+
+/**
+ * The names of the skills and of the agents of one source in `catalog`, in the order of its
+ * `tack.yaml`: those its guidance skill lists, and the skills its description names.
+ */
+export const sourceResourceNames = (
+  catalog: Pick<Catalog, "entries" | "declarations">,
+  sourceRegistrationId: string,
+) => {
+  const resources = inDeclarationOrder(
+    catalogLinkableEntries(catalog).filter(
+      (entry) => entry.sourceRegistrationId === sourceRegistrationId,
+    ),
+    sourceDeclarations(catalog, sourceRegistrationId),
+  );
+  const named = (kind: LinkableKind) =>
+    resources.flatMap(({ address }) => (address.kind === kind ? [address.name] : []));
+  return { skills: named("skill"), agents: named("agent") };
+};
 
 /**
  * Returns what one resource is on disk: the folder of a skill or docs, the file of the other kinds.

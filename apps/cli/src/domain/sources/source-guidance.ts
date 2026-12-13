@@ -1,8 +1,11 @@
 import { Schema } from "effect";
 import { oneLine } from "../word-lists.ts";
+import { agentSkillLimits } from "./catalog-schema.ts";
 import {
-  SourceGuidanceWarningSchema,
+  SourceLengthWarningSchema,
+  type AgentDescriptionWarningSchema,
   type SourceDeclaration,
+  type SourceGuidanceWarningSchema,
   type SourceWarningSchema,
 } from "./source-schema.ts";
 
@@ -96,32 +99,68 @@ const guidanceProblems = (guidance: Guidance): ReadonlyArray<string> => {
   ];
 };
 
-/** Whether a warning is about guidance, by its code: past a limit, shortened, or without a skill. */
-const isGuidanceWarning = Schema.is(SourceGuidanceWarningSchema);
+/**
+ * Whether a warning is about text past a limit, by its code: guidance past a limit, shortened or
+ * without a skill, or an agent's description.
+ */
+const isLengthWarning = Schema.is(SourceLengthWarningSchema);
 
 /**
- * Each warning about the guidance of `sources`, past a limit, shortened or without a guidance
- * skill, as a diagnostic that names the source and the field. Every command that reads the sources
- * and reports their health says it; none changes a source's health or an exit code.
+ * Each warning about text of `sources` past a limit, by {@link isLengthWarning}, as a diagnostic
+ * whose message names the source's folder and the field, or the agent and its file, so a text view
+ * shows it alone, and whose details name the source and the field for automation. Every command
+ * that reads the sources and reports their health says it; none changes a source's health or an
+ * exit code.
  */
-export const sourceGuidanceWarnings = (
+export const sourceLengthWarnings = (
   sources: ReadonlyArray<{
     readonly registration: { readonly id: string; readonly canonicalPath: string };
     readonly warnings?: ReadonlyArray<typeof SourceWarningSchema.Type>;
   }>,
 ) =>
   sources.flatMap(({ registration, warnings = [] }) =>
-    warnings.filter(isGuidanceWarning).map(({ code, field, message }) => ({
-      code,
-      message: `The tack.yaml of the source at ${registration.canonicalPath}: ${message}`,
-      severity: "warning" as const,
-      details: {
+    warnings.filter(isLengthWarning).map((warning) => {
+      const source = {
         sourceRegistrationId: registration.id,
         sourcePath: registration.canonicalPath,
-        field,
-      },
-    })),
+        field: warning.field,
+      };
+      return warning.code === "agent-description-long"
+        ? {
+            code: warning.code,
+            message: warning.message,
+            severity: "warning" as const,
+            details: { ...source, agent: warning.agent, path: warning.path },
+          }
+        : {
+            code: warning.code,
+            message: `The tack.yaml of the source at ${registration.canonicalPath} (${warning.field}): ${warning.message}`,
+            severity: "warning" as const,
+            details: source,
+          };
+    }),
   );
+
+/**
+ * The warning about an agent of a source whose description passes the characters of a skill
+ * description, or none: the agent stays in the catalog and linked.
+ */
+export const agentDescriptionWarnings = (agent: {
+  readonly name: string;
+  readonly path: string;
+  readonly description: string;
+}): ReadonlyArray<typeof AgentDescriptionWarningSchema.Type> =>
+  agent.description.length > agentSkillLimits.description
+    ? [
+        {
+          code: "agent-description-long",
+          agent: agent.name,
+          path: agent.path,
+          field: "description",
+          message: `The agent ${agent.name} at ${agent.path} has a description of ${agent.description.length} characters, over the ${agentSkillLimits.description} of a skill description. Tack still links it: shorten it to when to use the agent, as harnesses read every agent's description.`,
+        },
+      ]
+    : [];
 
 /**
  * A warning per description, `when` line or body of a declaration past its limit, and per limit

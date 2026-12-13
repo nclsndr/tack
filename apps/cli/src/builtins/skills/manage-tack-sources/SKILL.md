@@ -43,7 +43,7 @@ skills:
 | agent | File name without `.md`, equal to `name` in its frontmatter; it also needs a `description`.  |
 | hook  | File name without `.json`; the JSON needs a `description`.                                   |
 
-Names use lowercase letters, digits and single hyphens; a `description` takes at most 1,024 characters. Two of one kind and name in one source are both quarantined.
+Names use lowercase letters, digits and single hyphens; a skill `description` is at most 1,024 characters. Two of one kind and name in one source are both quarantined.
 
 A resource may carry Tack metadata in its `metadata.tack` YAML string: `activation`, `user-activation`, `projects` and `dependencies`. `depends-on` in `tack.yaml` is the allow list a dependency on another source needs. Read [references/metadata.md](references/metadata.md) before writing either.
 

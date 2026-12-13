@@ -165,8 +165,9 @@ Change a linked file in its source, never through a copy. The `manage-tack-sourc
 The description keeps to the 1,024 characters of a skill description. The skill names take at most
 300 characters: past them, it names the first ones and counts the rest, such as `and 12 more`, and
 the body's Skills and agents section lists every skill and agent in the order of the `tack.yaml`.
-Within the limits of the three keys, Tack cuts nothing you wrote. Past them, the description first
-leaves out the source's description, then cuts the `when` lines at the end, and the warning
+Within the limits of the three keys, Tack cuts nothing you wrote. Past them, only when the whole,
+beside your skill names, would pass 1,024 characters does the description first leave out the
+source's description, then cut the `when` lines at the end, and the warning
 `source-guidance-shortened` says which; the body still holds every entry whole. Keep the
 description very short: the skill names already say much of what the source holds.
 

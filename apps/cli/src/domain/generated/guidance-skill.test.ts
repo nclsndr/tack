@@ -13,6 +13,7 @@ import {
 import {
   guidanceSkillOf,
   guidanceSkillSuffix,
+  guidanceShortenedWarnings,
   guidanceSkillWarnings,
   renderGuidanceSkill,
   skillNamesBudget,
@@ -183,9 +184,31 @@ it("renders within the description limit every input the declaration's limits ta
       // Nothing the author wrote is cut, and nothing warns that it is.
       expect(rendered).toContain(guidanceWhens(guidance));
       expect(rendered).toContain(description);
-      expect(guidanceSkillWarnings({ guidance, description }, label)).toEqual([]);
+      expect(
+        guidanceShortenedWarnings({ ...handbook, label, skills, guidance, description }),
+      ).toEqual([]);
     }
 });
+
+it.each([
+  { when: 290, description: 318 },
+  { when: 290, description: 319 },
+  { when: 100, description: 700 },
+])(
+  "keeps when lines of $when characters and a description of $description whole when the description they make fits",
+  ({ when, description: length }) => {
+    // Past the limits of a tack.yaml, but the source's two short skill names leave the room.
+    const guidance = [{ when: "w".repeat(when), body: "Branch first." }];
+    const description = "d".repeat(length);
+    const source = { ...handbook, label: "lab", skills: ["alpha", "beta"], guidance, description };
+    const rendered = descriptionOf(source);
+    expect(rendered).toBe(
+      `Tack source lab: skills alpha and beta. Load this skill before you create or edit a skill or any other file of this source, and ${"w".repeat(when)}. ${description}`,
+    );
+    expect(rendered.length).toBeLessThanOrEqual(agentSkillLimits.description);
+    expect(guidanceShortenedWarnings(source)).toEqual([]);
+  },
+);
 
 it("keeps the worst case within the description limit, shortening only what it must and saying what", () => {
   // The longest label that names a guidance skill, skill names past their budget, and a
@@ -204,12 +227,15 @@ it("keeps the worst case within the description limit, shortening only what it m
     source,
   });
   expect(rendered.length).toBeLessThanOrEqual(agentSkillLimits.description);
-  // The source description goes first, then the when lines are cut at the end, with an ellipsis.
+  // The source description goes first, then the when lines are cut at the end, with an ellipsis,
+  // where the description reaches its limit.
   expect(rendered).not.toContain(description.slice(0, 20));
-  const [warning] = guidanceSkillWarnings({ guidance, description }, label);
-  const kept = Number(
-    /cuts its when lines after (\d+) characters/u.exec(warning?.message ?? "")?.[1],
-  );
+  expect(rendered).toHaveLength(agentSkillLimits.description);
+  const keptAfter = (shortened: ReadonlyArray<{ readonly message: string }>) =>
+    Number(/cuts its when lines after (\d+) characters/u.exec(shortened[0]?.message ?? "")?.[1]);
+  const shortened = guidanceShortenedWarnings(source);
+  const [warning] = shortened;
+  const kept = keptAfter(shortened);
   expect(rendered.endsWith(`, and ${whens.slice(0, kept)}….`)).toBe(true);
   expect(warning).toEqual({
     code: "source-guidance-shortened",
@@ -218,18 +244,26 @@ it("keeps the worst case within the description limit, shortening only what it m
   });
   // Every body is inlined whole.
   for (const entry of guidance) expect(text).toContain(entry.body);
-  // With skills whose names leave room unused, the when lines are cut at the same place.
-  const fewer = descriptionOf({ ...source, skills: ["review"] });
-  expect(fewer.endsWith(`, and ${whens.slice(0, kept)}….`)).toBe(true);
+  // A shorter skill name leaves the when lines its room, and the warning says where they are cut.
+  const fewer = { ...source, skills: ["review"] };
+  const keptWithFewer = keptAfter(guidanceShortenedWarnings(fewer));
+  expect(keptWithFewer).toBeGreaterThan(kept);
+  expect(descriptionOf(fewer)).toHaveLength(agentSkillLimits.description);
+  expect(descriptionOf(fewer).endsWith(`, and ${whens.slice(0, keptWithFewer)}….`)).toBe(true);
 });
 
 it("leaves out only the source description when the when lines fit without it", () => {
-  const description = "d".repeat(sourceDescriptionLimit * 3);
+  // With the when lines, it would take the description one character past its limit.
   const guidance = [{ when: "w".repeat(guidanceWhensLimit), body: "Ask first." }];
+  const whole = descriptionOf({ ...handbook, guidance, description: "d" });
+  const description = "d".repeat(agentSkillLimits.description - whole.length + 2);
   const rendered = descriptionOf({ ...handbook, guidance, description });
   expect(rendered).toContain("w".repeat(guidanceWhensLimit));
   expect(rendered).not.toContain("ddd");
-  expect(guidanceSkillWarnings({ guidance, description }, handbook.label)).toEqual([
+  expect(descriptionOf({ ...handbook, guidance, description: description.slice(1) })).toHaveLength(
+    agentSkillLimits.description,
+  );
+  expect(guidanceShortenedWarnings({ ...handbook, guidance, description })).toEqual([
     {
       code: "source-guidance-shortened",
       field: "description",

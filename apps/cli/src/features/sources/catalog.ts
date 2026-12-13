@@ -22,8 +22,10 @@ import {
   type NamedResource,
   type ResourceNameTaken,
   sourceDeclarations,
+  sourceResourceNames,
   type Catalog,
   type CatalogEntry,
+  type ResolvedCatalog,
   type CatalogQuarantine,
   type GuidedSourceName,
 } from "../../domain/sources/catalog-schema.ts";
@@ -36,6 +38,11 @@ import {
 import { compareCodeUnits } from "@tackup/definitions";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { nameHolders, takenGeneratedNames } from "../../domain/generated/generated-skill.ts";
+import {
+  guidanceShortenedWarnings,
+  guidanceSkillOf,
+} from "../../domain/generated/guidance-skill.ts";
+import { agentDescriptionWarnings } from "../../domain/sources/source-guidance.ts";
 import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
@@ -255,7 +262,7 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
  */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
-): Effect.fn.Return<Catalog, never, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<ResolvedCatalog, never, FileSystem.FileSystem | Path.Path> {
   const parsedEntries: Array<CatalogEntry> = [];
   const quarantined: Array<CatalogQuarantine> = [];
   /** The declaration that put each entry in, so counts and problems reach the right row. */
@@ -338,8 +345,17 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     if (record !== undefined && duplicates.has(entry) === false)
       contributed.set(record, (contributed.get(record) ?? 0) + 1);
   }
-  const resolved = {
+  const kept = {
     entries: entries.filter((entry) => duplicates.has(entry) === false).sort(entryOrder),
+    declarations: Object.fromEntries(
+      [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
+        id,
+        records.map((record) => declarationFacts(record, contributed.get(record) ?? 0)),
+      ]),
+    ),
+  };
+  const resolved = {
+    entries: kept.entries,
     quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
     sources: [...inspections]
       .sort(
@@ -347,7 +363,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
           compareCodeUnits(left.origin ?? "registered", right.origin ?? "registered") ||
           compareCodeUnits(left.registration.id, right.registration.id),
       )
-      .map((inspection) => publicSourceInspection(inspection)),
+      .map((inspection) => withResourceWarnings(publicSourceInspection(inspection), kept)),
   };
   // A built-in source holds its names first: the fix of a clash with it names the other side.
   const clashes = nameClashes(resolved, (id) =>
@@ -358,14 +374,45 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
     ...(clashes.length === 0 ? {} : { nameClashes: clashes }),
     unhealthySources,
-    declarations: Object.fromEntries(
-      [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
-        id,
-        records.map((record) => declarationFacts(record, contributed.get(record) ?? 0)),
-      ]),
-    ),
+    declarations: kept.declarations,
   };
 });
+
+/**
+ * A healthy source with the warnings only its resources in the catalog tell, after those of its
+ * declaration: what its guidance skill's description shortens, read from the skill names it holds
+ * as the guidance skill is rendered from them, and each agent whose description passes the limit
+ * of a skill's, which stays in the catalog and linked.
+ */
+const withResourceWarnings = (
+  source: SourceInspection,
+  catalog: Pick<Catalog, "entries" | "declarations">,
+): SourceInspection => {
+  if (source.status === "unhealthy") return source;
+  const { id } = source.registration;
+  const guided = guidanceSkillOf(source);
+  const warnings = [
+    ...(source.warnings ?? []),
+    ...(guided === undefined
+      ? []
+      : guidanceShortenedWarnings({
+          label: guided.label,
+          guidance: guided.guidance,
+          ...(source.description === undefined ? {} : { description: source.description }),
+          skills: sourceResourceNames(catalog, id).skills,
+        })),
+    ...catalog.entries.flatMap((entry) =>
+      isEntryOfKind(entry, "agent") && entry.sourceRegistrationId === id
+        ? agentDescriptionWarnings({
+            name: entry.address.name,
+            path: entry.filePath,
+            description: entry.description,
+          })
+        : [],
+    ),
+  ];
+  return warnings.length === 0 ? source : { ...source, warnings };
+};
 
 /**
  * A skill or agent that a command would add, or that the state holds, while another holds its

@@ -117,7 +117,7 @@ _Avoid_: source skill, per-source map, sources skill
 
 **User's resources skill**:
 The skill Tack generates for the user alone, `tack-user-resources`, once the user links a skill or
-agent that is not built in: it lists each of them by what it does, with its source's label, folder, maintainers and
+agent that is not built in: it lists each of them by what it does, its description whole in the body, with its source's label, folder, maintainers and
 guidance skill. It holds no guidance body. Like a guidance skill, it is not a resource, and it
 holds its name.
 _Avoid_: user sources skill, user map

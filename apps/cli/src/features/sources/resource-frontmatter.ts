@@ -3,7 +3,6 @@ import { andList } from "../../domain/word-lists.ts";
 import { Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
-  agentSkillLimits,
   SkillFrontmatterSchema,
   SkillNameSchema,
   MetadataCarrierSchema,
@@ -350,15 +349,14 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
 
 /**
  * The frontmatter an agent needs: the name and description every harness that reads it requires.
- * Its description keeps to the limit of a skill's, so the skills Tack generates quote it whole.
- * Every other key belongs to the harness that reads the file and passes through unvalidated.
+ * A description past the limit of a skill's is a warning of its source, never a refusal: the
+ * catalog keeps the agent. Every other key belongs to the harness that reads the file and passes
+ * through unvalidated.
  */
 const AgentFrontmatterSchema = Schema.StructWithRest(
   Schema.Struct({
     name: Schema.String,
-    description: Schema.String.check(Schema.isPattern(/\S/u)).check(
-      Schema.isMaxLength(agentSkillLimits.description),
-    ),
+    description: Schema.String.check(Schema.isPattern(/\S/u)),
     metadata: Schema.optionalKey(Schema.Unknown),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
@@ -372,7 +370,7 @@ const formatAgentFrontmatterIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 
 /**
  * The first way an agent's frontmatter fails its schema, with the key it concerns as the field:
- * a missing `name`, or a `description` that is empty or too long.
+ * a missing `name`, or a `description` that is empty.
  */
 const agentFrontmatterError = (issue: SchemaIssue.Issue, frontmatter: object) => {
   const [first] = formatAgentFrontmatterIssues(issue).issues;
@@ -391,7 +389,7 @@ const agentFrontmatterError = (issue: SchemaIssue.Issue, frontmatter: object) =>
       : "";
   return candidateError(
     "agent-frontmatter-invalid",
-    `An agent's frontmatter needs a name and a description of 1 to ${agentSkillLimits.description} characters. ${field}: ${first?.message}${digits}`,
+    `An agent's frontmatter needs a name and a non-empty description. ${field}:${first?.message}${digits}`,
     field,
   );
 };

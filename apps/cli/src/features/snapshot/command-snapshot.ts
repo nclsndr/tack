@@ -1,7 +1,8 @@
 import { Context, Effect, type FileSystem, Option, type Path } from "effect";
 import { readState, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
-import { resolveCatalog, type Catalog } from "../sources/catalog.ts";
+import { resolveCatalog } from "../sources/catalog.ts";
+import type { ResolvedCatalog } from "../../domain/sources/catalog-schema.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import { resolveProfileLayers } from "../sources/profile-layers.ts";
@@ -38,7 +39,7 @@ export type CommandSnapshot = {
   >;
   /** The resolved catalog, built once from `sourceInspections`. */
   readonly catalog: Effect.Effect<
-    Catalog,
+    ResolvedCatalog,
     Effect.Error<SourceInspections>,
     Effect.Services<SourceInspections> | FileSystem.FileSystem | Path.Path
   >;

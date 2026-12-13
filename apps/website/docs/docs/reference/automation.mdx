@@ -174,7 +174,10 @@ source, which exit 1. A label another source declares is refused by `tack source
 `invalid-configuration`; a label clash a later edit brings is one `source-label-clash` error whose
 `details.label` is the label and `details.sources` names every source that declares it. A `description` or `guidance` past its limit
 is the warning `source-guidance-long` at its field, and `source-guidance-shortened` names what the
-guidance skill's description leaves out or cuts; neither changes an exit code.
+guidance skill's description leaves out or cuts; an agent `description` past the 1,024 characters
+of a skill's is the warning `agent-description-long`, whose `details` add the `agent` and its file
+as `path`. None changes an exit code, and the text views show each by its message alone, which
+names the source's folder and the field, or the agent and its file.
 
 ## Help
 

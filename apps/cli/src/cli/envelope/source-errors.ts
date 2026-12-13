@@ -12,7 +12,7 @@ import {
   type SourceLabelIssueSchema,
   type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
-import { sourceGuidanceWarnings } from "../../domain/sources/source-guidance.ts";
+import { sourceLengthWarnings } from "../../domain/sources/source-guidance.ts";
 import type { PublicOutcome } from "./public-outcome.ts";
 
 /**
@@ -75,15 +75,15 @@ const labelClashDiagnostics = (
   }));
 
 /**
- * Adds to the outcome of a command that reads every source a warning per warning about their
- * guidance: past a limit, shortened in its guidance skill, or without one. Its classification and
- * exit code stay as they are.
+ * Adds to the outcome of a command that reads the sources a warning per warning about their text
+ * past a limit: guidance past a limit, shortened in its guidance skill or without one, and an
+ * agent's description. Its classification and exit code stay as they are.
  */
-export const withGuidanceWarnings = (
+export const withLengthWarnings = (
   outcome: PublicOutcome,
-  sources: Parameters<typeof sourceGuidanceWarnings>[0],
+  sources: Parameters<typeof sourceLengthWarnings>[0],
 ): PublicOutcome => {
-  const warnings = sourceGuidanceWarnings(sources);
+  const warnings = sourceLengthWarnings(sources);
   return warnings.length === 0
     ? outcome
     : { ...outcome, diagnostics: [...outcome.diagnostics, ...warnings] };

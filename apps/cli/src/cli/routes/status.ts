@@ -11,7 +11,7 @@ import {
   withUnregisteredWorktree,
 } from "../envelope/outcomes.ts";
 import { statusWarnings } from "../../features/status/status-warnings.ts";
-import { withGuidanceWarnings, withSourceErrors } from "../envelope/source-errors.ts";
+import { withLengthWarnings, withSourceErrors } from "../envelope/source-errors.ts";
 import { status } from "../commands/status.ts";
 import { renderStatus } from "../human/status.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
@@ -36,7 +36,7 @@ export const statusCommand = implement(status, {
           ? ({ _tag: "outside-repository" } as const)
           : yield* observeCheckout(snapshot.state, cwd);
       return withSourceErrors(
-        withGuidanceWarnings(
+        withLengthWarnings(
           withExtensionNeeds(
             withSetupWarnings(
               withOutsidePendingDiagnostic(

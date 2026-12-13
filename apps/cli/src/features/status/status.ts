@@ -841,7 +841,8 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     scope,
     ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     ...(unsyncedHookEntries.length === 0 ? {} : { unsyncedHookEntries }),
-    sources: sourceStatuses(sourceInspections),
+    // The catalog's sources: with the warnings their resources tell, such as a long agent description.
+    sources: sourceStatuses(catalog.sources),
     stateDirectory,
     version: statusReportVersion,
   }).pipe(Effect.orDie);

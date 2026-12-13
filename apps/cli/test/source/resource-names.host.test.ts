@@ -212,16 +212,19 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
             expect(text, command.join(" ")).toContain("1 taken name");
             expect(text, command.join(" ")).not.toContain("all healthy");
           }
-          // Nor does the source list count or mark the source whose skill takes the name.
+          // Nor does the source list count or mark either source that holds the name: the one
+          // whose skill takes it and the one whose skill held it first.
           const listed = (yield* humanTack(fixture, ["source"])).split("\n");
-          const row = listed.findIndex((line) => line.trimEnd().endsWith(world));
-          expect(listed[row]?.trimStart().startsWith("✗"), listed[row]).toBe(true);
-          expect(listed[row + 1]?.replaceAll(/\s+/g, " ")).toContain("status name taken");
+          for (const folder of [world, later]) {
+            const row = listed.findIndex((line) => line.trimEnd().endsWith(folder));
+            expect(listed[row]?.trimStart().startsWith("✗"), listed[row]).toBe(true);
+            expect(listed[row + 1]?.replaceAll(/\s+/g, " ")).toContain("status name taken");
+          }
           const sources = decodeEnvelope((yield* hostTack(fixture, ["source"])).stdout).result;
           const healthy = Schema.decodeUnknownSync(
             Schema.Struct({ sources: Schema.Array(Schema.Struct({ status: Schema.String })) }),
           )(sources).sources.filter(({ status }) => status === "healthy").length;
-          expect(listed.join(" ")).toContain(`${healthy - 1} healthy · 1 taken name`);
+          expect(listed.join(" ")).toContain(`${healthy - 2} healthy · 1 taken name`);
         }),
       ),
   );
@@ -399,43 +402,6 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
             "skills/use-tack-well/SKILL.md": bareSkillText("use-tack-well"),
           });
           expectSuccess(yield* hostTack(fixture, ["source", "add", renamed, "--apply"]));
-        }),
-      ),
-  );
-});
-
-it.layer(LiveTestLayer)("an agent description", (test) => {
-  test.effect(
-    "takes the 1,024 characters of a skill's, and source check and source add report one past them as a skill's",
-    () =>
-      withTackWorld((fixture) =>
-        Effect.gen(function* () {
-          const path = yield* Path.Path;
-          const agents = (length: number) =>
-            seedSource(path.join(path.dirname(fixture.sourceDirectory), `agents-${length}`), {
-              "tack.yaml": declare(`agents-${length}`, "agents: [{path: agents}]"),
-              "agents/writer.md": agentText("writer", { description: "d".repeat(length) }),
-            });
-          const at = yield* agents(1024);
-          const past = yield* agents(1025);
-          expect((yield* hostTack(fixture, ["source", "check", at])).exitCode).toBe(0);
-          expect(
-            decodeEnvelope(
-              (yield* hostTack(fixture, ["source", "add", at])).stdout,
-            ).diagnostics.map(({ code }) => code),
-          ).not.toContain("agent-frontmatter-invalid");
-          const checked = yield* hostTack(fixture, ["source", "check", past]);
-          expect(checked.exitCode).toBe(1);
-          const invalid = {
-            code: "agent-frontmatter-invalid",
-            severity: "error",
-            message: expect.stringContaining("a description of 1 to 1024 characters"),
-          };
-          expect(decodeEnvelope(checked.stdout).result).toMatchObject({ findings: [invalid] });
-          // As for a skill: the preview reports it, and the agent is never linked.
-          expect(
-            decodeEnvelope((yield* hostTack(fixture, ["source", "add", past])).stdout).diagnostics,
-          ).toContainEqual(expect.objectContaining(invalid));
         }),
       ),
   );

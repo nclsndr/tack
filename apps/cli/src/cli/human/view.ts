@@ -2,7 +2,7 @@ import { Predicate } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
-import { labelClashCode } from "../../domain/sources/source-schema.ts";
+import { isSourceLengthCode, labelClashCode } from "../../domain/sources/source-schema.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { dependencyBlockerSentences } from "./dependency-blockers.ts";
 import type { ReferenceAddress, Style } from "./style.ts";
@@ -300,10 +300,13 @@ export const diagnosticLines = (
       }
       const mark = severityMark(diagnostic.severity, style);
       const message = messageLines(diagnostic.message, style.width - 4, style);
-      // A label clash's message names each source of the label by its folder and registration,
-      // which its details repeat for automation.
+      // A label clash's message names each source of the label by its folder and registration, and
+      // a warning about text past a limit its source and field, which their details repeat for
+      // automation.
       const subject =
-        diagnostic.code === labelClashCode ? undefined : subjectText(diagnostic, style);
+        diagnostic.code === labelClashCode || isSourceLengthCode(diagnostic.code)
+          ? undefined
+          : subjectText(diagnostic, style);
       const detail = `${severityWord(diagnostic.severity)} ${diagnostic.code}${subject === undefined ? "" : ` · ${subject}`}`;
       const blockers =
         diagnostic.code === "dependency-blocked" && Predicate.isObject(diagnostic.details)

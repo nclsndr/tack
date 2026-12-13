@@ -43,18 +43,21 @@ export const guidanceSkillOf = (source: GuidedSource) => {
 export const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
 
 /**
- * The heads-ups about the guidance skill of a declaration whose source is labelled `label`, its
- * `name` or a bundle's label, which leave the source healthy: that it gets none, as the label with
+ * The heads-up about the guidance skill of a declaration whose source is labelled `label`, its
+ * `name` or a bundle's label, which leaves the source healthy: that it gets none, as the label with
  * {@link guidanceSkillSuffix} would be no valid skill name, past the length a skill name takes,
- * since a label holds only characters a skill name takes; or what its description shortens.
+ * since a label holds only characters a skill name takes. What its description shortens depends
+ * on the source's skills: {@link guidanceShortenedWarnings} says it where they are known.
  */
 export const guidanceSkillWarnings = (
-  declaration: Pick<SourceDeclaration, "guidance" | "description">,
+  declaration: Pick<SourceDeclaration, "guidance">,
   label: string,
 ): ReadonlyArray<SourceWarning> => {
-  if (declaration.guidance === undefined) return [];
-  if (guidanceSkillOf({ label, guidance: declaration.guidance }) !== undefined)
-    return shortenedWarnings(label, declaration.guidance, declaration.description);
+  if (
+    declaration.guidance === undefined ||
+    guidanceSkillOf({ label, guidance: declaration.guidance }) !== undefined
+  )
+    return [];
   const name = guidanceSkillName(label);
   return [
     {
@@ -195,29 +198,42 @@ const namesWithinBudget = (names: readonly [string, ...ReadonlyArray<string>]) =
 const loadLead =
   "Load this skill before you create or edit a skill or any other file of this source, and ";
 
+/** What a guidance skill's description is made of: its source's label, skills and guidance. */
+type DescribedSource = Pick<GuidanceSkillSource, "label" | "skills" | "guidance" | "description">;
+
 /**
- * The `when` lines and the source description that the description of the guidance skill of the
- * source labelled `label` holds, and what it shortens to keep within the description limit of the
- * Agent Skills format. The skill names keep their own budget, {@link skillNamesBudget}, so the room
- * left for the rest depends on the label alone, and a source within its limits is never shortened.
- * Past that room, the description first leaves out the source description, then cuts the `when`
- * lines at the end, never inside a character, with an ellipsis.
+ * The first sentence of a guidance skill's description: the source's label and its skills by
+ * name, within {@link skillNamesBudget}.
  */
-const guidanceDescriptionParts = (
-  label: string,
-  guidance: Guidance,
-  description: string | undefined,
-) => {
-  const whens = guidanceWhens(guidance);
-  const longestOpening = `Tack source ${label}: skills .`.length + skillNamesBudget;
+const openingOf = (source: Pick<DescribedSource, "label" | "skills">) => {
+  const [first, ...others] = source.skills;
+  return first === undefined
+    ? `Tack source ${source.label}.`
+    : `Tack source ${source.label}: ${others.length === 0 ? "skill" : "skills"} ${namesWithinBudget([first, ...others])}.`;
+};
+
+/**
+ * The parts of the description of the guidance skill of `source`: its opening, then the `when`
+ * lines and the source description it holds, and what it shortens to keep within the description
+ * limit of the Agent Skills format. The room left for the `when` lines and the source description
+ * is what the opening, with the source's real skill names, leaves; the skill names keep to
+ * {@link skillNamesBudget}, so a source within its limits is never shortened. Only when the whole
+ * would pass the limit does the description first leave out the source description, then cut the
+ * `when` lines at the end, never inside a character, with an ellipsis.
+ */
+const guidanceDescriptionParts = (source: DescribedSource) => {
+  const opening = openingOf(source);
+  const whens = guidanceWhens(source.guidance);
   // The opening, a space, the lead and the period that closes the `when` lines.
   const room =
-    agentSkillLimits.description - longestOpening - " ".length - loadLead.length - ".".length;
-  const sourceDescription = description === undefined ? undefined : oneLine(description);
+    agentSkillLimits.description - opening.length - " ".length - loadLead.length - ".".length;
+  const sourceDescription =
+    source.description === undefined ? undefined : oneLine(source.description);
   const keepsDescription =
     sourceDescription === undefined || whens.length + " ".length + sourceDescription.length <= room;
   const kept = capped(whens, room);
   return {
+    opening,
     whens: kept,
     ...(keepsDescription && sourceDescription !== undefined
       ? { description: sourceDescription }
@@ -235,17 +251,10 @@ const guidanceDescriptionParts = (
  * source's own description, as {@link guidanceDescriptionParts} keeps them within the description
  * limit.
  */
-const guidanceSkillDescription = (
-  source: Pick<GuidanceSkillSource, "label" | "skills" | "guidance" | "description">,
-) => {
-  const [first, ...others] = source.skills;
-  const opening =
-    first === undefined
-      ? `Tack source ${source.label}.`
-      : `Tack source ${source.label}: ${others.length === 0 ? "skill" : "skills"} ${namesWithinBudget([first, ...others])}.`;
-  const parts = guidanceDescriptionParts(source.label, source.guidance, source.description);
+const guidanceSkillDescription = (source: DescribedSource) => {
+  const parts = guidanceDescriptionParts(source);
   return [
-    opening,
+    parts.opening,
     `${loadLead}${parts.whens}.`,
     ...(parts.description === undefined ? [] : [parts.description]),
   ].join(" ");
@@ -253,14 +262,13 @@ const guidanceSkillDescription = (
 
 /**
  * The warning about a source whose guidance skill's description shortens what it wrote, naming
- * what it shortens, or none.
+ * what it shortens, or none. It reads the skills the description names, so the catalog says it,
+ * from the same skills the guidance skill is rendered from.
  */
-const shortenedWarnings = (
-  label: string,
-  guidance: Guidance,
-  description: string | undefined,
+export const guidanceShortenedWarnings = (
+  source: DescribedSource,
 ): ReadonlyArray<SourceWarning> => {
-  const parts = guidanceDescriptionParts(label, guidance, description);
+  const parts = guidanceDescriptionParts(source);
   const shortened = [
     ...(parts.cutWhensAfter === undefined
       ? []

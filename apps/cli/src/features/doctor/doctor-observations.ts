@@ -13,7 +13,7 @@ import { declarationResourceKeyChoice } from "../../domain/sources/source-schema
 import { catalogLabelClashes } from "../../domain/sources/catalog-report.ts";
 import { setupWarningCodes, type SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import { declaresNothing } from "../../domain/sources/source-inspection.ts";
-import { sourceGuidanceWarnings } from "../../domain/sources/source-guidance.ts";
+import { sourceLengthWarnings } from "../../domain/sources/source-guidance.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
@@ -96,38 +96,39 @@ export const adaptersCheck = (status: StatusReport, next: NextCommand): DoctorCh
       };
 };
 
+/** What one length warning concerns, in a few words: its field, or the agent, and what happened. */
+const lengthWarningText = ({ code, details }: ReturnType<typeof sourceLengthWarnings>[number]) =>
+  "agent" in details
+    ? `agent ${details.agent} description too long`
+    : `${details.field} ${code === "source-guidance-shortened" ? "shortened" : "too long"}`;
+
 /**
- * The guidance warnings of `sources` in one sentence, as the quarantine is summarized: their count,
- * then each source's folder with the field of each warning, which `tack source check` details; or
+ * The length warnings of `sources` in one sentence, as the quarantine is summarized: their count,
+ * then each source's folder with what each warning concerns, which `tack source check` details; or
  * nothing.
  */
-const guidanceSummary = (
-  guidance: ReturnType<typeof sourceGuidanceWarnings>,
+const lengthSummary = (
+  warnings: ReturnType<typeof sourceLengthWarnings>,
 ): ReadonlyArray<string> => {
-  const bySource = Map.groupBy(guidance, ({ details }) => details.sourcePath);
+  const bySource = Map.groupBy(warnings, ({ details }) => details.sourcePath);
   const perSource = [...bySource]
     .toSorted(([left], [right]) => compareCodeUnits(left, right))
     .map(
-      ([sourcePath, warnings]) =>
-        `${sourcePath} (${warnings
-          .map(
-            ({ code, details }) =>
-              `${details.field} ${code === "source-guidance-shortened" ? "shortened" : "too long"}`,
-          )
-          .join(", ")})`,
+      ([sourcePath, ofSource]) => `${sourcePath} (${ofSource.map(lengthWarningText).join(", ")})`,
     );
-  return guidance.length === 0
+  return warnings.length === 0
     ? []
     : [
-        `${plural(guidance.length, "guidance warning")} in ${plural(bySource.size, "source")}, which tack source check details: ${perSource.join("; ")}.`,
+        `${plural(warnings.length, "length warning")} in ${plural(bySource.size, "source")}, which tack source check details: ${perSource.join("; ")}.`,
       ];
 };
 
 /**
  * Registered source health, and candidates the catalog quarantined. Only the sources the operator
  * registered count: a healthy built-in source ships with Tack and is no registration of theirs,
- * while a broken one still fails the check. Guidance past a limit leaves its source healthy, with
- * all its links: a warning to its author, which the check adds to whatever else it finds.
+ * while a broken one still fails the check. Guidance or an agent description past a limit leaves
+ * its source healthy, with all its links: a warning to its author, which the check adds to whatever
+ * else it finds.
  *
  * @param builtIns - The registration IDs of the built-in sources.
  */
@@ -152,9 +153,9 @@ export const sourcesCheck = (
       ? [source.issue.message]
       : [],
   );
-  const guidance = sourceGuidanceWarnings(sources);
-  const guidanceNote = guidanceSummary(guidance);
-  const guidancePaths = guidance.map(({ details }) => details.sourcePath);
+  const lengthWarnings = sourceLengthWarnings(sources);
+  const lengthNote = lengthSummary(lengthWarnings);
+  const lengthPaths = lengthWarnings.map(({ details }) => details.sourcePath);
   if (unhealthy.length > 0 || takenNames.length > 0 || clashes.length > 0)
     return {
       id: "sources",
@@ -168,14 +169,14 @@ export const sourcesCheck = (
             ]),
         ...takenNames.map((issue) => issue.message),
         ...clashes.map(({ message }) => message),
-        ...guidanceNote,
+        ...lengthNote,
       ].join(" "),
       subjects: sorted(
         new Set([
           ...unhealthy.map(({ registration }) => registration.canonicalPath),
           ...takenNames.map((issue) => issue.subject.sourcePath),
           ...clashes.flatMap(({ sharers }) => sharers.map(({ sourcePath }) => sourcePath)),
-          ...guidancePaths,
+          ...lengthPaths,
         ]),
       ),
       next: next(
@@ -201,14 +202,14 @@ export const sourcesCheck = (
       outcome: "warning",
       message: [
         `${plural(quarantined.length, "catalog candidate")} quarantined in ${plural(bySource.size, "source")}: ${perSource.join("; ")}.`,
-        ...guidanceNote,
+        ...lengthNote,
       ].join(" "),
-      subjects: sorted(new Set([...bySource.keys(), ...guidancePaths])),
+      subjects: sorted(new Set([...bySource.keys(), ...lengthPaths])),
       next: next(["tack", "catalog"]),
     };
   }
   const declaringNothing = sources.filter(declaresNothing);
-  if (declaringNothing.length > 0 || guidance.length > 0)
+  if (declaringNothing.length > 0 || lengthWarnings.length > 0)
     return {
       id: "sources",
       outcome: "warning",
@@ -218,12 +219,12 @@ export const sourcesCheck = (
           : [
               `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
             ]),
-        ...guidanceNote,
+        ...lengthNote,
       ].join(" "),
       subjects: sorted(
         new Set([
           ...declaringNothing.map(({ registration }) => registration.canonicalPath),
-          ...guidancePaths,
+          ...lengthPaths,
         ]),
       ),
     };

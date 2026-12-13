@@ -5,8 +5,8 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { bareSkillText, declare, seedSource, writeUnder } from "#test/support/source-tree.ts";
+import { hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 import {
   guidanceBodiesLimit,
@@ -184,6 +184,95 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
       }),
   );
 
+  test.effect.each([
+    { description: 319, shortened: false },
+    { description: 700, shortened: true },
+  ])(
+    "say in source check that a description of $description beside a when line of 290 is shortened: $shortened, by the source's own skill names",
+    ({ description, shortened }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "tack-limits-" }),
+        );
+        yield* writeUnder(root)(
+          "kit/tack.yaml",
+          declare(
+            "kit",
+            `description: ${"d".repeat(description)}`,
+            "guidance:",
+            `  - when: ${"w".repeat(290)}`,
+            "    body: Branch first.",
+            "skills:",
+            "  - path: skills",
+          ),
+        );
+        for (const name of ["alpha", "beta"])
+          yield* writeUnder(root)(`kit/skills/${name}/SKILL.md`, bareSkillText(name));
+        const checked = yield* runHost({
+          args: [
+            "--state-dir",
+            path.join(root, "state"),
+            "--json",
+            "source",
+            "check",
+            path.join(root, "kit"),
+          ],
+          git: fakeGit(root, [{ path: root }]),
+          env: { HOME: root },
+        }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+        const codes = Schema.decodeUnknownSync(
+          Schema.Struct({ findings: Schema.Array(Schema.Struct({ code: Schema.String })) }),
+        )(checked.result).findings.map(({ code }) => code);
+        expect(codes).toContain("source-guidance-long");
+        expect(codes.includes("source-guidance-shortened")).toBe(shortened);
+      }),
+  );
+
+  test.effect(
+    "warn when source relocate points a source at a folder past them, in its JSON and its text, and move it",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const moved = yield* fs.realPath(
+            yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "moved"), {
+              "tack.yaml": declare(
+                "source",
+                `description: ${"d".repeat(sourceDescriptionLimit + 1)}`,
+                "skills:",
+                "  - path: skills",
+              ),
+              "skills/valid/SKILL.md": bareSkillText("valid"),
+            }),
+          );
+          const relocated = yield* hostTack(fixture, ["source", "relocate", "source", moved]);
+          expect(relocated.exitCode).toBe(0);
+          expect(decodeEnvelope(relocated.stdout)).toMatchObject({
+            applied: { registration: { canonicalPath: moved }, relocated: true },
+            diagnostics: [
+              {
+                code: "source-guidance-long",
+                severity: "warning",
+                message: expect.stringContaining(
+                  `The tack.yaml of the source at ${moved} (description): The description has ${sourceDescriptionLimit + 1} characters`,
+                ),
+                details: expect.objectContaining({ sourcePath: moved, field: "description" }),
+              },
+            ],
+          });
+          // Pointing it back and again gives the same warning in the text view.
+          yield* hostTack(fixture, ["source", "relocate", "source", fixture.sourceDirectory]);
+          const relocation = ["source", "relocate", "source", moved];
+          const text = (yield* humanTack(fixture, relocation)).replaceAll(/\s+/gu, " ");
+          expect(text).toContain(`${moved} (description): The description has`);
+          expect(text).toContain("warning source-guidance-long");
+        }),
+      ),
+  );
+
   test.effect(
     "leave a source past them healthy: a sync keeps all its links and its guidance skill, which says what it shortens, and status and doctor warn",
     () =>
@@ -239,6 +328,17 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
             /: The description of the guidance skill cuts its when lines after \d+ characters and leaves out the source description, /u,
           );
 
+          // Their text views say each warning by its message, which names the folder and the
+          // field, under its severity and code alone: the details are for automation.
+          for (const command of [["status"], sync.slice(0, -1)]) {
+            const text = (yield* humanTack(fixture, command)).replaceAll(/\s+/gu, " ");
+            expect(text, command.join(" ")).toContain(
+              `${yield* fs.realPath(fixture.sourceDirectory)} (guidance[0].when): This when has `,
+            );
+            expect(text, command.join(" ")).toContain("warning source-guidance-long ");
+            expect(text, command.join(" ")).not.toContain("source-guidance-long ·");
+            expect(text, command.join(" ")).not.toContain("sourceRegistrationId");
+          }
           const status = decodeEnvelope((yield* hostTack(fixture, ["status"])).stdout);
           expect(status.diagnostics.map(({ code }) => code)).toContain("source-guidance-long");
           expect(status.result).toMatchObject({
@@ -254,7 +354,7 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
           // Doctor sums the warnings up in one sentence, with each field, beside any other finding
           // of its sources check, such as a quarantined candidate.
           const sourcePath = yield* fs.realPath(fixture.sourceDirectory);
-          const summary = `20 guidance warnings in 1 source, which tack source check details: ${sourcePath} (description too long, guidance[0].when too long, guidance[0].body too long, `;
+          const summary = `20 length warnings in 1 source, which tack source check details: ${sourcePath} (description too long, guidance[0].when too long, guidance[0].body too long, `;
           const sourcesCheck = Effect.gen(function* () {
             const doctor = decodeEnvelope((yield* hostTack(fixture, ["doctor"])).stdout);
             const { checks } = Schema.decodeUnknownSync(DoctorReportSchema)(doctor.result);

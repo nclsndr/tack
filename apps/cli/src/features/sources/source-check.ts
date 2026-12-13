@@ -62,8 +62,10 @@ const noResources = { skill: 0, agent: 0, hook: 0, script: 0, docs: 0 };
 
 /**
  * What a validated declaration holds, as `tack source check` reports it: each entry with what it finds,
- * and the findings of the declaration as a whole: its profile declarations and its warnings. The
- * declaration need not be on disk yet, as for one submitted to `source add --config`.
+ * and the findings of the declaration as a whole: its profile declarations, the warnings of its
+ * declaration, then those its resources in the catalog tell, each in the file it concerns: an
+ * agent's own file for its description. The declaration need not be on disk yet, as for one
+ * submitted to `source add --config`.
  */
 export const inspectValidatedSource = Effect.fnUntraced(function* (
   value: Effect.Success<ReturnType<Source["Service"]["validate"]>>,
@@ -71,16 +73,21 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
 ) {
   const path = yield* Path.Path;
   const inspected = yield* inspectDeclaration(value.canonicalPath, value.declaration, stateSources);
+  const declarationFile = path.join(value.canonicalPath, declarationFileName);
   return {
     entries: inspected.entries,
     findings: [
       ...inspected.findings,
       ...(yield* checkProfileDeclarations(value.canonicalPath, value.declaration)),
-      ...(value.warnings ?? []).map((warning): SourceFinding => ({
-        ...warning,
-        severity: "warning",
-        file: path.join(value.canonicalPath, declarationFileName),
-      })),
+      ...[...(value.warnings ?? []), ...inspected.warnings].map(
+        ({ code, message, ...warning }): SourceFinding => ({
+          code,
+          message,
+          severity: "warning",
+          ...("field" in warning ? { field: warning.field } : {}),
+          file: "path" in warning ? warning.path : declarationFile,
+        }),
+      ),
     ],
   };
 });
@@ -90,7 +97,8 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
  * the resources it puts in the catalog, and its problems as findings that name the entry's field.
  * A check and a declaration that `source add` proposes report entries the same way through it.
  * The declaration is staged among `stateSources` as `source add` stages it, so `findings` holds
- * each skill of another source that takes the name of its guidance skill, at its `name`.
+ * each skill of another source that takes the name of its guidance skill, at its `name`, and
+ * `warnings` what its resources in the catalog tell.
  */
 export const inspectDeclaration = Effect.fnUntraced(function* (
   canonicalPath: string,
@@ -173,5 +181,9 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
       ],
     };
   });
-  return { entries, findings };
+  // The staged source holds no warning of its declaration, which the caller has: only those of
+  // its resources in the catalog.
+  const warnings =
+    catalog.sources?.find(({ registration }) => registration.id === registrationId)?.warnings ?? [];
+  return { entries, findings, warnings };
 });

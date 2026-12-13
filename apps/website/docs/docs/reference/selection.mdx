@@ -170,9 +170,10 @@ characters each and 360 together, counted as the description joins them with `; 
 ([Source format](./tack-yaml#description-and-guidance)), the description keeps within the 1,024
 characters of the Agent Skills format and Tack cuts nothing the source's authors wrote; only the
 skill names are shortened, to `and N more`, so they never pass their 300 characters. The limits
-are warnings: past them, the description first leaves out the source's `description`, then cuts
-the `when` lines at the end with `…`, and the warning `source-guidance-shortened` says which. Its
-body holds:
+are warnings: past them, only when the whole, beside the skill names the source has, would pass
+1,024 characters does the description first leave out the source's `description`, then cut the
+`when` lines at the end with `…`, and the warning `source-guidance-shortened` says which. Its body
+holds:
 
 - the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;
@@ -208,7 +209,9 @@ built in, Tack writes `tack-user-resources`: the built-in skills alone, which ev
 get none. Once written, it lists the built-in sources too. Its description is fixed: it asks an agent to load it before it edits, adds
 or relies on a skill or agent linked for the user. Its body lists each source of those resources,
 by label, with its folder, its maintainers and its guidance skill, then each of its skills and
-agents on one line with its description. It holds no guidance body: each source's guidance skill
+agents on one line with its description, whole: an agent's description past the 1,024 characters
+of a skill's, which its source warns about with `agent-description-long`, lands in this body,
+never in a description with a limit. It holds no guidance body: each source's guidance skill
 carries those. A project gets none: its guidance skills cover the sources it links.
 
 ### Write, check and turn off
