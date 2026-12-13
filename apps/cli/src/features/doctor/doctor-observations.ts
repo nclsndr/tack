@@ -9,10 +9,8 @@ import { destinationPlace } from "../../domain/status/destination-place.ts";
 import { projectHooksText } from "../../domain/status/project-hooks.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
-import {
-  declarationResourceKeyChoice,
-  labelClashCode,
-} from "../../domain/sources/source-schema.ts";
+import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
+import { catalogLabelClashes } from "../../domain/sources/catalog-report.ts";
 import { setupWarningCodes, type SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import { declaresNothing } from "../../domain/sources/source-inspection.ts";
 import { sourceGuidanceWarnings } from "../../domain/sources/source-guidance.ts";
@@ -99,9 +97,37 @@ export const adaptersCheck = (status: StatusReport, next: NextCommand): DoctorCh
 };
 
 /**
+ * The guidance warnings of `sources` in one sentence, as the quarantine is summarized: their count,
+ * then each source's folder with the field of each warning, which `tack source check` details; or
+ * nothing.
+ */
+const guidanceSummary = (
+  guidance: ReturnType<typeof sourceGuidanceWarnings>,
+): ReadonlyArray<string> => {
+  const bySource = Map.groupBy(guidance, ({ details }) => details.sourcePath);
+  const perSource = [...bySource]
+    .toSorted(([left], [right]) => compareCodeUnits(left, right))
+    .map(
+      ([sourcePath, warnings]) =>
+        `${sourcePath} (${warnings
+          .map(
+            ({ code, details }) =>
+              `${details.field} ${code === "source-guidance-shortened" ? "shortened" : "too long"}`,
+          )
+          .join(", ")})`,
+    );
+  return guidance.length === 0
+    ? []
+    : [
+        `${plural(guidance.length, "guidance warning")} in ${plural(bySource.size, "source")}, which tack source check details: ${perSource.join("; ")}.`,
+      ];
+};
+
+/**
  * Registered source health, and candidates the catalog quarantined. Only the sources the operator
  * registered count: a healthy built-in source ships with Tack and is no registration of theirs,
- * while a broken one still fails the check.
+ * while a broken one still fails the check. Guidance past a limit leaves its source healthy, with
+ * all its links: a warning to its author, which the check adds to whatever else it finds.
  *
  * @param builtIns - The registration IDs of the built-in sources.
  */
@@ -119,15 +145,16 @@ export const sourcesCheck = (
   // source.
   const takenNames = resourceIssues.filter((issue) => issue.code === resourceNameTakenCode);
   const quarantined = resourceIssues.filter((issue) => issue.code !== resourceNameTakenCode);
-  // So does a label several sources declare, which each of them reports in the same words.
-  const clashes = status.catalog.issues.filter(
-    (issue) => issue.subject._tag === "source" && issue.code === labelClashCode,
-  );
+  // So does a label several sources declare, said once for them all.
+  const clashes = catalogLabelClashes(status.catalog.issues);
   const undeclared = unhealthy.flatMap((source) =>
     source.status === "unhealthy" && source.issue.code === "declaration-resources-undeclared"
       ? [source.issue.message]
       : [],
   );
+  const guidance = sourceGuidanceWarnings(sources);
+  const guidanceNote = guidanceSummary(guidance);
+  const guidancePaths = guidance.map(({ details }) => details.sourcePath);
   if (unhealthy.length > 0 || takenNames.length > 0 || clashes.length > 0)
     return {
       id: "sources",
@@ -140,13 +167,15 @@ export const sourcesCheck = (
               ...undeclared,
             ]),
         ...takenNames.map((issue) => issue.message),
-        ...new Set(clashes.map((issue) => issue.message)),
+        ...clashes.map(({ message }) => message),
+        ...guidanceNote,
       ].join(" "),
       subjects: sorted(
         new Set([
           ...unhealthy.map(({ registration }) => registration.canonicalPath),
           ...takenNames.map((issue) => issue.subject.sourcePath),
-          ...clashes.map((issue) => issue.subject.sourcePath),
+          ...clashes.flatMap(({ sharers }) => sharers.map(({ sourcePath }) => sourcePath)),
+          ...guidancePaths,
         ]),
       ),
       next: next(
@@ -170,14 +199,15 @@ export const sourcesCheck = (
     return {
       id: "sources",
       outcome: "warning",
-      message: `${plural(quarantined.length, "catalog candidate")} quarantined in ${plural(bySource.size, "source")}: ${perSource.join("; ")}.`,
-      subjects: sorted(bySource.keys()),
+      message: [
+        `${plural(quarantined.length, "catalog candidate")} quarantined in ${plural(bySource.size, "source")}: ${perSource.join("; ")}.`,
+        ...guidanceNote,
+      ].join(" "),
+      subjects: sorted(new Set([...bySource.keys(), ...guidancePaths])),
       next: next(["tack", "catalog"]),
     };
   }
   const declaringNothing = sources.filter(declaresNothing);
-  // Guidance past a limit leaves its source healthy, with all its links: a warning to its author.
-  const guidance = sourceGuidanceWarnings(sources);
   if (declaringNothing.length > 0 || guidance.length > 0)
     return {
       id: "sources",
@@ -188,12 +218,12 @@ export const sourcesCheck = (
           : [
               `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
             ]),
-        ...guidance.map(({ message }) => message),
+        ...guidanceNote,
       ].join(" "),
       subjects: sorted(
         new Set([
           ...declaringNothing.map(({ registration }) => registration.canonicalPath),
-          ...guidance.map(({ details }) => details.sourcePath),
+          ...guidancePaths,
         ]),
       ),
     };

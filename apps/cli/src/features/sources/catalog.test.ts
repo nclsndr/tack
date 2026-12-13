@@ -6,10 +6,49 @@ import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { registerSource } from "./source.ts";
-import { type Catalog } from "./catalog.ts";
+import { nameClashes, type Catalog } from "./catalog.ts";
 
 const declarationFileName = "tack.yaml";
 const skillFileName = "SKILL.md";
+
+/** The skill `name` of the source labelled `label`, in its folder under `/Users/ada/src`. */
+const skillOf = (name: string, label: string): SkillCatalogEntry => ({
+  activation: "default",
+  address: { kind: "skill", name, sourceRegistrationId: `id-${label}` },
+  dependencies: [],
+  description: "A skill.",
+  directoryPath: `/Users/ada/src/${label}/${name}`,
+  frontmatter: {},
+  projects: [],
+  skillFilePath: `/Users/ada/src/${label}/${name}/SKILL.md`,
+  sourcePath: `/Users/ada/src/${label}`,
+  sourceRegistrationId: `id-${label}`,
+});
+
+it.each([
+  ["before", ["earlier", "kit", "later"]],
+  ["after", ["kit", "earlier", "later"]],
+])(
+  "names the registered holder of a bundle's name when another bundle's source comes %s it",
+  (_order, labels) => {
+    const clashes = nameClashes(
+      {
+        entries: labels.map((label) => skillOf("lint", label)),
+        quarantined: [],
+        sources: labels.map((label) => ({
+          registration: { id: `id-${label}`, canonicalPath: `/Users/ada/src/${label}` },
+          status: "healthy",
+          label,
+          ...(label === "kit" ? {} : { origin: "bundle" }),
+        })),
+      },
+      (id) => id === "id-later",
+    );
+    expect(clashes.map(({ resource, holder }) => [resource.source, holder])).toEqual([
+      ["later", { _tag: "resource", resource: expect.objectContaining({ source: "kit" }) }],
+    ]);
+  },
+);
 
 const skillEntries = (catalog: { readonly entries: ReadonlyArray<CatalogEntry> }) =>
   catalog.entries.filter((entry): entry is SkillCatalogEntry => entry.address.kind === "skill");

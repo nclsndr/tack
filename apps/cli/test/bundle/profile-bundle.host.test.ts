@@ -5,6 +5,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
+import { bundleFixture } from "#test/support/bundle-fixture.ts";
+import { bundleSourceLabel } from "../../src/domain/bundles/bundle-registration.ts";
 import { initializeState, readState } from "../../src/services/state-store.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { runBundleExport, inspectBundle } from "../../src/features/profiles/bundle-export.ts";
@@ -196,7 +198,8 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           "team/skills/lint/SKILL.md",
           skillText("lint", { description: "Exported lint", body: "Frozen lint" }),
         );
-        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        const teamId = (yield* registerSource(options, { sourcePath: path.join(root, "team") }))
+          .registration.id;
         yield* write(
           "source/tack.yaml",
           "version: 1\nname: tools\ndepends-on: [team]\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
@@ -238,7 +241,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
               code: "profile-bundle-name-taken",
               message: expect.stringMatching(
                 new RegExp(
-                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state: the skill lint of the bundle source bundle-[0-9a-z]+, as the skill lint of the source team at ${path.join(root, "team", "skills", "lint")} is named and the skill review of the bundle source bundle-[0-9a-z]+, as the skill review of the source tools at ${path.join(root, "source", "skills", "review")} is named\\. Remove each source that holds one with \`tack source remove <registration ID>\`, then apply the bundle again\\.`,
+                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill lint of the bundle source bundle-[0-9a-z]+ has the name of the skill lint of the source team at ${path.join(root, "team", "skills", "lint")}\\. The skill review of the bundle source bundle-[0-9a-z]+ has the name of the skill review of the source tools at ${path.join(root, "source", "skills", "review")}\\. Remove the source at ${path.join(root, "team")} \\(registration ${teamId}\\) and the source at ${path.join(root, "source")} \\(registration ${sourceId}\\) with \`tack source remove <registration ID>\`, then apply the bundle again\\.$`,
                   "u",
                 ),
               ),
@@ -279,6 +282,63 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
             path.join(request.targetRoots[0], ".agents/skills/lint/SKILL.md"),
           ),
         ).toContain("Frozen lint");
+      }),
+  );
+  test.effect(
+    "refuses a bundle whose label a registered source declares, or whose skill a generated skill's name holds, and names the fix of each",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file, archive, exportAgain } =
+          yield* bundleFixture;
+        const label = bundleSourceLabel({
+          identity: archive.manifest.identity,
+          sourceKey: archive.manifest.profile.sourceKey,
+        });
+        // A source registered under the bundle's label holds it: removing it frees it.
+        yield* write("holder/tack.yaml", `version: 1\nname: ${label}\nskills: [{path: skills}]\n`);
+        yield* write("holder/skills/audit/SKILL.md", skillText("audit"));
+        const holder = path.join(root, "holder");
+        const holderId = (yield* registerSource(options, { sourcePath: holder })).registration.id;
+        const before = yield* readState(options);
+        const labelled = yield* run(runBundleApply(options, { ...request, file }));
+        expect(labelled.plan.findings).toEqual([
+          {
+            code: "profile-bundle-name-taken",
+            message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state. The label ${label} of a bundle source is declared by the source at ${holder} (registration ${holderId}). Remove the source at ${holder} (registration ${holderId}) with \`tack source remove <registration ID>\`, then apply the bundle again.`,
+          },
+        ]);
+        expect(yield* readState(options)).toEqual(before);
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: { ...state.data, sources: [] },
+        }));
+
+        // A bundled skill named as the guidance skill of a source registered later stays taken.
+        yield* write("source/skills/team-guidance-tk/SKILL.md", skillText("team-guidance-tk"));
+        yield* write(
+          "source/ci.yaml",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:team-guidance-tk]\n",
+        );
+        const guided = path.join(root, "guided.tar.gz");
+        yield* exportAgain(guided);
+        yield* write(
+          "team/tack.yaml",
+          "version: 1\nname: team\nguidance: [{when: Before an edit., body: Ask first.}]\nskills: [{path: skills}]\n",
+        );
+        yield* write("team/skills/lint/SKILL.md", skillText("lint"));
+        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        const generated = yield* run(runBundleApply(options, { ...request, file: guided }));
+        expect(generated.plan.findings).toEqual([
+          {
+            code: "profile-bundle-name-taken",
+            message: expect.stringMatching(
+              new RegExp(
+                "^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill team-guidance-tk of the bundle source bundle-[0-9a-z]+ has the name of the skill Tack generates for the guidance of the source team\\. A name a built-in source or a skill Tack generates holds stays taken: export the bundle again from a source that renames it\\.$",
+                "u",
+              ),
+            ),
+          },
+        ]);
       }),
   );
   test.effect("requires inspectable script/docs support and never executes supplied modules", () =>

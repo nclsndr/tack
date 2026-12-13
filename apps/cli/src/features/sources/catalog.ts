@@ -35,11 +35,8 @@ import {
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
-import {
-  nameHolderOf,
-  nameHolders,
-  takenGeneratedNames,
-} from "../../domain/generated/generated-skill.ts";
+import { nameHolders, takenGeneratedNames } from "../../domain/generated/generated-skill.ts";
+import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 
@@ -353,13 +350,13 @@ export const resolveCatalog = Effect.fnUntraced(function* (
       .map((inspection) => publicSourceInspection(inspection)),
   };
   // A built-in source holds its names first: the fix of a clash with it names the other side.
-  const shared = sharedResourceNames(resolved, (id) =>
+  const clashes = nameClashes(resolved, (id) =>
     inspections.some(({ origin, registration }) => registration.id === id && origin !== "builtin"),
   );
   return {
     ...resolved,
     ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
-    ...(shared.length === 0 ? {} : { sharedResourceNames: shared }),
+    ...(clashes.length === 0 ? {} : { nameClashes: clashes }),
     unhealthySources,
     declarations: Object.fromEntries(
       [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
@@ -473,41 +470,55 @@ export const namedResourcesOf = (
 
 /**
  * Each skill and agent of the sources `isAdded` picks out of `catalog` whose name another skill or
- * agent of its kind holds: one of another source, the built-in ones included, or another of its
- * own source. The names of the skills Tack generates are left to {@link refuseTakenGeneratedNames}.
+ * agent of its kind holds: the first of that name, the sources present before the added ones, that
+ * `mayHold` lets hold it against that resource. By default any does: one of another source, the
+ * built-in ones included, or another of its own source. The names of the skills Tack generates are
+ * left to {@link refuseTakenGeneratedNames}.
  */
 const takenResourceNames = (
   catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
   isAdded: (sourceRegistrationId: string) => boolean,
-) => {
+  mayHold: (resource: NamedResource, other: NamedResource) => boolean = () => true,
+): ReadonlyArray<ResourceNameTaken> => {
   const resources = namedResourcesOf(catalog);
   const added = resources.filter(({ sourceRegistrationId }) => isAdded(sourceRegistrationId));
   // The sources present hold their names before the added ones.
-  const holders = nameHolders(
-    [],
+  const byName = Map.groupBy(
     [...resources.filter((resource) => added.includes(resource) === false), ...added],
+    kindAndNameKey,
   );
+  const generated = nameHolders([]);
   return added.flatMap((resource) => {
-    const holder = nameHolderOf(holders, resource);
-    return holder?._tag === "resource" ? [{ resource, holder }] : [];
+    const key = kindAndNameKey(resource);
+    // A resource holds its own name, whatever its source: a folder two nested sources share too.
+    const holder = byName
+      .get(key)
+      ?.find((other) => other.path === resource.path || mayHold(resource, other));
+    return holder === undefined || holder.path === resource.path || generated.has(key)
+      ? []
+      : [{ resource, holder: { _tag: "resource", resource: holder } as const }];
   });
 };
 
 /**
- * Each skill or agent of the sources `isChecked` picks out of `catalog` whose name a resource of
- * another source holds, by {@link takenResourceNames}: a clash a later pull or edit brought, which
- * every command that reads the sources reports as an error. Two of one name in one source are the
- * duplicates their quarantine reports. Two sources that bundles provide share names as revisions
- * of one bundle do, kept side by side for recovery, so they never clash with each other.
+ * Each name clash of the sources `isChecked` picks out of `catalog`: a skill or agent whose name a
+ * resource of another source holds, by {@link takenResourceNames}, which a later pull or edit
+ * brought and every command that reads the sources reports as an error. Two of one name in one
+ * source are the duplicates their quarantine reports. Two sources that bundles provide share names
+ * as revisions of one bundle do, kept side by side for recovery, so they never clash with each
+ * other: the holder of a bundle's resource is the first resource of its name that no bundle
+ * provides, wherever the sources of bundles come in the catalog.
  */
-export const sharedResourceNames = (
+export const nameClashes = (
   catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
   isChecked: (sourceRegistrationId: string) => boolean,
 ) =>
-  takenResourceNames(catalog, isChecked).filter(
-    ({ resource, holder }) =>
-      holder.resource.sourceRegistrationId !== resource.sourceRegistrationId &&
-      (resource.origin !== "bundle" || holder.resource.origin !== "bundle"),
+  takenResourceNames(
+    catalog,
+    isChecked,
+    (resource, other) =>
+      other.sourceRegistrationId !== resource.sourceRegistrationId &&
+      (resource.origin !== "bundle" || other.origin !== "bundle"),
   );
 
 /**

@@ -125,7 +125,7 @@ use the same set for mounts, `tack docs`, search, serve and `tack docs target`.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack bundle apply. */}
 
-Preview a verified bundle at one complete dedicated target; `--apply` keeps its payloads, registers the sources it brings, apart from the originals, and applies its fixed inventory. `--force` replaces existing intent only.
+Preview a verified bundle at one complete dedicated target; `--apply` keeps its payloads, registers the sources it brings, whose labels and names no source present may hold, and applies its fixed inventory. `--force` replaces existing intent only.
 
 ```text
 tack bundle apply [flags] <file>
@@ -168,9 +168,13 @@ falls back to its original sources, and its defaults never reach other projects.
 Each label and each skill or agent name is unique across Tack's state, so `tack bundle apply`
 refuses, before it writes anything, a bundle whose sources take a label or a skill or agent name
 that a source present holds, a built-in one or a skill Tack generates included: the refusal
-`profile-bundle-name-taken` names each with both sides. Apply the bundle where its originals are
-not registered, or remove them with `tack source remove` first. The sources of another bundle, such
-as an earlier revision of this one, hold no name against it.
+`profile-bundle-name-taken` names each with both sides, then each registered source that holds one
+with its registration ID. Apply the bundle where its originals are not registered, or remove them
+with `tack source remove` first. A name a built-in source or a skill Tack generates holds stays
+taken: export the bundle again from a source that renames it. `tack bundle export` and
+`tack bundle check` refuse such a bundle with the same code, as no machine could apply it; they read
+no registered source, so only a built-in or a generated name refuses there. The sources of another
+bundle, such as an earlier revision of this one, hold no name against it.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
 is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign

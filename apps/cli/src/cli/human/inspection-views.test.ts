@@ -232,12 +232,16 @@ describe("source", () => {
     const output = render(envelope, wide);
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 3 sources · ! partial");
-    // The skill review that a later edit gave guide too is an error the summary counts.
-    expect(output).toContain("2 healthy · 1 unhealthy · 1 taken name");
+    // The skill review that a later edit gave guide too is an error the summary counts, and its
+    // source, handbook, is neither counted nor marked healthy.
+    expect(output).toContain("1 healthy · 1 unhealthy · 1 taken name");
     // Each row leads with its mark and label, then its folder on the same line.
-    expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(2);
-    const broken = lines.find((line) => line.startsWith("  ✗"));
-    expect(broken).toContain(`${captured.root}/broken`);
+    expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(1);
+    for (const folder of ["handbook", "broken"])
+      expect(
+        lines.find((line) => line.endsWith(`${captured.root}/${folder}`))?.startsWith("  ✗"),
+        folder,
+      ).toBe(true);
     expect(output).toContain("declaration-missing");
     expect(output).toMatch(/id +[0-9a-f-]{36}/);
     expect(output).toContain("Problems");

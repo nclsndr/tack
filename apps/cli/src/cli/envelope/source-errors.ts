@@ -8,6 +8,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import {
   labelClashCode,
+  labelClashes,
   type SourceLabelIssueSchema,
   type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
@@ -47,33 +48,31 @@ export const nameTakenReport = (
 };
 
 /**
- * One error per label that sources declare together: each of them has none. Every sharer carries
- * the same issue, which names them all, so it is reported once, with each sharer in its details.
+ * One error per label that sources declare together, by {@link labelClashes}: each of them has
+ * none. It names the label and each sharer in its details.
  */
 const labelClashDiagnostics = (
   sources: ReadonlyArray<{
     readonly registration: SourceRegistration;
     readonly labelIssues?: ReadonlyArray<typeof SourceLabelIssueSchema.Type>;
   }>,
-) => {
-  const sharers = Map.groupBy(
+) =>
+  labelClashes(
     sources.flatMap(({ registration, labelIssues = [] }) =>
-      labelIssues.map(({ message }) => ({ message, registration })),
+      labelIssues.map(({ label, message }) => ({ label, message, sharer: registration })),
     ),
-    ({ message }) => message,
-  );
-  return [...sharers].map(([message, sharing]) => ({
+  ).map(({ label, message, sharers }) => ({
     code: labelClashCode,
     message,
     severity: "error" as const,
     details: {
-      sources: sharing.map(({ registration }) => ({
+      label,
+      sources: sharers.map((registration) => ({
         sourceRegistrationId: registration.id,
         sourcePath: registration.canonicalPath,
       })),
     },
   }));
-};
 
 /**
  * Adds to the outcome of a command that reads every source a warning per warning about their
@@ -92,21 +91,20 @@ export const withGuidanceWarnings = (
 
 /**
  * Adds to the outcome of a command that reads the sources an error per skill that takes the name
- * of a generated one, per skill or agent whose name a resource of another source holds, and per
- * label that sources share; the command still reports everything else. An error makes a
- * successful outcome partial, so the command exits 1.
+ * of a generated one, per name clash, and per label that sources share; the command still reports
+ * everything else. An error makes a successful outcome partial, so the command exits 1.
  */
 export const withSourceErrors = (
   outcome: PublicOutcome,
   catalog: {
     readonly takenGeneratedNames?: ReadonlyArray<ResourceNameTaken> | undefined;
-    readonly sharedResourceNames?: ReadonlyArray<ResourceNameTaken> | undefined;
+    readonly nameClashes?: ReadonlyArray<ResourceNameTaken> | undefined;
     readonly sources?: Parameters<typeof labelClashDiagnostics>[0] | undefined;
   },
 ): PublicOutcome => {
   const uses = nameTakenReport([
     ...(catalog.takenGeneratedNames ?? []),
-    ...(catalog.sharedResourceNames ?? []),
+    ...(catalog.nameClashes ?? []),
   ]);
   const diagnostics = [...uses.diagnostics, ...labelClashDiagnostics(catalog.sources ?? [])];
   if (diagnostics.length === 0) return outcome;

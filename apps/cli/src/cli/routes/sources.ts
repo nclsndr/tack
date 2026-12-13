@@ -17,10 +17,10 @@ export const sourceCommands = [
     view: sourceInspectView,
     run: (_, { stateOptions, outcome }) =>
       listSources(stateOptions).pipe(
-        Effect.map(({ sources, takenGeneratedNames, sharedResourceNames }) =>
+        Effect.map(({ sources, takenGeneratedNames, nameClashes }) =>
           withSourceErrors(sourcesOutcome(outcome, sources), {
             takenGeneratedNames,
-            sharedResourceNames,
+            nameClashes,
             sources,
           }),
         ),

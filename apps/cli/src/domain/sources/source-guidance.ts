@@ -1,5 +1,10 @@
+import { Schema } from "effect";
 import { oneLine } from "../word-lists.ts";
-import type { SourceDeclaration, SourceWarningSchema } from "./source-schema.ts";
+import {
+  SourceGuidanceWarningSchema,
+  type SourceDeclaration,
+  type SourceWarningSchema,
+} from "./source-schema.ts";
 
 /** The characters of a source description: one sentence that names what the source holds. */
 export const sourceDescriptionLimit = 160;
@@ -91,6 +96,9 @@ const guidanceProblems = (guidance: Guidance): ReadonlyArray<string> => {
   ];
 };
 
+/** Whether a warning is about guidance, by its code: past a limit, shortened, or without a skill. */
+const isGuidanceWarning = Schema.is(SourceGuidanceWarningSchema);
+
 /**
  * Each warning about the guidance of `sources`, past a limit, shortened or without a guidance
  * skill, as a diagnostic that names the source and the field. Every command that reads the sources
@@ -103,23 +111,16 @@ export const sourceGuidanceWarnings = (
   }>,
 ) =>
   sources.flatMap(({ registration, warnings = [] }) =>
-    // Each guidance warning names its field; a source that declares nothing has its own report.
-    warnings.flatMap(({ code, field, message }) =>
-      code !== "source-declares-no-resources" && field !== undefined
-        ? [
-            {
-              code,
-              message: `The tack.yaml of the source at ${registration.canonicalPath}: ${message}`,
-              severity: "warning" as const,
-              details: {
-                sourceRegistrationId: registration.id,
-                sourcePath: registration.canonicalPath,
-                field,
-              },
-            },
-          ]
-        : [],
-    ),
+    warnings.filter(isGuidanceWarning).map(({ code, field, message }) => ({
+      code,
+      message: `The tack.yaml of the source at ${registration.canonicalPath}: ${message}`,
+      severity: "warning" as const,
+      details: {
+        sourceRegistrationId: registration.id,
+        sourcePath: registration.canonicalPath,
+        field,
+      },
+    })),
   );
 
 /**
@@ -130,7 +131,7 @@ export const sourceGuidanceWarnings = (
  */
 export const guidanceLimitWarnings = (
   declaration: Pick<SourceDeclaration, "description" | "guidance">,
-): ReadonlyArray<typeof SourceWarningSchema.Type> => {
+): ReadonlyArray<typeof SourceGuidanceWarningSchema.Type> => {
   const guidance = declaration.guidance ?? [];
   const at = (field: string) => (message: string) => ({
     code: "source-guidance-long" as const,

@@ -1,10 +1,12 @@
 import { Option } from "effect";
-import type {
-  CatalogIssue,
-  ImportedSkillSchema,
-  CatalogReport,
-  CatalogResource,
+import {
+  catalogLabelClashes,
+  type CatalogIssue,
+  type ImportedSkillSchema,
+  type CatalogReport,
+  type CatalogResource,
 } from "../../domain/sources/catalog-report.ts";
+import { labelClashCode } from "../../domain/sources/source-schema.ts";
 import { activationIn } from "../../domain/choices/selection.ts";
 import {
   hasActivation,
@@ -194,42 +196,55 @@ const issueSubject = (issue: CatalogIssue, style: Style) =>
       : addressText(issue.subject.address, style)
     : "source";
 
-/** What makes two issues, or an issue and a diagnostic, one report: their code and message. */
+/** What makes an issue and a diagnostic one report: their code and message. */
 const issueKey = ({ code, message }: { readonly code: string; readonly message: string }) =>
   `${code}\0${message}`;
 
+/** One issue as the view lists it: what it is about, its code and message, and its paths. */
+type IssueGroup = {
+  readonly issue: Pick<CatalogIssue, "code" | "message">;
+  readonly subject: string;
+  readonly paths: ReadonlyArray<string>;
+};
+
 /**
- * The issues of a report, those of one code and message as one: the label clash that each source
- * of a label carries names them all, so it reads once, with each of their folders.
+ * The issues of a report, each with its source or candidate path, but a label clash, which every
+ * source of the label carries, once with each of their folders.
  */
-const issueGroups = (report: CatalogReport) => [
-  ...report.issues
-    .reduce((groups, issue) => {
-      const key = issueKey(issue);
-      const path =
-        issue.subject._tag === "resource" ? issue.subject.candidatePath : issue.subject.sourcePath;
-      const group = groups.get(key);
-      return groups.set(key, {
-        issue: group?.issue ?? issue,
-        paths: [...(group?.paths ?? []), path],
-      });
-    }, new Map<string, { readonly issue: CatalogIssue; readonly paths: ReadonlyArray<string> }>())
-    .values(),
+const issueGroups = (report: CatalogReport, style: Style): ReadonlyArray<IssueGroup> => [
+  ...report.issues.flatMap((issue) =>
+    issue.code === labelClashCode
+      ? []
+      : [
+          {
+            issue,
+            subject: issueSubject(issue, style),
+            paths: [
+              issue.subject._tag === "resource"
+                ? issue.subject.candidatePath
+                : issue.subject.sourcePath,
+            ],
+          },
+        ],
+  ),
+  ...catalogLabelClashes(report.issues).map(({ message, sharers }) => ({
+    issue: { code: labelClashCode, message },
+    subject: "source",
+    paths: sharers.map(({ sourcePath }) => sourcePath),
+  })),
 ];
 
 /** Catalog issues, each with the source or candidate paths to inspect. */
-const issueLines = (groups: ReturnType<typeof issueGroups>, style: Style): ReadonlyArray<string> =>
+const issueLines = (groups: ReadonlyArray<IssueGroup>, style: Style): ReadonlyArray<string> =>
   groups.length === 0
     ? []
     : [
         style.bold(`Issues (${groups.length})`),
-        ...groups.flatMap(({ issue, paths }) => [
+        ...groups.flatMap(({ issue, subject, paths }) => [
           ...flow(
             [
               cell("!", style.yellow),
-              ...issueSubject(issue, style)
-                .split(" ")
-                .map((word) => cell(word)),
+              ...subject.split(" ").map((word) => cell(word)),
               cell("·", style.dim),
               cell(issue.code, style.dim),
             ],
@@ -273,7 +288,8 @@ export const renderCatalog: HumanView<"catalog"> = (envelope, { result }, style)
   Option.match(result, {
     onNone: () => withoutPayload(envelope, undefined, style),
     onSome: (report) => {
-      const groups = issueGroups(report);
+      const referenced = withReferences(style, referencesOf(report));
+      const groups = issueGroups(report, referenced);
       const shown = new Set(report.issues.map(issueKey));
       return sections(
         headerLines(envelope, summaryText(report, groups.length), style),
@@ -281,7 +297,7 @@ export const renderCatalog: HumanView<"catalog"> = (envelope, { result }, style)
         ...(report.resources.length === 0 && report.issues.length === 0
           ? [[style.dim("No resources are declared.")]]
           : resourceSections(report.resources, style, report.sources ?? [])),
-        issueLines(groups, withReferences(style, referencesOf(report))),
+        issueLines(groups, referenced),
         diagnosticLines(
           envelope.diagnostics.filter(
             ({ code, message }) =>

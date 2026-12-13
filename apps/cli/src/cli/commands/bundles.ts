@@ -93,7 +93,7 @@ export const bundleApply = defineCommand({
   help: {
     row: applyRow,
     description:
-      "Preview a verified bundle at one complete dedicated target; --apply keeps its payloads, registers the sources it brings, apart from the originals, and applies its fixed inventory. --force replaces existing intent only",
+      "Preview a verified bundle at one complete dedicated target; --apply keeps its payloads, registers the sources it brings, whose labels and names no source present may hold, and applies its fixed inventory. --force replaces existing intent only",
     examples: [
       { command: "tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo" },
     ],

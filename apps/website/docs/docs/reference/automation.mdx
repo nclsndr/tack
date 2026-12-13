@@ -172,7 +172,7 @@ in `tack source`, `tack catalog`, `tack status`, `tack doctor` and `tack source 
 source, which exit 1. A label another source declares is refused by `tack source add`,
 `tack source relocate` and `tack extension enable` with `source-name-taken`, classification
 `invalid-configuration`; a label clash a later edit brings is one `source-label-clash` error whose
-`details.sources` names every source that declares it. A `description` or `guidance` past its limit
+`details.label` is the label and `details.sources` names every source that declares it. A `description` or `guidance` past its limit
 is the warning `source-guidance-long` at its field, and `source-guidance-shortened` names what the
 guidance skill's description leaves out or cuts; neither changes an exit code.
 

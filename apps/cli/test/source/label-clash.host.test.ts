@@ -138,6 +138,7 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
                 severity: "error",
                 message,
                 details: {
+                  label: "source",
                   sources: expect.arrayContaining(
                     [world, twin].map((source) =>
                       expect.objectContaining({ sourceRegistrationId: source.id }),
@@ -151,6 +152,18 @@ it.layer(LiveTestLayer)("a label two sources declare", (test) => {
           for (const command of [["source"], ["catalog"]]) {
             const text = (yield* humanTack(fixture, command)).replaceAll(/\s+/g, " ");
             expect(text.split("a label names one source alone").length, command.join(" ")).toBe(2);
+          }
+          // No text view prints the clash's details, which its message says, as JSON.
+          for (const command of [
+            ["source"],
+            ["status", "--all"],
+            ["catalog"],
+            ["sync", "--all"],
+            ["doctor"],
+          ]) {
+            const text = (yield* humanTack(fixture, command)).replaceAll(/\s+/g, " ");
+            expect(text, command.join(" ")).toContain("a label names one source alone");
+            expect(text, command.join(" ")).not.toContain("sourceRegistrationId");
           }
           expect(
             (yield* humanTack(fixture, ["source"]))

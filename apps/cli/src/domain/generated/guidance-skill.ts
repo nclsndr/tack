@@ -43,18 +43,19 @@ export const guidanceSkillOf = (source: GuidedSource) => {
 export const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
 
 /**
- * The heads-ups about the guidance skill of a declaration, which leave the source healthy: that it
- * gets none, as its name with {@link guidanceSkillSuffix} would be no valid skill name, past the
- * length a skill name takes, since a source name holds only characters a skill name takes; or what
- * its description shortens.
+ * The heads-ups about the guidance skill of a declaration whose source is labelled `label`, its
+ * `name` or a bundle's label, which leave the source healthy: that it gets none, as the label with
+ * {@link guidanceSkillSuffix} would be no valid skill name, past the length a skill name takes,
+ * since a label holds only characters a skill name takes; or what its description shortens.
  */
 export const guidanceSkillWarnings = (
-  declaration: Pick<SourceDeclaration, "name" | "guidance" | "description">,
+  declaration: Pick<SourceDeclaration, "guidance" | "description">,
+  label: string,
 ): ReadonlyArray<SourceWarning> => {
   if (declaration.guidance === undefined) return [];
-  if (guidanceSkillOf({ label: declaration.name, guidance: declaration.guidance }) !== undefined)
-    return shortenedWarnings(declaration.name, declaration.guidance, declaration.description);
-  const name = guidanceSkillName(declaration.name);
+  if (guidanceSkillOf({ label, guidance: declaration.guidance }) !== undefined)
+    return shortenedWarnings(label, declaration.guidance, declaration.description);
+  const name = guidanceSkillName(label);
   return [
     {
       code: "source-guidance-name-long",

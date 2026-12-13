@@ -104,7 +104,13 @@ characters of a skill name, as a label over 52 characters makes it, gets none, w
 load it before an edit of the source, then gives each `when` of its guidance and the source's
 description, so an agent loads it before an edit and when the guidance applies. Its body holds the
 source's description, real path, maintainers, docs mounts, every skill and agent and guidance,
-then the `tack` commands that tell an agent about any other source. It is not a resource: no source declares it, no choice selects
+then the `tack` commands that tell an agent about any other source. The text it is made of has
+limits: a source `description` of 160 characters, a `when` of 120 and all of them 360 as the
+description joins them, a `body` of 1,024 bytes and all of them 2,048. Text past one is the
+warning `source-guidance-long` at its field; the source stays healthy and keeps its guidance skill,
+which inlines every body whole. When its description would pass the 1,024 characters of a skill
+description, it leaves out the source description, then cuts the `when` lines, and the warning
+`source-guidance-shortened` says which. It is not a resource: no source declares it, no choice selects
 it, but it holds its name as a source's skill does: a source skill named like it takes a name, the
 error `resource-name-taken`, and no command links anything until that skill is renamed. `status` reports a copy whose text a sync would change as stale.
 _Avoid_: source skill, per-source map, sources skill
@@ -220,9 +226,10 @@ name is unique across the sources, built-in ones included, so `source add`, `sou
 and `bundle apply` a bundle whose sources take one, with `profile-bundle-name-taken`; the sources
 of bundles hold no name against each other, as revisions of one bundle are kept side by side. A
 clash exists only when a later pull or edit brings one: it is the error `resource-name-taken`, which
-every command that reads the sources reports, and renaming one resource, never a built-in one,
-settles it. A collision is the separate delivery case where two selected resources need one
-destination name.
+`source check`, `source`, `catalog`, `status` and `doctor` report, and renaming one resource, never
+a built-in one or one a bundle provided, settles it. `sync` reports no name clash: when both
+resources are selected for one destination, it reports their collision, the separate delivery case
+where two selected resources need one destination name.
 _Avoid_: duplicate, collision
 
 **Twin**:

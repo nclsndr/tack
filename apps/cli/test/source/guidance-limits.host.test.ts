@@ -148,6 +148,43 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
   );
 
   test.effect(
+    "warn in source check once per entry past its limit, when equal entries of a flow-style list share a line",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "tack-limits-" }),
+        );
+        const entry = `{when: ${"w".repeat(guidanceWhenLimit + 1)}, body: b}`;
+        yield* writeUnder(root)(
+          "kit/tack.yaml",
+          declare("kit", `guidance: [${entry}, ${entry}]`, "skills:", "  - path: skills"),
+        );
+        yield* writeUnder(root)("kit/skills/review/SKILL.md", bareSkillText("review"));
+        const checked = yield* runHost({
+          args: [
+            "--state-dir",
+            path.join(root, "state"),
+            "--json",
+            "source",
+            "check",
+            path.join(root, "kit"),
+          ],
+          git: fakeGit(root, [{ path: root }]),
+          env: { HOME: root },
+        }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+        expect(checked.classification).toBe("success");
+        expect(checked.result).toMatchObject({
+          findings: [0, 1].map((index) => ({
+            code: "source-guidance-long",
+            field: `guidance[${index}].when`,
+          })),
+        });
+      }),
+  );
+
+  test.effect(
     "leave a source past them healthy: a sync keeps all its links and its guidance skill, which says what it shortens, and status and doctor warn",
     () =>
       withTackWorld((fixture) =>
@@ -176,10 +213,15 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
               "  - path: skills",
             ),
           );
+          // The preview warns as the sync that applies it does.
+          for (const command of [sync.slice(0, -1), sync]) {
+            const codes = decodeEnvelope(
+              (yield* hostTack(fixture, command)).stdout,
+            ).diagnostics.map(({ code }) => code);
+            expect(codes, command.join(" ")).toContain("source-guidance-long");
+            expect(codes, command.join(" ")).toContain("source-guidance-shortened");
+          }
           const synced = decodeEnvelope((yield* hostTack(fixture, sync)).stdout);
-          const codes = synced.diagnostics.map(({ code }) => code);
-          expect(codes).toContain("source-guidance-long");
-          expect(codes).toContain("source-guidance-shortened");
           for (const name of linked) expect(yield* fs.exists(path.join(skills, name))).toBe(true);
           const generated = yield* fs.readFileString(
             path.join(skills, "source-guidance-tk", "SKILL.md"),
@@ -209,11 +251,28 @@ it.layer(LiveTestLayer)("the limits of a source's description and guidance", (te
               }),
             ]),
           });
-          const doctor = decodeEnvelope((yield* hostTack(fixture, ["doctor"])).stdout);
-          const { checks } = Schema.decodeUnknownSync(DoctorReportSchema)(doctor.result);
-          expect(checks.find(({ id }) => id === "sources")).toMatchObject({
+          // Doctor sums the warnings up in one sentence, with each field, beside any other finding
+          // of its sources check, such as a quarantined candidate.
+          const sourcePath = yield* fs.realPath(fixture.sourceDirectory);
+          const summary = `20 guidance warnings in 1 source, which tack source check details: ${sourcePath} (description too long, guidance[0].when too long, guidance[0].body too long, `;
+          const sourcesCheck = Effect.gen(function* () {
+            const doctor = decodeEnvelope((yield* hostTack(fixture, ["doctor"])).stdout);
+            const { checks } = Schema.decodeUnknownSync(DoctorReportSchema)(doctor.result);
+            return checks.find(({ id }) => id === "sources");
+          });
+          expect(yield* sourcesCheck).toMatchObject({
             outcome: "warning",
-            message: expect.stringContaining("over the 160 a source description takes"),
+            message: expect.stringContaining(summary),
+          });
+          yield* writeUnder(fixture.sourceDirectory)("skills/broken/SKILL.md", "No frontmatter.\n");
+          expect(yield* sourcesCheck).toMatchObject({
+            outcome: "warning",
+            message: expect.stringMatching(
+              new RegExp(
+                `^1 catalog candidate quarantined in 1 source: .+\\. ${summary.replaceAll(/[.()[\]]/gu, "\\$&")}.+ guidance shortened\\)\\.$`,
+                "u",
+              ),
+            ),
           });
         }),
       ),

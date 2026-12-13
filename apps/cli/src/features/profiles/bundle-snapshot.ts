@@ -6,14 +6,10 @@ import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import {
-  entryRootPath,
-  namedResourceText,
-  type Catalog,
-} from "../../domain/sources/catalog-schema.ts";
+import { entryRootPath, takenNameFact, type Catalog } from "../../domain/sources/catalog-schema.ts";
 import { andList } from "../../domain/word-lists.ts";
-import { sharedResourceNames } from "../sources/catalog.ts";
-import { declaredLabelOf, labelSharers } from "../sources/source.ts";
+import { nameClashes } from "../sources/catalog.ts";
+import { clashingSourceText, declaredLabelOf, labelSharers } from "../sources/source.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { readRegisteredProfile } from "./profile-reference.ts";
 import { writeBundlePayload } from "./bundle-retention.ts";
@@ -39,9 +35,12 @@ export const withBundleSources = (
  * Fails with a {@link BundleError} when a source the bundle provides, one of `incoming`, takes a
  * label or a skill or agent name that a source present holds, a built-in one included, or the
  * name of a skill Tack generates: each is unique across Tack's state, so the bundle registers
- * nothing. It names every such name with both sides. A bundle applied again holds its own names
- * under the same registrations, so they take none, and the sources of another bundle, such as an
- * earlier revision, hold none against it.
+ * nothing. It names every such name with both sides, then the fix: remove each registered source
+ * that holds one, named with its registration ID, and apply again; export the bundle again from a
+ * source that renames a name nothing can give up. `bundle export` and `bundle check` run it among
+ * the built-in sources alone, so only the second fix is theirs. A bundle applied again holds its
+ * own names under the same registrations, so they take none, and the sources of another bundle,
+ * such as an earlier revision, hold none against it.
  */
 const refuseTakenBundleNames = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
@@ -56,30 +55,64 @@ const refuseTakenBundleNames = Effect.fnUntraced(function* (
     const holders = labelSharers(inspection, inspections).filter(
       ({ registration }) => isIncoming(registration.id) === false,
     );
-    return holders.length === 0
-      ? []
-      : [
-          `the label ${declaredLabelOf(inspection)} of a bundle source, which the source at ${andList(holders.map(({ registration }) => registration.canonicalPath))} declares`,
-        ];
+    return holders.length === 0 ? [] : [{ label: declaredLabelOf(inspection), holders }];
   });
   // Another bundle's sources, such as an earlier revision kept for recovery, hold no name of it.
-  const resources = sharedResourceNames(catalog, isIncoming).map(
-    ({ resource, holder }) =>
-      `the ${resource.kind} ${resource.name} of the bundle source ${resource.source}, as the ${namedResourceText(holder.resource)} is named`,
+  const names = [
+    ...nameClashes(catalog, isIncoming),
+    ...(catalog.takenGeneratedNames ?? []).filter(({ resource }) =>
+      isIncoming(resource.sourceRegistrationId),
+    ),
+  ];
+  if (labels.length === 0 && names.length === 0) return;
+  // A source the operator registered can be removed; a built-in resource or a generated skill
+  // stays. No built-in source declares a bundle's label, so a label's holders are registered.
+  const removable = [
+    ...new Map(
+      [
+        ...labels.flatMap(({ holders }) =>
+          holders.map(({ registration }) => ({
+            id: registration.id,
+            path: registration.canonicalPath,
+          })),
+        ),
+        ...names.flatMap(({ holder }) =>
+          holder._tag === "resource" && holder.resource.origin === undefined
+            ? [{ id: holder.resource.sourceRegistrationId, path: holder.resource.sourcePath }]
+            : [],
+        ),
+      ].map((source) => [source.id, source]),
+    ).values(),
+  ];
+  const stays = names.some(
+    ({ holder }) => holder._tag === "generated" || holder.resource.origin !== undefined,
   );
-  const generated = (catalog.takenGeneratedNames ?? []).flatMap(({ resource }) =>
-    isIncoming(resource.sourceRegistrationId)
-      ? [
-          `the skill ${resource.name} of the bundle source ${resource.source}, as a skill Tack generates is named`,
-        ]
-      : [],
-  );
-  const taken = [...labels, ...resources, ...generated];
-  if (taken.length > 0)
-    yield* new BundleError({
-      code: "profile-bundle-name-taken",
-      message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state: ${andList(taken)}. Remove each source that holds one with \`tack source remove <registration ID>\`, then apply the bundle again. A name a built-in source or a skill Tack generates holds stays taken: export the bundle again from a source that renames it.`,
-    });
+  yield* new BundleError({
+    code: "profile-bundle-name-taken",
+    message: [
+      "The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state.",
+      ...labels.map(
+        ({ label, holders: sharing }) =>
+          `The label ${label} of a bundle source is declared by ${andList(sharing.map((inspection) => clashingSourceText({ inspection, registered: true })))}.`,
+      ),
+      ...names.map((taken) =>
+        takenNameFact(
+          taken,
+          `${taken.resource.kind} ${taken.resource.name} of the bundle source ${taken.resource.source}`,
+        ),
+      ),
+      ...(removable.length === 0
+        ? []
+        : [
+            `Remove ${andList(removable.map(({ id, path }) => `the source at ${path} (registration ${id})`))} with \`tack source remove <registration ID>\`, then apply the bundle again.`,
+          ]),
+      ...(stays === false
+        ? []
+        : [
+            "A name a built-in source or a skill Tack generates holds stays taken: export the bundle again from a source that renames it.",
+          ]),
+    ].join(" "),
+  });
 });
 
 /** Checks projection semantics in private scratch space, then plans links against retained paths. */

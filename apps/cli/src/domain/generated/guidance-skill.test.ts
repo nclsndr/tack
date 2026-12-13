@@ -67,9 +67,9 @@ it("names a guidance skill after a source with guidance whose label names it alo
 it("warns about guidance that gets no guidance skill because the name it would take is too long", () => {
   const { guidance } = handbook;
   const longest = "a".repeat(52);
-  expect(guidanceSkillWarnings({ name: longest, guidance })).toEqual([]);
-  expect(guidanceSkillWarnings({ name: `${longest}a` })).toEqual([]);
-  expect(guidanceSkillWarnings({ name: `${longest}a`, guidance })).toEqual([
+  expect(guidanceSkillWarnings({ guidance }, longest)).toEqual([]);
+  expect(guidanceSkillWarnings({}, `${longest}a`)).toEqual([]);
+  expect(guidanceSkillWarnings({ guidance }, `${longest}a`)).toEqual([
     {
       code: "source-guidance-name-long",
       field: "name",
@@ -183,7 +183,7 @@ it("renders within the description limit every input the declaration's limits ta
       // Nothing the author wrote is cut, and nothing warns that it is.
       expect(rendered).toContain(guidanceWhens(guidance));
       expect(rendered).toContain(description);
-      expect(guidanceSkillWarnings({ name: label, guidance, description })).toEqual([]);
+      expect(guidanceSkillWarnings({ guidance, description }, label)).toEqual([]);
     }
 });
 
@@ -206,7 +206,7 @@ it("keeps the worst case within the description limit, shortening only what it m
   expect(rendered.length).toBeLessThanOrEqual(agentSkillLimits.description);
   // The source description goes first, then the when lines are cut at the end, with an ellipsis.
   expect(rendered).not.toContain(description.slice(0, 20));
-  const [warning] = guidanceSkillWarnings({ name: label, guidance, description });
+  const [warning] = guidanceSkillWarnings({ guidance, description }, label);
   const kept = Number(
     /cuts its when lines after (\d+) characters/u.exec(warning?.message ?? "")?.[1],
   );
@@ -229,7 +229,7 @@ it("leaves out only the source description when the when lines fit without it", 
   const rendered = descriptionOf({ ...handbook, guidance, description });
   expect(rendered).toContain("w".repeat(guidanceWhensLimit));
   expect(rendered).not.toContain("ddd");
-  expect(guidanceSkillWarnings({ name: handbook.label, guidance, description })).toEqual([
+  expect(guidanceSkillWarnings({ guidance, description }, handbook.label)).toEqual([
     {
       code: "source-guidance-shortened",
       field: "description",

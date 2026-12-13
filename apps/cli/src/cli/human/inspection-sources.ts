@@ -1,4 +1,6 @@
+import { Schema } from "effect";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { DeclarationFacts } from "../../domain/sources/declaration-facts.ts";
 import { sourceTargetOf, usableLabelOf } from "../../domain/sources/source-inspection.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
@@ -64,14 +66,33 @@ const importsText = (imports: SourceImportFacts) =>
     ...(imports.stagingLeftOver ? ["interrupted write left over"] : []),
   ].join(" · ");
 
+/** What a `resource-name-taken` error's details say of the resource that takes the name. */
+const isTakenDetails = Schema.is(
+  Schema.Struct({ subject: Schema.Struct({ sourceRegistrationId: Schema.String }) }),
+);
+
+/**
+ * The registration ID of each source whose skill or agent takes a name another holds, by the
+ * errors the command reports: none of them is healthy while the name is taken.
+ */
+const takingSources = (diagnostics: PublicEnvelope["diagnostics"]): ReadonlySet<string> =>
+  new Set(
+    diagnostics.flatMap(({ code, details }) =>
+      code === resourceNameTakenCode && isTakenDetails(details)
+        ? [details.subject.sourceRegistrationId]
+        : [],
+    ),
+  );
+
 /**
  * One source, led by its label and its folder on one line, so a copied or matched row holds both:
  * `✓ tools  /sources/team-tools`. A source without a usable label leads with its folder.
  */
-const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
+const sourceEntry = (source: SourceListEntry, style: Style, takesName: boolean): SourceRow => {
   const { registration } = source;
   const issue = source.status === "unhealthy" ? source.issue : undefined;
-  // A label clash is an error, which the view lists once among the command's problems.
+  // A label clash and a taken name are errors, which the view lists once among the command's
+  // problems.
   const status =
     source.status === "unhealthy"
       ? "unhealthy"
@@ -79,7 +100,9 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
         ? "broken"
         : source.labelOrigin === "clashing"
           ? "label clash"
-          : undefined;
+          : takesName
+            ? "name taken"
+            : undefined;
   // A source without a usable label leads with its folder alone; its ID follows below.
   const label = usableLabelOf(source);
   const name = label === undefined ? "" : ` ${label}`;
@@ -158,11 +181,13 @@ const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
 export const sourceInspectView = resultView<"source-list">(({ sources }, envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
   const broken = sources.filter(sourceLoadsNothing);
+  const taking = takingSources(envelope.diagnostics);
   const healthy = sources.filter(
     (source) =>
       source.status === "healthy" &&
       sourceLoadsNothing(source) === false &&
-      source.labelOrigin !== "clashing",
+      source.labelOrigin !== "clashing" &&
+      taking.has(source.registration.id) === false,
   ).length;
   // A label clash and a taken name are errors that health alone hides.
   const errors = sourceErrorCounts(
@@ -188,7 +213,9 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, envelop
               style,
             ),
             ...sourceRows(
-              sources.map((source) => sourceEntry(source, style)),
+              sources.map((source) =>
+                sourceEntry(source, style, taking.has(source.registration.id)),
+              ),
               style,
             ),
           ],

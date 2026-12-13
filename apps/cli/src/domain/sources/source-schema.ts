@@ -291,18 +291,25 @@ export const declarationIssues = (
         return { field, message: `${field}: ${message}` };
       });
 
-/** A heads-up about a healthy source, which never changes its health or an exit code. */
-export const SourceWarningSchema = Schema.Struct({
+/**
+ * A heads-up about a source's guidance, at the declaration field it concerns: past a limit,
+ * shortened in its guidance skill, or without one.
+ */
+export const SourceGuidanceWarningSchema = Schema.Struct({
   code: Schema.Literals([
-    "source-declares-no-resources",
     "source-guidance-name-long",
     "source-guidance-long",
     "source-guidance-shortened",
   ]),
-  /** The declaration field the warning concerns, when it concerns one. */
-  field: Schema.optionalKey(Schema.String),
+  field: Schema.String,
   message: Schema.String,
 });
+
+/** A heads-up about a healthy source, which never changes its health or an exit code. */
+export const SourceWarningSchema = Schema.Union([
+  Schema.Struct({ code: Schema.Literal("source-declares-no-resources"), message: Schema.String }),
+  SourceGuidanceWarningSchema,
+]);
 
 /**
  * The code of the label issue, an error: another source declares the same label, so neither has
@@ -313,8 +320,42 @@ export const labelClashCode = "source-label-clash" as const;
 /** A source label that cannot be used, without affecting source health. */
 export const SourceLabelIssueSchema = Schema.Struct({
   code: Schema.Literal(labelClashCode),
+  /** The label the source declares, which another source declares too. */
+  label: Schema.String,
   message: Schema.String,
 });
+
+/** One label several sources declare: the message every one of them reports, and each of them. */
+type LabelClash<Sharer> = {
+  readonly label: string;
+  readonly message: string;
+  readonly sharers: ReadonlyArray<Sharer>;
+};
+
+/**
+ * Each label clash once, by its label, from the report of every source that declares it: each
+ * carries the same message, which names them all, so every view and diagnostic says it once with
+ * each sharer, in the order of `reports`.
+ */
+export const labelClashes = <Sharer>(
+  reports: ReadonlyArray<{
+    readonly label: string;
+    readonly message: string;
+    readonly sharer: Sharer;
+  }>,
+): ReadonlyArray<LabelClash<Sharer>> => [
+  ...reports
+    .reduce(
+      (clashes, { label, message, sharer }) =>
+        clashes.set(label, {
+          label,
+          message,
+          sharers: [...(clashes.get(label)?.sharers ?? []), sharer],
+        }),
+      new Map<string, LabelClash<Sharer>>(),
+    )
+    .values(),
+];
 
 /** A machine-local stable identity assigned to one source registration. */
 const sourceValidationErrorCodes = [

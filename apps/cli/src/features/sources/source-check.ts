@@ -2,7 +2,7 @@ import { Effect, Path } from "effect";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { SourceCheckReport, SourceFinding } from "../../domain/sources/source-check.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { resolveCatalog, sharedResourceNames } from "./catalog.ts";
+import { nameClashes, resolveCatalog } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { Source, stageSourceLabels } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
@@ -129,7 +129,7 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
   // A source not registered yet takes no name another source holds, as `source add` refuses it,
   // and a registered one has none another source holds since a later pull or edit. Two of one
   // name in the source itself are reported as the duplicates they are.
-  const resourceNames = sharedResourceNames(catalog, (id) => id === registrationId).map(
+  const resourceNames = nameClashes(catalog, (id) => id === registrationId).map(
     (taken): SourceFinding => ({
       code: resourceNameTakenCode,
       message: resourceNameTakenMessage(taken),

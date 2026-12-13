@@ -22,7 +22,12 @@ import {
   type ResourceNameTaken,
 } from "./catalog-schema.ts";
 import { sourceLabelFacts, sourceOrigin } from "./source-inspection.ts";
-import { SourceIssueSchema, SourceRegistrationSchema } from "./source-schema.ts";
+import {
+  labelClashCode,
+  labelClashes,
+  SourceIssueSchema,
+  SourceRegistrationSchema,
+} from "./source-schema.ts";
 
 /** Public source facts repeated once per source, including sources with no resources. */
 const CatalogSourceSchema = Schema.Struct({
@@ -178,6 +183,8 @@ const CatalogIssueSubjectSchema = Schema.Union([
     origin: provenanceFields.origin,
     sourcePath: CanonicalPathSchema,
     sourceRegistrationId: SourceRegistrationIdSchema,
+    /** Of a `source-label-clash` issue: the label the source shares with another. */
+    label: Schema.optionalKey(Schema.String),
   }),
 ]);
 
@@ -403,6 +410,19 @@ const issueConcerns = (issue: CatalogIssue, kind: NonNullable<CatalogReport["sco
   issue.subject.candidateKind === undefined ||
   issue.subject.candidateKind === kind;
 
+/**
+ * The label clashes among `issues`, each once by {@link labelClashes}, with the subject of the
+ * issue of every source that declares its label.
+ */
+export const catalogLabelClashes = (issues: ReadonlyArray<CatalogIssue>) =>
+  labelClashes(
+    issues.flatMap(({ code, message, subject }) =>
+      code === labelClashCode && subject._tag === "source" && subject.label !== undefined
+        ? [{ label: subject.label, message, sharer: subject }]
+        : [],
+    ),
+  );
+
 /** Projects a resolved catalog onto its concise public report, or its detailed one on request. */
 export const catalogReport = (
   catalog: Catalog,
@@ -420,13 +440,12 @@ export const catalogReport = (
           origin: source.origin ?? "registered",
           sourcePath: source.registration.canonicalPath,
           sourceRegistrationId: source.registration.id,
+          label: issue.label,
         },
       })),
     ),
     ...catalog.quarantined.map(quarantineIssue),
-    ...[...(catalog.takenGeneratedNames ?? []), ...(catalog.sharedResourceNames ?? [])].map(
-      takenNameIssue,
-    ),
+    ...[...(catalog.takenGeneratedNames ?? []), ...(catalog.nameClashes ?? [])].map(takenNameIssue),
   ].filter((issue) => scope === undefined || issueConcerns(issue, scope));
   return {
     kind: "catalog",

@@ -15,12 +15,15 @@ it("names a dependency's source by its label, never by registration ID", () => {
   ).toBe(false);
 });
 
-/** The resource `name` of the source labelled `source`, built in when `origin` says so. */
+/**
+ * The resource `name` of the source labelled `source`, built in or provided by a bundle when
+ * `origin` says so.
+ */
 const named = (
   kind: NamedResource["kind"],
   name: string,
   source: string,
-  origin?: "builtin",
+  origin?: "builtin" | "bundle",
 ): NamedResource => ({
   kind,
   name,
@@ -79,6 +82,42 @@ it.each([
     },
     {},
     `The agent guide of the built-in source tack-docs at /Users/ada/src/tack-docs/guide.md has the name of the agent guide of the source kit at /Users/ada/src/kit/guide.md. ${rule} Rename the agent guide of the source kit at /Users/ada/src/kit/guide.md: its file and the name in its frontmatter.`,
+  ],
+  [
+    "a holder a bundle provided leaves only the registered resource to rename",
+    {
+      resource: named("skill", "lint", "kit"),
+      holder: { _tag: "resource", resource: named("skill", "lint", "bundle-x1", "bundle") },
+    },
+    {},
+    `The skill lint of the source kit at /Users/ada/src/kit/lint has the name of the skill lint of the source bundle-x1 at /Users/ada/src/bundle-x1/lint. ${rule} Rename the skill lint of the source kit at /Users/ada/src/kit/lint: its folder and the name in its SKILL.md.`,
+  ],
+  [
+    "a resource a bundle provided leaves only its registered holder to rename",
+    {
+      resource: named("agent", "guide", "bundle-x1", "bundle"),
+      holder: { _tag: "resource", resource: named("agent", "guide", "kit") },
+    },
+    {},
+    `The agent guide of the source bundle-x1 at /Users/ada/src/bundle-x1/guide.md has the name of the agent guide of the source kit at /Users/ada/src/kit/guide.md. ${rule} Rename the agent guide of the source kit at /Users/ada/src/kit/guide.md: its file and the name in its frontmatter.`,
+  ],
+  [
+    "a resource a bundle provided and a built-in holder leave the bundle to export again",
+    {
+      resource: named("skill", "use-tack", "bundle-x1", "bundle"),
+      holder: { _tag: "resource", resource: named("skill", "use-tack", "tack", "builtin") },
+    },
+    {},
+    `The skill use-tack of the source bundle-x1 at /Users/ada/src/bundle-x1/use-tack has the name of the skill use-tack of the built-in source tack at /Users/ada/src/tack/use-tack. ${rule} Neither can be renamed here: export the bundle again from a source that renames that skill, then apply it.`,
+  ],
+  [
+    "a skill a bundle provided that takes a generated skill's name leaves the bundle to export again",
+    {
+      resource: named("skill", "tack-user-resources", "bundle-x1", "bundle"),
+      holder: { _tag: "generated", generatedFor: "the skills and agents linked for the user" },
+    },
+    {},
+    `The skill tack-user-resources of the source bundle-x1 at /Users/ada/src/bundle-x1/tack-user-resources has the name of the skill Tack generates for the skills and agents linked for the user. ${rule} Neither can be renamed here: export the bundle again from a source that renames that skill, then apply it.`,
   ],
   [
     "a skill to import is named as one, and the fix renames a holder that can change",

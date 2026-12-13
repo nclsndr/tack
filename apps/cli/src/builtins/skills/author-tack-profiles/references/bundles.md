@@ -50,7 +50,7 @@ Apply validates the whole target before it retains payloads under the state dire
 
 ## Failures
 
-- `profile-bundle-name-taken`: a bundle source takes a label or a skill or agent name another source or a generated skill holds; the message names each with both sides. Remove the other source with `tack source remove`, then apply again; a built-in or generated name stays taken, so export again from a source that renames it.
+- `profile-bundle-name-taken`: a bundle source takes a label or a skill or agent name another source or a generated skill holds; the message names each with both sides, and each registered source that holds one with its registration ID. Remove that source with `tack source remove`, then apply again; a built-in or generated name stays taken, so export again from a source that renames it. `bundle export` and `bundle check` refuse a built-in or generated name with the same code.
 - `profile-bundle-identity`: conflicting source keys or mappings, changed retained bytes or a foreign file at a payload path. Repair the named mapping or path, or use another dedicated target; force cannot overwrite it.
 - `source-bundle-changed` (status, doctor): retained integrity failed. Retained projections are immutable: save into an authored source instead of editing them, and never remove payloads that links or recovery still use.
 - `profile-bundle-file-access-failed`: the bundle, the export output or a retained payload path cannot be accessed; the message names the path and the reason.

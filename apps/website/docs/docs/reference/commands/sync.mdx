@@ -104,9 +104,10 @@ adapters a selected agent or hook does not reach, such as
 Sync also writes the [generated skills](../selection#generated-skills) of each namespace, and reports
 each owed removal as a `pending-removal` partial diagnostic. While the docs extension is off it
 neither creates nor removes docs mounts, and warns with `extension-needed` when a registered source
-declares docs. A label several sources declare is the error `source-label-clash` for each of them,
-as `tack status` reports it: the preview and `--apply` still plan and link
-the rest, and the run is partial (exit 1).
+declares docs. A label several sources declare is one `source-label-clash` error, which names each
+of them, as `tack status` reports it: the preview and `--apply` still plan and link
+the rest, and the run is partial (exit 1). A skill or agent name two sources come to share is no
+error of sync: when both are selected for one destination, its plan reports the collision.
 
 ### Hook entries
 
@@ -265,7 +266,8 @@ never prompts, fetches or repairs, and changes no file. It runs one check per ar
 `resource-shadowed`, `projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The
 `docs` and `scripts` checks run only while their extension is on. The `sources` check fails on a skill or agent name two
 sources share, which a later pull or edit brought (`resource-name-taken`), naming both and the one
-to rename, and warns about guidance past its limits.
+to rename. It adds to whatever else it finds one sentence on guidance past its limits: the number of
+warnings and each source's folder with the field of each, which `tack source check` details.
 
 - **`extensions`** fails when an enabled extension needs a package that is not installed beside
   Tack, or is at another version, and names the install command. It is a warning when an extension

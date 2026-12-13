@@ -286,8 +286,13 @@ export const sourceFileFailure =
 export const oneSkillMessage = (folder: string) =>
   `${folder} holds SKILL.md, so it is one skill, not a folder of skills. Register the folder that holds it, or import it into a source with tack import add.`;
 
+/**
+ * The source at `sourcePath`, its declaration and its warnings. `label` is the label it is known
+ * by when that is not its `name`, as for a bundle's source: its guidance skill takes it.
+ */
 const validateSource = Effect.fnUntraced(function* (
   sourcePath: string,
+  label?: string,
 ): Effect.fn.Return<
   ValidatedSource,
   SourceStorageError | SourceValidationError,
@@ -363,6 +368,7 @@ const validateSource = Effect.fnUntraced(function* (
     text: encodedDeclaration,
     parsed: parsedDeclaration,
     format: "yaml",
+    label,
   });
 });
 
@@ -377,6 +383,11 @@ export type DeclarationDocument = {
    * `source add --config` does. A fix a refusal shows leaves it out, as the text did.
    */
   readonly versionOptional?: boolean;
+  /**
+   * The label the source is known by when it is not its `name`, as a bundle's source is: its
+   * guidance skill takes it.
+   */
+  readonly label?: string | undefined;
 };
 
 /**
@@ -459,7 +470,7 @@ export const validateDeclaration = Effect.fnUntraced(function* (
   const warnings = [
     ...(declaresNothing && kindFolders.length === 0 ? [noResourcesWarning] : []),
     ...guidanceLimitWarnings(declaration),
-    ...guidanceSkillWarnings(declaration),
+    ...guidanceSkillWarnings(declaration, document.label ?? declaration.name),
   ];
   return { canonicalPath, declaration, ...(warnings.length === 0 ? {} : { warnings }) };
 });
@@ -467,8 +478,10 @@ export const validateDeclaration = Effect.fnUntraced(function* (
 type SourceService = {
   readonly builtInSources?: ReadonlyArray<SourceRegistration>;
   readonly nextRegistrationId: Effect.Effect<string>;
+  /** Validates the source at `sourcePath`, known by `label` when that is not its `name`. */
   readonly validate: (
     sourcePath: string,
+    label?: string,
   ) => Effect.Effect<ValidatedSource, SourceStorageError | SourceValidationError>;
 };
 
@@ -487,8 +500,8 @@ export const makeSourceService = (
   Source.of({
     builtInSources,
     nextRegistrationId: random.uuidV4(),
-    validate: (sourcePath) =>
-      validateSource(sourcePath).pipe(
+    validate: (sourcePath, label) =>
+      validateSource(sourcePath, label).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
       ),
@@ -657,7 +670,7 @@ export const relocateSource = Effect.fn("sources.relocateSource")(function* (
 });
 
 const inspectSource = (registration: SourceRegistration, sourceService: Source["Service"]) =>
-  sourceService.validate(registration.canonicalPath).pipe(
+  sourceService.validate(registration.canonicalPath, bundleLabelOf(registration)).pipe(
     Effect.map((source): DeclaredSourceInspection => {
       if (source.canonicalPath !== registration.canonicalPath) {
         return {
@@ -702,7 +715,7 @@ type LabelSharer = {
  * A source in a label clash: its folder, then that it is built in, or its registration ID once it
  * has one.
  */
-const clashingSourceText = ({ inspection, registered }: LabelSharer) =>
+export const clashingSourceText = ({ inspection, registered }: LabelSharer) =>
   inspection.origin === "builtin"
     ? `the built-in source at ${inspection.registration.canonicalPath}`
     : registered === false
@@ -726,18 +739,21 @@ const labelClashFix = (sharing: ReadonlyArray<LabelSharer>) => {
 /**
  * Why every source of `sharing`, which all declare `label`, has none of it while they share it,
  * and the fix, which names only a source that can change: never a built-in one. Every report of a
- * label clash, and every refusal of a command that would make one, words it so.
+ * label clash words it so; the refusal of a command that would make one, {@link refuseSharedLabel},
+ * says that the source it stages cannot take the label, with the same fix when that source is
+ * built in.
  */
 const labelClashMessage = (label: string, sharing: ReadonlyArray<LabelSharer>) =>
   `The label ${label} is declared by ${andList(sharing.map(clashingSourceText))}, and a label names one source alone, so none of them has it while they share it. ${labelClashFix(sharing)}`;
 
+/** The label of the bundle that provided the source of `registration`, if a bundle did. */
+const bundleLabelOf = (registration: SourceRegistration) =>
+  registration.bundle === undefined ? undefined : bundleSourceLabel(registration.bundle);
+
 /** The label a healthy source declares: its `name`, or the label of the bundle that provided it. */
 export const declaredLabelOf = (
   inspection: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>,
-) =>
-  inspection.registration.bundle === undefined
-    ? inspection.declaration.name
-    : bundleSourceLabel(inspection.registration.bundle);
+) => bundleLabelOf(inspection.registration) ?? inspection.declaration.name;
 
 /** The other healthy sources of `inspections` that declare the label `inspection` declares. */
 export const labelSharers = (
@@ -777,6 +793,7 @@ const resolveLabels = (
             labelIssues: [
               {
                 code: labelClashCode,
+                label,
                 message: labelClashMessage(
                   label,
                   inspections

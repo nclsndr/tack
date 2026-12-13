@@ -1,5 +1,7 @@
 import { saveProfile } from "../../src/features/profiles/profile-save.ts";
-import { relocateSource } from "../../src/features/sources/source.ts";
+import { registerSource, relocateSource } from "../../src/features/sources/source.ts";
+import { resourceNameTakenMessage } from "../../src/domain/sources/catalog-schema.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, PlatformError } from "effect";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
@@ -14,6 +16,32 @@ import { collectProfileInput } from "../../src/features/profiles/profile-copy.ts
 import { readInvocationSnapshot } from "../../src/features/snapshot/command-snapshot.ts";
 
 it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
+  test.effect(
+    "leaves a name a registered source later shares with a bundle's source to the registered one to rename",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file } = yield* bundleFixture;
+        expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
+          false,
+        );
+        yield* write("team/tack.yaml", "version: 1\nname: team\nskills: [{path: skills}]\n");
+        yield* write("team/skills/lint/SKILL.md", skillText("lint"));
+        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        // A later edit gives it the name of the bundle's review.
+        yield* write("team/skills/review/SKILL.md", skillText("review"));
+        const catalog = yield* (yield* readInvocationSnapshot(options)).catalog;
+        expect((catalog.nameClashes ?? []).map((taken) => resourceNameTakenMessage(taken))).toEqual(
+          [
+            expect.stringMatching(
+              new RegExp(
+                `Rename the skill review of the source team at ${path.join(root, "team", "skills", "review")}: its folder and the name in its SKILL\\.md\\.$`,
+                "u",
+              ),
+            ),
+          ],
+        );
+      }),
+  );
   test.effect("retains empty application intent and still requires replacement authorization", () =>
     Effect.gen(function* () {
       const { fs, path, root, options, request, run, write, exportAgain } = yield* bundleFixture;

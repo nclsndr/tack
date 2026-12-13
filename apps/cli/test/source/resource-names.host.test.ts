@@ -212,6 +212,16 @@ it.layer(LiveTestLayer)("a skill or agent name", (test) => {
             expect(text, command.join(" ")).toContain("1 taken name");
             expect(text, command.join(" ")).not.toContain("all healthy");
           }
+          // Nor does the source list count or mark the source whose skill takes the name.
+          const listed = (yield* humanTack(fixture, ["source"])).split("\n");
+          const row = listed.findIndex((line) => line.trimEnd().endsWith(world));
+          expect(listed[row]?.trimStart().startsWith("✗"), listed[row]).toBe(true);
+          expect(listed[row + 1]?.replaceAll(/\s+/g, " ")).toContain("status name taken");
+          const sources = decodeEnvelope((yield* hostTack(fixture, ["source"])).stdout).result;
+          const healthy = Schema.decodeUnknownSync(
+            Schema.Struct({ sources: Schema.Array(Schema.Struct({ status: Schema.String })) }),
+          )(sources).sources.filter(({ status }) => status === "healthy").length;
+          expect(listed.join(" ")).toContain(`${healthy - 1} healthy · 1 taken name`);
         }),
       ),
   );
