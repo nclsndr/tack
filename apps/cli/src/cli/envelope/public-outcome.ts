@@ -2,6 +2,7 @@ import { Cause, Exit, Option, Schema } from "effect";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import type { NextCommands } from "../../domain/hints/next-commands.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
+import { isPlainObject } from "../../domain/identity/portable.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 
 /** The only public command-envelope format supported by this Tack release. */
@@ -98,7 +99,7 @@ const canonicalizeJson = (value: Schema.Json): Schema.Json => {
   if (Array.isArray(value)) {
     return value.map((item) => canonicalizeJson(item));
   }
-  if (value !== null && typeof value === "object") {
+  if (isPlainObject(value)) {
     return Object.fromEntries(
       Object.entries(value)
         .sort(([left], [right]) => compareCodeUnits(left, right))

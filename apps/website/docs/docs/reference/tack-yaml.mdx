@@ -304,15 +304,16 @@ harness and pass through untranslated. Tack checks the shape Claude Code keeps w
 settings: a group holds `matcher` and a non-empty `hooks` list, and each handler only the keys its
 `type` (`command`, `prompt`, `agent`, `http` or `mcp_tool`) takes in Claude Code's settings schema.
 Claude Code drops any other key at its next write, so a hook with one is refused rather than written
-and lost. A hook runs a program on every matching
-event without being invoked, so it is opt-in: it starts nothing until you pick it, unless its
+and lost. So is a hook with a number JavaScript cannot hold, such as `9007199254740993` or
+`0.1234567890123456789`, which Tack would round: the message names the number and its key path.
+A hook runs a program on every matching event without being invoked, so it is opt-in: it starts nothing until you pick it, unless its
 metadata sets `activation: default`. A file that breaks a rule is quarantined:
 
-| Code                    | Cause                                                                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hook-name-invalid`     | The file name is not a valid name: lowercase letters, digits and hyphens.                                                                                         |
-| `hook-file-invalid`     | The file is not JSON, lacks a non-empty `description` or a `hooks` object of event lists, holds another key, or a group or handler holds a key Claude Code drops. |
-| `hook-metadata-invalid` | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                                                                   |
+| Code                    | Cause                                                                                                                                                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hook-name-invalid`     | The file name is not a valid name: lowercase letters, digits and hyphens.                                                                                                                            |
+| `hook-file-invalid`     | The file is not JSON, lacks a non-empty `description` or a `hooks` object of event lists, holds another key or a number JavaScript cannot hold, or a group or handler holds a key Claude Code drops. |
+| `hook-metadata-invalid` | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).                                                                                                      |
 
 Tack does not link a hook. It writes each matcher group, as its own group, into the settings file of
 each harness that reads hooks, and records what it wrote:
@@ -347,8 +348,8 @@ so it keeps a hook as its own through a new layout or key order, events or group
 its handler merged into another group of the same matcher or a group split in two, and a copy
 someone added. A group with no matcher, an empty `matcher` or `"*"` matches every occurrence of its
 event in Claude Code, so Tack counts the three as one matcher. It removes only its own handlers,
-and a group or event they leave empty, and keeps every other key and group. Three warnings leave a
-file's groups as they are:
+and a group or event they leave empty, and keeps every other key and group with its exact value,
+even a number JavaScript cannot hold, such as `9007199254740993`. Three warnings leave a file's groups as they are:
 
 | Code                       | What Tack found                                                                                                                                                                                                                                          |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

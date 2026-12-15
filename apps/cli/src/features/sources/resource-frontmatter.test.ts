@@ -330,6 +330,23 @@ it.effect.each([
   }),
 );
 
+// Tack would round these numbers on their way to the settings file, so it refuses the hook.
+it.effect.each(["9007199254740993", "0.1234567890123456789", "1e400", "1e-400", "-0"])(
+  "refuses a hook whose number %s Tack cannot keep as it is",
+  (number) =>
+    Effect.gen(function* () {
+      const handler = '{ "type": "mcp_tool", "server": "s", "tool": "t", "input": { "id": ID } }';
+      const encoded = hookFile({ hooks: { Stop: [{ hooks: ["HANDLER"] }] } }).replace(
+        '"HANDLER"',
+        handler.replace("ID", number),
+      );
+      expect(yield* Effect.flip(parseHookDocument(encoded))).toMatchObject({
+        code: "hook-file-invalid",
+        message: `Tack cannot keep the number ${number} at .hooks.Stop[0].hooks[0].input.id without changing its value. Use a number JavaScript can hold.`,
+      });
+    }),
+);
+
 it.effect("keeps every key Claude Code's schema keeps for each handler type", () =>
   Effect.gen(function* () {
     const hooks = {

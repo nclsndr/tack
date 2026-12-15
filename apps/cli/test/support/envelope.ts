@@ -4,13 +4,14 @@ import {
   PublicEnvelopeSchema,
   type PublicEnvelope,
 } from "../../src/cli/envelope/public-outcome.ts";
+import { parseExactJson } from "../../src/domain/identity/exact-json.ts";
 import type { TackRun } from "./tack-process.ts";
 
 const decodePublicEnvelope = Schema.decodeUnknownSync(PublicEnvelopeSchema);
 
-/** Decodes printed text as the one public JSON envelope it must be. */
+/** Decodes printed text as the one public JSON envelope it must be, with its exact numbers. */
 export const decodeEnvelope = (text: string): PublicEnvelope =>
-  decodePublicEnvelope(JSON.parse(text));
+  decodePublicEnvelope(parseExactJson(text));
 
 /**
  * Asserts a run, spawned or in process, exited 0 with nothing on stderr and a successful format 1

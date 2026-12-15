@@ -266,10 +266,14 @@ const runFields: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
 /** A handler's type and what it runs, or undefined for a value that is no handler of a known type. */
 const runOf = (handler: unknown) => {
   if (isPlainObject(handler) === false) return undefined;
-  const type = String(handler["type"]);
-  const fields = runFields.get(type);
+  const { type } = handler;
+  const fields = typeof type === "string" ? runFields.get(type) : undefined;
   return fields === undefined ? undefined : { type, values: fields.map((field) => handler[field]) };
 };
+
+/** A value of a settings file in a sentence: a string as it is, anything else as its JSON. */
+const valueText = (value: unknown) =>
+  typeof value === "string" ? value : (JSON.stringify(value) ?? String(value));
 
 /**
  * How a placed handler reads in a sentence: what it runs, then its event and its matcher when it
@@ -279,8 +283,7 @@ const runOf = (handler: unknown) => {
 export const placedHandlerText = (placed: PlacedHandler) => {
   const run = runOf(placed.handler);
   const matcher = effectiveScope(placed.scope)["matcher"];
-  const matcherText = typeof matcher === "string" ? matcher : JSON.stringify(matcher);
-  return `\`${run === undefined ? JSON.stringify(placed.handler) : run.values.map(String).join("/")}\` under ${placed.event}${matcher === undefined ? "" : ` \`${matcherText}\``}`;
+  return `\`${run === undefined ? JSON.stringify(placed.handler) : run.values.map(valueText).join("/")}\` under ${placed.event}${matcher === undefined ? "" : ` \`${valueText(matcher)}\``}`;
 };
 
 /**
