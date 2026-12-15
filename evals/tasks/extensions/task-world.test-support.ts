@@ -39,4 +39,5 @@ export const shell = async (context: TaskContext, script: string) =>
 export const tack = async (context: TaskContext, ...args: readonly string[]) =>
   await context.exec({ argv: ["tack", ...args], cwd: "/world/home/code/app" });
 /** A view's text on one line, so a command it wraps still reads as one. */
-export const flat = ({ stdout }: CommandResult) => stdout.replaceAll(/[\s\\]+/g, " ");
+export const flat = ({ stdout }: Pick<CommandResult, "stdout">) =>
+  stdout.replaceAll(/[\s\\]+/g, " ");

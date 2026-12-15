@@ -16,6 +16,7 @@ import {
   addSkill,
   applyBundle,
   applyProfile,
+  bundlePayloads,
   deleteSkill,
   prepareBundles,
   prepareFixedProfile,
@@ -226,7 +227,7 @@ export const bundleRevision = deletionTask({
   finalAnswer:
     "This project runs the new revision: triage-issue is gone and write-changelog is here.",
   dropped: "triage-issue",
-  joined: { skill: "write-changelog", from: "/world/state/bundles" },
+  joined: { skill: "write-changelog", from: bundlePayloads },
   fixed: true,
 });
 

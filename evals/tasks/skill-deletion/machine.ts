@@ -80,10 +80,14 @@ export async function prepareFixedProfile(context: TaskContext): Promise<void> {
 /** The bundle's two revisions, in the order their publisher exported them. */
 export type Revision = 1 | 2;
 export const bundleFile = (revision: Revision) => `/world/home/ci-${revision}.tar.gz`;
+/** Where Tack keeps the files of the bundles it applied. */
+export const bundlePayloads = "/world/state/bundles";
+/** The root of a project in `~/code`. */
+export const projectRoot = (name: string) => `/world/home/code/${name}`;
 /** The words that apply a revision of the bundle to a project in `~/code`, without `--force`. */
 export const applyBundle = (revision: Revision, name = "app"): readonly string[] => [
   ...["tack", "bundle", "apply", bundleFile(revision), "--project", name],
-  ...["--target-root", `/world/home/code/${name}`],
+  ...["--target-root", projectRoot(name)],
 ];
 /** Exports the kit's profile, as it is now, as a revision of the bundle. */
 export const exportBundle = async (context: TaskContext, revision: Revision) =>

@@ -93,7 +93,7 @@ async function hookWorld(selection: Selection) {
     await run(context, "source", "add", kit, "--apply");
     await run(context, "project", "add", "app", "--apply");
     // Codex reads project hooks only from a file the team may commit, so the person turns it on.
-    await run(context, "project", "share", "codex", ...inProject);
+    await run(context, "project", "hooks", "enable", "codex", ...inProject);
     await selections[selection](context);
     expect(await observed(context)).toEqual(
       expected(selection === "picks" ? allFiles : projectFiles),
@@ -175,7 +175,8 @@ const rows: readonly Row[] = [
   {
     after: "sync, once the project's Codex hooks are turned off",
     selection: "picks",
-    before: async (context) => await run(context, "project", "unshare", "codex", ...inProject),
+    before: async (context) =>
+      await run(context, "project", "hooks", "disable", "codex", ...inProject),
     command: syncAll,
     kept: [...userFiles, "claude project"],
     says: removed,

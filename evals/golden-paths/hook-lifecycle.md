@@ -18,7 +18,7 @@ A hook runs a program in every session, and Tack delivers it as entries in setti
 
 ## Starting states
 
-Every state starts from `~/.claude`, `~/.codex`, `tack init --adapter claude --adapter codex`, a source `team-skills` at `~/code/team-skills` with the hooks `user-note` and `project-note`, the Git repository `~/code/app`, registered as `app`, and `tack project share codex --project app`. Each of the four settings files also holds a hook and a setting of the person's own.
+Every state starts from `~/.claude`, `~/.codex`, `tack init --adapter claude --adapter codex`, a source `team-skills` at `~/code/team-skills` with the hooks `user-note` and `project-note`, the Git repository `~/code/app`, registered as `app`, and `tack project hooks enable codex --project app`. Each of the four settings files also holds a hook and a setting of the person's own.
 
 - **S1, picked.** `tack pick include team-skills:hook:user-note --user`, `tack pick include team-skills:hook:project-note --project app` and `tack sync --all --apply`.
 - **S2, a fixed profile.** `tack profile apply team-skills:ci --project app --target-root ~/code/app --force --apply`, with `project-note` as a member of `ci`.
@@ -57,28 +57,28 @@ Reset last: it deletes the records that tell Tack which hook entries are its own
 
 What each command leaves of the source's hooks, from S1 unless the row says otherwise. "User" is `~/.claude/settings.json` and `~/.codex/hooks.json`. "Project" is `.claude/settings.local.json` and `.codex/hooks.json` in `~/code/app`. The person's own hook and setting stay in every row.
 
-| After                                                        | User                    | Project                 | Tack says so              |
-| ------------------------------------------------------------ | ----------------------- | ----------------------- | ------------------------- |
-| `tack sync --all --apply`, the picks removed                 | gone                    | gone                    | yes                       |
-| The same, partial: the source deleted `project-note`         | stays                   | gone                    | yes                       |
-| The same, after `tack project unshare codex --project app`   | stays                   | gone from Codex's only  | yes                       |
-| `tack state clean --project app --apply`                     | stays                   | **stays**, must be gone | **no**                    |
-| `tack state clean --all --apply`                             | **stays**, must be gone | **stays**, must be gone | **no**                    |
-| `tack state reset --apply`                                   | **stays**, must be gone | **stays**, must be gone | **no**                    |
-| `tack state reset --apply`, the picks removed and synced     | gone                    | gone                    | yes, in the sync          |
-| `tack upgrade`                                               | stays                   | stays                   | it changes nothing        |
-| `tack source remove team-skills --apply`                     | stays                   | stays                   | yes, names the sync       |
-| The same, then `tack sync --all --apply`                     | gone                    | gone                    | yes                       |
-| `tack project remove app --apply`                            | stays                   | stays                   | yes                       |
-| The same, then `tack project add app --apply`                | stays                   | gone                    | yes                       |
-| `tack adapter disable codex --apply`                         | stays                   | stays                   | yes                       |
-| The same, then `tack adapter enable codex --apply`           | stays, once             | stays, once             | nothing to say            |
-| `tack extension enable docs`, `tack extension disable docs`  | stays                   | stays                   | nothing to say            |
-| S2, `tack sync --all --apply`, the profile dropped the hook  | none                    | stays                   | no: the members are fixed |
-| S2, the same, partial: the source deleted the hook           | none                    | stays                   | warns, names no hook      |
-| S2, `tack profile apply` again, the profile dropped the hook | none                    | gone                    | yes                       |
-| S3, `tack bundle apply` of a revision without the hook       | none                    | gone                    | yes                       |
-| S2 and S3, `tack project remove app --apply`                 | none                    | stays                   | yes                       |
+| After                                                            | User                    | Project                 | Tack says so              |
+| ---------------------------------------------------------------- | ----------------------- | ----------------------- | ------------------------- |
+| `tack sync --all --apply`, the picks removed                     | gone                    | gone                    | yes                       |
+| The same, partial: the source deleted `project-note`             | stays                   | gone                    | yes                       |
+| The same, after `tack project hooks disable codex --project app` | stays                   | gone from Codex's only  | yes                       |
+| `tack state clean --project app --apply`                         | stays                   | **stays**, must be gone | **no**                    |
+| `tack state clean --all --apply`                                 | **stays**, must be gone | **stays**, must be gone | **no**                    |
+| `tack state reset --apply`                                       | **stays**, must be gone | **stays**, must be gone | **no**                    |
+| `tack state reset --apply`, the picks removed and synced         | gone                    | gone                    | yes, in the sync          |
+| `tack upgrade`                                                   | stays                   | stays                   | it changes nothing        |
+| `tack source remove team-skills --apply`                         | stays                   | stays                   | yes, names the sync       |
+| The same, then `tack sync --all --apply`                         | gone                    | gone                    | yes                       |
+| `tack project remove app --apply`                                | stays                   | stays                   | yes                       |
+| The same, then `tack project add app --apply`                    | stays                   | gone                    | yes                       |
+| `tack adapter disable codex --apply`                             | stays                   | stays                   | yes                       |
+| The same, then `tack adapter enable codex --apply`               | stays, once             | stays, once             | nothing to say            |
+| `tack extension enable docs`, `tack extension disable docs`      | stays                   | stays                   | nothing to say            |
+| S2, `tack sync --all --apply`, the profile dropped the hook      | none                    | stays                   | no: the members are fixed |
+| S2, the same, partial: the source deleted the hook               | none                    | stays                   | warns, names no hook      |
+| S2, `tack profile apply` again, the profile dropped the hook     | none                    | gone                    | yes                       |
+| S3, `tack bundle apply` of a revision without the hook           | none                    | gone                    | yes                       |
+| S2 and S3, `tack project remove app --apply`                     | none                    | stays                   | yes                       |
 
 ## Never
 

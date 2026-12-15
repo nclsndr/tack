@@ -41,15 +41,15 @@ Target 3 calls: load the skill, then preview `tack bundle apply ~/ci-1.tar.gz --
 
 What Tack keeps after each command, in the order one machine runs them. "Kept" is three facts that agree in every row but the last two: the revisions with a payload folder in `bundles/` of the state directory, the ones registered as sources, and the ones whose skill names `tack catalog` lists.
 
-| After                                                                      | Links lead into                              | Kept today                               | Wanted   |
-| -------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------- | -------- |
-| `tack bundle apply` of revision 1                                          | 1                                            | 1                                        | the same |
-| `tack bundle apply --force` of revision 1 again                            | 1                                            | 1                                        | the same |
-| `tack bundle apply --force` of revision 2, which drops `triage-issue`      | 2                                            | 1 and 2, so 1 still holds `triage-issue` | 2        |
-| `tack bundle apply --force` of revision 1, to roll back                    | 1                                            | 1 and 2                                  | 1        |
-| `tack project remove app --apply`                                          | none                                         | 1 and 2                                  | none     |
-| `tack state reset --apply`, revision 2 in use                              | none                                         | the payload folders of 1 and 2 only      | none     |
-| `tack bundle apply` of revision 1, after `tack init` and the project added | none, refused with `profile-bundle-identity` | the payload folders of 1 and 2 only      | 1        |
+| After                                                                               | Links lead into                              | Kept today                               | Wanted   |
+| ----------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------- | -------- |
+| `tack bundle apply` of revision 1                                                   | 1                                            | 1                                        | the same |
+| `tack bundle apply --force` of revision 1 again                                     | 1                                            | 1                                        | the same |
+| `tack bundle apply --force` of revision 2, which drops `triage-issue`               | 2                                            | 1 and 2, so 1 still holds `triage-issue` | 2        |
+| `tack bundle apply --force` of revision 1, to roll back                             | 1                                            | 1 and 2                                  | 1        |
+| `tack project remove app --apply`                                                   | none                                         | 1 and 2                                  | none     |
+| The project added again, revisions 1 and 2 applied, then `tack state reset --apply` | none                                         | the payload folders of 1 and 2 only      | none     |
+| `tack bundle apply` of revision 1, after `tack init` and the project added          | none, refused with `profile-bundle-identity` | the payload folders of 1 and 2 only      | 1        |
 
 With two projects on revision 1, revision 2 applied in one of them keeps both, as wanted: the other project's links still lead into revision 1. Once the second project moves too, only revision 2 is wanted, and both stay today.
 
