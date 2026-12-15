@@ -94,7 +94,7 @@ export const resetOutput = [
   "",
   "Preview only: nothing was written. 16 to remove.",
   "",
-  "Scope  every managed link and retained cleanup obligation",
+  "Scope  every managed link, hook entry and retained cleanup obligation",
   "",
   "claude → user · 5 to remove",
   "claude → app · 3 to remove",
@@ -184,7 +184,7 @@ see
 
 ## Leave Tack
 
-`tack state reset` previews removing every link Tack made, at user level and in every project,
+`tack state reset` previews removing every link and every [hook entry](../reference/tack-yaml#hooks) Tack made, at user level and in every project,
 then all of its state: sources, projects, picks, enabled profiles, which extensions are on, reviews of
 pages and script history. Your source folders and
 repositories stay.

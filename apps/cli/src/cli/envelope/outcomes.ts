@@ -39,7 +39,7 @@ import {
   type PlacedHandler,
 } from "../../domain/settings-entries/settings-document.ts";
 import { andList } from "../../domain/word-lists.ts";
-import { actionResource } from "../../domain/settings-entries/planning.ts";
+import { actionResource, unreadableConflictOf } from "../../domain/settings-entries/planning.ts";
 import type {
   ProfileApplyExecution,
   ProfileApplyPlan,
@@ -201,18 +201,22 @@ const planOutcome = (
 /**
  * Presents a preview/apply workflow whose removal work can retain obligations: each blocked action
  * of a preview, or each action an application did not apply, is a partial cause naming its
- * destination. `causes` adds the workflow's other partial causes.
+ * destination, and so are the hook entries it leaves in a settings file. `causes` adds the workflow's
+ * other partial causes.
  */
 export const removalOutcome = (
   execution: { readonly plan: unknown; readonly applied?: unknown },
   removals: {
-    readonly planned: ReadonlyArray<Pick<RemovalPlan, "actions">>;
-    readonly applied: ReadonlyArray<Pick<RemovalResult, "actions">> | undefined;
+    readonly planned: ReadonlyArray<Pick<RemovalPlan, "actions" | "scope" | "settingsEntries">>;
+    readonly applied: ReadonlyArray<Pick<RemovalResult, "actions" | "settingsEntries">> | undefined;
   },
   causes: ReadonlyArray<Omit<Diagnostic, "severity">> = [],
 ): PublicOutcome =>
   planOutcome(execution, [
     ...removalCauses(removals.planned, removals.applied).map(partialCauseDiagnostic),
+    ...removals.planned.flatMap((plan, index) =>
+      removalEntryWarnings(plan, removals.applied?.[index]?.settingsEntries),
+    ),
     ...causes,
   ]);
 
@@ -361,6 +365,83 @@ const entryConflictDetails = (file: SettingsFilePlan, conflict: SettingsEntryCon
   }
 };
 
+/** The command that retries the removals owed on one target. */
+const pendingCleanCommand = (target: SettingsFilePlan["target"]) =>
+  commandLine("state-clean", "--pending", ...selectorFlags(target), "--apply");
+
+/** The diagnostic code of a settings file that Tack left as it is. */
+const settingsIssueCode = (issue: SettingsFileIssue) =>
+  issue === "cannot-write" ? "settings-file-unwritable" : "settings-file-unreadable";
+
+/**
+ * One warning per hook whose record a plan forgets while an edited copy of its handlers stays in the
+ * file, running. `lead` says why Tack lets the hook go.
+ */
+const entryLeftWarnings = (
+  files: ReadonlyArray<SettingsFilePlan>,
+  lead: (hook: string) => string,
+) =>
+  files.flatMap((file) =>
+    file.actions.flatMap((action) =>
+      (action._tag === "entry-retire" || action._tag === "entry-remove") && action.left.length > 0
+        ? [
+            {
+              code: "settings-entry-left",
+              message: `${lead(action.record.resource.name)}, but ${file.settingsPath} holds a changed copy of its ${handlerWords(action.left).noun} ${handlersText(action.left)}, which Tack no longer counts as its own: it keeps running. Remove it from the file by hand if you do not want it.`,
+              details: {
+                settingsPath: file.settingsPath,
+                hook: action.record.resource.name,
+                handlers: handlersText(action.left),
+              },
+            },
+          ]
+        : [],
+    ),
+  );
+
+/**
+ * The warnings of the hook entries a removal takes out of their settings files: one per edited copy
+ * it leaves, and one per file it cannot change, which names the hooks whose entries and records
+ * stay and the command that tries again: a root that left its project is retried as pending.
+ */
+const removalEntryWarnings = (
+  plan: Pick<RemovalPlan, "scope" | "settingsEntries">,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+): ReadonlyArray<Omit<Diagnostic, "severity">> => {
+  const files = plan.settingsEntries ?? [];
+  const unchanged = files.flatMap((file) => {
+    const failed = (applied ?? []).flatMap((each) =>
+      each._tag === "failed" && each.settingsPath === file.settingsPath
+        ? [
+            {
+              issue: each.issue,
+              hooks: file.actions.map((action) => actionResource(action).name),
+            },
+          ]
+        : [],
+    );
+    const unreadable = unreadableConflictOf(file);
+    const retry =
+      plan.scope._tag === "retry-targets" || plan.scope._tag === "maintenance"
+        ? `run \`${pendingCleanCommand(file.target)}\``
+        : "run this command again";
+    return [...(unreadable === undefined ? [] : [unreadable]), ...failed].map(
+      ({ issue, hooks }) => ({
+        retry,
+        details: { settingsPath: file.settingsPath, issue, hooks: andList(hooks) },
+      }),
+    );
+  });
+  return [
+    ...entryLeftWarnings(files, (hook) => `Tack forgets the hook ${hook}`),
+    ...unchanged.map(({ details, retry }) => ({
+      code: settingsIssueCode(details.issue),
+      message: `Tack cannot take the hook entries of ${details.hooks} out of ${details.settingsPath}: ${settingsIssueWords[details.issue]}. They stay there. Fix the file, then ${retry}.`,
+      details,
+    })),
+  ];
+};
+
 /**
  * The warnings of settings entries planned for a sync of the targets and source of `syncFlags`:
  * one per conflict a plan meets, one per hook whose record it forgets while an edited copy of its
@@ -378,32 +459,13 @@ const settingsEntryWarnings = (
       details: entryConflictDetails(file, conflict),
     })),
   ),
-  ...files.flatMap((file) =>
-    file.actions.flatMap((action) =>
-      (action._tag === "entry-retire" || action._tag === "entry-remove") && action.left.length > 0
-        ? [
-            {
-              code: "settings-entry-left",
-              message: `The hook ${action.record.resource.name} is no longer selected, but ${file.settingsPath} holds a changed copy of its ${handlerWords(action.left).noun} ${handlersText(action.left)}, which Tack no longer counts as its own: it keeps running. Remove it from the file by hand if you do not want it.`,
-              details: {
-                settingsPath: file.settingsPath,
-                hook: action.record.resource.name,
-                handlers: handlersText(action.left),
-              },
-            },
-          ]
-        : [],
-    ),
-  ),
+  ...entryLeftWarnings(files, (hook) => `The hook ${hook} is no longer selected`),
   ...(applied ?? []).flatMap((file) =>
     file._tag === "applied"
       ? []
       : [
           {
-            code:
-              file.issue === "cannot-write"
-                ? "settings-file-unwritable"
-                : "settings-file-unreadable",
+            code: settingsIssueCode(file.issue),
             message: `Tack wrote nothing to ${file.settingsPath}: ${settingsIssueWords[file.issue]}.`,
             details: { settingsPath: file.settingsPath, issue: file.issue },
           },
@@ -420,7 +482,8 @@ const entryWarnings = (
 /**
  * What `status` reports of the settings entries a sync of its targets would plan: the warnings a
  * sync gives, and one `settings-entry-pending` per file with entries to write, rewrite, adopt,
- * remove or forget, as a link a sync would create is pending work.
+ * remove or forget, as a link a sync would create is pending work. Entries whose root left its
+ * project are an owed removal, one `settings-entry-owed` per file.
  */
 const statusEntryWarnings = (report: StatusReport) => {
   const syncFlags = selectorFlags(report.selection.selector);
@@ -441,6 +504,18 @@ const statusEntryWarnings = (report: StatusReport) => {
             },
           ];
     }),
+    ...(report.unsyncedHookEntries ?? []).flatMap(
+      ({ settingsPath, target, hooks, reason, issue }) =>
+        reason === "root-handed-off"
+          ? [
+              {
+                code: "settings-entry-owed",
+                message: `${target.canonicalPath} left its project, but Tack has not taken the hook entries of ${andList(hooks)} out of ${settingsPath} yet. ${issue === undefined ? "Run" : `Tack cannot use the file: ${settingsIssueWords[issue]}. Fix it, then run`} \`${pendingCleanCommand(target)}\`.`,
+                details: { settingsPath, hooks: andList(hooks) },
+              },
+            ]
+          : [],
+    ),
   ];
 };
 

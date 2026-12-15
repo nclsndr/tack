@@ -59,6 +59,27 @@ describe("status view", () => {
     );
   });
 
+  it("always lists the hook entries no sync plans, with why and what takes them out", () => {
+    const file = (reason: "root-handed-off" | "root-unregistered" | "adapter-disabled") => ({
+      settingsPath: `${root}/.claude/settings.local.json`,
+      adapter: "claude" as const,
+      target: { _tag: "project-root" as const, canonicalPath: root, projectName: "demo" },
+      hooks: ["fmt", "lint"],
+      reason,
+    });
+    const text = (reason: Parameters<typeof file>[0]) =>
+      render({ unsyncedHookEntries: [file(reason)] }).flatText;
+    expect(text("adapter-disabled")).toContain(
+      `Hook entries left running ${root}/.claude/settings.local.json: fmt, lint No sync plans them: claude is not enabled. \`tack state clean --project demo\` previews taking them out, with the links of its targets.`,
+    );
+    expect(text("root-unregistered")).toContain(
+      "No sync plans them: no registered project holds its root. `tack state clean --all` previews",
+    );
+    // An owed removal is a warning of the command, with its retry as the next step.
+    expect(text("root-handed-off")).not.toContain("Hook entries left running");
+    expect(text("root-handed-off")).toContain("tack state clean --pending");
+  });
+
   it("says whether each project's hooks are on, only with --details", () => {
     const [demo] = payload.projects;
     if (demo === undefined) throw new Error("The status-trouble fixture has no project.");

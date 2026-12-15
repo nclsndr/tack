@@ -573,7 +573,7 @@ it("fails the settings entries on a conflict or a pending change, and never on a
             ],
           }),
           file("/home/operator/.codex/hooks.json", {
-            conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json" }],
+            conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json", hooks: ["fmt"] }],
           }),
           // A file whose only news is a skipped hook is not a subject.
           { ...skipped, settingsPath: "/home/operator/.codex/other.json" },

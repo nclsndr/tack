@@ -60,7 +60,8 @@ export type SettingsEntryAction = typeof SettingsEntryActionSchema.Type;
  * - `settings-entry-foreign`: a selected hook Tack has no record of, one of whose groups the file
  *   already holds beyond Tack's own records. It is delivered already, by hand, by another tool or
  *   by Tack on another machine, and stays theirs; `sync --force` adopts it when every group matches.
- * - `settings-file-unreadable`: the file has the `issue`, so Tack writes nothing to it.
+ * - `settings-file-unreadable`: the file has the `issue`, so Tack writes nothing to it, and the
+ *   entries of each of the `hooks` recorded there stay.
  */
 const SettingsEntryConflictSchema = Schema.Union([
   Schema.TaggedStruct("settings-entry-drift", {
@@ -69,7 +70,10 @@ const SettingsEntryConflictSchema = Schema.Union([
     missing: Schema.Array(PlacedHandlerSchema).check(Schema.isMinLength(1)),
   }),
   Schema.TaggedStruct("settings-entry-foreign", { resource: HookAddressSchema }),
-  Schema.TaggedStruct("settings-file-unreadable", { issue: SettingsIssueSchema }),
+  Schema.TaggedStruct("settings-file-unreadable", {
+    issue: SettingsIssueSchema,
+    hooks: Schema.Array(Schema.String),
+  }),
 ]);
 export type SettingsEntryConflict = typeof SettingsEntryConflictSchema.Type;
 
@@ -86,6 +90,27 @@ const SkippedHookSchema = Schema.Struct({
 });
 /** A selected hook the harness does not get, with what of it the harness cannot run. */
 export type SkippedHook = typeof SkippedHookSchema.Type;
+
+/**
+ * Hook entries Tack recorded in one settings file that no sync plans, so nothing but a cleanup takes
+ * them out while the file holds them:
+ *
+ * - `root-handed-off`: their root left its project, and Tack owes their removal.
+ * - `root-unregistered`: no registered project holds their root, as after `project remove`.
+ * - `adapter-disabled`: their adapter is not enabled.
+ *
+ * `issue` is why Tack cannot read the file; absent when it can.
+ */
+export const UnsyncedHookEntriesSchema = Schema.Struct({
+  settingsPath: CanonicalPathSchema,
+  adapter: AdapterIdSchema,
+  target: ManagedLinkTargetSchema,
+  hooks: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+  reason: Schema.Literals(["root-handed-off", "root-unregistered", "adapter-disabled"]),
+  issue: Schema.optionalKey(SettingsIssueSchema),
+});
+/** Recorded hook entries of one settings file that no sync plans. */
+export type UnsyncedHookEntries = typeof UnsyncedHookEntriesSchema.Type;
 
 /** The plan for one settings file of one adapter and target. */
 export const SettingsFilePlanSchema = Schema.Struct({

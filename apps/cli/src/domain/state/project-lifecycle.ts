@@ -1,6 +1,7 @@
 import { sortAndDedupeStrings } from "../identity/ordering.ts";
 import type { State, StateProject } from "./state-schema.ts";
 import { projectLifecycle } from "../projects/project-schema.ts";
+import { unsyncedReasonOf } from "./state-intent.ts";
 
 /**
  * The lifecycle of a registered project as pure state transitions. A root is active, handed off
@@ -155,10 +156,20 @@ const holdsHarnessLinks = (state: State, projectName: string, root?: string) =>
       (root === undefined || record.target.canonicalPath === root),
   );
 
+/** Whether a handoff root still owes the removal of hook entries, whose file could not be changed. */
+const owesHookEntries = (state: State, projectName: string, root: string) =>
+  (state.data.settingsEntries ?? []).some(
+    (record) =>
+      record.target._tag === "project-root" &&
+      record.target.projectName === projectName &&
+      record.target.canonicalPath === root &&
+      unsyncedReasonOf(state.data, record) === "root-handed-off",
+  );
+
 /**
- * Forgets the handoff roots that hold no harness link any more, for every project or only the
- * selected ones. A removing project with no harness link left anywhere goes, with its fixed profile
- * application; one that still holds a link outside its handoff roots keeps all of them.
+ * Forgets the handoff roots that hold no harness link and owe no hook entry any more, for every
+ * project or only the selected ones. A removing project with neither left anywhere goes, with its
+ * fixed profile application; one that still holds a link outside its handoff roots keeps all of them.
  */
 export const finalizeHandoffs = (
   state: State,
@@ -170,8 +181,9 @@ export const finalizeHandoffs = (
     }
     const handoffRoots = project.removingRoots;
     if (handoffRoots.length === 0) return [project];
-    const retainedRoots = handoffRoots.filter((root) =>
-      holdsHarnessLinks(state, project.name, root),
+    const retainedRoots = handoffRoots.filter(
+      (root) =>
+        holdsHarnessLinks(state, project.name, root) || owesHookEntries(state, project.name, root),
     );
     const removing = projectLifecycle(project) === "removing";
     const holdsAnyLink = holdsHarnessLinks(state, project.name);

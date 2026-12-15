@@ -515,11 +515,15 @@ _Avoid_: link list, installed skills
 **Settings entry record**:
 The one record of the settings entries Tack wrote for one resource into one settings file, with the
 adapter and target that place the file. Tack removes an entry only while the file holds each of its
-handlers as recorded; a changed or moved handler is reported as drift and stays. Source removal,
-project removal and `adapter disable` keep the records and their entries, which keep running, and
-list them as the hook entries that stay. `status` and `doctor` plan the records against their files
-as a sync would, without writing, and report each conflict and each pending change
-(`settings-entry-pending`). State format 1 keeps these records in the
+handlers as recorded; a changed or moved handler is reported as drift and stays. `state clean` and
+`state reset` take out the entries of the records they cover, and `project refresh` those of a root
+that left its project, before they forget the records; a file they cannot change keeps its records.
+Source removal, project removal and `adapter disable` keep the records and their entries, which keep
+running, and list them as the hook entries that stay. `status` and `doctor` plan the records of
+active targets against their files as a sync would, without writing, and report each conflict and
+each pending change (`settings-entry-pending`). They also report the records no sync plans: those of
+a root that left its project, whose removal is owed (`settings-entry-owed`), and those of a removed
+project or a disabled adapter, as entries left running. State format 1 keeps these records in the
 optional `settingsEntries` collection.
 _Avoid_: link record (one per link destination), entry list
 

@@ -444,8 +444,49 @@ const keptLines = (report: StatusPayload, style: Style): ReadonlyArray<string> =
     ),
   ]);
 
-/** The removals a status report says are owed, for harness links and docs mounts alike. */
-const obligationCount = (report: StatusPayload) => report.pendingRemovals.length;
+/** Why no sync plans hook entries that keep running, as the end of a sentence about their file. */
+const unsyncedWhy = {
+  "root-unregistered": () => "no registered project holds its root",
+  "adapter-disabled": (adapter: string) => `${adapter} is not enabled`,
+} as const;
+
+/**
+ * The hook entries that keep running although no sync plans them, per settings file, with why and
+ * the cleanup that takes them out. Those whose removal is owed are a warning instead.
+ */
+const unsyncedLines = (report: StatusPayload, style: Style): ReadonlyArray<string> =>
+  (report.unsyncedHookEntries ?? [])
+    .flatMap(({ settingsPath, adapter, target, hooks, reason }) =>
+      reason === "root-handed-off"
+        ? []
+        : [
+            {
+              settingsPath,
+              hooks,
+              why: unsyncedWhy[reason](adapter),
+              clean: commandLine(
+                "state-clean",
+                ...(reason === "root-unregistered" ? ["--all"] : selectorFlags(target)),
+              ),
+            },
+          ],
+    )
+    .flatMap(({ settingsPath, hooks, why, clean }, index) => [
+      ...(index === 0 ? [style.bold("Hook entries left running")] : []),
+      ...paragraph(`${style.path(settingsPath)}: ${hooks.join(", ")}`, {
+        width: style.width,
+        indent: 2,
+      }),
+      ...paragraph(
+        `No sync plans them: ${why}. \`${clean}\` previews taking them out, with the links of its targets.`,
+        { width: style.width, indent: 4, paint: style.dim },
+      ),
+    ]);
+
+/** The removals a status report says are owed: harness links, docs mounts and hook entries. */
+const obligationCount = (report: StatusPayload) =>
+  report.pendingRemovals.length +
+  (report.unsyncedHookEntries ?? []).filter(({ reason }) => reason === "root-handed-off").length;
 
 /** Diagnostics the destination rows, the catalog line and the profile lines already carry. */
 const repeatedByView = (code: string) =>
@@ -543,6 +584,7 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
         ...(details
           ? [keptLines(report, style), aliasLines(report, style), ...ignoreLines(report, style)]
           : []),
+        unsyncedLines(report, style),
         diagnosticLines(
           (details ? envelope.diagnostics : envelope.diagnostics.slice(0, cappedRows)).filter(
             ({ code }) => !repeatedByView(code),

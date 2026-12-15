@@ -22,6 +22,10 @@ import { managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import { ProjectNameSchema, ReportedProjectRecordSchema } from "../projects/project-schema.ts";
 import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import { DestinationObservationSchema } from "./destination-observation-schema.ts";
+import {
+  SettingsFileApplicationSchema,
+  SettingsFilePlanSchema,
+} from "../settings-entries/plan-schema.ts";
 import { isSortedUnique, sortedUnique } from "../identity/ordering.ts";
 
 const SelectedRemovalTargetsSchema = Schema.Array(ManagedLinkTargetSchema).check(
@@ -96,6 +100,11 @@ const RemovalPlanFieldsSchema = Schema.Struct({
   ),
   /** The mounts the plan removes, each with its owner, observed as a removal or as the conflict apply refuses. */
   mountActions: Schema.optionalKey(MountRemovalActionsSchema),
+  /**
+   * The settings files the plan takes Tack's recorded hook entries out of, each planned as a sync
+   * plans hooks no longer selected; absent when the scope holds none.
+   */
+  settingsEntries: Schema.optionalKey(Schema.Array(SettingsFilePlanSchema)),
   expectedPendingRemovals: ReportedPendingRemovalCollectionSchema,
   expectedProject: Schema.optionalKey(ReportedProjectRecordSchema),
   expectedProjects: Schema.optionalKey(
@@ -151,6 +160,8 @@ const RemovalActionOutcomeSchema = Schema.Union([
 export const RemovalResultSchema = Schema.Struct({
   actions: Schema.Array(RemovalActionOutcomeSchema),
   mountActions: Schema.optionalKey(Schema.Array(MountOutcomeSchema)),
+  /** What applying did to each settings file with an entry to take out or a record to forget. */
+  settingsEntries: Schema.optionalKey(Schema.Array(SettingsFileApplicationSchema)),
   finalizedProject: Schema.Boolean,
   kind: Schema.Literal("managed-removal-application"),
   /** The removals still owed, harness links and mounts alike. */

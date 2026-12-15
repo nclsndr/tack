@@ -11,7 +11,11 @@ import {
   type ManagedTarget,
   type SelectionEcho,
 } from "../projects/project.ts";
-import { projectLifecycle, type Selector } from "../../domain/projects/project-schema.ts";
+import {
+  projectLifecycle,
+  type ResolvedSelector,
+  type Selector,
+} from "../../domain/projects/project-schema.ts";
 import { runManagedRemoval, type RemovalExecution } from "./removal.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
@@ -24,6 +28,7 @@ import { ReconciliationSelectionSchema } from "../../domain/reconciliation/recon
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
+import { unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 
 /** Invocation-scoped inputs for cleaning or retrying managed links on selected targets. */
 export type SelectedRemovalOptions = {
@@ -54,6 +59,41 @@ const removalTarget = (target: ManagedTarget): ManagedLinkTarget => {
     : { _tag: "user", canonicalPath: target.pending.canonicalPath };
 };
 
+/** The roots handed off in the projects a selector spans, whether or not a link there owes a removal. */
+const handedOffTargets = (
+  state: State,
+  selector: ResolvedSelector,
+): ReadonlyArray<ManagedLinkTarget> =>
+  state.data.projects.flatMap((project) =>
+    selector._tag === "all" ||
+    (selector._tag === "project" && selector.projectName === project.name)
+      ? project.removingRoots.map((canonicalPath) => ({
+          _tag: "project-root" as const,
+          canonicalPath,
+          projectName: project.name,
+        }))
+      : [],
+  );
+
+/**
+ * The roots that settings entry records name and no registered project holds any more, such as those
+ * of a removed project, which no selection of registered targets reaches. A clean covers the ones its
+ * selector spans, so it takes out the hook entries that still run there.
+ */
+const orphanedSettingsEntryTargets = (
+  state: State,
+  selector: ResolvedSelector,
+): ReadonlyArray<ManagedLinkTarget> =>
+  (state.data.settingsEntries ?? []).flatMap((record) => {
+    const { target } = record;
+    return target._tag === "project-root" &&
+      (selector._tag === "all" ||
+        (selector._tag === "project" && selector.projectName === target.projectName)) &&
+      unsyncedReasonOf(state.data, record) === "root-unregistered"
+      ? [target]
+      : [];
+  });
+
 type SelectedRequest = { readonly request: RemovalRequest; readonly selection: SelectionEcho };
 
 const selectedRequest = Effect.fnUntraced(function* (
@@ -78,7 +118,12 @@ const selectedRequest = Effect.fnUntraced(function* (
     const selectedProject = state.data.projects.find(
       (project) => project.name === selector.projectName,
     );
-    if (selectedProject !== undefined && projectLifecycle(selectedProject) === "removing") {
+    // A project that only lost its last root to a refresh settles root by root: it also owes the
+    // hook entries there, which a project the operator asked to remove leaves.
+    if (
+      selectedProject?.removalIntent === "project" &&
+      projectLifecycle(selectedProject) === "removing"
+    ) {
       return {
         request: { scope: { _tag: "project", projectName: selector.projectName } },
         selection: echo,
@@ -86,7 +131,11 @@ const selectedRequest = Effect.fnUntraced(function* (
     }
   }
   const targets = sortAndDedupeBy(
-    selection.targets.map((target) => removalTarget(target)),
+    [
+      ...selection.targets.map((target) => removalTarget(target)),
+      ...handedOffTargets(state, selector),
+      ...(mode === "clean" ? orphanedSettingsEntryTargets(state, selector) : []),
+    ],
     managedLinkTargetIdentity,
   );
   return {

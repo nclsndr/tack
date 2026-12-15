@@ -9,6 +9,7 @@ import type {
   SkippedHook,
 } from "./plan-schema.ts";
 import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./record-schema.ts";
+import { sortAndDedupeStrings } from "../identity/ordering.ts";
 import { deepStrictEqual, isPlainObject } from "../identity/portable.ts";
 import {
   countHandler,
@@ -223,7 +224,13 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     return {
       ...base,
       actions: [],
-      conflicts: [{ _tag: "settings-file-unreadable", issue: input.observation.issue }],
+      conflicts: [
+        {
+          _tag: "settings-file-unreadable",
+          issue: input.observation.issue,
+          hooks: sortAndDedupeStrings(input.records.map(({ resource }) => resource.name)),
+        },
+      ],
       skipped: [],
     };
   const document = input.observation._tag === "document" ? input.observation.document : {};
@@ -252,6 +259,13 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     skipped,
   };
 };
+
+/** The conflict of a file Tack cannot read, which stops its whole plan, or undefined when it can. */
+export const unreadableConflictOf = ({ conflicts }: Pick<SettingsFilePlan, "conflicts">) =>
+  conflicts.find(
+    (conflict): conflict is Extract<SettingsEntryConflict, { _tag: "settings-file-unreadable" }> =>
+      conflict._tag === "settings-file-unreadable",
+  );
 
 /** The handlers an action takes out of the file: its recorded ones, and the edited copies it replaces. */
 const removedBy = (action: SettingsEntryAction): ReadonlyArray<PlacedHandler> => {

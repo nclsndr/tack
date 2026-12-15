@@ -38,7 +38,7 @@ import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
 import { keptByText } from "../human/view.ts";
-import { entryActionWords, settingsEntryCounts, skipReason } from "../human/sync.ts";
+import { entryActionWords, settingsEntryCounts, skipReason } from "../human/hook-entries.ts";
 import { actionResource } from "../../domain/settings-entries/planning.ts";
 import { issueLines, namespaceText, plural } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";

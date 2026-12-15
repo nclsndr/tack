@@ -35,7 +35,10 @@ import {
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { destinationObservationMessage } from "../links/managed-link-ownership.ts";
 import { classifyDestination, isOwnedClaim } from "../links/link-delivery.ts";
+import { unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 import { planMountRemoval } from "../links/mount-links.ts";
+import { planHookEntryRemoval } from "../settings-entries/hook-entries.ts";
+import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
 import {
   RemovalProjectNotFoundError,
   RemovalRootNotFoundError,
@@ -58,6 +61,7 @@ export type RemovalFacts = {
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly links: ReadonlyArray<LinkRecord>;
     readonly projects: ReadonlyArray<RemovalProject>;
+    readonly settingsEntries?: ReadonlyArray<SettingsEntryRecord>;
   };
 };
 
@@ -71,7 +75,7 @@ export const stateManagedLinks = (state: RemovalFacts) => managedLinksOf(state.d
 export const statePendingRemovals = (state: RemovalFacts) => pendingRemovalsOf(state.data.links);
 
 const targetMatches = (
-  evidence: ManagedLinkEvidence,
+  evidence: Pick<ManagedLinkEvidence, "target">,
   targets: ReadonlyArray<ManagedLinkEvidence["target"]>,
 ) => {
   const evidenceTargetIdentity = managedLinkTargetIdentity(evidence.target);
@@ -248,16 +252,44 @@ const docsEntryOnTarget = (
   );
 
 /**
- * Whether a docs mount sits on an active root of a project that is not being removed. Such a mount
- * is healthy desired state, so only a removal that names it, never a retry, may delete it.
+ * Whether a root is an active one of a project that is not being removed. What Tack manages there,
+ * such as a docs mount, is healthy desired state, so only a removal that names it, never a retry,
+ * may delete it.
  */
-const docsEntryOnActiveRoot = (state: RemovalFacts, entry: MountLink) => {
-  const project = stateProjects(state).find((candidate) => candidate.name === entry.projectName);
+const isActiveRoot = (state: RemovalFacts, projectName: string, root: string) => {
+  const project = stateProjects(state).find((candidate) => candidate.name === projectName);
   return (
     project !== undefined &&
     projectLifecycle(project) !== "removing" &&
-    project.roots.includes(entry.root) &&
-    !project.removingRoots.includes(entry.root)
+    project.roots.includes(root) &&
+    !project.removingRoots.includes(root)
+  );
+};
+
+/**
+ * Whether a scope takes out the hook entries of a record. A clean and a reset take out those of
+ * every target they cover. A retry, which also settles the roots a refresh hands off, takes out
+ * those of a root that left its project, and spares the rest. Removing a project or a source and
+ * disabling an adapter leave the entries and their records, and name them in their own plans: so a
+ * retry spares those of a project the operator asked to remove too.
+ */
+const hookEntriesInScope = (
+  state: RemovalFacts,
+  record: SettingsEntryRecord,
+  scope: RemovalScope,
+) => {
+  if (scope._tag === "reset") return true;
+  if (scope._tag === "selected-targets") return targetMatches(record, scope.targets);
+  const { target } = record;
+  if (target._tag === "user") return false;
+  const project = stateProjects(state).find((candidate) => candidate.name === target.projectName);
+  if (project?.removalIntent === "project") return false;
+  if (scope._tag === "maintenance")
+    return unsyncedReasonOf(state.data, record) === "root-handed-off";
+  return (
+    scope._tag === "retry-targets" &&
+    targetMatches(record, scope.targets) &&
+    isActiveRoot(state, target.projectName, target.canonicalPath) === false
   );
 };
 
@@ -272,7 +304,9 @@ const docsMountInScope = (state: RemovalFacts, entry: MountLink, scope: RemovalS
   if (scope._tag === "selected-targets") return docsEntryOnTarget(entry, scope.targets);
   // Retry settles obligations only: a mount on an active root has none, so it stays.
   if (scope._tag === "retry-targets")
-    return docsEntryOnTarget(entry, scope.targets) && !docsEntryOnActiveRoot(state, entry);
+    return (
+      docsEntryOnTarget(entry, scope.targets) && !isActiveRoot(state, entry.projectName, entry.root)
+    );
   if (scope._tag === "maintenance")
     return state.data.projects.some(
       (project) => project.name === entry.projectName && project.removingRoots.includes(entry.root),
@@ -374,9 +408,30 @@ export const planRemoval = Effect.fnUntraced(function* (
     }),
   );
   const cause = causeForRemovalRequest(scope, request.cause);
+  // The projects whose handed-off roots a retry finishes once nothing is owed there.
+  const handoffs =
+    scope._tag === "maintenance" || scope._tag === "retry-targets"
+      ? stateProjects(state)
+          .filter((candidate) =>
+            candidate.removingRoots.some(
+              (canonicalPath) =>
+                scope._tag === "maintenance" ||
+                targetMatches(
+                  {
+                    target: { _tag: "project-root", canonicalPath, projectName: candidate.name },
+                  },
+                  scope.targets,
+                ),
+            ),
+          )
+          .map((candidate) => reportProjectRecord(candidate))
+      : [];
   const mountActions = yield* Effect.forEach(
     docsEvidenceForRemoval(state, evidenceScope),
     planMountRemoval,
+  );
+  const settingsEntries = yield* planHookEntryRemoval(state.data.settingsEntries ?? [], (record) =>
+    hookEntriesInScope(state, record, evidenceScope),
   );
   return {
     actions: [...actions].sort((left, right) =>
@@ -390,14 +445,9 @@ export const planRemoval = Effect.fnUntraced(function* (
       reportPendingRemoval(pending),
     ),
     ...(mountActions.length === 0 ? {} : { mountActions }),
+    ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     ...(project === undefined ? {} : { expectedProject: reportProjectRecord(project) }),
-    ...(scope._tag === "maintenance"
-      ? {
-          expectedProjects: stateProjects(state)
-            .filter((candidate) => candidate.removingRoots.length > 0)
-            .map((candidate) => reportProjectRecord(candidate)),
-        }
-      : {}),
+    ...(scope._tag === "maintenance" || handoffs.length > 0 ? { expectedProjects: handoffs } : {}),
     finalizeProject,
     kind: "managed-removal-plan",
     scope,

@@ -288,3 +288,50 @@ it.effect("selects a harness link and a docs mount on one root alike, except whe
     ]);
   }).pipe(Effect.provideService(Destination, destinations), Effect.provide(world)),
 );
+
+it.effect("takes a root's hook entries out only where a scope covers or a retry settles it", () =>
+  Effect.gen(function* () {
+    const settingsPath = "/project/.claude/settings.local.json";
+    const rows = yield* Effect.forEach(
+      Object.entries(lifecycles).flatMap(([lifecycle, holder]) =>
+        linkScopes.map((scope) => ({ lifecycle, holder, scope })),
+      ),
+      ({ lifecycle, holder, scope }) =>
+        planRemoval(
+          runtimeFixture({
+            data: {
+              projects: [holder],
+              settingsEntries: [
+                {
+                  settingsPath,
+                  adapter: "claude",
+                  target: demoRoot,
+                  resource: { ...docs.resource, kind: "hook", name: "lint" },
+                  entries: [{ event: "Stop", group: { hooks: [{ type: "command" }] } }],
+                },
+              ],
+            },
+          }),
+          { scope },
+        ).pipe(
+          Effect.map((plan) =>
+            plan.settingsEntries === undefined ? [] : [`${lifecycle}, ${scope._tag}`],
+          ),
+          Effect.catchTag("RemovalRootNotFoundError", () => Effect.succeed([])),
+        ),
+    );
+    // Removing a source or a project and disabling an adapter name the entries they leave instead.
+    expect(rows.flat()).toEqual([
+      "an active root, reset",
+      "an active root, selected-targets",
+      "a handed-off root, reset",
+      "a handed-off root, selected-targets",
+      "a handed-off root, retry-targets",
+      "a handed-off root, maintenance",
+      "a removing project, reset",
+      "a removing project, selected-targets",
+      "a root its removing project no longer lists, reset",
+      "a root its removing project no longer lists, selected-targets",
+    ]);
+  }).pipe(Effect.provideService(Destination, destinations), Effect.provide(world)),
+);

@@ -78,7 +78,7 @@ export const stateClean = defineCommand({
   help: {
     row: cleanupRow,
     description:
-      "Preview removing the managed links of the selected target; --pending only retries pending removals",
+      "Preview removing the managed links and hook entries of the selected target; --pending only retries pending removals",
     examples: [
       { command: "tack state clean --project demo" },
       { command: "tack state clean --pending --user --apply" },
@@ -97,7 +97,7 @@ export const stateReset = defineCommand({
   help: {
     row: cleanupRow,
     description:
-      "Preview removing every managed link and all Tack state; --apply deletes state only after cleanup settles",
+      "Preview removing every managed link, hook entry and all Tack state; --apply deletes state only after cleanup settles",
     examples: [{ command: "tack state reset" }, { command: "tack state reset --apply" }],
   },
 });

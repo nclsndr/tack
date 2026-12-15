@@ -41,7 +41,7 @@ files.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack state clean. */}
 
-Preview removing the managed links of the selected target; `--pending` only retries pending removals.
+Preview removing the managed links and hook entries of the selected target; `--pending` only retries pending removals.
 
 ```text
 tack state clean [flags]
@@ -74,7 +74,7 @@ tack state clean --pending --user --apply
 
 `tack state clean` removes the links Tack manages from a selected target, chosen as
 [Targets](../commands#targets) says. `tack state clean --pending` retries pending removals, harness
-links and docs mounts alike. Both need `--apply` to change files.
+links and docs mounts alike, and the hook entries of a root that left its project. Both need `--apply` to change files.
 
 ```sh
 tack state clean --project tack
@@ -87,11 +87,19 @@ Like every cleanup view, the preview counts the actions per adapter and target, 
 belongs to Tack when its text is exactly the text Tack writes for its record, so `tack state clean`
 removes it too, as [Why a link is removed](../selection#why-a-link-is-removed) says.
 
+A clean also takes the [hook entries](../tack-yaml#hooks) Tack wrote for the target out of its
+settings files, and the preview lists each one under `Hook entries`, per file. Only what Tack recorded
+and the file still holds leaves: a handler changed since keeps running, and the warning
+`settings-entry-left` names it. A file Tack cannot read or write stays as it is, with
+`settings-file-unreadable` or `settings-file-unwritable`, and Tack keeps its records: fix the file and
+run the command again. `tack state clean --all` also reaches the entries that a removed project left.
+Your picks stay, so the next sync writes the links and the hook entries of a selected hook again.
+
 ## tack state reset
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack state reset. */}
 
-Preview removing every managed link and all Tack state; `--apply` deletes state only after cleanup settles.
+Preview removing every managed link, hook entry and all Tack state; `--apply` deletes state only after cleanup settles.
 
 ```text
 tack state reset [flags]
@@ -117,7 +125,8 @@ tack state reset --apply
 
 {/* End of the generated part. */}
 
-`tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
+`tack state reset` plans the removal of every managed link, hook entry and state record, with hook
+entries handled as in `tack state clean`. With `--apply` it runs
 that cleanup and deletes the state only after the cleanup settles, with the files the extensions
 keep in the state directory's `extensions` folder, such as the script run history, whether they are
 on or off. A fixed profile application also ends with a reset.

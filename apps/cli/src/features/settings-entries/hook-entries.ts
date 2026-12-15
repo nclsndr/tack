@@ -3,14 +3,18 @@ import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import type {
-  SettingsFileApplication,
-  SettingsFilePlan,
+import {
+  UnsyncedHookEntriesSchema,
+  type SettingsFileApplication,
+  type SettingsFilePlan,
+  type UnsyncedHookEntries,
 } from "../../domain/settings-entries/plan-schema.ts";
 import {
+  actionResource,
   documentAfter,
   planSettingsFile,
   recordsAfter,
+  unreadableConflictOf,
   type SelectedHook,
   type SettingsObservation,
 } from "../../domain/settings-entries/planning.ts";
@@ -19,6 +23,8 @@ import {
   readSettingsDocument,
   settingsText,
 } from "../../domain/settings-entries/settings-document.ts";
+import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
+import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
 import {
@@ -33,7 +39,7 @@ import {
   type HookCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { projectHookAdaptersOf } from "../../domain/state/state-intent.ts";
+import { projectHookAdaptersOf, unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { writeFileStaged } from "../file-access.ts";
 
@@ -63,6 +69,14 @@ const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
       : { _tag: "unreadable", issue: parsed.issue };
   return { observation, text: read.text };
 });
+
+/** Tack's records of one settings file, whichever target, adapter or source they are for. */
+const recordsOfFile = (records: ReadonlyArray<SettingsEntryRecord>, settingsPath: string) =>
+  records.filter(
+    (record) =>
+      physicalDestinationIdentity(record.settingsPath) ===
+      physicalDestinationIdentity(settingsPath),
+  );
 
 /** Planning options a sync passes through. */
 export type HookEntryOptions = {
@@ -159,11 +173,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
             : [{ resource: hook.address, entries: hookEntriesOf(hook.hooks) }];
         },
       );
-      const fileRecords = (state.data.settingsEntries ?? []).filter(
-        (record) =>
-          physicalDestinationIdentity(record.settingsPath) ===
-          physicalDestinationIdentity(unit.settingsPath),
-      );
+      const fileRecords = recordsOfFile(state.data.settingsEntries ?? [], unit.settingsPath);
       const { observation } = yield* observeSettings(unit.settingsPath);
       return planSettingsFile({
         settingsPath: unit.settingsPath,
@@ -182,6 +192,74 @@ export const planHookEntries = Effect.fnUntraced(function* (
   return plans.filter(
     (file) => hasActions(file) || file.conflicts.length > 0 || file.skipped.length > 0,
   );
+});
+
+/**
+ * Plans taking recorded hook entries out of their settings files, one plan per file in code-unit
+ * order: what a sync does with hooks no longer selected, so the same ownership rules decide what
+ * leaves the file and what stays as the operator's.
+ *
+ * @param taken - Whether the removal takes out the entries of a record; every other record stays.
+ */
+export const planHookEntryRemoval = (
+  records: ReadonlyArray<SettingsEntryRecord>,
+  taken: (record: SettingsEntryRecord) => boolean,
+) =>
+  Effect.forEach(
+    sortAndDedupeBy(records.filter(taken), ({ settingsPath }) =>
+      physicalDestinationIdentity(settingsPath),
+    ),
+    Effect.fnUntraced(function* ({ settingsPath, adapter, target }) {
+      const fileRecords = recordsOfFile(records, settingsPath);
+      const { observation } = yield* observeSettings(settingsPath);
+      return planSettingsFile({
+        settingsPath,
+        adapter,
+        target,
+        selected: [],
+        records: fileRecords.filter(taken),
+        ownedEntries: fileRecords.flatMap((record) => record.entries),
+        observation,
+        force: false,
+      });
+    }),
+  );
+
+/**
+ * The recorded hook entries that no sync plans and that their settings file still holds, or that it
+ * may hold when Tack cannot read it: per reason and file, what a cleanup would take out.
+ *
+ * @param included - Whether a target is one the caller reports on.
+ */
+export const observeUnsyncedHookEntries = Effect.fnUntraced(function* (
+  state: State,
+  included: (target: SettingsEntryRecord["target"]) => boolean,
+) {
+  const records = state.data.settingsEntries ?? [];
+  const reasons = UnsyncedHookEntriesSchema.fields.reason.literals;
+  const found = yield* Effect.forEach(reasons, (reason) =>
+    planHookEntryRemoval(
+      records,
+      (record) => included(record.target) && unsyncedReasonOf(state.data, record) === reason,
+    ).pipe(
+      Effect.map((files) =>
+        files.flatMap((file): ReadonlyArray<UnsyncedHookEntries> => {
+          const unreadable = unreadableConflictOf(file);
+          const hooks =
+            unreadable?.hooks ??
+            file.actions
+              .filter(({ _tag }) => _tag === "entry-remove")
+              .map((action) => actionResource(action).name);
+          const { settingsPath, adapter, target } = file;
+          const issue = unreadable === undefined ? {} : { issue: unreadable.issue };
+          return hooks.length === 0
+            ? []
+            : [{ settingsPath, adapter, target, hooks, reason, ...issue }];
+        }),
+      ),
+    ),
+  );
+  return found.flat();
 });
 
 /**

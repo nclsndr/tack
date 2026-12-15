@@ -420,7 +420,7 @@ describe("planning one settings file", () => {
         observation: { _tag: "unreadable", issue: "not-json" },
       },
       actions: [],
-      conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json" }],
+      conflicts: [{ _tag: "settings-file-unreadable", issue: "not-json", hooks: ["old"] }],
     },
     // A harness, another tool or a person rewrites the file. What still runs as written is kept.
     {

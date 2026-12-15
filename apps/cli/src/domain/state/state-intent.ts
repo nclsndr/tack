@@ -5,6 +5,9 @@ import { resourceKinds } from "../resources/kinds.ts";
 import type { Choice, Namespace } from "../choices/choice-schema.ts";
 import { profileLayerIdentity, type ProfileLayer } from "../choices/profile-layer-schema.ts";
 import { sortAndDedupeBy } from "../identity/ordering.ts";
+import type { ProjectRecord } from "../projects/project-schema.ts";
+import type { UnsyncedHookEntries } from "../settings-entries/plan-schema.ts";
+import type { SettingsEntryRecord } from "../settings-entries/record-schema.ts";
 import type { State } from "./state-schema.ts";
 
 /** Projects own their decisions; this view supplies namespaces to selection and reports. */
@@ -20,6 +23,29 @@ export const allChoices = (state: State): Choice[] => [
     })),
   ),
 ];
+
+/**
+ * Why no sync plans a settings entry record, or undefined when one does. A project the operator
+ * asked to remove counts as gone: its plan said which entries stay, so Tack owes none of them.
+ */
+export const unsyncedReasonOf = (
+  data: {
+    readonly enabledAdapters: ReadonlyArray<AdapterId>;
+    readonly projects: ReadonlyArray<ProjectRecord>;
+  },
+  { adapter, target }: Pick<SettingsEntryRecord, "adapter" | "target">,
+): UnsyncedHookEntries["reason"] | undefined => {
+  if (target._tag === "project-root") {
+    const project = data.projects.find(({ name }) => name === target.projectName);
+    if (
+      project?.removalIntent !== "project" &&
+      project?.removingRoots?.includes(target.canonicalPath) === true
+    )
+      return "root-handed-off";
+    if (project?.roots.includes(target.canonicalPath) !== true) return "root-unregistered";
+  }
+  return data.enabledAdapters.includes(adapter) ? undefined : "adapter-disabled";
+};
 
 /** The profile layers the operator enabled in one namespace, in canonical order. */
 export const profileLayersOf = (state: State, namespace: Namespace): ReadonlyArray<ProfileLayer> =>
