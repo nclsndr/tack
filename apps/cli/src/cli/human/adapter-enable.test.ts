@@ -139,7 +139,7 @@ describe("adapter enable", () => {
     );
     expect(hintsIn(output)).toEqual(["tack adapter enable codex --apply"]);
     const applied = flat(render(withHookFile(captured.applied)));
-    expect(applied).toContain("Applied. Enabled codex. Made 13 changes.");
+    expect(applied).toContain("Applied. Enabled codex. Made 15 changes.");
     expect(applied).toContain("Hook entries /Users/ada/.codex/hooks.json · codex wrote review");
   });
 

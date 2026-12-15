@@ -9,11 +9,7 @@ import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { SelectionEcho } from "../../features/projects/project.ts";
 import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { errorRegistry, outcomeForError, type HostFailure } from "./errors.ts";
-import {
-  syncOutcome,
-  withOutsidePendingDiagnostic,
-  withUnregisteredWorktree,
-} from "./outcomes.ts";
+import { syncOutcome, withOutsidePendingDiagnostic, withUnregisteredWorktree } from "./outcomes.ts";
 import { envelopeFromExit } from "./public-outcome.ts";
 import { hostFailureOf } from "#test/support/extension-failures.ts";
 
