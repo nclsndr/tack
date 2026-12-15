@@ -1,9 +1,9 @@
 ---
-name: code-review
+name: acme-review
 description: Review a change against the Acme team checklist. Use before approving a pull request.
 ---
 
-# Code review
+# Acme review
 
 1. Check that the change does one thing and says why in its description.
 2. Check that each new behaviour has a test.
