@@ -5,7 +5,7 @@ import type {
   SettingsFilePlan,
   SkippedHook,
 } from "../../domain/settings-entries/plan-schema.ts";
-import { actionResource } from "../../domain/settings-entries/planning.ts";
+import { actionResource, unreadableConflictOf } from "../../domain/settings-entries/planning.ts";
 import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
 import { orList } from "../../domain/word-lists.ts";
 import type { Style } from "./style.ts";
@@ -75,9 +75,7 @@ export const hookRemovalSummary = (
           `${plural(count, "hook entry", "hook entries")} ${applied === undefined ? preview : done}`,
         ];
   };
-  const unreadable = plans.filter(({ conflicts }) =>
-    conflicts.some(({ _tag }) => _tag === "settings-file-unreadable"),
-  ).length;
+  const unreadable = plans.filter((plan) => unreadableConflictOf(plan) !== undefined).length;
   const unwritten = unwrittenCount(applied);
   return [
     ...phrase("entry-remove", "to remove", "removed"),

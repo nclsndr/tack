@@ -260,6 +260,13 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
   };
 };
 
+/** The conflict of a file Tack cannot read, which stops its whole plan, or undefined when it can. */
+export const unreadableConflictOf = ({ conflicts }: Pick<SettingsFilePlan, "conflicts">) =>
+  conflicts.find(
+    (conflict): conflict is Extract<SettingsEntryConflict, { _tag: "settings-file-unreadable" }> =>
+      conflict._tag === "settings-file-unreadable",
+  );
+
 /** The handlers an action takes out of the file: its recorded ones, and the edited copies it replaces. */
 const removedBy = (action: SettingsEntryAction): ReadonlyArray<PlacedHandler> => {
   switch (action._tag) {

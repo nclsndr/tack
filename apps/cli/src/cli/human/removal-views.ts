@@ -146,11 +146,11 @@ const cleanupBlocks = (
 /** What finalizing the projects of a preview, or the roots that left them, will do once cleanup settles. */
 const finalizeLines = (plan: RemovalPlan, style: Style): ReadonlyArray<string> => {
   if (!plan.finalizeProject)
-    return (plan.expectedProjects ?? []).flatMap(({ name, roots, removingRoots = [] }) =>
+    return (plan.expectedProjects ?? []).flatMap(({ name, roots }) =>
       paragraph(
         roots.length === 0
           ? `Project ${name} has no active root left: its registration is removed once all its cleanup settles.`
-          : `Project ${name} lets go of ${removingRoots.map((root) => style.path(root)).join(", ")} once all its cleanup settles.`,
+          : `Project ${name} lets go of the roots that left it once all their cleanup settles.`,
         { width: style.width, paint: style.dim },
       ),
     );

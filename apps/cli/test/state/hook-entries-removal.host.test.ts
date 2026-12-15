@@ -400,7 +400,19 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         const pending = ["state", "clean", "--pending"];
         const still = expectPartial(yield* hostTack(world, [...pending, "--all", "--apply"]));
         expect(still.diagnostics).toMatchObject(run.diagnostics);
+        // Readable but not writable, it is still owed, and the retry names itself again.
         yield* write(projectClaude, JSON.stringify(both));
+        yield* fs.chmod(projectClaude, 0o444);
+        expect((yield* health(world)).text).toContain(
+          `out of ${projectClaude} yet. Run \`${retry} --apply\`.`,
+        );
+        const unwritten = flat(yield* humanTack(world, [...pending, "--all", "--apply"]));
+        expect(unwritten).toContain("1 settings file not written");
+        expect(unwritten).toContain(`Next ${retry}`);
+        yield* fs.chmod(projectClaude, 0o644);
+        expect(flat(yield* humanTack(world, [...pending, "--project", "workspace"]))).toContain(
+          "Project workspace lets go of the roots that left it",
+        );
         expectSuccess(yield* hostTack(world, [...pending, "--project", "workspace", "--apply"]));
         expect(yield* readJson(projectClaude)).toEqual(theirs);
         expect(yield* recordedFiles(world)).not.toContain(projectClaude);
@@ -592,6 +604,11 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         expect(text).toContain("Hook entries left running");
         expect(text).toContain("tack state clean");
         expect(check).toMatchObject({ outcome: "warning", subjects: named });
+        // Taken out by hand, as the preview also offers, they are no longer reported.
+        for (const file of named) yield* write(file, JSON.stringify(theirs));
+        const after = yield* health(world);
+        expect(after.text).not.toContain("Hook entries left running");
+        expect(after.check?.outcome).toBe("ok");
       }),
     ),
   );

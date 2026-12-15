@@ -10,9 +10,11 @@ import {
   type UnsyncedHookEntries,
 } from "../../domain/settings-entries/plan-schema.ts";
 import {
+  actionResource,
   documentAfter,
   planSettingsFile,
   recordsAfter,
+  unreadableConflictOf,
   type SelectedHook,
   type SettingsObservation,
 } from "../../domain/settings-entries/planning.ts";
@@ -241,31 +243,19 @@ export const observeUnsyncedHookEntries = Effect.fnUntraced(function* (
       (record) => included(record.target) && unsyncedReasonOf(state.data, record) === reason,
     ).pipe(
       Effect.map((files) =>
-        files.flatMap(
-          ({ settingsPath, adapter, target, actions, conflicts }): Array<UnsyncedHookEntries> => {
-            const unreadable = conflicts.find(({ _tag }) => _tag === "settings-file-unreadable");
-            const hooks =
-              unreadable?._tag === "settings-file-unreadable"
-                ? unreadable.hooks
-                : actions.flatMap((action) =>
-                    action._tag === "entry-remove" ? [action.record.resource.name] : [],
-                  );
-            return hooks.length === 0
-              ? []
-              : [
-                  {
-                    settingsPath,
-                    adapter,
-                    target,
-                    hooks,
-                    reason,
-                    ...(unreadable?._tag === "settings-file-unreadable"
-                      ? { issue: unreadable.issue }
-                      : {}),
-                  },
-                ];
-          },
-        ),
+        files.flatMap((file): ReadonlyArray<UnsyncedHookEntries> => {
+          const unreadable = unreadableConflictOf(file);
+          const hooks =
+            unreadable?.hooks ??
+            file.actions
+              .filter(({ _tag }) => _tag === "entry-remove")
+              .map((action) => actionResource(action).name);
+          const { settingsPath, adapter, target } = file;
+          const issue = unreadable === undefined ? {} : { issue: unreadable.issue };
+          return hooks.length === 0
+            ? []
+            : [{ settingsPath, adapter, target, hooks, reason, ...issue }];
+        }),
       ),
     ),
   );

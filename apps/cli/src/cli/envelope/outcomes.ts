@@ -39,7 +39,7 @@ import {
   type PlacedHandler,
 } from "../../domain/settings-entries/settings-document.ts";
 import { andList } from "../../domain/word-lists.ts";
-import { actionResource } from "../../domain/settings-entries/planning.ts";
+import { actionResource, unreadableConflictOf } from "../../domain/settings-entries/planning.ts";
 import type {
   ProfileApplyExecution,
   ProfileApplyPlan,
@@ -420,17 +420,17 @@ const removalEntryWarnings = (
           ]
         : [],
     );
-    const unreadable = file.conflicts.flatMap((conflict) =>
-      conflict._tag === "settings-file-unreadable" ? [conflict] : [],
-    );
+    const unreadable = unreadableConflictOf(file);
     const retry =
       plan.scope._tag === "retry-targets" || plan.scope._tag === "maintenance"
         ? `run \`${pendingCleanCommand(file.target)}\``
         : "run this command again";
-    return [...unreadable, ...failed].map(({ issue, hooks }) => ({
-      retry,
-      details: { settingsPath: file.settingsPath, issue, hooks: andList(hooks) },
-    }));
+    return [...(unreadable === undefined ? [] : [unreadable]), ...failed].map(
+      ({ issue, hooks }) => ({
+        retry,
+        details: { settingsPath: file.settingsPath, issue, hooks: andList(hooks) },
+      }),
+    );
   });
   return [
     ...entryLeftWarnings(files, (hook) => `Tack forgets the hook ${hook}`),
