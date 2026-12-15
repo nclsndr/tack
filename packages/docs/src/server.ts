@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ReaderEngineRpcs, ReaderEngineStartError, type ReviewSaved } from "@tackup/definitions";
 import { Deferred, Effect, Queue, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
-import { buildCacheOf } from "./corpus/store.ts";
+import { buildCacheOf, removeHalfWrittenCache } from "./corpus/store.ts";
 import { engineClientProtocol } from "./engine-channel.ts";
 import { readerProcesses } from "./host.ts";
 import { readerEntry } from "./reader-files.ts";
@@ -70,7 +70,8 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 
 /**
  * Prepares an empty generated folder in the session's cache directory, or a private temporary one
- * that also holds its build cache, and removes the generated folder when the scope closes.
+ * that also holds its build cache. When the scope closes it removes the generated folder, and from a
+ * build cache that stays, what an engine killed in mid-write left half written.
  */
 const buildDirectories = (
   cacheDirectory: string | undefined,
@@ -92,14 +93,19 @@ const buildDirectories = (
       catch: (error) =>
         engineFailure(`Could not prepare the reader's generated folder: ${messageOf(error)}`),
     }),
-    ({ generated }) =>
-      Effect.promise(() =>
-        rm(generated, { recursive: true, force: true }).catch((error: unknown) => {
+    ({ generated, buildCache }) =>
+      Effect.promise(async () => {
+        await rm(generated, { recursive: true, force: true }).catch((error: unknown) => {
           diagnostic(
             `Could not remove the reader's generated folder ${generated}: ${messageOf(error)}\n`,
           );
-        }),
-      ),
+        });
+        await removeHalfWrittenCache(buildCache).catch((error: unknown) => {
+          diagnostic(
+            `Could not remove half-written files from the reader cache ${buildCache}: ${messageOf(error)}\n`,
+          );
+        });
+      }),
   );
 
 /** Resolves once `child` has exited, with its exit code, or 128 for a signal. */
@@ -183,7 +189,7 @@ const openBrowser = (url: string, diagnostic: (message: string) => void) =>
 export const startReader = Effect.fn("reader.startReader")(function* (options: ReaderOptions) {
   const diagnostic = options.diagnostic ?? ((message) => process.stderr.write(message));
   // The generated folder is released after the engine: the engine can stop without its own cleanup
-  // (a crash, or Rsbuild's forced exit on a signal), so the folder goes once the engine has exited.
+  // (a crash, or the SIGKILL of a slow stop), so the folder goes once the engine has exited.
   const directories = yield* buildDirectories(options.cacheDirectory, diagnostic);
   const { child } = yield* engineProcess(options, directories, diagnostic);
   const stopped = yield* Deferred.make<number>();

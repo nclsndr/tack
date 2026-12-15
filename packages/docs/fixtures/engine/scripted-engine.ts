@@ -2,6 +2,8 @@
  * A reader engine for the server's boundary tests: it serves `ReaderEngineRpcs` over the real IPC
  * channel and answers `Start` as `TACK_SCRIPTED_ENGINE` says, without building anything.
  */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { ReaderEngineRpcs, ReaderEngineStartError } from "@tackup/definitions";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { RpcServer } from "effect/rpc";
@@ -16,6 +18,8 @@ const ScriptSchema = Schema.Struct({
   junk: Schema.optionalKey(Schema.Boolean),
   /** Ignore SIGTERM, so only SIGKILL ends it. */
   ignoreTerm: Schema.optionalKey(Schema.Boolean),
+  /** Leave these files in the build cache, by relative path, as an engine killed in mid-write does. */
+  halfWritten: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 const script = Schema.decodeUnknownSync(Schema.fromJsonString(ScriptSchema))(
   process.env["TACK_SCRIPTED_ENGINE"] ?? '{"start":"ready"}',
@@ -37,7 +41,11 @@ const handlers = ReaderEngineRpcs.toLayer({
       comments: 2,
       answers: 1,
     }),
-  Start: ({ port, generated, reviews }) => {
+  Start: ({ port, generated, buildCache, reviews }) => {
+    script.halfWritten?.forEach((path) => {
+      mkdirSync(dirname(join(buildCache, path)), { recursive: true });
+      writeFileSync(join(buildCache, path), '{"key":');
+    });
     switch (script.start) {
       case "ready": {
         const exitAfter = script.exitAfterReady;

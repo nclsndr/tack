@@ -27,7 +27,15 @@ import { readerCacheKey } from "./corpus/cache-key.ts";
 import { claimBuildCache, fileCorpusStore } from "./corpus/store.ts";
 import { compileFailure, failureText } from "./failure.ts";
 import { stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
-import { apiRequest, guardUpgrades, portFor, startError, watchRoots } from "./engine-process.ts";
+import {
+  apiRequest,
+  guardUpgrades,
+  portFor,
+  startError,
+  stopSignals,
+  watchRoots,
+  withoutSignalListeners,
+} from "./engine-process.ts";
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
 import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
 import { isolateReaderStylesheet } from "./postcss.ts";
@@ -43,6 +51,7 @@ import { servesRoute } from "./model/page-route.ts";
 import type { ReaderPage, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 import { appearanceScript } from "./app/appearance.ts";
 import { bootDelta, largeDelta, sessionGeneration } from "./protocol/delta.ts";
+import { writesSettled } from "./write-whole.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
@@ -362,9 +371,9 @@ function startSite(
     const cacheKey = readerCacheKey();
     await claimBuildCache(options.buildCache, cacheKey);
     const corpus = await loadCorpus();
-    // The first load's facts are kept at once, not after the quiet delay: a session stopped by a
-    // signal ends without its own cleanup.
-    void keepCorpus();
+    // The first load's facts are kept at once, not after the quiet delay: an engine that crashes or
+    // is killed ends without its own cleanup.
+    const kept = keepCorpus();
     await mkdir(options.generated, { recursive: true });
     await writeFile(
       join(options.generated, "base.css"),
@@ -490,7 +499,11 @@ function startSite(
         },
       },
     ]);
-    const server = await rsbuild.startDevServer({ getPortSilently: false });
+    // Until Rsbuild's signal listeners are off, a signal may end the process: no write is under way.
+    await kept;
+    const server = await withoutSignalListeners(() =>
+      rsbuild.startDevServer({ getPortSilently: false }),
+    );
     // Rsbuild checks the host of a hot-update socket, not the page that opens it.
     guardUpgrades(server.server.httpServer);
     close = () => server.server.close();
@@ -588,12 +601,13 @@ const engine = RpcServer.layer(ReaderEngineRpcs).pipe(
 
 const main = Effect.runFork(Layer.launch(engine));
 const stop = () => main.interruptUnsafe();
-process.once("SIGTERM", stop);
-process.once("SIGINT", stop);
+// The listeners stay: a second signal, Ctrl-C's and then the parent's, must not cut the cleanup short.
+stopSignals.forEach((signal) => process.on(signal, stop));
 process.once("disconnect", stop);
 main.addObserver((exit) => {
-  if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false)
-    console.error(Cause.pretty(exit.cause));
-  process.exit(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false ? 1 : 0);
+  const failed = Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false;
+  if (failed === true) console.error(Cause.pretty(exit.cause));
+  // A review or drafts a reader just sent may still be on their way to disk.
+  void writesSettled().then(() => process.exit(failed === true ? 1 : 0));
 });
 /* v8 ignore stop -- @preserve */

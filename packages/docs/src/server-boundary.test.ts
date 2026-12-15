@@ -317,8 +317,29 @@ describe("reader generated folder", () => {
     expect(await readdir(cache)).toEqual(["build"]);
   });
 
-  it("reports a generated folder it could not remove", async () => {
-    scripted();
+  it("removes the files an engine killed in mid-write left half written, and keeps the whole ones", async () => {
+    scripted({
+      start: "ready",
+      exitAfterReady: { code: 4, after: 0 },
+      halfWritten: ["cache.json.0000.partial", "corpus/a.json.0000.partial", "corpus/b.json"],
+    });
+    const cache = await testFolder();
+    const server = await runReader({
+      input: input(cache),
+      cacheDirectory: cache,
+      open: false,
+      diagnostic: () => undefined,
+    });
+    await expect(server.closed).rejects.toMatchObject({ kind: "engine" });
+    await server.close();
+    expect((await readdir(join(cache, "build"), { recursive: true })).sort()).toEqual([
+      "corpus",
+      join("corpus", "b.json"),
+    ]);
+  });
+
+  it("reports a generated folder and a half-written file it could not remove", async () => {
+    scripted({ start: "ready", halfWritten: ["corpus/a.json.0000.partial"] });
     const cache = await testFolder();
     const diagnostics: string[] = [];
     const server = await runReader({
@@ -328,16 +349,20 @@ describe("reader generated folder", () => {
       diagnostic: (message) => diagnostics.push(message),
     });
     const generated = join(cache, "generated");
+    const corpus = join(cache, "build", "corpus");
     // A read-only folder keeps a file in it, so its removal fails.
     await writeFile(join(generated, "index.tsx"), "");
-    await chmod(generated, 0o500);
+    await Promise.all([generated, corpus].map((folder) => chmod(folder, 0o500)));
     try {
       await server.close();
       expect(diagnostics.join("")).toContain(
         `Could not remove the reader's generated folder ${generated}:`,
       );
+      expect(diagnostics.join("")).toContain(
+        `Could not remove half-written files from the reader cache ${join(cache, "build")}:`,
+      );
     } finally {
-      await chmod(generated, 0o700);
+      await Promise.all([generated, corpus].map((folder) => chmod(folder, 0o700)));
     }
   });
 
