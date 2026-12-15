@@ -92,7 +92,7 @@ const transitionProjectForRemoval = (state: State, plan: RemovalPlan): State => 
 };
 
 /** The settings entry records a state still holds: each stands for entries left in their file. */
-const entryRecordsOf = (state: State) => state.data.settingsEntries ?? [];
+const settingsEntryRecordsOf = (state: State) => state.data.settingsEntries ?? [];
 
 /**
  * Seeds durable evidence and applies the owning lifecycle transition before filesystem mutation. A
@@ -102,7 +102,7 @@ const entryRecordsOf = (state: State) => state.data.settingsEntries ?? [];
 export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
   const seeded = seedPendingWithPath(state, plan);
   if (plan.scope._tag !== "reset") return transitionProjectForRemoval(seeded, plan);
-  const settingsEntries = entryRecordsOf(seeded);
+  const settingsEntries = settingsEntryRecordsOf(seeded);
   return {
     data: {
       ...emptyState().data,
@@ -167,7 +167,6 @@ export const isMinimalRecoveryState = (state: State) => {
     data.projects.length === 0 &&
     data.userChoices.length === 0 &&
     data.journal === undefined &&
-    entryRecordsOf(state).length === 0 &&
     data.links.length > 0 &&
     data.links.every((record) => record.pendingOnly === true)
   );
@@ -287,7 +286,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
       const { removedProject, state } = settledRemovalState(settled, plan);
       if (
         terminalCleanup &&
-        entryRecordsOf(state).length === 0 &&
+        settingsEntryRecordsOf(state).length === 0 &&
         statePendingRemovals(state).length === 0 &&
         mountPendingRemovalsOf(state.data.links).length === 0
       ) {

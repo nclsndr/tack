@@ -6,6 +6,7 @@ import {
 } from "../../domain/links/managed-link-schema.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import {
+  projectAllRoots,
   selectionEcho,
   selectTargets,
   type ManagedTarget,
@@ -58,12 +59,28 @@ const removalTarget = (target: ManagedTarget): ManagedLinkTarget => {
     : { _tag: "user", canonicalPath: target.pending.canonicalPath };
 };
 
+/** The roots handed off in the projects a selector spans, whether or not a link there owes a removal. */
+const handedOffTargets = (
+  state: State,
+  selector: ResolvedSelector,
+): ReadonlyArray<ManagedLinkTarget> =>
+  state.data.projects.flatMap((project) =>
+    selector._tag === "all" ||
+    (selector._tag === "project" && selector.projectName === project.name)
+      ? project.removingRoots.map((canonicalPath) => ({
+          _tag: "project-root" as const,
+          canonicalPath,
+          projectName: project.name,
+        }))
+      : [],
+  );
+
 /**
  * The roots that settings entry records name and no registered project holds any more, such as those
  * of a removed project, which no selection of registered targets reaches. A clean covers the ones its
  * selector spans, so it takes out the hook entries that still run there.
  */
-const orphanedEntryTargets = (
+const orphanedSettingsEntryTargets = (
   state: State,
   selector: ResolvedSelector,
 ): ReadonlyArray<ManagedLinkTarget> =>
@@ -74,7 +91,7 @@ const orphanedEntryTargets = (
     state.data.projects.every(
       (project) =>
         project.name !== target.projectName ||
-        [...project.roots, ...project.removingRoots].includes(target.canonicalPath) === false,
+        projectAllRoots(project).includes(target.canonicalPath) === false,
     )
       ? [target]
       : [],
@@ -104,7 +121,12 @@ const selectedRequest = Effect.fnUntraced(function* (
     const selectedProject = state.data.projects.find(
       (project) => project.name === selector.projectName,
     );
-    if (selectedProject !== undefined && projectLifecycle(selectedProject) === "removing") {
+    // A project that only lost its last root to a refresh settles root by root: it also owes the
+    // hook entries there, which a project the operator asked to remove leaves.
+    if (
+      selectedProject?.removalIntent === "project" &&
+      projectLifecycle(selectedProject) === "removing"
+    ) {
       return {
         request: { scope: { _tag: "project", projectName: selector.projectName } },
         selection: echo,
@@ -114,7 +136,8 @@ const selectedRequest = Effect.fnUntraced(function* (
   const targets = sortAndDedupeBy(
     [
       ...selection.targets.map((target) => removalTarget(target)),
-      ...(mode === "clean" ? orphanedEntryTargets(state, selector) : []),
+      ...handedOffTargets(state, selector),
+      ...(mode === "clean" ? orphanedSettingsEntryTargets(state, selector) : []),
     ],
     managedLinkTargetIdentity,
   );

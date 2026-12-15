@@ -336,7 +336,7 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
     ),
   );
 
-  hookIt.effect("project refresh names the entries it cannot take out of a worktree", () =>
+  hookIt.effect("state clean --pending settles the entries a refresh could not take out", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -353,11 +353,96 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
           {
             code: "settings-file-unreadable",
             message: expect.stringContaining(
-              "They stay there. Fix the file, then take them out by hand.",
+              "They stay there. Fix the file, then run `tack state clean --pending --project workspace --apply`.",
             ),
           },
         ]);
         expect(yield* recordedFiles(world)).toContain(projectClaude);
+        // The root stays owed, so each retry finds it until its file can be changed.
+        const pending = ["state", "clean", "--pending"];
+        const still = expectPartial(yield* hostTack(world, [...pending, "--all", "--apply"]));
+        expect(still.diagnostics).toMatchObject(run.diagnostics);
+        yield* write(projectClaude, JSON.stringify(both));
+        expectSuccess(yield* hostTack(world, [...pending, "--project", "workspace", "--apply"]));
+        expect(yield* readJson(projectClaude)).toEqual(theirs);
+        expect(yield* recordedFiles(world)).not.toContain(projectClaude);
+        const projects = expectSuccess(yield* hostTack(world, ["project"]));
+        expect(JSON.stringify(projects.result)).not.toContain(world.worktreeRoot);
+      }),
+    ),
+  );
+
+  hookIt.effect("a project that lost its last root goes once its hook entries are out", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const git = path.join(path.dirname(world.stateDirectory), "solo.git");
+        yield* runGit(world.primaryRoot, ["clone", "--bare", world.primaryRoot, git]);
+        yield* runGit(git, ["worktree", "add", "--detach", world.worktreeRoot]);
+        yield* deliverHook(world);
+        for (const args of [
+          ["project", "add", "solo", "--repository-cwd", world.worktreeRoot, "--apply"],
+          ["pick", "include", "team:hook:review-batches", "--project", "solo"],
+          ["sync", "--project", "solo", "--apply"],
+        ])
+          expectSuccess(yield* hostTack(world, args));
+        const { projectClaude } = yield* settingsFiles(world, world.worktreeRoot);
+        yield* write(projectClaude, "{ broken");
+        yield* fs.remove(path.join(git, "worktrees"), { recursive: true });
+        const refresh = ["project", "refresh", "--project", "solo", "--apply"];
+        expectPartial(yield* hostTack(world, refresh));
+        expect(yield* recordedFiles(world)).toContain(projectClaude);
+        yield* write(projectClaude, JSON.stringify(both));
+        const retry = ["state", "clean", "--pending", "--project", "solo", "--apply"];
+        expectSuccess(yield* hostTack(world, retry));
+        expect(yield* readJson(projectClaude)).toEqual(theirs);
+        expect(yield* recordedFiles(world)).not.toContain(projectClaude);
+        const projects = expectSuccess(yield* hostTack(world, ["project"]));
+        expect(JSON.stringify(projects.result)).not.toContain('"solo"');
+      }),
+    ),
+  );
+
+  hookIt.effect("state clean --project reaches a root its project no longer holds", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* runGit(world.primaryRoot, ["worktree", "add", "--detach", world.worktreeRoot]);
+        expectSuccess(
+          yield* hostTack(world, ["project", "refresh", "--project", "workspace", "--apply"]),
+        );
+        yield* deliverHook(world);
+        const { projectClaude } = yield* settingsFiles(world, world.worktreeRoot);
+        expectSuccess(yield* hostTack(world, ["project", "remove", "workspace", "--apply"]));
+        // Registered again after Git forgot the worktree, the project does not hold that root.
+        yield* fs.remove(path.join(world.primaryRoot, ".git", "worktrees"), { recursive: true });
+        for (const args of [
+          ["project", "add", "workspace", "--repository-cwd", world.primaryRoot, "--apply"],
+          ["state", "clean", "--project", "workspace", "--apply"],
+        ])
+          expectSuccess(yield* hostTack(world, args));
+        expect(yield* readJson(projectClaude)).toEqual({});
+        expect(yield* recordedFiles(world)).not.toContain(projectClaude);
+      }),
+    ),
+  );
+
+  hookIt.effect("a retry of the links a reset still owes never deletes a record left", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const settings = yield* deliverHook(world);
+        const link = path.join(world.homeDirectory, ".claude", "skills", "use-tack");
+        yield* fs.remove(link, { force: true });
+        yield* write(link, "mine");
+        yield* write(settings.userCodex, "{ broken");
+        expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
+        yield* fs.remove(link);
+        expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", "--user", "--apply"]));
+        expect(yield* recordedFiles(world)).toEqual([settings.userCodex]);
       }),
     ),
   );

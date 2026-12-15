@@ -398,7 +398,7 @@ const entryLeftWarnings = (
 /**
  * The warnings of the hook entries a removal takes out of their settings files: one per edited copy
  * it leaves, and one per file it cannot change, which names the hooks whose entries and records
- * stay. A refresh drops the root of such a file from its project, so no later run of it comes back.
+ * stay and the command that tries again: a root that left its project is retried as pending.
  */
 const removalEntryWarnings = (
   plan: Pick<RemovalPlan, "scope" | "settingsEntries">,
@@ -419,17 +419,18 @@ const removalEntryWarnings = (
     const unreadable = file.conflicts.flatMap((conflict) =>
       conflict._tag === "settings-file-unreadable" ? [conflict] : [],
     );
+    const retry =
+      plan.scope._tag === "retry-targets" || plan.scope._tag === "maintenance"
+        ? `run \`${commandLine("state-clean", "--pending", ...selectorFlags(file.target), "--apply")}\``
+        : "run this command again";
     return [...unreadable, ...failed].map(({ issue, hooks }) => ({
-      settingsPath: file.settingsPath,
-      issue,
-      hooks: andList(hooks),
+      retry,
+      details: { settingsPath: file.settingsPath, issue, hooks: andList(hooks) },
     }));
   });
-  const retry =
-    plan.scope._tag === "retry-targets" ? "take them out by hand" : "run this command again";
   return [
     ...entryLeftWarnings(files, (hook) => `Tack forgets the hook ${hook}`),
-    ...unchanged.map((details) => ({
+    ...unchanged.map(({ details, retry }) => ({
       code: settingsIssueCode(details.issue),
       message: `Tack cannot take the hook entries of ${details.hooks} out of ${details.settingsPath}: ${settingsIssueWords[details.issue]}. They stay there. Fix the file, then ${retry}.`,
       details,

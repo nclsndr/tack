@@ -156,9 +156,22 @@ const holdsHarnessLinks = (state: State, projectName: string, root?: string) =>
   );
 
 /**
- * Forgets the handoff roots that hold no harness link any more, for every project or only the
- * selected ones. A removing project with no harness link left anywhere goes, with its fixed profile
- * application; one that still holds a link outside its handoff roots keeps all of them.
+ * Whether a handoff root still owes the removal of hook entries, whose settings file could not be
+ * changed. A project the operator asked to remove owes none: its entries stay, and its plan names them.
+ */
+const owesHookEntries = (state: State, project: StateProject, root: string) =>
+  project.removalIntent !== "project" &&
+  (state.data.settingsEntries ?? []).some(
+    ({ target }) =>
+      target._tag === "project-root" &&
+      target.projectName === project.name &&
+      target.canonicalPath === root,
+  );
+
+/**
+ * Forgets the handoff roots that hold no harness link and owe no hook entry any more, for every
+ * project or only the selected ones. A removing project with neither left anywhere goes, with its
+ * fixed profile application; one that still holds a link outside its handoff roots keeps all of them.
  */
 export const finalizeHandoffs = (
   state: State,
@@ -170,8 +183,9 @@ export const finalizeHandoffs = (
     }
     const handoffRoots = project.removingRoots;
     if (handoffRoots.length === 0) return [project];
-    const retainedRoots = handoffRoots.filter((root) =>
-      holdsHarnessLinks(state, project.name, root),
+    const retainedRoots = handoffRoots.filter(
+      (root) =>
+        holdsHarnessLinks(state, project.name, root) || owesHookEntries(state, project, root),
     );
     const removing = projectLifecycle(project) === "removing";
     const holdsAnyLink = holdsHarnessLinks(state, project.name);

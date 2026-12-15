@@ -74,7 +74,7 @@ tack state clean --pending --user --apply
 
 `tack state clean` removes the links Tack manages from a selected target, chosen as
 [Targets](../commands#targets) says. `tack state clean --pending` retries pending removals, harness
-links and docs mounts alike. Both need `--apply` to change files.
+links and docs mounts alike, and the hook entries of a root that left its project. Both need `--apply` to change files.
 
 ```sh
 tack state clean --project tack

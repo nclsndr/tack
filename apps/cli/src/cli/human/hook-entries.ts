@@ -34,6 +34,16 @@ const fileApplied = (
     ? undefined
     : applied.some((file) => file.settingsPath === plan.settingsPath && file._tag === "applied");
 
+/** The actions a run plans, or once applied, those of the files it wrote. */
+const standingActions = (
+  plans: ReadonlyArray<SettingsFilePlan>,
+  applied: ReadonlyArray<SettingsFileApplication> | undefined,
+) => plans.filter((plan) => fileApplied(plan, applied) !== false).flatMap((plan) => plan.actions);
+
+/** How many settings files applying left unwritten. */
+const unwrittenCount = (applied: ReadonlyArray<SettingsFileApplication> | undefined) =>
+  (applied ?? []).filter((file) => file._tag === "failed").length;
+
 /**
  * The settings entries of a sync: the changes it plans, or once applied, the changes of the files
  * it wrote. Its conflicts and the files it could not write are what needs attention.
@@ -42,12 +52,9 @@ export const settingsEntryCounts = (
   plans: ReadonlyArray<SettingsFilePlan>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
 ) => ({
-  pending: plans
-    .filter((plan) => fileApplied(plan, applied) !== false)
-    .reduce((total, plan) => total + plan.actions.length, 0),
+  pending: standingActions(plans, applied).length,
   attention:
-    plans.reduce((total, plan) => total + plan.conflicts.length, 0) +
-    (applied ?? []).filter((file) => file._tag === "failed").length,
+    plans.reduce((total, plan) => total + plan.conflicts.length, 0) + unwrittenCount(applied),
 });
 
 /**
@@ -58,9 +65,7 @@ export const hookRemovalSummary = (
   plans: ReadonlyArray<SettingsFilePlan>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
 ): ReadonlyArray<string> => {
-  const actions = plans
-    .filter((plan) => fileApplied(plan, applied) !== false)
-    .flatMap((plan) => plan.actions);
+  const actions = standingActions(plans, applied);
   const phrase = (tag: SettingsEntryAction["_tag"], preview: string, done: string) => {
     const count = actions.filter((action) => action._tag === tag).length;
     return count === 0
@@ -69,7 +74,7 @@ export const hookRemovalSummary = (
           `${plural(count, "hook entry", "hook entries")} ${applied === undefined ? preview : done}`,
         ];
   };
-  const unwritten = (applied ?? []).filter((file) => file._tag === "failed").length;
+  const unwritten = unwrittenCount(applied);
   return [
     ...phrase("entry-remove", "to remove", "removed"),
     ...phrase("entry-retire", "to forget", "forgotten"),
