@@ -14,8 +14,10 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { builtinWorld } from "#test/support/builtin-world.ts";
 import { git } from "#test/support/git.ts";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const decodeDoctor = Schema.decodeUnknownSync(DoctorReportSchema);
 /** The skills switching docs links: its built-in skills and the guidance skill of its source. */
@@ -152,6 +154,41 @@ it("unlinks its guidance skill that the user excluded since the last sync", asyn
   for (const adapter of [".agents", ".claude", ".cursor"])
     expect(existsSync(link("tack-docs-guidance-tk", adapter)), adapter).toBe(false);
 });
+
+it.each([{ recorded: true }, { recorded: false }])(
+  "keeps the user's exclude of its guidance skill while it is off, when another source is removed (sources recorded: $recorded)",
+  async ({ recorded }) => {
+    const { root, home, run, addSkill, link } = await builtinWorld("in-process");
+    await run(["source", "add", addSkill("review"), "--apply"]);
+    await run(["extension", "enable", "docs"]);
+    await run(["sync", "--user", "--apply"]);
+    await run(["pick", "exclude", "generated:skill:tack-docs-guidance-tk", "--user"]);
+    await run(["extension", "disable", "docs"]);
+    // A state written before Tack recorded the source of each guidance skill names none.
+    if (recorded === false)
+      await Effect.runPromise(
+        mutateStateFixture(
+          stateOptionsAt(join(root, "state"), home),
+          ({ format, data: { guidanceOwners: _owners, ...data } }) => ({ format, data }),
+        ).pipe(Effect.provide(LiveTestLayer)),
+      );
+    const exclude = {
+      address: {
+        kind: "skill",
+        name: "tack-docs-guidance-tk",
+        sourceRegistrationId: expect.any(String),
+      },
+      decision: "exclude",
+    };
+    const preview = await run(["source", "remove", "source"]);
+    expect(preview.plan).toMatchObject({ picks: [] });
+    expect(preview.plan).not.toHaveProperty("excludesKept");
+    await run(["source", "remove", "source", "--apply"]);
+    expect((await run(["pick", "--user"])).result).toMatchObject({ choices: [exclude] });
+    // The core's guidance skill is a built-in source's, recorded or not.
+    expect(existsSync(link("tack-guidance-tk"))).toBe(true);
+  },
+);
 
 it("switches several extensions together, or none when one cannot be", async () => {
   const { home, run, link } = await builtinWorld("in-process");

@@ -76,8 +76,8 @@ tack state clean --pending --user --apply
 [Targets](../commands#targets) says. `tack state clean --pending` retries pending removals, harness
 links and docs mounts alike, and the hook entries of a root that left its project. Both need
 `--apply` to change files. Like every command that removes links, it also removes from the state
-directory each skill Tack generated that no link, a pending removal included, points at any more;
-the next sync writes again what it links.
+directory each skill Tack generated that a removed link pointed at and no other link, a pending
+removal included, points at any more; the next sync writes again what it links.
 
 ```sh
 tack state clean --project tack

@@ -150,10 +150,12 @@ edit them: a guidance skill for each linked source that declares guidance, and f
 source or a project, and links it into every enabled adapter's skills folder like a selected skill.
 A namespace gets them only when an enabled adapter links skills there. Neither kind is a map of
 every source: an agent learns about any other source through the `tack` CLI, as each guidance skill
-says. A generated skill folder stays only while a link, or a removal Tack still owes, points at it:
-`tack source remove`, `tack project remove`, `tack state clean`, `tack adapter disable` and
-`tack extension disable` remove the ones their removed links leave, and `tack state reset` the whole
-`generated` folder. `tack status` reports a stale or missing copy with `generated-skill-stale`, and
+says. `tack source remove`, `tack project remove`, `tack state clean`, `tack adapter disable` and
+`tack extension disable` remove the generated skill folders that the links they remove pointed at,
+once no other link, and no removal Tack still owes, points at one. A folder a sync wrote but could
+not link, such as one whose place a hand-made folder holds, stays for the next sync. A sync removes
+the folders it no longer plans that no link points at, and `tack state reset` the whole `generated`
+folder. `tack status` reports a stale or missing copy with `generated-skill-stale`, and
 the `links` check of `tack doctor` fails on it.
 
 ### Guidance skills

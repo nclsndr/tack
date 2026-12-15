@@ -18,7 +18,7 @@ import {
   ProfileDeliverySkipSchema,
 } from "../../domain/profiles/profile-delivery.ts";
 import { readRegisteredProfile, type RegisteredProfile } from "./profile-reference.ts";
-import { refuseRevivedBundleNames } from "./bundle-snapshot.ts";
+import { refuseRevisionsBackIntoUse } from "../snapshot/bundle-names.ts";
 import {
   makeCommandSnapshot,
   readInvocationSnapshot,
@@ -149,7 +149,7 @@ export const planProfileApply = Effect.fnUntraced(function* (
   };
   // A profile of an earlier bundle revision, or one holding its members, puts it back into use.
   findings.push(
-    ...(yield* refuseRevivedBundleNames(
+    ...(yield* refuseRevisionsBackIntoUse(
       snapshot,
       withProfileApplication(snapshot.state, application),
     ).pipe(

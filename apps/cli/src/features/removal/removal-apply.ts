@@ -281,6 +281,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     plan.scope._tag === "reset" ||
     (plan.scope._tag === "retry-targets" && isMinimalRecoveryState(prepare(writer.current())));
   let finalized = false;
+  const linksBefore = writer.current().data.links;
   const extension: PreparedBatchExtension = {
     prepare,
     // An unlink that was still running when the apply ended may or may not have happened.
@@ -322,7 +323,11 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     extension,
   );
   // The skills Tack generated for the links it removed go with them, so none waits for a sync.
-  yield* pruneUnlinkedGeneratedSkills(writer.stateDirectory, writer.current().data.links);
+  yield* pruneUnlinkedGeneratedSkills(
+    writer.stateDirectory,
+    linksBefore,
+    writer.current().data.links,
+  );
   return {
     actions,
     ...(mountActions.length === 0 ? {} : { mountActions }),

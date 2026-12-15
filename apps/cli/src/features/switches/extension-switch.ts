@@ -39,7 +39,7 @@ import {
   type GeneratedSkill,
 } from "../reconciliation/generated-skills.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
-import { guidanceSkillOf } from "../../domain/generated/guidance-skill.ts";
+import { guidanceSkillNames } from "../../domain/generated/guidance-skill.ts";
 import type { PreparedReconciliation } from "../reconciliation/reconcile-command.ts";
 import { planSync, type SyncPlan } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -439,21 +439,23 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
         // The names come from the extensions' own sources, not from what the namespaces plan: a
         // guidance skill a namespace excluded since its last sync is planned nowhere, yet its link
         // is still there.
-        const guidance = new Set(
-          (yield* snapshot.sourceInspections).flatMap((inspection) => {
-            const skill = sources.has(inspection.registration.id)
-              ? guidanceSkillOf(inspection)
-              : undefined;
-            return skill === undefined ? [] : [skill.name];
-          }),
+        const guidance = guidanceSkillNames(
+          (yield* snapshot.sourceInspections).filter((inspection) =>
+            sources.has(inspection.registration.id),
+          ),
         );
+        const linksBefore = writer.current().data.links;
         const { unlinked, failures } = yield* applySources(
           writer,
           yield* planSwitch(stateOptions, cwd, offSnapshot, after.user, { sources, guidance }),
           sources,
           guidance,
         );
-        yield* pruneUnlinkedGeneratedSkills(writer.stateDirectory, writer.current().data.links);
+        yield* pruneUnlinkedGeneratedSkills(
+          writer.stateDirectory,
+          linksBefore,
+          writer.current().data.links,
+        );
         const kept = managedMountsOf(writer.current().data.links)
           .flatMap((mount) =>
             extensions.some((id) => id === ownerOf(mount)) ? [mount.destinationPath] : [],

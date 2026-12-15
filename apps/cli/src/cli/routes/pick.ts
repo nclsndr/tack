@@ -4,15 +4,14 @@ import {
   listChoices,
   listProfileLayers,
   removeChoices,
-  setChoices,
 } from "../../features/choices/choice.ts";
 import {
   checkPick,
   pickableCatalog,
+  recordPicks,
   resolvePick,
   storedPickFor,
 } from "../../features/choices/pick.ts";
-import { refuseRevivingPicks } from "../../features/profiles/bundle-snapshot.ts";
 import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -74,10 +73,9 @@ const setPicks = (
       );
       const [failure, ...more] = failures;
       if (failure !== undefined) return outcomeForReferenceErrors([failure, ...more]);
-      yield* refuseRevivingPicks(snapshot, choices);
       return choiceSetOutcome(
         outcome,
-        yield* setChoices(writer, distinct(choices, choiceIdentity)),
+        yield* recordPicks(writer, snapshot, distinct(choices, choiceIdentity)),
         (address) => catalogAddressCandidates(pickable, address),
       );
     }),

@@ -12,7 +12,10 @@ import {
   RemovalPlanSchema,
   RemovalResultSchema,
 } from "../../domain/reconciliation/removal-schema.ts";
-import { ResourceAddressSchema } from "../../domain/sources/catalog-schema.ts";
+import {
+  ResourceAddressSchema,
+  resourceAddressIdentity,
+} from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
 import {
@@ -28,13 +31,30 @@ import { planRemoval } from "./removal-plan.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
-import { SourceRegistrationIdSchema, compareCodeUnits } from "@tackup/definitions";
+import {
+  SourceRegistrationIdSchema,
+  builtinSourceNames,
+  compareCodeUnits,
+} from "@tackup/definitions";
 import {
   KeptHookEntriesSchema,
   keptHookEntries,
 } from "../../domain/settings-entries/record-schema.ts";
-import { guidanceSkillOf, guidanceSkillSuffix } from "../../domain/generated/guidance-skill.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
+import {
+  guidanceSkillName,
+  guidanceSkillNames,
+  guidanceSkillOf,
+  guidanceSkillSuffix,
+} from "../../domain/generated/guidance-skill.ts";
+import {
+  generatedSkillAddress,
+  generatedSkillRegistrationId,
+} from "../../domain/generated/generated-skill.ts";
+import {
+  listsSource,
+  userResourcesSkillName,
+} from "../../domain/generated/user-resources-skill.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** The registered source a removal names, as the operator knows it. */
 const RemovedSourceSchema = Schema.Struct({
@@ -92,6 +112,16 @@ export const SourceRemovalPlanSchema = Schema.Struct({
    * sync of every target removes them; absent when there is none.
    */
   hookEntriesKept: Schema.optionalKey(KeptHookEntriesSchema),
+  /**
+   * The excludes of a guidance skill whose source Tack cannot tell, which stay: a sync recorded no
+   * source for it, and no source present reads with it now. Absent when there is none.
+   */
+  excludesKept: Schema.optionalKey(Schema.Array(DroppedPickSchema)),
+  /**
+   * Present when the user's resources skill lists the source until the next user sync: it is
+   * linked for the user, and a skill or agent of the source is linked for the user.
+   */
+  listedForUser: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** The outcome of applying one source removal plan. */
@@ -142,49 +172,74 @@ const resolveRemovedSource = Effect.fnUntraced(function* (
 const fromSource = (id: string) => (address: { readonly sourceRegistrationId: string }) =>
   address.sourceRegistrationId === id;
 
-/** Whether an address is one of the source's resources or one of the generated skills `skills` names. */
-const goesWith =
-  (id: string, skills: ReadonlyArray<string>) =>
-  (address: { readonly sourceRegistrationId: string; readonly name: string }) =>
-    fromSource(id)(address) ||
-    (address.sourceRegistrationId === generatedSkillRegistrationId &&
-      skills.includes(address.name));
+type NamedAddress = { readonly sourceRegistrationId: string; readonly name: string };
 
-/**
- * The guidance skills that go with the removed source. A link record or a pick names a generated
- * skill, never the source it was written for, and the source may no longer read as it did when its
- * guidance skill was linked: its folder gone, its `tack.yaml` broken, its label renamed or its
- * guidance deleted. So every `<label>-guidance-tk` that a link record, owed removals included, or a
- * pick of the state names goes with it, unless another registered or built-in source reads now
- * with that guidance skill. Another source that cannot be read now holds none either: the next sync
- * of each of its targets would remove those links all the same.
- */
-const guidanceSkillsOfRemoved = (
-  state: State,
-  inspections: ReadonlyArray<DeclaredSourceInspection>,
-  id: string,
-) => {
-  const held = new Set(
-    inspections.flatMap((inspection) => {
-      const skill =
-        inspection.registration.id === id ? undefined : guidanceSkillOf(inspection)?.name;
-      return skill === undefined ? [] : [skill];
-    }),
-  );
-  return [
+/** Whether an address is one of the generated skills `skills` names. */
+const generatedOneOf = (skills: ReadonlyArray<string>) => (address: NamedAddress) =>
+  address.sourceRegistrationId === generatedSkillRegistrationId && skills.includes(address.name);
+
+/** Whether an address is one of the source's resources or one of the generated skills `skills` names. */
+const goesWith = (id: string, skills: ReadonlyArray<string>) => (address: NamedAddress) =>
+  fromSource(id)(address) || generatedOneOf(skills)(address);
+
+/** The names of the guidance skills among `addresses`, sorted and unique. */
+const namedGuidanceSkills = (addresses: ReadonlyArray<NamedAddress>) =>
+  [
     ...new Set(
-      [
-        ...state.data.links.map((record) => record.resource),
-        ...allChoices(state).map((choice) => choice.address),
-      ].flatMap((address) =>
+      addresses.flatMap((address) =>
         address.sourceRegistrationId === generatedSkillRegistrationId &&
-        address.name.endsWith(guidanceSkillSuffix) &&
-        held.has(address.name) === false
+        address.name.endsWith(guidanceSkillSuffix)
           ? [address.name]
           : [],
       ),
     ),
   ].sort(compareCodeUnits);
+
+/**
+ * The guidance skills that go with the removed source, by name: `links`, whose links go, and
+ * `excludes`, whose excludes go; and `unknown`, the excluded ones whose source Tack cannot tell.
+ *
+ * A link record or a pick names a guidance skill, never its source, and the source may no longer
+ * read as it did when its guidance skill was linked: its folder gone, its `tack.yaml` broken, its
+ * label renamed or its guidance deleted. So each sync records the source of each guidance skill it
+ * plans, and each recorded for the removed source goes with it, as does the one it reads with now.
+ * A name recorded before Tack kept that record has no recorded source: its links go when no other
+ * source could have it, neither a registered one, whose label is unknown while it cannot be read,
+ * nor a built-in one, an extension's whether it is on or off. Its excludes stay, since an exclude
+ * is the operator's intent; one that no source present reads with now is `unknown`.
+ */
+const guidanceOfRemoved = (
+  state: State,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+  removed: DeclaredSourceInspection,
+) => {
+  const id = removed.registration.id;
+  const recorded = new Map(
+    (state.data.guidanceOwners ?? []).map((owner) => [owner.name, owner.sourceRegistrationId]),
+  );
+  const own = guidanceSkillOf(removed)?.name;
+  const others = inspections.filter((inspection) => inspection.registration.id !== id);
+  const builtin = builtinSourceNames.map(guidanceSkillName);
+  const heldNow = new Set([...builtin, ...guidanceSkillNames(others)]);
+  const couldHold = (name: string) =>
+    builtin.includes(name) ||
+    others.some(({ label }) => label === undefined || guidanceSkillName(label) === name);
+  const isOwn = (name: string) => {
+    const owner = recorded.get(name);
+    return owner === undefined ? name === own : owner === id;
+  };
+  const excluded = namedGuidanceSkills(
+    allChoices(state).flatMap((choice) => (choice.decision === "exclude" ? [choice.address] : [])),
+  );
+  return {
+    links: namedGuidanceSkills(state.data.links.map((record) => record.resource)).filter(
+      (name) => isOwn(name) || (recorded.has(name) === false && couldHold(name) === false),
+    ),
+    excludes: excluded.filter(isOwn),
+    unknown: excluded.filter(
+      (name) => recorded.has(name) === false && name !== own && heldNow.has(name) === false,
+    ),
+  };
 };
 
 /**
@@ -254,15 +309,25 @@ const planFromSnapshot = Effect.fnUntraced(function* (
   const inspections = yield* snapshot.sourceInspections;
   const inspection = yield* resolveRemovedSource(inspections, reference);
   const id = inspection.registration.id;
-  const generatedSkills = guidanceSkillsOfRemoved(state, inspections, id);
+  const guidance = guidanceOfRemoved(state, inspections, inspection);
   const removal = yield* planRemoval(state, {
     cause: "clean",
     scope: {
       _tag: "source",
       sourceRegistrationId: id,
-      ...(generatedSkills.length === 0 ? {} : { generatedSkills }),
+      ...(guidance.links.length === 0 ? {} : { generatedSkills: guidance.links }),
     },
   });
+  const excludesKept = sourcePicks(state, generatedOneOf(guidance.unknown));
+  // The user's resources skill lists the source while it is linked for the user and lists it.
+  const userLinks = managedLinksOf(state.data.links).filter(({ target }) => target._tag === "user");
+  const userResources = resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName));
+  const listedForUser =
+    userLinks.some(({ address }) => resourceAddressIdentity(address) === userResources) &&
+    listsSource(
+      inspection,
+      userLinks.filter(({ address }) => fromSource(id)(address)),
+    );
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
     (record) => record.resource.sourceRegistrationId === id,
@@ -280,7 +345,7 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     version: 1,
     source: removedSource(inspection),
     removal,
-    picks: sourcePicks(state, goesWith(id, generatedSkills)),
+    picks: sourcePicks(state, goesWith(id, guidance.excludes)),
     docsAttachments: state.data.projects.flatMap((project) =>
       projectDocsAttachments(project, fromSource(id)),
     ),
@@ -289,6 +354,8 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     ...(incompleteLayers.length === 0 ? {} : { incompleteLayers }),
     dependants: dependantsOf(inspections, inspection),
     ...(hookEntriesKept.length === 0 ? {} : { hookEntriesKept }),
+    ...(excludesKept.length === 0 ? {} : { excludesKept }),
+    ...(listedForUser === true ? { listedForUser } : {}),
   } satisfies SourceRemovalPlan;
 });
 
@@ -343,11 +410,13 @@ const withoutSource = (
         ),
       current,
     );
-  const applications = state.data.profileApplications;
+  const { profileApplications: applications, guidanceOwners, ...data } = state.data;
+  const owners = (guidanceOwners ?? []).filter((owner) => owner.sourceRegistrationId !== id);
   return {
     ...state,
     data: {
-      ...state.data,
+      ...data,
+      ...(owners.length === 0 ? {} : { guidanceOwners: owners }),
       sources: state.data.sources.filter((source) => source.id !== id),
       userChoices: state.data.userChoices.filter(
         (choice) =>

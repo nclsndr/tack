@@ -4,7 +4,7 @@ import { guidanceWhens, type Guidance } from "../sources/source-guidance.ts";
 import { usableLabelOf, type SourceWarning } from "../sources/source-inspection.ts";
 import type { SourceDeclaration } from "../sources/source-schema.ts";
 import { oneLine } from "../word-lists.ts";
-import { portableNameMaxLength } from "@tackup/definitions";
+import { SourceRegistrationIdSchema, portableNameMaxLength } from "@tackup/definitions";
 import {
   capped,
   inputsHash,
@@ -39,8 +39,36 @@ export const guidanceSkillOf = (source: GuidedSource) => {
   return Schema.is(SkillNameSchema)(name) ? { name, label, guidance: source.guidance } : undefined;
 };
 
+/** The names of the guidance skills of the sources among `sources` that get one. */
+export const guidanceSkillNames = (sources: ReadonlyArray<GuidedSource>): ReadonlySet<string> =>
+  new Set(
+    sources.flatMap((source) => {
+      const skill = guidanceSkillOf(source);
+      return skill === undefined ? [] : [skill.name];
+    }),
+  );
+
 /** The name of the guidance skill of the source labelled `label`, valid or not. */
 export const guidanceSkillName = (label: string) => `${label}${guidanceSkillSuffix}`;
+
+/**
+ * The source whose guidance one guidance skill carries, by the skill's name, as the last sync that
+ * planned it recorded. A link or an exclude names a guidance skill, never its source, and that
+ * source may read otherwise since: its folder gone, its label renamed or its guidance deleted.
+ */
+const GuidanceOwnerSchema = Schema.Struct({
+  name: Schema.String,
+  sourceRegistrationId: SourceRegistrationIdSchema,
+});
+
+/** The recorded source of each guidance skill, one per name. */
+export const GuidanceOwnersSchema = Schema.Array(GuidanceOwnerSchema).check(
+  Schema.makeFilter((owners) =>
+    new Set(owners.map(({ name }) => name)).size === owners.length
+      ? []
+      : ["A guidance skill has one recorded source."],
+  ),
+);
 
 /**
  * The heads-up about the guidance skill of a declaration whose source is labelled `label`, its

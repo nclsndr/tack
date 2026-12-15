@@ -22,6 +22,7 @@ import type { GeneratedSkillReport } from "../../domain/generated/generated-skil
 import {
   observeGeneratedSkill,
   pruneGeneratedSkills,
+  recordGuidanceOwners,
   writeGeneratedSkills,
 } from "./generated-skills.ts";
 import type { ReconciliationApplyResult } from "../../domain/reconciliation/reconciliation-application-schema.ts";
@@ -170,28 +171,24 @@ export const runSyncCommand = Effect.fn("reconciliation.runSyncCommand")(functio
 /**
  * Applies a sync plan: writes the guidance skills first, so a link created next never points at
  * nothing, then links through the shared prepared-batch writer, then writes hook entries into
- * harness settings files, then removes the folders of the guidance skills no link points at any
- * more: a folder it cannot remove leaves every link and hook entry written.
+ * harness settings files, then records the source of each guidance skill it planned, then removes
+ * the folders of the guidance skills no link points at any more: a folder it cannot remove leaves
+ * every link, hook entry and record written.
  */
-export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
-  Effect.andThen(
-    plan.resources === undefined
-      ? Effect.void
-      : writeGeneratedSkills(plan.resources.generatedSkills, plan.generatedSkills),
-    applyLinks(writer, plan).pipe(
-      Effect.flatMap((linked) =>
-        Effect.map(
-          applyHookEntries(writer, plan.settingsEntries),
-          (settingsEntries) => ({ ...linked, settingsEntries }) satisfies SyncApplication,
-        ),
-      ),
-      Effect.tap(() =>
-        plan.resources === undefined
-          ? Effect.void
-          : pruneGeneratedSkills(plan.resources.generatedSkills, writer.current().data.links),
-      ),
-    ),
-  );
+export const applySyncPlan = Effect.fnUntraced(function* (
+  writer: StateCheckpointWriter,
+  plan: SyncPlan,
+) {
+  const generated = plan.resources?.generatedSkills;
+  if (generated !== undefined) yield* writeGeneratedSkills(generated, plan.generatedSkills);
+  const linked = yield* applyLinks(writer, plan);
+  const settingsEntries = yield* applyHookEntries(writer, plan.settingsEntries);
+  if (generated !== undefined) {
+    yield* recordGuidanceOwners(writer, generated);
+    yield* pruneGeneratedSkills(generated, writer.current().data.links);
+  }
+  return { ...linked, settingsEntries } satisfies SyncApplication;
+});
 
 /** Links and mounts what a sync plan holds, through the shared prepared-batch writer. */
 const applyLinks = (writer: StateCheckpointWriter, plan: SyncPlan) =>

@@ -164,6 +164,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
         ...(state.data.settingsEntries === undefined || state.data.settingsEntries.length === 0
           ? {}
           : { settingsEntries: byKey(state.data.settingsEntries, settingsEntryRecordIdentity) }),
+        ...(state.data.guidanceOwners === undefined || state.data.guidanceOwners.length === 0
+          ? {}
+          : { guidanceOwners: byKey(state.data.guidanceOwners, ({ name }) => name) }),
         ...(state.data.journal === undefined ? {} : { journal: state.data.journal }),
       },
     })),

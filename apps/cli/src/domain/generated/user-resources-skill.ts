@@ -16,6 +16,15 @@ export const userResourcesSkillName = "tack-user-resources";
 export const userResourcesSkillDescription =
   "Load this before you edit, add or rely on a personal skill or agent, one linked for the user in every project (such as in ~/.claude/skills or ~/.agents/skills). It lists each one by what it does, with the Tack source and folder that own it, who maintains it, and the guidance skill of that source.";
 
+/**
+ * Whether the user's resources skill lists a source: Tack reads it, and the user links `linked`, a
+ * skill or agent of it.
+ */
+export const listsSource = (
+  source: { readonly status: "healthy" | "unhealthy" },
+  linked: ReadonlyArray<unknown>,
+) => source.status === "healthy" && linked.length > 0;
+
 /** One skill or agent linked for the user, as the skill lists it. */
 type UserResource = {
   readonly kind: "skill" | "agent";

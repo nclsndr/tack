@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { setChoice } from "#test/support/snapshot-helpers.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { generatedSkillAddress } from "../../domain/generated/generated-skill.ts";
-import { initializeState, type StateOptions } from "../../services/state-store.ts";
+import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { attachDocs } from "@tackup/extension-docs/docs";
 import { registerSource } from "../sources/source.ts";
 import { runStatus, statusPartialCauses } from "../status/status.ts";
@@ -529,6 +529,52 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
         expect(yield* f.fs.readFileString(f.path.join(f.resourcesLink, "SKILL.md"))).toContain(
           "`auditor` (agent)",
         );
+      }).pipe(Effect.scoped),
+  );
+
+  test.effect(
+    "writes the hook entries and records the source of each guidance skill before it removes a folder no link points at, and forgets the source of one nothing names",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const team = f.path.join(f.root, "team");
+        yield* writeUnder(team)(
+          "tack.yaml",
+          "version: 1\nname: team\nguidance:\n  - when: Reviewing.\n    body: Read it all.\nhooks: [{ path: hooks }]\n",
+        );
+        yield* writeUnder(team)("hooks/fmt.json", hookText("fmt"));
+        yield* writeUnder(team)("hooks/guard.json", hookText("guard"));
+        const { registration } = yield* registerSource(f.options, { sourcePath: team });
+        const include = (name: string) =>
+          setChoice(f.options, {
+            namespace: { _tag: "user" },
+            address: { kind: "hook", name, sourceRegistrationId: registration.id },
+            decision: "include",
+          });
+        const teamOwner = { name: "team-guidance-tk", sourceRegistrationId: registration.id };
+        yield* include("fmt");
+        yield* f.syncUser();
+        yield* include("guard");
+        // The folder of the user's generated skills keeps a left-over folder it cannot remove.
+        const user = f.path.join(f.generated, "user");
+        yield* f.fs.makeDirectory(f.path.join(user, "left-over"));
+        yield* f.fs.chmod(user, 0o500);
+        const failure = yield* f
+          .syncUser()
+          .pipe(Effect.flip, Effect.ensuring(f.fs.chmod(user, 0o755).pipe(Effect.orDie)));
+        expect(failure).toMatchObject({ _tag: "StateStorageError" });
+        const written = yield* readState(f.options);
+        expect(written.data.settingsEntries?.map(({ resource }) => resource.name).sort()).toEqual([
+          "fmt",
+          "guard",
+        ]);
+        expect(written.data.guidanceOwners).toContainEqual(teamOwner);
+
+        // Once no source has guidance, no guidance skill is linked and none keeps its source.
+        yield* writeUnder(team)("tack.yaml", "version: 1\nname: team\nhooks: [{ path: hooks }]\n");
+        yield* writeUnder(f.handbook)("tack.yaml", handbookYaml());
+        yield* f.syncUser();
+        expect((yield* readState(f.options)).data.guidanceOwners).toBeUndefined();
       }).pipe(Effect.scoped),
   );
 

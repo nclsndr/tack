@@ -21,7 +21,11 @@ import { addSource } from "../../src/features/registration/source-add.ts";
 import { checkSource } from "../../src/features/sources/source-check.ts";
 import { runProfileApply } from "../../src/features/profiles/profile-apply.ts";
 import { requireEnableableLayer } from "../../src/features/profiles/profile-layer.ts";
-import { refuseRevivingPicks } from "../../src/features/profiles/bundle-snapshot.ts";
+import { makeExplorerEditor } from "../../src/cli/explorer/editor.ts";
+import type { RouteServices } from "../../src/cli/envelope/route-services.ts";
+import { makeStyle } from "../../src/cli/human/style.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
@@ -353,7 +357,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
     "lets a source take a name that only a superseded bundle revision holds, keeps it taken while the revision is in use, and refuses every path that would use it again",
     () =>
       Effect.gen(function* () {
-        const { path, root, options, request, run, write, file, exportAgain, archive } =
+        const { path, root, home, options, request, run, write, file, exportAgain, archive } =
           yield* bundleFixture;
         // The first revision holds review and its dependency style; the third drops style.
         expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
@@ -414,18 +418,44 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           sourceRegistrationId:
             kept.data.sources.find(({ bundle }) => bundle === revision)?.id ?? "",
         } as const;
-        expect(
-          yield* Effect.flip(
-            refuseRevivingPicks(snapshot, [
-              { address: style, decision: "include", namespace: user },
-            ]),
-          ),
-        ).toMatchObject({ code: "profile-bundle-name-taken" });
-        // An exclude puts nothing into use.
-        yield* refuseRevivingPicks(snapshot, [
-          { address: style, decision: "exclude", namespace: user },
+        const pick = (decision: "include" | "exclude") =>
+          run(
+            runHost({
+              args: [
+                "--json",
+                "--state-dir",
+                options.stateDirectory,
+                "pick",
+                decision,
+                `${label}:skill:style`,
+                "--user",
+              ],
+              env: { HOME: home },
+            }),
+          ).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+        expect(yield* pick("include")).toMatchObject({
+          status: "failure",
+          diagnostics: [{ code: "profile-bundle-name-taken" }],
+        });
+        // The explorer refuses the whole batch before its first write, the exclude of review too.
+        const editor = makeExplorerEditor({
+          stateOptions: options,
+          namespace: user,
+          style: makeStyle({ color: false, width: 120, homeDirectory: home }),
+          cwd: root,
+          context: yield* run(Effect.context<RouteServices>()),
+        });
+        const review = { ...style, name: "review" };
+        const batch = yield* editor.apply([
+          { kind: "choice", address: review, decision: "exclude" },
+          { kind: "choice", address: style, decision: "include" },
+        ]);
+        expect(batch.lines).toEqual([
+          expect.stringMatching(/^stopped The bundle's sources take names .*style/u),
         ]);
         expect(yield* readState(options)).toEqual(kept);
+        // An exclude puts nothing into use.
+        expect(yield* pick("exclude")).toMatchObject({ status: "success" });
       }),
   );
   test.effect(

@@ -25,7 +25,10 @@ import {
   type ReferenceSource,
 } from "../../domain/references/resource-reference.ts";
 import { requireMutableChoice } from "./builtin-choice.ts";
-import { ChoiceUserLinkedError } from "./choice.ts";
+import { ChoiceUserLinkedError, setChoices } from "./choice.ts";
+import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { refuseRevisionsBackIntoUse } from "../snapshot/bundle-names.ts";
+import type { StateCheckpointWriter } from "../../services/state-store.ts";
 
 /**
  * The `tack` argv that excludes a resource for the user, from its `source:kind:name` reference.
@@ -71,6 +74,31 @@ export const checkPick = Effect.fnUntraced(function* (
   yield* requireMutableChoice(catalog, choice.address);
   yield* requireVisibleExcludes(catalog, state, layers, [choice], userExclude);
   return choice;
+});
+
+/**
+ * Refuses, as `bundle apply` does, the includes among `choices` that put an unused bundle revision
+ * back into use while another source holds one of its names. `tack pick include` meets it through
+ * {@link recordPicks}; the explorer runs it on a whole batch before its first write.
+ */
+export const refusePicksBackIntoUse = (snapshot: CommandSnapshot, choices: ReadonlyArray<Choice>) =>
+  refuseRevisionsBackIntoUse(
+    snapshot,
+    snapshot.state,
+    choices.flatMap(({ address, decision }) => (decision === "include" ? [address] : [])),
+  );
+
+/**
+ * Records picks made against `snapshot`, the document `writer` holds, in one checkpoint: all of
+ * them, or none when one would put a bundle revision back into use while its names are taken.
+ */
+export const recordPicks = Effect.fnUntraced(function* (
+  writer: StateCheckpointWriter,
+  snapshot: CommandSnapshot,
+  choices: ReadonlyArray<Choice>,
+) {
+  yield* refusePicksBackIntoUse(snapshot, choices);
+  return yield* setChoices(writer, choices);
 });
 
 /** What a pick reference is read against: each resource, built-in or not, and each source. */

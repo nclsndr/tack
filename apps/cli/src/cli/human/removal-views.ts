@@ -511,14 +511,13 @@ const dependantRows = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<str
 const syncEverywhere = commandLine("sync", "--all", "--apply");
 const syncUser = commandLine("sync", "--user", "--apply");
 
-/**
- * Whether the user's resources skill lists the removed source: a resource of it is linked for the
- * user. The next user sync rewrites that skill, or removes it with the last source it lists.
- */
-const listedForUser = (plan: SourceRemovalPlan) =>
-  plan.removal.actions.some(
-    ({ evidence }) =>
-      evidence.target._tag === "user" && evidence.address.sourceRegistrationId === plan.source.id,
+/** The excludes of a guidance skill whose source Tack cannot tell, which the removal keeps. */
+const excludesKeptLines = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<string> =>
+  (plan.excludesKept ?? []).flatMap(({ address, namespace }) =>
+    paragraph(
+      `The exclude of ${address.name} in ${namespaceText(namespace, "prose")} stays: Tack cannot tell whether it is this source's guidance skill.`,
+      { width: style.width, paint: style.dim },
+    ),
   );
 
 /** `tack source remove`: the removal planned or done. */
@@ -526,7 +525,7 @@ export const sourceRemoveView = removalView<"source-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const name = plan.source.label ?? plan.source.id;
-    const listed = listedForUser(plan);
+    const listed = plan.listedForUser === true;
     return frameView(envelope, style, {
       scope: `source ${name}`,
       body: [
@@ -570,6 +569,7 @@ export const sourceRemoveView = removalView<"source-remove">(
           `The next \`${syncEverywhere}\` removes those that no other picked hook needs${removal === undefined ? ", once the source is removed" : ""}.`,
           style,
         ),
+        excludesKeptLines(plan, style),
         listed
           ? paragraph(
               `The skill ${userResourcesSkillName} still lists this source until the next \`${syncUser}\` rewrites it.`,

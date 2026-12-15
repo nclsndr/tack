@@ -98,8 +98,11 @@ _Avoid_: rules, policy, contribution guide, source instructions
 
 **Guidance skill**:
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
-that declares guidance and has a label of its own, in each namespace that links a resource of it:
-`<label>-guidance-tk`, such as `tack-guidance-tk`. A source whose `<label>-guidance-tk` passes the 64
+that declares guidance and has a label of its own, in each namespace where an enabled adapter
+delivers a resource of it, a hook it writes included, or, for a project, that mounts its docs:
+`<label>-guidance-tk`, such as `tack-guidance-tk`. Each sync records the source of each guidance
+skill it plans, so `source remove` unlinks it, and drops its excludes, whatever that source reads
+since; it keeps an exclude whose source it cannot tell. A source whose `<label>-guidance-tk` passes the 64
 characters of a skill name, as a label over 52 characters makes it, gets none, with the warning `source-guidance-name-long`. Its description names the source's skills within a budget, says to
 load it before an edit of the source, then gives each `when` of its guidance and the source's
 description, so an agent loads it before an edit and when the guidance applies. Its body holds the
@@ -243,10 +246,10 @@ _Avoid_: version, copy
 
 **Unused bundle revision**:
 A bundle revision nothing in Tack's state uses, such as one a later revision superseded. A revision
-is used as a whole, through any of its sources; the uses are listed once, in the `tack bundle apply`
-reference. An exclude is no use. An unused revision holds no name, so another source may take its
-names; `profile apply`, `pick include` and `profile enable` refuse to use it again while one is
-taken, with `profile-bundle-name-taken`.
+is used as a whole, through any of its sources; the `tack bundle apply` reference lists the uses.
+An exclude is no use. An unused revision holds no name, so another source may take its names;
+`profile apply`, `pick include`, `profile enable` and the explorer refuse to put it back into use
+while one is taken, with `profile-bundle-name-taken`.
 _Avoid_: stale, orphaned, superseded (a cause, not the state)
 
 **Twin**:

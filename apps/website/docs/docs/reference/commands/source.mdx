@@ -335,12 +335,16 @@ still refer to it.
 
 It also lists every link of the source's guidance skill, even when the source no longer reads as it
 did at its last sync: its folder gone, its `tack.yaml` broken, its label renamed or its guidance
-deleted. A link record names a generated skill, not its source, so the command removes each
-recorded `LABEL-guidance-tk` link, in every project, worktree and fixed application and for the
-user, whose name no other source present reads with now, and each exclude of such a skill. Another
-source that cannot be read at that moment holds no guidance name either: its next sync would remove
-those links all the same. When the source was linked for you, `tack-user-resources` still lists it
-until the next `tack sync --user`, which the text view names.
+deleted. Each sync records which source each guidance skill it plans belongs to, so the command
+removes each link of a guidance skill recorded for the source, in every project, worktree and fixed
+application and for the user, and each exclude of one. A state written by an earlier Tack records
+no source: the command then removes the links of the source's own `LABEL-guidance-tk`, and of each
+recorded `LABEL-guidance-tk` that no other source could have, neither a registered one, which could
+have any while Tack cannot read it, nor a built-in one, an extension's whether it is on or off. It
+never deletes an exclude whose source it cannot tell: the preview lists it as kept
+(`excludesKept`). When `tack-user-resources` is linked for you and lists the source, it still lists
+it until the next `tack sync --user`, which the plan says with `listedForUser` and the text view
+names.
 
 ```sh
 tack source remove brain             # preview

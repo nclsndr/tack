@@ -1,6 +1,5 @@
 import { requireMutableChoice } from "../../features/choices/builtin-choice.ts";
-import { requireVisibleExcludes } from "../../features/choices/pick.ts";
-import { refuseRevivingPicks } from "../../features/profiles/bundle-snapshot.ts";
+import { refusePicksBackIntoUse, requireVisibleExcludes } from "../../features/choices/pick.ts";
 import { Effect, type Context } from "effect";
 import { listChoices, removeChoice, setChoice } from "../../features/choices/choice.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
@@ -259,7 +258,7 @@ export const makeExplorerEditor = (options: {
       choices,
       userExcludeCommand,
     );
-    yield* refuseRevivingPicks(snapshot, choices);
+    yield* refusePicksBackIntoUse(snapshot, choices);
   });
 
   const preview: ExplorerEditor["preview"] = (pending) =>

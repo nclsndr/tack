@@ -25,6 +25,7 @@ import {
 } from "../../domain/generated/guidance-skill.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import {
+  listsSource,
   renderUserResourcesSkill,
   userResourcesSkillDescription,
   userResourcesSkillName,
@@ -40,7 +41,7 @@ import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { deliversKind, deliversKindTo } from "../../domain/adapters/adapter-layout.ts";
 import type { HarnessKind } from "../../domain/resources/kinds.ts";
-import { StateStorageError } from "../../services/state-store.ts";
+import { StateStorageError, type StateCheckpointWriter } from "../../services/state-store.ts";
 import { fileAccessFailure, writeFileStaged } from "../file-access.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
 import type { SourceMount } from "@tackup/definitions";
@@ -303,7 +304,7 @@ const userResourcesSkill = (
     }> => {
       const { id } = inspection.registration;
       const resources = linked.filter((entry) => entry.sourceRegistrationId === id);
-      if (inspection.status !== "healthy" || resources.length === 0) return [];
+      if (listsSource(inspection, resources) === false) return [];
       const guidanceSkill = guidanceSkills.find((skill) => skill.guidanceOf === id)?.entry.address
         .name;
       return [
@@ -495,17 +496,29 @@ const isLinkedInto = (linked: ReadonlyArray<string>, folder: string, path: Path.
   linked.some((target) => target === folder || target.startsWith(`${folder}${path.sep}`));
 
 /**
- * Removes from Tack's state every folder of a skill Tack generated that no link record points at,
- * owed removals included, and the folder of each namespace that none points into: what a removal
- * left unlinked, such as the skills of a removed source, project or adapter. A link Tack failed to
- * remove keeps its folder, so no link it leaves points at nothing. The next sync writes again what
- * it links.
+ * Removes from Tack's state the folder of each skill Tack generated that a link record of `before`
+ * pointed at and no record of `after` points at, owed removals included: what one command
+ * unlinked, such as the skills of a removed source, project or adapter. A folder no removed record
+ * pointed at stays, such as one a sync wrote but could not link past a hand-made folder, and so
+ * does one whose link Tack failed to remove, so no link it leaves points at nothing. The next sync
+ * writes again what it links, and removes the folder of a project the state no longer holds.
  */
 export const pruneUnlinkedGeneratedSkills = (
   stateDirectory: string,
-  links: ReadonlyArray<LinkRecord>,
-) =>
-  pruneUnlinked(stateDirectory, linkedGeneratedFolders(links)).pipe(
+  before: ReadonlyArray<LinkRecord>,
+  after: ReadonlyArray<LinkRecord>,
+) => {
+  const kept = new Set(linkedGeneratedFolders(after));
+  const unlinked = [...new Set(linkedGeneratedFolders(before))]
+    .filter((folder) => kept.has(folder) === false)
+    .sort(compareCodeUnits);
+  return Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
+    Effect.forEach(
+      unlinked,
+      (folder) => fileSystem.remove(folder, { recursive: true, force: true }),
+      { discard: true },
+    ),
+  ).pipe(
     Effect.mapError((error) => {
       const failure = fileAccessFailure(error, stateDirectory);
       return new StateStorageError({
@@ -515,38 +528,7 @@ export const pruneUnlinkedGeneratedSkills = (
       });
     }),
   );
-
-const pruneUnlinked = Effect.fnUntraced(function* (
-  stateDirectory: string,
-  linked: ReadonlyArray<string>,
-) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const real = yield* fileSystem.realPath(stateDirectory).pipe(
-    // Coverage skip: a removal reads its state first, so its state directory exists here.
-    /* v8 ignore next -- @preserve */
-    Effect.orElseSucceed(() => stateDirectory),
-  );
-  const projects = projectsFolder(path, real);
-  const listed = (folder: string) =>
-    fileSystem.readDirectory(folder).pipe(
-      Effect.map((entries) => entries.toSorted(compareCodeUnits)),
-      Effect.orElseSucceed((): ReadonlyArray<string> => []),
-    );
-  const namespaces = [
-    namespaceFolder(path, real, { _tag: "user" }),
-    ...(yield* listed(projects)).map((name) => path.join(projects, name)),
-  ];
-  for (const folder of namespaces) {
-    if (isLinkedInto(linked, folder, path) === false) {
-      yield* fileSystem.remove(folder, { recursive: true, force: true });
-      continue;
-    }
-    for (const entry of yield* listed(folder))
-      if (linked.includes(path.join(folder, entry)) === false)
-        yield* fileSystem.remove(path.join(folder, entry), { recursive: true, force: true });
-  }
-});
+};
 
 /**
  * Removes, from the generated folder of each planned namespace, every skill folder that no planned
@@ -582,6 +564,49 @@ const pruneAll = Effect.fnUntraced(function* (
     )
       yield* fileSystem.remove(path.join(projects, folder), { recursive: true, force: true });
 });
+
+/**
+ * The state with the source of each guidance skill among `skills` recorded, and the recorded source
+ * of each other guidance skill forgotten once no link record and no pick names it. The same state
+ * when nothing changes, so recording it writes nothing.
+ */
+const withGuidanceOwners = (state: State, skills: ReadonlyArray<GeneratedSkill>): State => {
+  const planned = new Map(
+    skills.flatMap(({ entry, guidanceOf }) =>
+      guidanceOf === undefined
+        ? []
+        : [[entry.address.name, { name: entry.address.name, sourceRegistrationId: guidanceOf }]],
+    ),
+  );
+  const named = new Set(
+    [
+      ...state.data.links.map((record) => record.resource),
+      ...allChoices(state).map((choice) => choice.address),
+    ].flatMap((address) =>
+      address.sourceRegistrationId === generatedSkillRegistrationId ? [address.name] : [],
+    ),
+  );
+  const recorded = state.data.guidanceOwners ?? [];
+  const owners = [
+    ...planned.values(),
+    ...recorded.filter(({ name }) => planned.has(name) === false && named.has(name)),
+  ].sort((left, right) => compareCodeUnits(left.name, right.name));
+  if (JSON.stringify(owners) === JSON.stringify(recorded)) return state;
+  const { guidanceOwners: _recorded, ...data } = state.data;
+  return { ...state, data: owners.length === 0 ? data : { ...data, guidanceOwners: owners } };
+};
+
+/**
+ * Records the source of each guidance skill a sync planned, which `source remove` unlinks with that
+ * source whatever it reads since, and forgets the source of one nothing names any more.
+ */
+export const recordGuidanceOwners = (
+  writer: StateCheckpointWriter,
+  { skills }: PlannedGeneratedSkills,
+) =>
+  writer.checkpoint((state) =>
+    Effect.succeed({ state: withGuidanceOwners(state, skills), value: undefined }),
+  );
 
 /**
  * Gives each selection of a planned namespace the generated skills of its namespace, none

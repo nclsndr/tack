@@ -62,11 +62,21 @@ export const setupChecks = (
     };
   });
 
-const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>
-  destination.target._tag === "user" ? ["--user"] : ["--project", destination.target.projectName];
+/** A namespace or a link target: the user's, or one project's. */
+type Place =
+  | { readonly _tag: "user" }
+  | { readonly _tag: "project" | "project-root"; readonly projectName: string };
 
-const targetNameOf = (destination: StatusDestination) =>
-  destination.target._tag === "user" ? "user" : destination.target.projectName;
+/** The flags that select a place in a command line. */
+const selectorOf = (place: Place): ReadonlyArray<string> =>
+  place._tag === "user" ? ["--user"] : ["--project", place.projectName];
+
+/** A place as a check's subject: `user` or the project's name. */
+const placeNameOf = (place: Place) => (place._tag === "user" ? "user" : place.projectName);
+
+const targetSelectorOf = (destination: StatusDestination) => selectorOf(destination.target);
+
+const targetNameOf = (destination: StatusDestination) => placeNameOf(destination.target);
 
 /** The enabled adapters, and any destination an adapter could not be observed at. */
 export const adaptersCheck = (status: StatusReport, next: NextCommand): DoctorCheck => {
@@ -473,19 +483,9 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     fixable !== undefined
       ? ["tack", "sync", ...targetSelectorOf(fixable)]
       : outdated !== undefined
-        ? [
-            "tack",
-            "sync",
-            ...(outdated._tag === "user" ? ["--user"] : ["--project", outdated.projectName]),
-          ]
+        ? ["tack", "sync", ...selectorOf(outdated)]
         : settle !== undefined
-          ? [
-              "tack",
-              "state",
-              "clean",
-              "--pending",
-              ...(settle._tag === "user" ? ["--user"] : ["--project", settle.projectName]),
-            ]
+          ? ["tack", "state", "clean", "--pending", ...selectorOf(settle)]
           : lost !== undefined
             ? ["tack", "extension", "enable", lost.owner]
             : keep;
@@ -496,9 +496,9 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     subjects: sorted([
       ...unhealthy.map(targetNameOf),
       ...handMadeSubjects,
-      ...pending.map((target) => (target._tag === "user" ? "user" : target.projectName)),
+      ...pending.map(placeNameOf),
       ...broken.map(({ projectName }) => projectName),
-      ...stale.map(({ namespace }) => (namespace._tag === "user" ? "user" : namespace.projectName)),
+      ...stale.map(({ namespace }) => placeNameOf(namespace)),
     ]),
     ...(repair === undefined ? {} : { next: next(repair) }),
   };

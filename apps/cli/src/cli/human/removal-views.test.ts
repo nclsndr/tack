@@ -71,6 +71,7 @@ import {
 import { compareCodeUnits } from "@tackup/definitions";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
+import { generatedSkillAddress } from "../../domain/generated/generated-skill.ts";
 
 // Rendering helpers
 
@@ -1091,10 +1092,11 @@ describe("source remove", () => {
     expect(hintsIn(output)).toEqual(["tack sync --all --apply"]);
   });
 
-  it("says that the user's resources skill lists a source linked for the user until the next user sync", () => {
+  it("says that the user's resources skill lists a source when the plan says so, until the next user sync", () => {
     const plan = sourcePlan([removeOf(evidence("u1", userTarget, "codex"))], {
       profileApplications: [],
       dependants: [],
+      listedForUser: true,
     });
     const line =
       "The skill tack-user-resources still lists this source until the next `tack sync --user --apply` rewrites it.";
@@ -1108,10 +1110,33 @@ describe("source remove", () => {
     const output = render(registrationEnvelope("source remove", plan, applied));
     expect(flat(output)).toContain(line);
     expect(hintsIn(output)).toEqual(["tack sync --user --apply"]);
-    // A source linked only in projects is not in that skill.
+    // A plan that does not say so, such as of a source linked for the user while that skill is
+    // excluded or not linked, has no such line.
     expect(
-      flat(render(registrationEnvelope("source remove", sourcePlan([removeOf(review)])))),
+      flat(
+        render(
+          registrationEnvelope(
+            "source remove",
+            sourcePlan([removeOf(evidence("u1", userTarget, "codex"))]),
+          ),
+        ),
+      ),
     ).not.toContain("tack-user-resources");
+  });
+
+  it("keeps the exclude of a guidance skill whose source Tack cannot tell, and says so", () => {
+    const plan = sourcePlan([], {
+      excludesKept: [
+        {
+          namespace: { _tag: "project", projectName: "demo" },
+          address: generatedSkillAddress("lost-guidance-tk"),
+          decision: "exclude",
+        },
+      ],
+    });
+    expect(flat(render(registrationEnvelope("source remove", plan)))).toContain(
+      "The exclude of lost-guidance-tk in project demo stays: Tack cannot tell whether it is this source's guidance skill.",
+    );
   });
 
   it("states the scope, sums each target and caps the actions unless --details", () => {
