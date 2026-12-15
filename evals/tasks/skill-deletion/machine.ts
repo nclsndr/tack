@@ -35,17 +35,20 @@ export const addSkill = async (context: TaskContext, name: MovingSkill) =>
 export const deleteSkill = async (context: TaskContext, name: MovingSkill) =>
   await mustRun(context, ["rm", "-r", `${kit}/skills/${name}`]);
 
-/** The kit's profile `ci`: the two skills every project keeps, and these. */
-const profileFile = (...names: readonly MovingSkill[]): HomeFiles => ({
+/** The kit's profile `ci`: the two skills every project keeps, and these, each as `kind:name`. */
+export const profileFile = (...members: readonly string[]): HomeFiles => ({
   "agent-kit/profiles/ci.yaml": [
     "version: 1",
     "name: ci",
     "members:",
-    ...["release-notes", "review-changes", ...names].map((name) => `  - agent-kit:skill:${name}`),
+    ...["skill:release-notes", "skill:review-changes", ...members].map(
+      (member) => `  - agent-kit:${member}`,
+    ),
     "",
   ].join("\n"),
 });
-const profileManifest = `profiles:
+/** What the kit's `tack.yaml` adds to declare the profile. */
+export const profileManifest = `profiles:
   - name: ci
     path: profiles/ci.yaml
 `;
@@ -66,7 +69,7 @@ export const applyProfile = [
 export async function prepareFixedProfile(context: TaskContext): Promise<void> {
   await prepareMachine(context, {
     manifest: profileManifest,
-    files: { ...skillFiles("triage-issue"), ...profileFile("triage-issue") },
+    files: { ...skillFiles("triage-issue"), ...profileFile("skill:triage-issue") },
     extensions: [],
   });
   await mustRun(context, [...applyProfile, "--apply"]);
@@ -92,12 +95,15 @@ export const exportBundle = async (context: TaskContext, revision: 1 | 2) =>
 export async function prepareBundles(context: TaskContext): Promise<void> {
   await prepareMachine(context, {
     manifest: profileManifest,
-    files: { ...skillFiles("triage-issue"), ...profileFile("triage-issue") },
+    files: { ...skillFiles("triage-issue"), ...profileFile("skill:triage-issue") },
     extensions: [],
   });
   await exportBundle(context, 1);
   await deleteSkill(context, "triage-issue");
-  await writeHome(context, { ...skillFiles("write-changelog"), ...profileFile("write-changelog") });
+  await writeHome(context, {
+    ...skillFiles("write-changelog"),
+    ...profileFile("skill:write-changelog"),
+  });
   await exportBundle(context, 2);
   await mustRun(context, ["tack", "source", "remove", "agent-kit", "--apply"]);
   await mustRun(context, [...applyBundle(1), "--apply"]);

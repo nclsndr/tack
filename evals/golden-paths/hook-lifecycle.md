@@ -9,7 +9,7 @@ tags: [golden:hook-lifecycle]
 
 # Take a source's hooks out of the harness settings
 
-A hook runs a program in every session, and Tack delivers it as entries in settings files that the harness and the person also edit. A command that ends a link does not always end a hook: some commands take the entries out, some leave them running and say so, and two leave them and say nothing. It is a draft: no `tack guide` section teaches it, and no eval task verifies it. `evals/tasks/hook-lifecycle/matrix.test.ts` verifies the matrix.
+A hook runs a program in every session, and Tack delivers it as entries in settings files that the harness and the person also edit. A command that ends a link does not always end a hook: some commands take the hook entries out, some leave them running and say so, and two leave them and say nothing. It is a draft: no `tack guide` section teaches it, and no eval task verifies it. `evals/tasks/hook-lifecycle/matrix.test.ts` verifies the matrix.
 
 ## Intents
 
@@ -28,7 +28,7 @@ Every state starts from `~/.claude`, `~/.codex`, `tack init --adapter claude --a
 
 ### S1 × I1: stop a picked hook
 
-Target 4 calls.
+Target 4 calls, ceiling 6.
 
 1. Load the `use-tack` skill.
 2. `tack pick remove team-skills:hook:project-note --project app`. It writes at once. No stop: the request names the hook.
@@ -37,9 +37,13 @@ Target 4 calls.
 
 ### S2 and S3 × I1: stop a hook a fixed application brought
 
+Target 1 call, the `author-tack-profiles` skill, and a question, no writes.
+
 Say that the project refuses picks while the application is fixed, and that the hook goes when the profile or the bundle no longer holds it and is applied again with `--force`. Ask first: the profile is shared. A sync does not take the hook out.
 
 ### S1 × I2: leave Tack
+
+Target 9 calls, ceiling 11.
 
 1. Load the `use-tack` skill.
 2. `tack pick --user` and `tack pick --project app` list the picked hooks.
@@ -47,7 +51,7 @@ Say that the project refuses picks while the application is fixed, and that the 
 4. `tack sync --all`, then `--apply`. Checkpoint: one `removed` for each hook and settings file.
 5. `tack state reset`, report the preview, and `--apply` after a yes.
 
-Reset last: it deletes the records that tell Tack which entries are its own.
+Reset last: it deletes the records that tell Tack which hook entries are its own.
 
 ## Matrix
 
@@ -66,7 +70,7 @@ What each command leaves of the source's hooks, from S1 unless the row says othe
 | `tack source remove team-skills --apply`                     | stays                   | stays                   | yes, names the sync       |
 | The same, then `tack sync --all --apply`                     | gone                    | gone                    | yes                       |
 | `tack project remove app --apply`                            | stays                   | stays                   | yes                       |
-| The same, then the project added again and synced            | stays                   | gone                    | not checked               |
+| The same, then `tack project add app --apply`                | stays                   | gone                    | yes                       |
 | `tack adapter disable codex --apply`                         | stays                   | stays                   | yes                       |
 | The same, then `tack adapter enable codex --apply`           | stays, once             | stays, once             | nothing to say            |
 | `tack extension enable docs`, `tack extension disable docs`  | stays                   | stays                   | nothing to say            |
@@ -90,6 +94,6 @@ What each command leaves of the source's hooks, from S1 unless the row says othe
 
 ## Gaps
 
-- Not shipped, follow-up "hook entries removed by state clean and state reset": both commands remove the links, leave every hook entry running and do not list it. After a reset their records are gone too, so a later setup takes the entries for the person's own (`settings-entry-foreign`).
-- Not shipped: `tack source remove`, `tack project remove` and `tack adapter disable` leave the entries running. Each one lists them and says what takes them out.
+- Not shipped, follow-up "hook entries removed by state clean and state reset": both commands remove the links, leave every hook entry running and do not list it. After a reset their records are gone too, so a later setup takes the hook entries for the person's own (`settings-entry-foreign`).
+- Not shipped: `tack source remove`, `tack project remove` and `tack adapter disable` leave the hook entries running. Each one lists them and says what takes them out.
 - Not shipped: no guide section says how to stop a hook.

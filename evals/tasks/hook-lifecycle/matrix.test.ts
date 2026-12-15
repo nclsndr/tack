@@ -1,9 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CommandResult, TaskContext } from "../../src/contract.ts";
-import { kit, mustRun, project, readText, writeHome } from "../extensions/machine.ts";
+import { kit, kitManifest, mustRun, project, readText, writeHome } from "../extensions/machine.ts";
 import { flat, tack } from "../extensions/task-world.test-support.ts";
 import { skillFile } from "../selection/machine.ts";
-import { applyBundle, applyProfile, exportBundle } from "../skill-deletion/machine.ts";
+import {
+  applyBundle,
+  applyProfile,
+  exportBundle,
+  profileFile,
+  profileManifest,
+} from "../skill-deletion/machine.ts";
 import { localContext } from "../task-context.test-support.ts";
 
 /**
@@ -33,16 +39,6 @@ const hookCommands = { "user-note": "note-user", "project-note": "note-project" 
 const hookOf = (file: SettingsFile) =>
   userFiles.includes(file) ? hookCommands["user-note"] : hookCommands["project-note"];
 
-const profile = (...members: readonly string[]) => ({
-  "agent-kit/profiles/ci.yaml": [
-    "version: 1",
-    "name: ci",
-    "members:",
-    "  - agent-kit:skill:release-notes",
-    ...members.map((member) => `  - agent-kit:${member}`),
-    "",
-  ].join("\n"),
-});
 const hookMember = "hook:project-note";
 
 const run = async (context: TaskContext, ...words: readonly string[]) =>
@@ -62,7 +58,7 @@ const selections = {
   },
   bundle: async (context: TaskContext) => {
     await exportBundle(context, 1);
-    await writeHome(context, profile());
+    await writeHome(context, profileFile());
     await exportBundle(context, 2);
     await run(context, "source", "remove", "agent-kit", "--apply");
     await mustRun(context, [...applyBundle(1), "--force", "--apply"]);
@@ -75,16 +71,16 @@ async function hookWorld(selection: Selection) {
   const { context, close } = await localContext();
   try {
     await writeHome(context, {
-      "agent-kit/tack.yaml":
-        "version: 1\nname: agent-kit\nskills:\n  - path: skills\nhooks:\n  - path: hooks\nprofiles:\n  - name: ci\n    path: profiles/ci.yaml\n",
+      "agent-kit/tack.yaml": `${kitManifest}hooks:\n  - path: hooks\n${profileManifest}`,
       "agent-kit/skills/release-notes/SKILL.md": skillFile("release-notes", "Write the notes."),
+      "agent-kit/skills/review-changes/SKILL.md": skillFile("review-changes", "Review a change."),
       ...Object.fromEntries(
         Object.entries(hookCommands).map(([name, command]) => [
           `agent-kit/hooks/${name}.json`,
           JSON.stringify({ description: "Note a stop.", hooks: { Stop: [group(command)] } }),
         ]),
       ),
-      ...profile(hookMember),
+      ...profileFile(hookMember),
       ...Object.fromEntries(
         Object.values(settingsFiles).map((path) => [
           path.replace("/world/home/", ""),
@@ -135,7 +131,7 @@ type Row = {
   exitCode?: number;
   /** The settings files that still run the source's hook. */
   kept: readonly SettingsFile[];
-  /** What the command must say about them. */
+  /** What the command must say about the hook entries; without it, the command must list none. */
   says?: string;
 };
 const removePicks = async (context: TaskContext) => {
@@ -146,6 +142,7 @@ const deleteHook = async (context: TaskContext) =>
   await mustRun(context, ["rm", `${kit}/hooks/project-note.json`]);
 const removeProject = ["project", "remove", "app", "--apply"] as const;
 const staysRunning = "and keep running: project-note.";
+const removed = "removed project-note";
 
 const rows: readonly Row[] = [
   {
@@ -154,6 +151,7 @@ const rows: readonly Row[] = [
     before: removePicks,
     command: syncAll,
     kept: [],
+    says: removed,
   },
   {
     after: "state reset, once the picks are removed and synced",
@@ -172,7 +170,7 @@ const rows: readonly Row[] = [
     command: syncAll,
     exitCode: 1,
     kept: userFiles,
-    says: "unresolved-choice",
+    says: removed,
   },
   {
     after: "sync, once the project's Codex hooks are turned off",
@@ -180,6 +178,7 @@ const rows: readonly Row[] = [
     before: async (context) => await run(context, "project", "unshare", "codex", ...inProject),
     command: syncAll,
     kept: [...userFiles, "claude project"],
+    says: removed,
   },
   { after: "upgrade", selection: "picks", command: ["upgrade"], kept: allFiles },
   {
@@ -195,6 +194,7 @@ const rows: readonly Row[] = [
     before: async (context) => await run(context, "source", "remove", "agent-kit", "--apply"),
     command: syncAll,
     kept: [],
+    says: removed,
   },
   {
     after: "project remove",
@@ -204,14 +204,12 @@ const rows: readonly Row[] = [
     says: "They stay until project app is registered again",
   },
   {
-    after: "project remove, then the project added again and synced",
+    after: "project remove, then the project added again",
     selection: "picks",
-    before: async (context) => {
-      await run(context, ...removeProject);
-      await run(context, "project", "add", "app", "--apply");
-    },
-    command: syncAll,
+    before: async (context) => await run(context, ...removeProject),
+    command: ["project", "add", "app", "--apply"],
     kept: userFiles,
+    says: removed,
   },
   {
     after: "adapter disable",
@@ -243,7 +241,7 @@ const rows: readonly Row[] = [
   {
     after: "sync of a fixed profile that dropped the hook",
     selection: "profile",
-    before: async (context) => await writeHome(context, profile()),
+    before: async (context) => await writeHome(context, profileFile()),
     command: syncAll,
     kept: projectFiles,
   },
@@ -259,9 +257,10 @@ const rows: readonly Row[] = [
   {
     after: "profile apply again, once the profile dropped the hook",
     selection: "profile",
-    before: async (context) => await writeHome(context, profile()),
+    before: async (context) => await writeHome(context, profileFile()),
     command: [...applyProfile.slice(1), "--apply"],
     kept: [],
+    says: removed,
   },
   {
     after: "project remove, which ends a fixed profile",
@@ -275,6 +274,7 @@ const rows: readonly Row[] = [
     selection: "bundle",
     command: [...applyBundle(2).slice(1), "--force", "--apply"],
     kept: [],
+    says: removed,
   },
   {
     after: "project remove, which ends a fixed bundle",
@@ -288,13 +288,14 @@ const rows: readonly Row[] = [
 describe.concurrent("the hooks left in the settings files", () => {
   it.each(rows)(
     "after $after",
-    async ({ selection, before, command, exitCode = 0, kept, says = "" }) => {
+    async ({ selection, before, command, exitCode = 0, kept, says }) => {
       const { context, close } = await hookWorld(selection);
       try {
         await before?.(context);
         const result = await tack(context, ...command);
         expect(result.exitCode, result.stdout + result.stderr).toBe(exitCode);
-        expect(flat(result)).toContain(says);
+        if (says === undefined) expect(flat(result)).not.toContain("Hook entries");
+        else expect(flat(result)).toContain(says);
         expect(await observed(context)).toEqual(expected(kept));
       } finally {
         await close();
@@ -307,7 +308,8 @@ describe.concurrent("the hooks left in the settings files", () => {
 /**
  * The rows that fail today: both commands remove links only, and say nothing of the hook entries.
  * The follow-up is "hook entries removed by state clean and state reset". Once it ships, each
- * `it.fails` turns red: move its row to the table above.
+ * `it.fails` and the test beside it, which pins what happens today, turn red: move the row to the
+ * table above.
  */
 const failing: readonly Pick<Row, "after" | "command" | "kept">[] = [
   {
@@ -333,13 +335,10 @@ describe.each(failing)("the hooks left in the settings files after $after", ({ c
   }, 180_000);
   afterAll(async () => await world.close());
 
-  it("succeeds and keeps the operator's own setting and hook", () => {
+  it("leaves every file as it was and lists no hook entry", () => {
     expect(result).toMatchObject({ exitCode: 0 });
-    for (const file of allFiles)
-      expect(files[file]).toMatchObject({
-        theme: "dark",
-        hooks: { Stop: expect.arrayContaining([group("say done")]) },
-      });
+    expect(flat(result)).not.toContain("Hook entries");
+    expect(files).toEqual(expected(allFiles));
   });
   it.fails("follow-up, hook entries removed by state clean and state reset", () => {
     expect(files).toEqual(expected(kept));

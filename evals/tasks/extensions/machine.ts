@@ -18,7 +18,7 @@ const extensionIds = ["docs", "scripts"] as const;
 export type ExtensionId = (typeof extensionIds)[number];
 
 /** The kit's `tack.yaml` without the docs or scripts a task adds to it. */
-const kitManifest = `version: 1
+export const kitManifest = `version: 1
 name: agent-kit
 skills:
   - path: skills
