@@ -6,14 +6,21 @@ import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import { unusedBundleSources } from "../../domain/state/bundle-use.ts";
+import type { Choice } from "../../domain/choices/choice-schema.ts";
 import {
   entryRootPath,
   takenNameFact,
   type ResolvedCatalog,
 } from "../../domain/sources/catalog-schema.ts";
 import { andList } from "../../domain/word-lists.ts";
-import { nameClashes } from "../sources/catalog.ts";
-import { clashingSourceText, declaredLabelOf, labelSharers } from "../sources/source.ts";
+import { nameClashes, withUnusedBundleSources } from "../sources/catalog.ts";
+import {
+  clashingSourceText,
+  declaredLabelOf,
+  labelSharers,
+  withUnusedBundles,
+} from "../sources/source.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { readRegisteredProfile } from "./profile-reference.ts";
 import { writeBundlePayload } from "./bundle-retention.ts";
@@ -50,9 +57,15 @@ const refuseTakenBundleNames = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
   incoming: ReadonlySet<string>,
 ) {
-  const inspections = yield* snapshot.sourceInspections;
-  const catalog = yield* snapshot.catalog;
   const isIncoming = (id: string) => incoming.has(id);
+  // Nothing uses the incoming sources before the command records what uses them, yet they take
+  // their names as they then would; another bundle's sources, such as an earlier revision kept for
+  // recovery, hold none of them.
+  const inspections = withUnusedBundles(
+    yield* snapshot.sourceInspections,
+    ((yield* snapshot.catalog).unusedBundleSources ?? []).filter((id) => isIncoming(id) === false),
+  );
+  const catalog = withUnusedBundleSources(yield* snapshot.catalog, inspections);
   const labels = inspections.flatMap((inspection) => {
     if (inspection.status === "unhealthy" || isIncoming(inspection.registration.id) === false)
       return [];
@@ -61,12 +74,8 @@ const refuseTakenBundleNames = Effect.fnUntraced(function* (
     );
     return holders.length === 0 ? [] : [{ label: declaredLabelOf(inspection), holders }];
   });
-  // Another bundle's sources, such as an earlier revision kept for recovery, hold no name of it.
-  // Nothing uses the incoming sources before the apply records its application, yet they take
-  // their names as it would.
-  const unused = catalog.unusedBundleSources?.filter((id) => isIncoming(id) === false) ?? [];
   const names = [
-    ...nameClashes({ ...catalog, unusedBundleSources: unused }, isIncoming),
+    ...nameClashes(catalog, isIncoming),
     ...(catalog.takenGeneratedNames ?? []).filter(({ resource }) =>
       isIncoming(resource.sourceRegistrationId),
     ),
@@ -121,6 +130,54 @@ const refuseTakenBundleNames = Effect.fnUntraced(function* (
     ].join(" "),
   });
 });
+
+/**
+ * Refuses, as `bundle apply` does, a change that puts a bundle revision back into use while another
+ * source holds one of its names: `next` is the state the command would write from the snapshot's,
+ * and `members` the resources it would select besides what `next` records, such as the members of
+ * an enabled profile from other sources. A revision nothing in the snapshot's state uses holds no
+ * name, so a source added meanwhile may have taken one; once `next` or `members` use any of its
+ * sources, the whole revision would hold its names again. Nothing is written before it passes.
+ */
+export const refuseRevivedBundleNames = Effect.fnUntraced(function* (
+  snapshot: CommandSnapshot,
+  next: State,
+  members: ReadonlyArray<{ readonly sourceRegistrationId: string }> = [],
+) {
+  const { sources } = snapshot.state.data;
+  const unused = new Set(unusedBundleSources(snapshot.state));
+  const stillUnused = new Set(unusedBundleSources(next));
+  const named = new Set(members.map(({ sourceRegistrationId }) => sourceRegistrationId));
+  const revisions = new Set(
+    sources.flatMap((source) =>
+      source.bundle !== undefined &&
+      unused.has(source.id) &&
+      (stillUnused.has(source.id) === false || named.has(source.id))
+        ? [source.bundle.identity]
+        : [],
+    ),
+  );
+  if (revisions.size === 0) return;
+  yield* refuseTakenBundleNames(
+    snapshot,
+    new Set(
+      sources.flatMap((source) =>
+        source.bundle !== undefined && revisions.has(source.bundle.identity) ? [source.id] : [],
+      ),
+    ),
+  );
+});
+
+/**
+ * Refuses, as `bundle apply` does, the includes among `choices` that put an earlier bundle revision
+ * back into use while another source holds one of its names, before anything is written.
+ */
+export const refuseRevivingPicks = (snapshot: CommandSnapshot, choices: ReadonlyArray<Choice>) =>
+  refuseRevivedBundleNames(
+    snapshot,
+    snapshot.state,
+    choices.flatMap(({ address, decision }) => (decision === "include" ? [address] : [])),
+  );
 
 /** Checks projection semantics in private scratch space, then plans links against retained paths. */
 export const inspectBundleProjection = Effect.fnUntraced(function* (

@@ -1091,6 +1091,29 @@ describe("source remove", () => {
     expect(hintsIn(output)).toEqual(["tack sync --all --apply"]);
   });
 
+  it("says that the user's resources skill lists a source linked for the user until the next user sync", () => {
+    const plan = sourcePlan([removeOf(evidence("u1", userTarget, "codex"))], {
+      profileApplications: [],
+      dependants: [],
+    });
+    const line =
+      "The skill tack-user-resources still lists this source until the next `tack sync --user --apply` rewrites it.";
+    expect(flat(render(registrationEnvelope("source remove", plan)))).toContain(line);
+    const applied = Schema.decodeUnknownSync(SourceRemovalResultSchema)({
+      kind: "source-removal-application",
+      version: 1,
+      source: plan.source,
+      removal: removalResult([appliedOutcomeOf(removeOf(evidence("u1", userTarget, "codex")))]),
+    });
+    const output = render(registrationEnvelope("source remove", plan, applied));
+    expect(flat(output)).toContain(line);
+    expect(hintsIn(output)).toEqual(["tack sync --user --apply"]);
+    // A source linked only in projects is not in that skill.
+    expect(
+      flat(render(registrationEnvelope("source remove", sourcePlan([removeOf(review)])))),
+    ).not.toContain("tack-user-resources");
+  });
+
   it("states the scope, sums each target and caps the actions unless --details", () => {
     const names = Array.from({ length: 11 }, (_, index) => `s${index}`);
     const plan = sourcePlan([

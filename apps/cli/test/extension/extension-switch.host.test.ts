@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -50,14 +51,18 @@ const mountedWorld = async (declared = "skills:\n  - path: skills\n") => {
 };
 
 it("unlinks only the extension's skills, and applies no other pending change", async () => {
-  const { run, addSkill, link } = await builtinWorld("in-process");
+  const { root, run, addSkill, link } = await builtinWorld("in-process");
   await run(["source", "add", addSkill("review"), "--apply"]);
   await run(["extension", "enable", "docs"]);
   await run(["sync", "--user", "--apply"]);
   await run(["pick", "include", "source:skill:review", "--user"]);
+  const generated = join(root, "state", "generated", "user", "tack-docs-guidance-tk");
+  expect(existsSync(generated)).toBe(true);
   const disabled = await run(["extension", "disable", "docs"]);
   expect(disabled.applied).toMatchObject({ changed: ["docs"] });
   for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(false);
+  // The folder of its guidance skill goes with its last link.
+  expect(existsSync(generated)).toBe(false);
   expect(existsSync(link("review"))).toBe(false);
   // The user's resources skill was outdated by the pick already, so the user sync still owes it.
   expect((await run(["status", "--user"], 1)).diagnostics).toContainEqual(
@@ -136,6 +141,16 @@ it("names what is in the way of a skill, and leaves it", async () => {
   expect(message(join(home, ".cursor", "skills"))).toContain("the folder of an agent harness");
   expect(message(link("use-tack", ".claude"))).toBeUndefined();
   expect(existsSync(link("write-reader-figures"))).toBe(true);
+});
+
+it("unlinks its guidance skill that the user excluded since the last sync", async () => {
+  const { run, link } = await builtinWorld("in-process");
+  await run(["extension", "enable", "docs"]);
+  expect(existsSync(link("tack-docs-guidance-tk"))).toBe(true);
+  await run(["pick", "exclude", "generated:skill:tack-docs-guidance-tk", "--user"]);
+  await run(["extension", "disable", "docs"]);
+  for (const adapter of [".agents", ".claude", ".cursor"])
+    expect(existsSync(link("tack-docs-guidance-tk", adapter)), adapter).toBe(false);
 });
 
 it("switches several extensions together, or none when one cannot be", async () => {
@@ -450,4 +465,42 @@ it("names the project sync when a project links nothing of its sources but docs"
   const disabled = await run(["extension", "disable", "docs"]);
   expect(disabled.applied).toMatchObject({ projects: ["app"] });
   expect(disabled.next).toContain("tack sync --project app");
+});
+
+it("removes the guidance skill a docs-only source dropped on a sync of that source, and keeps its mount", async () => {
+  const { run, app, home, root, source, mount } = await mountedWorld(
+    "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",
+  );
+  const guidance = join(app, ".agents", "skills", "source-guidance-tk");
+  const folder = join(root, "state", "generated", "projects", "app", "source-guidance-tk");
+  expect(existsSync(guidance)).toBe(true);
+  const userSkills = () => readdirSync(join(home, ".agents", "skills")).sort();
+  const before = userSkills();
+  writeFileSync(
+    join(source, "tack.yaml"),
+    "version: 1\nname: source\nskills: []\ndocs:\n  - name: handbook\n    path: handbook\n",
+  );
+  await run(["sync", "--project", "app", "--source", "source", "--apply"]);
+  expect(existsSync(guidance)).toBe(false);
+  expect(existsSync(folder)).toBe(false);
+  expect(existsSync(mount)).toBe(true);
+  expect(userSkills()).toEqual(before);
+});
+
+it("names the full project sync when switching docs on or attaching docs gives a project a guidance skill", async () => {
+  const { run, source } = await mountedWorld(
+    "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",
+  );
+  await run(["extension", "disable", "docs"]);
+  await run(["sync", "--project", "app", "--apply"]);
+  const enabled = await run(["extension", "enable", "docs"]);
+  expect(enabled.applied).toMatchObject({ projects: ["app"] });
+  expect(enabled.next).toContain("tack sync --project app");
+
+  await run(["sync", "--project", "app", "--apply"]);
+  await run(["docs", "detach", "handbook", "--project", "app"]);
+  await run(["sync", "--project", "app", "--apply"]);
+  expect(source).toBeDefined();
+  const attached = await run(["docs", "attach", "handbook", "--project", "app"]);
+  expect(attached.next).toContain("tack sync --project app");
 });

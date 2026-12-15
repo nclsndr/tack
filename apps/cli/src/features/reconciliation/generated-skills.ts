@@ -1,7 +1,7 @@
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { Effect, FileSystem, Path, type PlatformError } from "effect";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
-import { allChoices } from "../../domain/state/state-intent.ts";
+import { allChoices, projectHookAdaptersOf } from "../../domain/state/state-intent.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import {
   catalogLinkableEntries,
@@ -14,6 +14,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
+  generatedFolder,
   generatedSkillAddress,
   generatedSkillRegistrationId,
 } from "../../domain/generated/generated-skill.ts";
@@ -31,16 +32,14 @@ import {
 } from "../../domain/generated/user-resources-skill.ts";
 import { usableLabelOf } from "../../domain/sources/source-inspection.ts";
 import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
-import {
-  managedLinkTargetNamespace,
-  type ManagedLinkEvidence,
-} from "../../domain/links/managed-link-schema.ts";
 import { sourceLabelsOf, type SourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
+import { deliversKind, deliversKindTo } from "../../domain/adapters/adapter-layout.ts";
+import type { HarnessKind } from "../../domain/resources/kinds.ts";
 import { StateStorageError } from "../../services/state-store.ts";
 import { fileAccessFailure, writeFileStaged } from "../file-access.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
@@ -48,9 +47,6 @@ import type { SourceMount } from "@tackup/definitions";
 import { slotProjectOf } from "../extensions/slot-input.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
 import type { NamespacePlanInput } from "./reconciliation.ts";
-
-/** The folder of Tack's state directory that holds the skills Tack generates. */
-const generatedFolder = "generated";
 
 /**
  * One skill Tack generates in one namespace, the guidance skill of a source or the user's resources
@@ -105,39 +101,63 @@ type NamespaceLinks = {
 };
 
 /**
- * What one namespace links: each selected skill and agent, and for a project the source of each
- * folder it mounts. A project leaves out a resource that every adapter leaves to the user's link,
- * as the planner does, so a source linked only for the user is the user's alone. A fixed user
- * profile's inventory never holds the built-in sources' resources, which stay linked for the user
- * under it, so the user links them too.
+ * What one namespace links: each selected skill and agent that an enabled adapter delivers there,
+ * and as sources, those of the hooks an enabled adapter writes there and for a project the source
+ * of each folder it mounts. A resource no enabled adapter delivers, such as an agent where only
+ * Codex is on, is not linked, while one that a single adapter delivers is. A project leaves out a
+ * resource that every adapter leaves to the user's link, as the planner does, so a source linked
+ * only for the user is the user's alone. A fixed user profile's inventory never holds the built-in
+ * sources' resources, which stay linked for the user under it, so the user links them too.
  */
 const namespaceLinksOf = (
   input: LinkedSourcesInput,
   { namespace, resolution }: NamespaceDependencyResolution,
 ): NamespaceLinks => {
-  const selected = selectedDependencyAddresses(resolution).filter(isLinkableAddress);
-  const leftToUser = input.adapters.map(
-    (adapter) =>
-      new Set(linkedForUser(selected, input.userLinks, [adapter]).map(resourceAddressIdentity)),
+  const target =
+    namespace._tag === "project"
+      ? ({ _tag: "project-root", projectName: namespace.projectName } as const)
+      : ({ _tag: "user" } as const);
+  const hookAdapters = projectHookAdaptersOf(input.state.data, target);
+  // What an enabled adapter delivers here: a skill or agent it links, or a hook it writes.
+  const deliveredBy = (adapter: AdapterId) => (address: { readonly kind: HarnessKind }) =>
+    deliversKindTo(adapter, target, address.kind, hookAdapters);
+  const addresses = selectedDependencyAddresses(resolution);
+  const hooks = addresses.flatMap((address) =>
+    address.kind === "hook" && input.adapters.some((adapter) => deliveredBy(adapter)(address))
+      ? [address]
+      : [],
   );
+  const selected = addresses.filter(isLinkableAddress);
+  const readers = input.adapters.map((adapter) => ({
+    delivers: deliveredBy(adapter),
+    leftToUser: new Set(
+      linkedForUser(selected, input.userLinks, [adapter]).map(resourceAddressIdentity),
+    ),
+  }));
+  // A project leaves to the user's link what an adapter links for the user, and lists a resource
+  // as soon as one adapter that delivers its kind links it here.
   const linked =
     namespace._tag === "project"
       ? selected.filter((address) =>
-          leftToUser.some((forUser) => forUser.has(resourceAddressIdentity(address)) === false),
+          readers.some(
+            ({ delivers, leftToUser }) =>
+              delivers(address) && leftToUser.has(resourceAddressIdentity(address)) === false,
+          ),
         )
-      : profileApplicationFor(input.state, namespace) === undefined
-        ? selected
-        : [
-            ...selected,
-            ...input.entries.flatMap((entry) =>
-              entry.origin === "builtin" ? [entry.address] : [],
-            ),
-          ];
+      : [
+          ...selected,
+          ...(profileApplicationFor(input.state, namespace) === undefined
+            ? []
+            : input.entries.flatMap((entry) =>
+                entry.origin === "builtin" ? [entry.address] : [],
+              )),
+        ].filter((address) => input.adapters.some((adapter) => deliveredBy(adapter)(address)));
   return {
     namespace,
     linked: new Set(linked.map(resourceAddressIdentity)),
     sourceIds: new Set([
       ...linked.map((address) => address.sourceRegistrationId),
+      ...hooks.map((address) => address.sourceRegistrationId),
       ...mountsOf(input, namespace).map((mount) => mount.sourceRegistrationId),
     ]),
     excluded: excludedIn(input.state, namespace),
@@ -323,7 +343,10 @@ const userResourcesSkill = (
 
 /** The guidance skills one command plans, and the folders they live in. */
 export type PlannedGeneratedSkills = {
-  /** The projects the state holds; a project's generated folder outlives none of them. */
+  /**
+   * The projects the state holds; a project's generated folder outlives none of them, unless a link
+   * record still points into it.
+   */
   readonly knownProjects: ReadonlyArray<string>;
   readonly projectsFolder: string;
   /** Each planned namespace and the folder of its generated skills, which holds no other one. */
@@ -435,8 +458,8 @@ const storageError = (planned: PlannedGeneratedSkills) => (error: PlatformError.
 
 /**
  * Writes each guidance skill that is not current, through a temporary file renamed into place, so
- * an agent never reads half a skill. Then removes the generated folder of every project the state
- * no longer holds. It runs before any link is created, so a new link never points at nothing.
+ * an agent never reads half a skill. It runs before any link is created, so a new link never
+ * points at nothing.
  */
 export const writeGeneratedSkills = (
   planned: PlannedGeneratedSkills,
@@ -444,11 +467,10 @@ export const writeGeneratedSkills = (
 ) => writeAll(planned, reports).pipe(Effect.mapError(storageError(planned)));
 
 const writeAll = Effect.fnUntraced(function* (
-  { knownProjects, projectsFolder: projects, skills }: PlannedGeneratedSkills,
+  { skills }: PlannedGeneratedSkills,
   reports: ReadonlyArray<GeneratedSkillReport>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const current = new Set(
     reports.flatMap((report) => (report.state === "current" ? [report.path] : [])),
   );
@@ -458,45 +480,107 @@ const writeAll = Effect.fnUntraced(function* (
     // A sync applies under the state's writer lock, so no other Tack writes this name meanwhile.
     yield* writeFileStaged(skill.entry.skillFilePath, skill.text);
   }
-  const folders = yield* fileSystem.readDirectory(projects).pipe(Effect.orElseSucceed(() => []));
-  for (const folder of folders.toSorted(compareCodeUnits))
-    if (knownProjects.includes(folder) === false)
-      yield* fileSystem.remove(path.join(projects, folder), { recursive: true, force: true });
+});
+
+/** The folder of each generated skill a link record points at, owed removals included. */
+const linkedGeneratedFolders = (links: ReadonlyArray<LinkRecord>) =>
+  links.flatMap((record) =>
+    record.resource.sourceRegistrationId === generatedSkillRegistrationId
+      ? [record.sourceDirectoryPath]
+      : [],
+  );
+
+/** Whether a link record points at `folder` or into it. */
+const isLinkedInto = (linked: ReadonlyArray<string>, folder: string, path: Path.Path) =>
+  linked.some((target) => target === folder || target.startsWith(`${folder}${path.sep}`));
+
+/**
+ * Removes from Tack's state every folder of a skill Tack generated that no link record points at,
+ * owed removals included, and the folder of each namespace that none points into: what a removal
+ * left unlinked, such as the skills of a removed source, project or adapter. A link Tack failed to
+ * remove keeps its folder, so no link it leaves points at nothing. The next sync writes again what
+ * it links.
+ */
+export const pruneUnlinkedGeneratedSkills = (
+  stateDirectory: string,
+  links: ReadonlyArray<LinkRecord>,
+) =>
+  pruneUnlinked(stateDirectory, linkedGeneratedFolders(links)).pipe(
+    Effect.mapError((error) => {
+      const failure = fileAccessFailure(error, stateDirectory);
+      return new StateStorageError({
+        message: `Tack could not remove its unlinked generated skills at ${failure.path}: ${failure.explanation}.`,
+        operation: "remove the unlinked generated skills",
+        path: failure.path,
+      });
+    }),
+  );
+
+const pruneUnlinked = Effect.fnUntraced(function* (
+  stateDirectory: string,
+  linked: ReadonlyArray<string>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const real = yield* fileSystem.realPath(stateDirectory).pipe(
+    // Coverage skip: a removal reads its state first, so its state directory exists here.
+    /* v8 ignore next -- @preserve */
+    Effect.orElseSucceed(() => stateDirectory),
+  );
+  const projects = projectsFolder(path, real);
+  const listed = (folder: string) =>
+    fileSystem.readDirectory(folder).pipe(
+      Effect.map((entries) => entries.toSorted(compareCodeUnits)),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+  const namespaces = [
+    namespaceFolder(path, real, { _tag: "user" }),
+    ...(yield* listed(projects)).map((name) => path.join(projects, name)),
+  ];
+  for (const folder of namespaces) {
+    if (isLinkedInto(linked, folder, path) === false) {
+      yield* fileSystem.remove(folder, { recursive: true, force: true });
+      continue;
+    }
+    for (const entry of yield* listed(folder))
+      if (linked.includes(path.join(folder, entry)) === false)
+        yield* fileSystem.remove(path.join(folder, entry), { recursive: true, force: true });
+  }
 });
 
 /**
  * Removes, from the generated folder of each planned namespace, every skill folder that no planned
- * guidance skill holds and no remaining link of `links` points at, such as the skill of a source
- * that no longer declares guidance. It runs after a sync applies its links, so a link that a sync
- * removed is gone first, and one it failed to remove keeps its folder.
+ * guidance skill holds and no link record of `links` points at, owed removals included, such as
+ * the skill of a source that no longer declares guidance; then the generated folder of every
+ * project the state no longer holds that no link record points into. It runs after a sync applies
+ * its links, so a link that a sync removed is gone first, and one it failed to remove, or whose
+ * removal an earlier command still owes, keeps its folder.
  */
 export const pruneGeneratedSkills = (
   planned: PlannedGeneratedSkills,
-  links: ReadonlyArray<ManagedLinkEvidence>,
-) => pruneAll(planned, links).pipe(Effect.mapError(storageError(planned)));
+  links: ReadonlyArray<LinkRecord>,
+) => pruneAll(planned, linkedGeneratedFolders(links)).pipe(Effect.mapError(storageError(planned)));
 
 const pruneAll = Effect.fnUntraced(function* (
-  { namespaces, skills }: PlannedGeneratedSkills,
-  links: ReadonlyArray<ManagedLinkEvidence>,
+  { knownProjects, namespaces, projectsFolder: projects, skills }: PlannedGeneratedSkills,
+  linked: ReadonlyArray<string>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const kept = new Set(skills.map((skill) => skill.entry.directoryPath));
-  for (const { namespace, folder } of namespaces) {
-    const place = choiceNamespaceIdentity(namespace);
-    const linked = new Set(
-      links.flatMap((link) =>
-        link.address.sourceRegistrationId === generatedSkillRegistrationId &&
-        choiceNamespaceIdentity(managedLinkTargetNamespace(link.target)) === place
-          ? [link.address.name]
-          : [],
-      ),
-    );
+  const kept = new Set([...skills.map((skill) => skill.entry.directoryPath), ...linked]);
+  for (const { folder } of namespaces) {
     const entries = yield* fileSystem.readDirectory(folder).pipe(Effect.orElseSucceed(() => []));
     for (const entry of entries.toSorted(compareCodeUnits))
-      if (kept.has(path.join(folder, entry)) === false && linked.has(entry) === false)
+      if (kept.has(path.join(folder, entry)) === false)
         yield* fileSystem.remove(path.join(folder, entry), { recursive: true, force: true });
   }
+  const folders = yield* fileSystem.readDirectory(projects).pipe(Effect.orElseSucceed(() => []));
+  for (const folder of folders.toSorted(compareCodeUnits))
+    if (
+      knownProjects.includes(folder) === false &&
+      isLinkedInto(linked, path.join(projects, folder), path) === false
+    )
+      yield* fileSystem.remove(path.join(projects, folder), { recursive: true, force: true });
 });
 
 /**

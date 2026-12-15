@@ -74,7 +74,10 @@ tack state clean --pending --user --apply
 
 `tack state clean` removes the links Tack manages from a selected target, chosen as
 [Targets](../commands#targets) says. `tack state clean --pending` retries pending removals, harness
-links and docs mounts alike, and the hook entries of a root that left its project. Both need `--apply` to change files.
+links and docs mounts alike, and the hook entries of a root that left its project. Both need
+`--apply` to change files. Like every command that removes links, it also removes from the state
+directory each skill Tack generated that no link, a pending removal included, points at any more;
+the next sync writes again what it links.
 
 ```sh
 tack state clean --project tack
@@ -129,7 +132,9 @@ tack state reset --apply
 entries handled as in `tack state clean`. With `--apply` it runs
 that cleanup and deletes the state only after the cleanup settles, with the files the extensions
 keep in the state directory's `extensions` folder, such as the script run history, whether they are
-on or off. A fixed profile application also ends with a reset.
+on or off, and the skills Tack generated in its `generated` folder. While a removal is still owed,
+the state stays, and so does each generated skill a link that removal concerns points at. A fixed
+profile application also ends with a reset. The bundle payloads Tack retains stay.
 
 ## Next
 

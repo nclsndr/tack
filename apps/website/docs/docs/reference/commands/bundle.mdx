@@ -179,12 +179,30 @@ with its registration ID. Apply the bundle where its originals are not registere
 with `tack source remove` first. A name a built-in source or a skill Tack generates holds stays
 taken: export the bundle again from a source that renames it. `tack bundle export` and
 `tack bundle check` refuse such a bundle with the same code, as no machine could apply it; they read
-no registered source, so only a built-in or a generated name refuses there. The sources of another
-bundle, such as an earlier revision of this one, hold no name against it. A bundle's source holds
-its names only while something uses it: a fixed application, an include, an enabled profile, a link
-Tack made or owes the removal of, or a hook's settings entry. Once a later revision supersedes it,
-its payload stays, and another source may take the names it held: `tack source add` accepts them,
-and a clash with it ends.
+no registered source, so only a built-in or a generated name refuses there.
+
+Bundles never clash with each other: the sources of another bundle, such as an earlier revision of
+this one, hold no name against it. A target holds one fixed application at a time, so revisions of
+one bundle, and different bundles in different projects, coexist. Uniqueness holds between ordinary
+sources, and between any source and a bundle.
+
+A bundle's source holds its names only while something in Tack's state uses its revision, and a
+revision is used as a whole: when one of its sources is used, all are. These are the uses:
+
+- a fixed application of one of its profiles, or one whose inventory holds one of its resources;
+- an include of one of its resources;
+- an enabled profile of it;
+- a docs attachment of one of its folders;
+- a link Tack made of one of its resources, or a link whose removal Tack still owes;
+- an interrupted change Tack recovers on its next command, which names one of its resources;
+- the settings entry of one of its hooks, for you or for a project that is still registered.
+
+An exclude is no use. Once nothing uses a revision, such as one a later revision superseded, its
+payload stays, and another source may take the names it held: `tack source add` accepts them, and a
+clash with it ends. A command that would use that revision again, `tack profile apply`,
+`tack pick include` or `tack profile enable` (and the same changes in `tack explore`), checks its
+names as `tack bundle apply` does and refuses with `profile-bundle-name-taken` before it writes
+anything. `tack docs attach` does not check yet.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
 is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign

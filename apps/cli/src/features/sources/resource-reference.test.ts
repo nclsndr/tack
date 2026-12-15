@@ -259,6 +259,28 @@ it("reads back the pick reference of a skill Tack generates, unless a source tak
   expect(Effect.runSync(sourceIdOf(labelled, "generated"))).toBe(team);
 });
 
+it("resolves the reference of a generated skill beside a source labelled generated, and that source's own", () => {
+  const second = { kind: "skill" as const, name: "second", sourceRegistrationId: team };
+  const generatedOf = (name: string) => ({
+    kind: "skill" as const,
+    name,
+    sourceRegistrationId: generatedSkillRegistrationId,
+  });
+  const labelled = {
+    entries: [
+      { address: second },
+      { address: generatedOf("alpha-guidance-tk") },
+      { address: generatedOf("tack-user-resources") },
+    ],
+    sources: [source(team, "generated")],
+  };
+  for (const name of ["alpha-guidance-tk", "tack-user-resources"])
+    expect(Effect.runSync(resolvePickReference(labelled, `generated:skill:${name}`))).toEqual(
+      generatedOf(name),
+    );
+  expect(Effect.runSync(resolvePickReference(labelled, "generated:skill:second"))).toEqual(second);
+});
+
 it("names an unhealthy source by its folder only when no other source takes that name", () => {
   const named = withNamedSources({
     sources: [unhealthy(team, "team-folder"), healthy(me, "me"), unhealthy(third, "me")],

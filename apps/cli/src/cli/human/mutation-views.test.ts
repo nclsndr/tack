@@ -582,6 +582,11 @@ describe("source relocate", () => {
       `Source ${registrationId} already points at ~/code/moved; nothing changed.`,
     );
   });
+
+  it("names the sync that brings the links of a moved source up to date", () => {
+    expect(hintsIn(view(relocated(true)))).toEqual(["tack sync --all"]);
+    expect(hintsIn(view(relocated(false)))).toEqual([]);
+  });
 });
 
 describe("project hooks enable and disable", () => {
@@ -1055,7 +1060,9 @@ describe("docs attach, detach and configure", () => {
       expect(lines(output)).toContain("  attached     skills:handbook");
       expect(lines(output)).toContain("  destination  knowledge");
       expect(lines(output)).toContain("  default      skills:handbook");
-      expect(hintsIn(output)).toEqual(["tack sync --no-adapters --project demo"]);
+      // A full project sync, which also links the guidance skill of a source it reaches only
+      // through its docs.
+      expect(hintsIn(output)).toEqual(["tack sync --project demo"]);
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
     }),
   );

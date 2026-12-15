@@ -1,4 +1,4 @@
-import { agentText, bareSkillText, writeUnder } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, hookText, writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -489,6 +489,46 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
         expect(yield* f.fs.exists(blog)).toBe(true);
         expect(yield* f.fs.exists(leftOver)).toBe(false);
         expect(yield* f.fs.exists(f.skillFile)).toBe(true);
+      }).pipe(Effect.scoped),
+  );
+
+  test.effect(
+    "lists only what an enabled adapter delivers, and gives a source whose hooks alone reach the user its guidance skill",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const team = f.path.join(f.root, "team");
+        yield* writeUnder(team)(
+          "tack.yaml",
+          "version: 1\nname: team\nguidance:\n  - when: Reviewing.\n    body: Read it all.\nagents: [{ path: agents }]\nhooks: [{ path: hooks }]\n",
+        );
+        yield* writeUnder(team)("agents/auditor.md", agentText("auditor"));
+        yield* writeUnder(team)("hooks/fmt.json", hookText("fmt"));
+        const { registration } = yield* registerSource(f.options, { sourcePath: team });
+        for (const address of [
+          { kind: "agent", name: "auditor", sourceRegistrationId: registration.id },
+          { kind: "hook", name: "fmt", sourceRegistrationId: registration.id },
+        ] as const)
+          yield* setChoice(f.options, {
+            namespace: { _tag: "user" },
+            address,
+            decision: "include",
+          });
+        yield* mutateStateFixture(f.options, (state) => ({
+          ...state,
+          data: { ...state.data, enabledAdapters: ["codex"] },
+        }));
+        const names = (applied: Effect.Success<ReturnType<typeof f.syncUser>>) =>
+          (applied.plan.generatedSkills ?? []).map(({ name }) => name).sort();
+        // Codex links no agent but writes the hook, so the source's guidance reaches the user and
+        // nothing that is not built in is listed.
+        expect(names(yield* f.syncUser())).toEqual(["team-guidance-tk"]);
+        yield* enableAdapters(f.options, ["claude"]);
+        const both = yield* f.syncUser();
+        expect(names(both)).toEqual(["tack-user-resources", "team-guidance-tk"]);
+        expect(yield* f.fs.readFileString(f.path.join(f.resourcesLink, "SKILL.md"))).toContain(
+          "`auditor` (agent)",
+        );
       }).pipe(Effect.scoped),
   );
 

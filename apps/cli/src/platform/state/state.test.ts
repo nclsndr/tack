@@ -1052,7 +1052,9 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
         const statePath = path.join(stateDirectory, stateFileName);
         const lockPath = path.join(stateDirectory, lockFileName);
         const dotenvPath = path.join(stateDirectory, dotenvFileName);
+        const generated = path.join(stateDirectory, "generated", "user", "x-guidance-tk");
         yield* initializeState(options);
+        yield* fileSystem.makeDirectory(generated, { recursive: true });
 
         const checkpointError = yield* withStateCheckpointWriter(options, (writer) =>
           Effect.gen(function* () {
@@ -1069,6 +1071,8 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
         expect(checkpointError).toBeInstanceOf(StateMutationError);
         expect(yield* fileSystem.exists(statePath)).toBe(false);
         expect(yield* fileSystem.exists(lockPath)).toBe(false);
+        // The skills Tack generated go with the state; the operator's dotenv file stays.
+        expect(yield* fileSystem.exists(path.join(stateDirectory, "generated"))).toBe(false);
         expect(yield* fileSystem.exists(dotenvPath)).toBe(true);
       }),
     ),
@@ -1361,12 +1365,15 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
     ),
   );
 
-  stateIt.effect("keeps state when the extension files cannot be deleted", () =>
+  stateIt.effect.each([
+    { folder: "extensions", operation: "delete extension files" },
+    { folder: "generated", operation: "delete generated skills" },
+  ])("keeps state when the $folder folder cannot be deleted", ({ folder, operation }) =>
     withStateDirectory((stateDirectory) =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const options = stateOptionsAt(stateDirectory);
-        const folderPath = path.join(stateDirectory, "extensions");
+        const folderPath = path.join(stateDirectory, folder);
         yield* initializeState(options);
 
         const deletionError = yield* provideTestFileSystem(
@@ -1379,7 +1386,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
 
         expect(deletionError).toMatchObject({
           _tag: "StateStorageError",
-          operation: "delete extension files",
+          operation,
           path: folderPath,
         });
         expect(yield* readState(options)).toEqual(emptyState());

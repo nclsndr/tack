@@ -54,7 +54,6 @@ import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import { isLinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
 import { refuseTakenGeneratedNames } from "../sources/catalog.ts";
-import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
 export type ReconcileCommandOptions = {
@@ -199,9 +198,9 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     stateDirectory: yield* resolveStateDirectory(stateOptions),
   });
   // A sync of one source rewrites and links the generated skills of a namespace that has a skill
-  // written from that source or still holds a link of it, and leaves every other namespace's as it
-  // is. It keeps all of a namespace's generated skills together: the planner removes a generated
-  // link it is not given.
+  // written from that source or still holds a link of it, a docs mount and an owed removal
+  // included, and leaves every other namespace's as it is. It keeps all of a namespace's generated
+  // skills together: the planner removes a generated link it is not given.
   const touched = new Set(
     sourceRegistrationId === undefined
       ? []
@@ -209,8 +208,8 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
           ...everyGeneratedSkill.skills.flatMap((skill) =>
             skill.sources.includes(sourceRegistrationId) ? [skill.namespace] : [],
           ),
-          ...managedLinksOf(state.data.links).flatMap((link) =>
-            link.sourceRegistrationId === sourceRegistrationId
+          ...state.data.links.flatMap((link) =>
+            link.resource.sourceRegistrationId === sourceRegistrationId
               ? [managedLinkTargetNamespace(link.target)]
               : [],
           ),

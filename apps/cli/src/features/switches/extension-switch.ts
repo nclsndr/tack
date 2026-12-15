@@ -33,8 +33,13 @@ import {
   preparedBatchOfPlan,
 } from "../reconciliation/reconciliation-application.ts";
 import { planReconciliation } from "../reconciliation/reconciliation.ts";
-import { writeGeneratedSkills, type GeneratedSkill } from "../reconciliation/generated-skills.ts";
+import {
+  pruneUnlinkedGeneratedSkills,
+  writeGeneratedSkills,
+  type GeneratedSkill,
+} from "../reconciliation/generated-skills.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
+import { guidanceSkillOf } from "../../domain/generated/guidance-skill.ts";
 import type { PreparedReconciliation } from "../reconciliation/reconcile-command.ts";
 import { planSync, type SyncPlan } from "../reconciliation/sync-command.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -321,9 +326,19 @@ const settleTargets = Effect.fnUntraced(function* (
   const listed = new Set(
     planned.flatMap(({ skills }) => skills.map((skill) => skill.entry.skillFilePath)),
   );
-  const left = generatedOf(before)
-    .flatMap(({ skills }) => skills)
-    .filter((skill) => listed.has(skill.entry.skillFilePath) === false);
+  const listedBefore = new Set(
+    generatedOf(before).flatMap(({ skills }) => skills.map((skill) => skill.entry.skillFilePath)),
+  );
+  // A guidance skill a project no longer needs, or newly needs, such as that of a source it links
+  // only through a docs mount: the switch links neither, a sync of the project does.
+  const left = [
+    ...generatedOf(before)
+      .flatMap(({ skills }) => skills)
+      .filter((skill) => listed.has(skill.entry.skillFilePath) === false),
+    ...planned
+      .flatMap(({ skills }) => skills)
+      .filter((skill) => listedBefore.has(skill.entry.skillFilePath) === false),
+  ];
   return [
     ...new Set([
       ...after
@@ -405,8 +420,7 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
  * Switches extensions off: removes the links of their built-in skills, and nothing else a sync would
  * change, then clears the switches. A link it cannot remove leaves every switch on, so the same
  * command tries again. It keeps the extensions' mounts, which the change names, and their data. The
- * folder of each unlinked guidance skill stays in Tack's state until the next sync of its namespace
- * removes it; no link points at it meanwhile.
+ * folder of each guidance skill it unlinks goes from Tack's state with its last link.
  */
 export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(function* (
   stateOptions: StateOptions,
@@ -422,13 +436,24 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
         const before = yield* planAll(stateOptions, cwd, snapshot);
         const after = yield* planAll(stateOptions, cwd, offSnapshot);
         const sources = builtinSourcesOf(extensions);
-        const guidance = guidanceNamesOf(before, sources);
+        // The names come from the extensions' own sources, not from what the namespaces plan: a
+        // guidance skill a namespace excluded since its last sync is planned nowhere, yet its link
+        // is still there.
+        const guidance = new Set(
+          (yield* snapshot.sourceInspections).flatMap((inspection) => {
+            const skill = sources.has(inspection.registration.id)
+              ? guidanceSkillOf(inspection)
+              : undefined;
+            return skill === undefined ? [] : [skill.name];
+          }),
+        );
         const { unlinked, failures } = yield* applySources(
           writer,
           yield* planSwitch(stateOptions, cwd, offSnapshot, after.user, { sources, guidance }),
           sources,
           guidance,
         );
+        yield* pruneUnlinkedGeneratedSkills(writer.stateDirectory, writer.current().data.links);
         const kept = managedMountsOf(writer.current().data.links)
           .flatMap((mount) =>
             extensions.some((id) => id === ownerOf(mount)) ? [mount.destinationPath] : [],

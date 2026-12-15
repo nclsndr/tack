@@ -37,13 +37,13 @@ docs:
     path: knowledge
 ```
 
-`tack docs attach`, `docs detach` and `docs configure` save at once; `sync` then mounts or unmounts:
+`tack docs attach`, `docs detach` and `docs configure` save at once; `sync` then mounts or unmounts, and links or unlinks the guidance skill of a source the project reaches only through its docs (`sync --no-adapters` mounts alone):
 
 ```sh
 tack docs attach handbook --project PROJECT
 tack docs configure --project PROJECT --default handbook
-tack sync --no-adapters --project PROJECT
-tack sync --no-adapters --project PROJECT --apply
+tack sync --project PROJECT
+tack sync --project PROJECT --apply
 tack docs target --project PROJECT
 ```
 

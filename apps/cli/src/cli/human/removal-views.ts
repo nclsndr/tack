@@ -7,6 +7,7 @@ import type {
   MountPlan,
 } from "../../domain/links/mount-schema.ts";
 import type { SourceRemovalPlan } from "../../features/removal/source-removal.ts";
+import { userResourcesSkillName } from "../../domain/generated/user-resources-skill.ts";
 import type {
   DroppedDocsAttachment,
   DroppedPick,
@@ -508,12 +509,24 @@ const dependantRows = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<str
 
 /** The sync of every target, which removes the hook entries of a removed source. */
 const syncEverywhere = commandLine("sync", "--all", "--apply");
+const syncUser = commandLine("sync", "--user", "--apply");
+
+/**
+ * Whether the user's resources skill lists the removed source: a resource of it is linked for the
+ * user. The next user sync rewrites that skill, or removes it with the last source it lists.
+ */
+const listedForUser = (plan: SourceRemovalPlan) =>
+  plan.removal.actions.some(
+    ({ evidence }) =>
+      evidence.target._tag === "user" && evidence.address.sourceRegistrationId === plan.source.id,
+  );
 
 /** `tack source remove`: the removal planned or done. */
 export const sourceRemoveView = removalView<"source-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const name = plan.source.label ?? plan.source.id;
+    const listed = listedForUser(plan);
     return frameView(envelope, style, {
       scope: `source ${name}`,
       body: [
@@ -557,6 +570,12 @@ export const sourceRemoveView = removalView<"source-remove">(
           `The next \`${syncEverywhere}\` removes those that no other picked hook needs${removal === undefined ? ", once the source is removed" : ""}.`,
           style,
         ),
+        listed
+          ? paragraph(
+              `The skill ${userResourcesSkillName} still lists this source until the next \`${syncUser}\` rewrites it.`,
+              { width: style.width, paint: style.dim },
+            )
+          : [],
       ],
       hints: uniqueHints(
         removal === undefined
@@ -564,6 +583,7 @@ export const sourceRemoveView = removalView<"source-remove">(
           : [
               ...retryHints([removal]),
               ...(plan.hookEntriesKept === undefined ? [] : [syncEverywhere]),
+              ...(listed ? [syncUser] : []),
               // What the dropped profiles brought from other sources leaves at the next sync.
               ...uniqueHints(
                 plan.profileLayers.map((layer) =>

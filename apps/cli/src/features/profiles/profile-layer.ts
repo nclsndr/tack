@@ -43,6 +43,7 @@ import { profileReference } from "../sources/declared-profile.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { readProfileLayer, resolveProfileLayer } from "../sources/profile-layers.ts";
 import { registeredProfileOwner } from "./profile-reference.ts";
+import { refuseRevivedBundleNames } from "./bundle-snapshot.ts";
 
 /**
  * What a layer does to one of its members: it `added` or `removed` it, `kept` it because something
@@ -310,6 +311,15 @@ export const requireEnableableLayer = Effect.fnUntraced(function* (
   const [first, ...rest] = layer.issues;
   if (first !== undefined)
     return yield* refuseWith([["tack", "profile", "check", reference]], first, ...rest);
+  // The layer, or a member of it, can put an earlier bundle revision back into use.
+  yield* refuseRevivedBundleNames(
+    snapshot,
+    withProfileLayers(snapshot.state, namespace, [
+      ...profileLayersOf(snapshot.state, namespace),
+      { sourceRegistrationId: layer.sourceRegistrationId, profileName: layer.profileName },
+    ]),
+    layer.members,
+  );
   return { builtins, layer: { ...layer, namespace } };
 });
 

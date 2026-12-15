@@ -281,7 +281,8 @@ tack source relocate /path/to/my-source /path/to/moved-source   # by its old fol
 
 `tack source relocate` changes the registration at once and keeps its registration ID, so the
 picks and docs attachments that name the source stay. Existing links keep their recorded source
-until the next `tack sync` replaces them, and that sync also moves the docs mounts. The built-in
+until the next `tack sync` replaces them, and that sync also moves the docs mounts and replaces a
+guidance skill named after an old label; the text view ends with `Next: tack sync --all`. The built-in
 source cannot be relocated. The source at its new folder meets the rules `tack source add` applies
 before it writes anything: a label another source declares is refused with `source-name-taken`, a
 skill or agent another source holds, or a skill named like a skill Tack generates, with
@@ -332,6 +333,15 @@ every project and for the user, the picks and docs attachments that name the sou
 profiles it declares, the fixed profile applications it affects, and the registered sources that
 still refer to it.
 
+It also lists every link of the source's guidance skill, even when the source no longer reads as it
+did at its last sync: its folder gone, its `tack.yaml` broken, its label renamed or its guidance
+deleted. A link record names a generated skill, not its source, so the command removes each
+recorded `LABEL-guidance-tk` link, in every project, worktree and fixed application and for the
+user, whose name no other source present reads with now, and each exclude of such a skill. Another
+source that cannot be read at that moment holds no guidance name either: its next sync would remove
+those links all the same. When the source was linked for you, `tack-user-resources` still lists it
+until the next `tack sync --user`, which the text view names.
+
 ```sh
 tack source remove brain             # preview
 tack source remove brain --apply
@@ -342,10 +352,12 @@ the enabled profiles. A fixed profile application of a profile the source declar
 its project returns to daily selection on its next sync. An application that only holds members of
 the source keeps them as unresolved members. A source that names the removed one in `depends-on` is
 reported, because its resources that require the removed source's resources become blocked. A link
-that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The
-built-in source and bundle-provided sources cannot be removed, and the source folder is never
-touched. The entries of the source's [hooks](../tack-yaml#hooks) stay in each harness's settings file
-until the next `tack sync --all --apply`; the preview names each file and its hooks.
+that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The skill
+folders Tack generated for the removed links go from its state directory with their last link; one
+a pending removal still points at stays. The built-in source and bundle-provided sources cannot be
+removed, and the source folder is never touched. The entries of the source's
+[hooks](../tack-yaml#hooks) stay in each harness's settings file until the next
+`tack sync --all --apply`; the preview names each file and its hooks.
 
 ## Next
 

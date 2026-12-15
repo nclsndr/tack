@@ -1,5 +1,6 @@
 import { requireMutableChoice } from "../../features/choices/builtin-choice.ts";
 import { requireVisibleExcludes } from "../../features/choices/pick.ts";
+import { refuseRevivingPicks } from "../../features/profiles/bundle-snapshot.ts";
 import { Effect, type Context } from "effect";
 import { listChoices, removeChoice, setChoice } from "../../features/choices/choice.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
@@ -248,15 +249,17 @@ export const makeExplorerEditor = (options: {
           : requireLayerNamespace(state, namespace);
     const changes = pending.flatMap((change) => (change.kind === "choice" ? [change] : []));
     for (const { address } of changes) yield* requireMutableChoice(catalog, address);
+    const choices = changes.flatMap(({ address, decision }) =>
+      decision === "unset" ? [] : [{ address, decision, namespace }],
+    );
     yield* requireVisibleExcludes(
       catalog,
       state,
       yield* profileLayers,
-      changes.flatMap(({ address, decision }) =>
-        decision === "unset" ? [] : [{ address, decision, namespace }],
-      ),
+      choices,
       userExcludeCommand,
     );
+    yield* refuseRevivingPicks(snapshot, choices);
   });
 
   const preview: ExplorerEditor["preview"] = (pending) =>

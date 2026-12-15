@@ -43,6 +43,7 @@ import {
   type PreparedBatchExtension,
 } from "../links/link-engine.ts";
 import { destinationObservationMessage } from "../links/managed-link-ownership.ts";
+import { pruneUnlinkedGeneratedSkills } from "../reconciliation/generated-skills.ts";
 import {
   causeForRemovalEvidence,
   pendingInRemovalScope,
@@ -320,6 +321,8 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
       }),
     extension,
   );
+  // The skills Tack generated for the links it removed go with them, so none waits for a sync.
+  yield* pruneUnlinkedGeneratedSkills(writer.stateDirectory, writer.current().data.links);
   return {
     actions,
     ...(mountActions.length === 0 ? {} : { mountActions }),

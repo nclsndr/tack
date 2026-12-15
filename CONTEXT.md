@@ -223,17 +223,31 @@ _Avoid_: source selector (a selector chooses the project or the user), source pa
 Two healthy resources of one kind with the same name in different sources. Each skill or agent
 name is unique across the sources, built-in ones included, so `source add`, `source relocate`,
 `import add` and `extension enable` refuse a name another source holds, with `resource-name-taken`,
-and `bundle apply` a bundle whose sources take one, with `profile-bundle-name-taken`; the sources
-of bundles hold no name against each other, as revisions of one bundle are kept side by side. A
-bundle's source holds its names only while something uses it: a fixed application, an include, an
-enabled profile, a link Tack made or owes the removal of, a journal entry or a hook's settings
-entry. A revision another one superseded stays retained and holds none. A
+and `bundle apply` a bundle whose sources take one, with `profile-bundle-name-taken`. Bundles never
+clash with each other: a target holds one fixed application at a time, so revisions of one bundle,
+and different bundles in different projects, coexist. Uniqueness holds between ordinary sources,
+and between any source and a bundle. A bundle's source holds its names only while its **Bundle
+revision** is used; an **Unused bundle revision** holds none. A
 clash exists only when a later pull or edit brings one: it is the error `resource-name-taken`, which
 `source check`, `source`, `catalog`, `status` and `doctor` report, and renaming one resource, never
 a built-in one or one a bundle provided, settles it. `sync` reports no name clash: when both
 resources are selected for one destination, it reports their collision, the separate delivery case
 where two selected resources need one destination name.
 _Avoid_: duplicate, collision
+
+**Bundle revision**:
+The sources one applied bundle archive registered, identified by the archive's digest. Applying a
+later export of the same profile registers another revision beside it; Tack retains every revision's
+payload for recovery and never removes one.
+_Avoid_: version, copy
+
+**Unused bundle revision**:
+A bundle revision nothing in Tack's state uses, such as one a later revision superseded. A revision
+is used as a whole, through any of its sources; the uses are listed once, in the `tack bundle apply`
+reference. An exclude is no use. An unused revision holds no name, so another source may take its
+names; `profile apply`, `pick include` and `profile enable` refuse to use it again while one is
+taken, with `profile-bundle-name-taken`.
+_Avoid_: stale, orphaned, superseded (a cause, not the state)
 
 **Twin**:
 One side of a name clash, seen from the other: the resource of the same kind and name in another

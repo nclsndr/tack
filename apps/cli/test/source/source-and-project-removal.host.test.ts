@@ -270,6 +270,183 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
     ),
   );
 
+  const brainDeclaration = (name: string, guidance: boolean) =>
+    `version: 1\nname: ${name}\n${guidance ? "guidance:\n  - when: Always.\n    body: Branch first.\n" : ""}skills:\n  - path: skills\ndocs:\n  - name: guide\n    path: guide\n`;
+
+  removalIt.effect.each([
+    {
+      trigger: "its folder is gone",
+      change: (brain: string) =>
+        Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(brain, { recursive: true })),
+      reference: undefined,
+    },
+    {
+      trigger: "its tack.yaml is broken",
+      change: (brain: string) => write(`${brain}/tack.yaml`, "version: 1\nname: [\n"),
+      reference: undefined,
+    },
+    {
+      trigger: "its label was renamed",
+      change: (brain: string) => write(`${brain}/tack.yaml`, brainDeclaration("brain2", true)),
+      reference: "brain2",
+    },
+    {
+      trigger: "its guidance was deleted",
+      change: (brain: string) => write(`${brain}/tack.yaml`, brainDeclaration("brain", false)),
+      reference: "brain",
+    },
+  ])("removes every link of the guidance skill of a source when $trigger since its sync", (row) =>
+    withRemovalWorld(({ brain, brainId, options, tack }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        yield* deliverBrain(tack);
+        yield* row.change(brain);
+        const reference = row.reference ?? brainId;
+        const preview = yield* run(tack, ["source", "remove", reference]);
+        expect(preview.envelope).toMatchObject({
+          plan: {
+            removal: {
+              scope: { _tag: "source", generatedSkills: ["brain-guidance-tk"] },
+            },
+          },
+        });
+        const guidance = sourcePlanOf(preview.envelope.plan).removal.actions.filter(
+          ({ evidence }) => evidence.address.name === "brain-guidance-tk",
+        );
+        expect(guidance.map(({ evidence }) => evidence.target._tag)).toEqual([
+          "user",
+          "project-root",
+        ]);
+        expect((yield* run(tack, ["source", "remove", reference, "--apply"])).exitCode).toBe(0);
+        for (const action of guidance) expect(yield* fs.exists(action.destinationPath)).toBe(false);
+        // The user's resources skill stays linked until the next user sync rewrites it.
+        expect(
+          managedLinksOf((yield* readState(options)).data.links)
+            .map(({ address }) => address.name)
+            .sort(),
+        ).toEqual(["lint", "tack-user-resources"]);
+      }),
+    ),
+  );
+
+  removalIt.effect(
+    "removes the guidance links of a renamed source from a project under a fixed profile, and the excludes of its guidance skill, and keeps another source's",
+    () =>
+      withRemovalWorld(({ brain, brainId, options, root, tack, toolsId }) =>
+        Effect.gen(function* () {
+          yield* write(
+            `${root}/tools/tack.yaml`,
+            "version: 1\nname: tools\ndepends-on: [brain]\nguidance:\n  - when: Linting.\n    body: Run it.\nskills:\n  - path: skills\n",
+          );
+          yield* deliverBrain(tack);
+          expect(
+            (yield* run(tack, ["pick", "exclude", "generated:skill:brain-guidance-tk", "--user"]))
+              .exitCode,
+          ).toBe(0);
+          // A fixed application of another source's profile holds a member of `brain`.
+          yield* mutateStateFixture(options, (state) => ({
+            format: 1,
+            data: {
+              ...state.data,
+              profileApplications: [
+                {
+                  namespace: { _tag: "project", projectName: "demo" },
+                  profileName: "kit",
+                  sourceRegistrationId: toolsId,
+                  direct: [{ ...review(brainId), kind: "skill" }],
+                  inventory: [{ ...review(brainId), kind: "skill" }],
+                  targets: [],
+                },
+              ],
+            },
+          }));
+          yield* write(`${brain}/tack.yaml`, brainDeclaration("brain2", true));
+          const preview = yield* run(tack, ["source", "remove", "brain2"]);
+          const exclude = {
+            namespace: { _tag: "user" },
+            address: generatedSkillAddress("brain-guidance-tk"),
+            decision: "exclude",
+          };
+          expect(sourcePlanOf(preview.envelope.plan).picks).toContainEqual(exclude);
+          expect(
+            sourcePlanOf(preview.envelope.plan)
+              .removal.actions.filter(
+                ({ evidence }) => evidence.address.name === "brain-guidance-tk",
+              )
+              .map(({ evidence }) => evidence.target._tag),
+          ).toEqual(["user", "project-root"]);
+          expect((yield* run(tack, ["source", "remove", "brain2", "--apply"])).exitCode).toBe(0);
+          const after = yield* readState(options);
+          expect(after.data.userChoices).toEqual([]);
+          expect(
+            managedLinksOf(after.data.links).flatMap(({ address }) =>
+              address.name.endsWith("-guidance-tk") ? [address.name] : [],
+            ),
+          ).toEqual(["tools-guidance-tk"]);
+        }),
+      ),
+  );
+
+  removalIt.effect(
+    "removes the skills Tack generated with their last link, and keeps one a removal still owes",
+    () =>
+      withRemovalWorld(({ options, root, tack }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const state = yield* fs.realPath(`${root}/state`);
+          const generated = (...parts: ReadonlyArray<string>) =>
+            fs.exists([state, "generated", ...parts].join("/"));
+          yield* deliverBrain(tack);
+          expect(yield* generated("projects", "demo", "brain-guidance-tk")).toBe(true);
+          expect(yield* generated("user", "brain-guidance-tk")).toBe(true);
+
+          expect((yield* run(tack, ["project", "remove", "demo", "--apply"])).exitCode).toBe(0);
+          expect(yield* generated("projects", "demo")).toBe(false);
+          expect(yield* generated("user", "brain-guidance-tk")).toBe(true);
+
+          // A link Tack cannot remove keeps the folder it points at.
+          const user = managedLinksOf((yield* readState(options)).data.links).find(
+            ({ address }) => address.name === "brain-guidance-tk",
+          );
+          const destination = `${options.homeDirectory}/.agents/skills/brain-guidance-tk`;
+          expect(user).toBeDefined();
+          yield* fs.remove(destination);
+          yield* fs.writeFileString(destination, "foreign\n");
+          expect((yield* run(tack, ["source", "remove", "brain", "--apply"])).exitCode).toBe(1);
+          expect(yield* generated("user", "brain-guidance-tk")).toBe(true);
+
+          yield* fs.remove(destination);
+          expect(
+            (yield* run(tack, ["state", "clean", "--pending", "--all", "--apply"])).exitCode,
+          ).toBe(0);
+          expect(yield* generated("user", "brain-guidance-tk")).toBe(false);
+        }),
+      ),
+  );
+
+  removalIt.effect(
+    "keeps the generated skills of a project a reset still owes the removal of a link into, through the next sync",
+    () =>
+      withRemovalWorld(({ repository, root, tack }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          yield* deliverBrain(tack);
+          const skills = `${repository}/.agents/skills`;
+          const folder = `${yield* fs.realPath(`${root}/state`)}/generated/projects/demo/brain-guidance-tk`;
+          yield* Effect.gen(function* () {
+            yield* fs.chmod(skills, 0o555);
+            expect((yield* run(tack, ["state", "reset", "--apply"])).exitCode).toBe(1);
+            expect(yield* fs.exists(folder)).toBe(true);
+            // The project is gone from the state, and the sync that enabling an adapter runs
+            // still keeps the folder the owed link points at.
+            expect((yield* run(tack, ["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
+            expect(yield* fs.exists(folder)).toBe(true);
+            expect(yield* fs.exists(`${skills}/brain-guidance-tk/SKILL.md`)).toBe(true);
+          }).pipe(Effect.ensuring(fs.chmod(skills, 0o755).pipe(Effect.orDie)));
+        }),
+      ),
+  );
+
   removalIt.effect(
     "drops the profile applications a source publishes and reports the members others lose",
     () =>

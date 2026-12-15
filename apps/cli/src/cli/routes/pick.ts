@@ -12,6 +12,7 @@ import {
   resolvePick,
   storedPickFor,
 } from "../../features/choices/pick.ts";
+import { refuseRevivingPicks } from "../../features/profiles/bundle-snapshot.ts";
 import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -73,6 +74,7 @@ const setPicks = (
       );
       const [failure, ...more] = failures;
       if (failure !== undefined) return outcomeForReferenceErrors([failure, ...more]);
+      yield* refuseRevivingPicks(snapshot, choices);
       return choiceSetOutcome(
         outcome,
         yield* setChoices(writer, distinct(choices, choiceIdentity)),

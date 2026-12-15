@@ -99,6 +99,12 @@ it.each([
   ["an include in a project", withProject({ choices: [{ address: lint, decision: "include" }] })],
   ["an enabled profile for the user", withData({ userProfileLayers: [layer] })],
   ["an enabled profile in a project", withProject({ profileLayers: [layer] })],
+  [
+    "a docs attachment of one of its folders",
+    withProject({
+      extensions: { docs: { attachments: [{ sourceRegistrationId: ids.sibling, name: "guide" }] } },
+    }),
+  ],
   ["a link Tack made or owes the removal of", withData({ links: [link] })],
   ["a journal entry", withData({ journal: [{ _tag: "create", link }] })],
   [
@@ -129,4 +135,19 @@ it("does not count an exclude as a use", () => {
   expect(
     unusedBundleSources(withData({ userChoices: [{ address: lint, decision: "exclude" }] })),
   ).toEqual([ids.owner, ids.sibling, ids.later]);
+});
+
+it("does not count the settings entry record of a project that is no longer registered", () => {
+  const record = {
+    settingsPath: "/work/gone/.claude/settings.local.json",
+    adapter: "claude",
+    target: { _tag: "project-root", projectName: "gone", canonicalPath: "/work/gone" },
+    resource: { kind: "hook", name: "fmt", sourceRegistrationId: ids.sibling },
+    entries: [{ event: "PostToolUse", group: { hooks: [{ type: "command", command: "fmt" }] } }],
+  } as const;
+  expect(unusedBundleSources(withData({ settingsEntries: [record] }))).toEqual([
+    ids.owner,
+    ids.sibling,
+    ids.later,
+  ]);
 });

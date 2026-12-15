@@ -86,7 +86,7 @@ export const makeCommandSnapshot = Effect.fnUntraced(function* (
       ),
     );
     const catalog = yield* Effect.cached(
-      Effect.map(previous.catalog, (resolved) => withUnusedBundleSources(resolved, unused)),
+      Effect.zipWith(previous.catalog, sourceInspections, withUnusedBundleSources),
     );
     return {
       state,

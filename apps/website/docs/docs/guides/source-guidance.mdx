@@ -287,7 +287,8 @@ Preview the rewrite with `tack sync --project app`, then apply it:
 - `tack-user-resources` and the `LABEL-guidance-tk` name of each source present with guidance, the
   built-in ones included, are taken like any skill name: a source skill with one of them stops every
   sync until you rename it ([Generated skill names](../reference/selection#generated-skill-names)).
-- When a source drops its guidance, the next sync removes its guidance skill.
+- When a source drops its guidance, the next sync removes its guidance skill. `tack source remove`
+  removes the source's guidance skill at once, even when its folder is gone or its label changed.
 
 ## Next
 

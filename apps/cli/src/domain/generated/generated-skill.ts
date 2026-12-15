@@ -9,6 +9,9 @@ import { userResourcesSkillName } from "./user-resources-skill.ts";
  */
 export const generatedSkillRegistrationId = "5c0f2a1e-7d3b-4e8a-9b6c-2f4d8e1a3c57";
 
+/** The folder of Tack's state directory that holds the skills Tack generates. */
+export const generatedFolder = "generated";
+
 /** The address of a skill Tack generates, by its name. */
 export const generatedSkillAddress = (name: string) =>
   ({ kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId }) as const;

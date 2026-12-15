@@ -12,10 +12,16 @@ import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.
 import { runBundleExport, inspectBundle } from "../../src/features/profiles/bundle-export.ts";
 import { runBundleApply } from "../../src/features/profiles/bundle-apply.ts";
 import { runSyncCommand } from "../../src/features/reconciliation/sync-command.ts";
-import { readInvocationSnapshot } from "../../src/features/snapshot/command-snapshot.ts";
+import {
+  makeCommandSnapshot,
+  readInvocationSnapshot,
+} from "../../src/features/snapshot/command-snapshot.ts";
 import { collectProfileInput } from "../../src/features/profiles/profile-copy.ts";
 import { addSource } from "../../src/features/registration/source-add.ts";
 import { checkSource } from "../../src/features/sources/source-check.ts";
+import { runProfileApply } from "../../src/features/profiles/profile-apply.ts";
+import { requireEnableableLayer } from "../../src/features/profiles/profile-layer.ts";
+import { refuseRevivingPicks } from "../../src/features/profiles/bundle-snapshot.ts";
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
@@ -344,10 +350,10 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       }),
   );
   test.effect(
-    "lets a source take a name that only a superseded bundle revision holds, and keeps it taken while the revision is in use",
+    "lets a source take a name that only a superseded bundle revision holds, keeps it taken while the revision is in use, and refuses every path that would use it again",
     () =>
       Effect.gen(function* () {
-        const { path, root, options, request, run, write, file, exportAgain } =
+        const { path, root, options, request, run, write, file, exportAgain, archive } =
           yield* bundleFixture;
         // The first revision holds review and its dependency style; the third drops style.
         expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
@@ -377,6 +383,132 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         const snapshot = yield* readInvocationSnapshot(options);
         expect((yield* snapshot.catalog).nameClashes).toBeUndefined();
         expect((yield* snapshot.catalog).unusedBundleSources).toHaveLength(1);
+
+        // Each path that would put the first revision back into use refuses as bundle apply does,
+        // before it writes anything.
+        const kept = yield* readState(options);
+        const revision = kept.data.sources.find(
+          ({ bundle }) => bundle?.identity === archive.manifest.identity,
+        )?.bundle;
+        expect(revision).toBeDefined();
+        const label = bundleSourceLabel(revision!);
+        const applied = yield* run(
+          runProfileApply(options, { ...request, reference: `${label}:ci`, force: true }),
+        );
+        expect(applied.plan.refused).toBe(true);
+        expect(applied.plan.findings).toEqual([
+          expect.objectContaining({
+            code: "profile-bundle-name-taken",
+            message: expect.stringContaining("style"),
+          }),
+        ]);
+        const user = { _tag: "user" } as const;
+        expect(
+          yield* Effect.flip(
+            requireEnableableLayer(snapshot, { reference: `${label}:ci`, namespace: user }),
+          ),
+        ).toMatchObject({ code: "profile-bundle-name-taken" });
+        const style = {
+          kind: "skill",
+          name: "style",
+          sourceRegistrationId:
+            kept.data.sources.find(({ bundle }) => bundle === revision)?.id ?? "",
+        } as const;
+        expect(
+          yield* Effect.flip(
+            refuseRevivingPicks(snapshot, [
+              { address: style, decision: "include", namespace: user },
+            ]),
+          ),
+        ).toMatchObject({ code: "profile-bundle-name-taken" });
+        // An exclude puts nothing into use.
+        yield* refuseRevivingPicks(snapshot, [
+          { address: style, decision: "exclude", namespace: user },
+        ]);
+        expect(yield* readState(options)).toEqual(kept);
+      }),
+  );
+  test.effect(
+    "lets a guided source take a generated name that only a superseded bundle revision's skill holds, on both snapshot paths",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, exportAgain } = yield* bundleFixture;
+        // A revision with a skill named like the guidance skill of a source labelled blue.
+        yield* write("source/skills/blue-guidance-tk/SKILL.md", skillText("blue-guidance-tk"));
+        yield* write(
+          "source/ci.yaml",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:blue-guidance-tk]\n",
+        );
+        const withBlue = path.join(root, "with-blue.tar.gz");
+        yield* exportAgain(withBlue);
+        expect(
+          (yield* run(runBundleApply(options, { ...request, file: withBlue }))).plan.refused,
+        ).toBe(false);
+        yield* write(
+          "blue/tack.yaml",
+          "version: 1\nname: blue\nguidance:\n  - when: Painting.\n    body: Use blue.\nskills: [{path: skills}]\n",
+        );
+        yield* write("blue/skills/paint/SKILL.md", skillText("paint"));
+        const add = run(
+          addSource(options, {
+            sourcePath: path.join(root, "blue"),
+            apply: true,
+            config: undefined,
+          }),
+        );
+        // The revision in use holds the name.
+        expect(yield* Effect.flip(add)).toMatchObject({ code: "resource-name-taken" });
+
+        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:review]\n");
+        const plain = path.join(root, "plain.tar.gz");
+        yield* exportAgain(plain);
+        expect(
+          (yield* run(runBundleApply(options, { ...request, file: plain, force: true }))).plan
+            .refused,
+        ).toBe(false);
+        expect((yield* add)._tag).toBe("registered");
+        const unused = yield* readInvocationSnapshot(options);
+        expect((yield* unused.catalog).takenGeneratedNames).toBeUndefined();
+
+        // The same state with the revision in use, read fresh and re-marked from the unused one.
+        const unusedIds = (yield* unused.catalog).unusedBundleSources ?? [];
+        const revision = unused.state.data.sources.find(({ id }) => unusedIds.includes(id));
+        expect(revision).toBeDefined();
+        const using = {
+          ...unused.state,
+          data: {
+            ...unused.state.data,
+            userChoices: [
+              {
+                address: {
+                  kind: "skill",
+                  name: "review",
+                  sourceRegistrationId: revision?.id ?? "",
+                },
+                decision: "include",
+              },
+            ],
+          },
+        } as const;
+        const taken = (catalog: { readonly takenGeneratedNames?: ReadonlyArray<unknown> }) =>
+          catalog.takenGeneratedNames ?? [];
+        const remarked = yield* makeCommandSnapshot(using, unused);
+        const fresh = yield* makeCommandSnapshot(using);
+        expect(taken(yield* remarked.catalog)).toEqual([
+          expect.objectContaining({
+            resource: expect.objectContaining({ name: "blue-guidance-tk" }),
+          }),
+        ]);
+        expect(taken(yield* remarked.catalog)).toEqual(taken(yield* fresh.catalog));
+        expect(taken(yield* (yield* makeCommandSnapshot(unused.state, fresh)).catalog)).toEqual([]);
+
+        // Applying that revision again counts it as used, and refuses.
+        const again = yield* run(
+          runBundleApply(options, { ...request, file: withBlue, force: true }),
+        );
+        expect(again.plan.findings).toEqual([
+          expect.objectContaining({ code: "profile-bundle-name-taken" }),
+        ]);
       }),
   );
   test.effect(

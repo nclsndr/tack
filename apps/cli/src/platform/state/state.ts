@@ -4,6 +4,7 @@ import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import { routeStateDocument, stateFileName, stateFormat } from "../../domain/state/state-format.ts";
 import { decodeState, encodeState, likelyWrittenByNewer } from "../../domain/state/state-codec.ts";
 import { extensionsDirectory } from "@tackup/definitions";
+import { generatedFolder } from "../../domain/generated/generated-skill.ts";
 import {
   acquireExclusiveLock,
   processLockProtocol,
@@ -430,15 +431,20 @@ export const makeStateStoreService = (
                   if (stateExists === false) {
                     return;
                   }
-                  // The extensions' files go with the state, whatever their switches.
+                  // The extensions' files go with the state, whatever their switches, and so do
+                  // the skills Tack generated: only a removal still owed keeps the state, and a
+                  // link that removal concerns can point into them.
                   const extensions = extensionsDirectory(paths.stateDirectory);
-                  yield* fileSystem
-                    .remove(extensions, { recursive: true, force: true })
-                    .pipe(
-                      Effect.mapError((error) =>
-                        toStateStorageError("delete extension files", extensions, error),
-                      ),
-                    );
+                  const generated = path.join(paths.stateDirectory, generatedFolder);
+                  for (const [folder, operation] of [
+                    [extensions, "delete extension files"],
+                    [generated, "delete generated skills"],
+                  ] as const)
+                    yield* fileSystem
+                      .remove(folder, { recursive: true, force: true })
+                      .pipe(
+                        Effect.mapError((error) => toStateStorageError(operation, folder, error)),
+                      );
                   yield* fileSystem
                     .remove(paths.statePath)
                     .pipe(
@@ -456,6 +462,7 @@ export const makeStateStoreService = (
                 current: () => currentState,
                 deleteState,
                 stateExists: () => stateExists,
+                stateDirectory: paths.stateDirectory,
               });
             }),
           (ownership) => releaseWriterLock(ownership),

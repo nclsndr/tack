@@ -216,29 +216,48 @@ const entryOrder = (left: CatalogEntry, right: CatalogEntry) =>
   compareCodeUnits(catalogEntryPath(left), catalogEntryPath(right));
 
 /**
+ * The skills among `skills` of the sources `checks` picks out of `sources` that take the name of a
+ * skill Tack generates for `sources`, each named by its source's label.
+ */
+const generatedNameTakers = <Source extends SourceInspection | DeclaredSourceInspection>(
+  sources: ReadonlyArray<Source>,
+  skills: ReadonlyArray<CatalogEntry>,
+  checks: (source: Source) => boolean,
+) =>
+  takenGeneratedNames(
+    sources,
+    sources.flatMap((source) =>
+      checks(source)
+        ? skills
+            .filter((entry) => entry.sourceRegistrationId === source.registration.id)
+            .map((entry): NamedResource => ({
+              kind: "skill",
+              name: entry.address.name,
+              source: sourceTargetOf(source),
+              sourcePath: entry.sourcePath,
+              sourceRegistrationId: entry.sourceRegistrationId,
+              // No origin: the fix names only this skill, and no built-in skill takes a generated name.
+              path: entry.directoryPath,
+            }))
+        : [],
+    ),
+  );
+
+/**
  * Splits parsed entries into those the catalog keeps and the skills that take the name of a skill
- * Tack generates for `inspections`, each with its taken name, named by its source's label.
+ * Tack generates for `inspections`, each with its taken name, named by its source's label. A
+ * bundle-provided source's skills stay: whether one takes a generated name depends on whether
+ * something uses its revision, which {@link withUnusedBundleSources} decides.
  */
 const withoutTakenGeneratedNames = (
   parsed: ReadonlyArray<CatalogEntry>,
   inspections: ReadonlyArray<DeclaredSourceInspection>,
 ) => {
   const skills = parsed.filter((entry) => isEntryOfKind(entry, "skill"));
-  const found = takenGeneratedNames(
+  const found = generatedNameTakers(
     inspections,
-    inspections.flatMap((inspection) =>
-      skills
-        .filter((entry) => entry.sourceRegistrationId === inspection.registration.id)
-        .map((entry): NamedResource => ({
-          kind: "skill",
-          name: entry.address.name,
-          source: sourceTargetOf(inspection),
-          sourcePath: entry.sourcePath,
-          sourceRegistrationId: entry.sourceRegistrationId,
-          // No origin: the fix names only this skill, and no built-in skill takes a generated name.
-          path: entry.directoryPath,
-        })),
-    ),
+    skills,
+    (inspection) => inspection.origin !== "bundle",
   );
   const uses = found.flatMap((taken) =>
     skills
@@ -369,22 +388,30 @@ export const resolveCatalog = Effect.fnUntraced(function* (
       unhealthySources,
       declarations: kept.declarations,
     },
-    inspections.flatMap(({ unusedBundle, registration }) =>
-      unusedBundle === true ? [registration.id] : [],
-    ),
+    inspections,
   );
 });
 
 /**
- * `catalog` with `unused` as the bundle-provided sources nothing uses, which hold no name, and the
- * name clashes of its sources that leaves. A snapshot whose state uses other bundle revisions than
- * the one it reuses the catalog of sets them so, without resolving the catalog again.
+ * `catalog` with the bundle-provided sources that `inspections` marks as `unusedBundle`, which hold
+ * no name, and the name clashes and taken generated names of its sources that leaves. The catalog
+ * resolved from the sources marks them so, and a snapshot whose state uses other bundle revisions
+ * than the one it reuses the catalog of marks them again from its inspections, without resolving
+ * the catalog again: both derive what a bundle's skills hold from the same marks.
  */
 export const withUnusedBundleSources = (
   catalog: ResolvedCatalog,
-  unused: ReadonlyArray<string>,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
 ): ResolvedCatalog => {
-  const { unusedBundleSources: _unused, nameClashes: _clashes, ...rest } = catalog;
+  const unused = inspections.flatMap(({ unusedBundle, registration }) =>
+    unusedBundle === true ? [registration.id] : [],
+  );
+  const {
+    unusedBundleSources: _unused,
+    nameClashes: _clashes,
+    takenGeneratedNames: taken = [],
+    ...rest
+  } = catalog;
   const marked = { ...rest, ...(unused.length === 0 ? {} : { unusedBundleSources: unused }) };
   // A built-in source holds its names first: the fix of a clash with it names the other side.
   const clashes = nameClashes(marked, (id) =>
@@ -392,7 +419,26 @@ export const withUnusedBundleSources = (
       ({ origin, registration }) => registration.id === id && origin !== "builtin",
     ),
   );
-  return { ...marked, ...(clashes.length === 0 ? {} : { nameClashes: clashes }) };
+  const isBundle = (id: string) =>
+    marked.sources.some(
+      ({ origin, registration }) => registration.id === id && origin === "bundle",
+    );
+  // A bundle's skill that takes a generated name stays in the catalog, and takes it only while
+  // something uses its revision.
+  const generated = [
+    ...taken.filter(({ resource }) => isBundle(resource.sourceRegistrationId) === false),
+    ...generatedNameTakers(
+      marked.sources,
+      marked.entries.filter((entry) => isEntryOfKind(entry, "skill")),
+      ({ origin, registration }) =>
+        origin === "bundle" && unused.includes(registration.id) === false,
+    ),
+  ];
+  return {
+    ...marked,
+    ...(clashes.length === 0 ? {} : { nameClashes: clashes }),
+    ...(generated.length === 0 ? {} : { takenGeneratedNames: generated }),
+  };
 };
 
 /**

@@ -73,10 +73,13 @@ the folders it checks share.
 The sources a profile bundle provides follow the same rule: `tack bundle apply` refuses, before it
 writes anything, a bundle whose sources take a label or a skill or agent name that a source present
 holds, a built-in one or a skill Tack generates included, with `profile-bundle-name-taken`, naming
-each with both sides. Remove the other source first. A bundle applied again holds its own names,
-and the sources of an earlier revision hold none against it. A bundle's source holds its names only
-while something uses it, such as a fixed application, an include, an enabled profile or a link Tack
-made: once a later revision supersedes it, another source may take them.
+each with both sides. Remove the other source first. A bundle applied again holds its own names.
+Bundles never clash with each other: a target holds one fixed application at a time, so revisions
+of one bundle, and different bundles in different projects, coexist. Uniqueness holds between
+ordinary sources, and between any source and a bundle. A bundle's source holds its names only while
+something uses its revision: once a later revision supersedes it, another source may take them, and
+a command that would use it again refuses with `profile-bundle-name-taken`.
+[tack bundle apply](./commands/bundle#tack-bundle-apply) lists each use.
 
 A `git pull` or an edit can still bring the same kind and name into two sources: a name clash. It
 is the error `resource-name-taken`, naming both resources, their sources and the one to rename:
@@ -147,13 +150,19 @@ edit them: a guidance skill for each linked source that declares guidance, and f
 source or a project, and links it into every enabled adapter's skills folder like a selected skill.
 A namespace gets them only when an enabled adapter links skills there. Neither kind is a map of
 every source: an agent learns about any other source through the `tack` CLI, as each guidance skill
-says.
+says. A generated skill folder stays only while a link, or a removal Tack still owes, points at it:
+`tack source remove`, `tack project remove`, `tack state clean`, `tack adapter disable` and
+`tack extension disable` remove the ones their removed links leave, and `tack state reset` the whole
+`generated` folder. `tack status` reports a stale or missing copy with `generated-skill-stale`, and
+the `links` check of `tack doctor` fails on it.
 
 ### Guidance skills
 
 Each source that declares `guidance` gets a skill of its own, `<label>-guidance-tk`, such as
-`team-handbook-guidance-tk`, in each namespace that links one of its skills or agents, or, for a
-project, mounts its docs. A project leaves out a skill or agent that it leaves to the user's link
+`team-handbook-guidance-tk`, in each namespace where an enabled adapter links one of its skills or
+agents or writes one of its hooks, or, for a project, that mounts its docs. `tack-user-resources`
+likewise lists only what an enabled adapter links for you: an agent where only Codex is on is not
+listed. A project leaves out a skill or agent that it leaves to the user's link
 ([How links are written](#how-links-are-written)), so a source linked only for the user gets its
 guidance skill for the user alone, unless the project also mounts its docs.
 
@@ -268,7 +277,10 @@ generated skill off for that project with
 `tack pick exclude generated:skill:tack-user-resources --user`. Tack then writes and links no such
 skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
 exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the
-skill back on at the next sync. Only an exclude takes the `generated` source.
+skill back on at the next sync. Only an exclude takes the `generated` source. A registered source
+labelled `generated` keeps its own references: `generated:skill:NAME` names a skill Tack generates
+when one has that name, and the source's skill otherwise. `tack source remove` deletes the excludes
+of the removed source's guidance skill.
 
 ## Why a link is removed
 

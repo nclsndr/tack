@@ -216,6 +216,18 @@ export const readPickReference = (
   const parts = pickReferenceParts(reference);
   if (parts === undefined)
     return Effect.fail(invalidReference(reference, meantReferences(index, known, reference)));
+  // A skill Tack generates keeps its `generated` reference beside a source labelled so, which
+  // names its own resources by every other name.
+  const generated = {
+    kind: parts.kind,
+    name: parts.name,
+    sourceRegistrationId: generatedSkillRegistrationId,
+  };
+  if (
+    parts.source === generatedLabel &&
+    known.some((address) => resourceAddressIdentity(address) === resourceAddressIdentity(generated))
+  )
+    return Effect.succeed(generated);
   return sourceIdOf(index, parts.source).pipe(
     Effect.map((sourceRegistrationId) => ({
       kind: parts.kind,

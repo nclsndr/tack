@@ -24,7 +24,6 @@ import {
   pruneGeneratedSkills,
   writeGeneratedSkills,
 } from "./generated-skills.ts";
-import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { ReconciliationApplyResult } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import {
   prepareReconciliation,
@@ -170,8 +169,9 @@ export const runSyncCommand = Effect.fn("reconciliation.runSyncCommand")(functio
 
 /**
  * Applies a sync plan: writes the guidance skills first, so a link created next never points at
- * nothing, then links through the shared prepared-batch writer, then removes the folders of the
- * guidance skills no link points at any more, then writes hook entries into harness settings files.
+ * nothing, then links through the shared prepared-batch writer, then writes hook entries into
+ * harness settings files, then removes the folders of the guidance skills no link points at any
+ * more: a folder it cannot remove leaves every link and hook entry written.
  */
 export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
   Effect.andThen(
@@ -179,19 +179,16 @@ export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
       ? Effect.void
       : writeGeneratedSkills(plan.resources.generatedSkills, plan.generatedSkills),
     applyLinks(writer, plan).pipe(
-      Effect.tap(() =>
-        plan.resources === undefined
-          ? Effect.void
-          : pruneGeneratedSkills(
-              plan.resources.generatedSkills,
-              managedLinksOf(writer.current().data.links),
-            ),
-      ),
       Effect.flatMap((linked) =>
         Effect.map(
           applyHookEntries(writer, plan.settingsEntries),
           (settingsEntries) => ({ ...linked, settingsEntries }) satisfies SyncApplication,
         ),
+      ),
+      Effect.tap(() =>
+        plan.resources === undefined
+          ? Effect.void
+          : pruneGeneratedSkills(plan.resources.generatedSkills, writer.current().data.links),
       ),
     ),
   );

@@ -47,7 +47,8 @@ export const RemovalScopeSchema = Schema.Union([
   Schema.TaggedStruct("adapter", { adapter: AdapterIdSchema }),
   /**
    * Every link and mount that delivers a resource of one source, wherever it is, and every link of
-   * a skill Tack generates from it alone, its guidance skill, named in `generatedSkills`.
+   * a skill Tack generated from it alone, named in `generatedSkills`: its guidance skill under each
+   * name its records hold that no other source holds now.
    */
   Schema.TaggedStruct("source", {
     sourceRegistrationId: SourceRegistrationIdSchema,

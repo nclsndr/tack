@@ -389,11 +389,13 @@ const handMadeMessage = (handMade: ReadonlyArray<StatusDestination>) => {
 };
 
 /**
- * Managed-link drift, foreign entries and pending removals across every target fail the check. A
+ * Managed-link drift, foreign entries, pending removals and a skill Tack generates that is stale or
+ * missing, as `status` reports with `generated-skill-stale`, across every target fail the check. A
  * hand-made entry that was in the way before Tack linked anything only warns: Tack keeps it and
  * links everything else, and the operator decides whether to keep it or move it.
  */
 export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck => {
+  const stale = (status.generatedSkills ?? []).filter(({ state }) => state !== "current");
   const unhealthy = status.destinations.filter(
     (destination) =>
       destination._tag !== "matching" &&
@@ -422,6 +424,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     unhealthy.length === 0 &&
     pending.length === 0 &&
     broken.length === 0 &&
+    stale.length === 0 &&
     handMade.length === 0
   )
     return {
@@ -431,7 +434,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     };
   const handMadeSubjects = handMade.map(targetNameOf);
   const keep = handMade[0] === undefined ? undefined : keepHandMade(status, handMade[0]);
-  if (unhealthy.length === 0 && pending.length === 0 && broken.length === 0)
+  if (unhealthy.length === 0 && pending.length === 0 && broken.length === 0 && stale.length === 0)
     return {
       id: "links",
       outcome: "warning",
@@ -456,24 +459,36 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       : [
           `${plural(broken.length, "kept mount")} of an extension that is off ${broken.length === 1 ? "is" : "are"} gone or changed`,
         ]),
+    ...(stale.length === 0
+      ? []
+      : [
+          `${plural(stale.length, "generated skill")} ${stale.length === 1 ? "is" : "are"} stale or missing: ${stale.map(({ name }) => name).join(", ")}`,
+        ]),
     ...(handMade.length === 0
       ? []
       : [`${handMade.length} hand-made ${handMade.length === 1 ? "entry" : "entries"} kept`]),
   ];
+  const outdated = stale[0]?.namespace;
   const repair =
     fixable !== undefined
       ? ["tack", "sync", ...targetSelectorOf(fixable)]
-      : settle !== undefined
+      : outdated !== undefined
         ? [
             "tack",
-            "state",
-            "clean",
-            "--pending",
-            ...(settle._tag === "user" ? ["--user"] : ["--project", settle.projectName]),
+            "sync",
+            ...(outdated._tag === "user" ? ["--user"] : ["--project", outdated.projectName]),
           ]
-        : lost !== undefined
-          ? ["tack", "extension", "enable", lost.owner]
-          : keep;
+        : settle !== undefined
+          ? [
+              "tack",
+              "state",
+              "clean",
+              "--pending",
+              ...(settle._tag === "user" ? ["--user"] : ["--project", settle.projectName]),
+            ]
+          : lost !== undefined
+            ? ["tack", "extension", "enable", lost.owner]
+            : keep;
   return {
     id: "links",
     outcome: "failed",
@@ -483,6 +498,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       ...handMadeSubjects,
       ...pending.map((target) => (target._tag === "user" ? "user" : target.projectName)),
       ...broken.map(({ projectName }) => projectName),
+      ...stale.map(({ namespace }) => (namespace._tag === "user" ? "user" : namespace.projectName)),
     ]),
     ...(repair === undefined ? {} : { next: next(repair) }),
   };
