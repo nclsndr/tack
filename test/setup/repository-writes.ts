@@ -5,7 +5,10 @@ import type { TestProject } from "vitest/node";
 import { repositoryRoot } from "../support/paths.ts";
 import { dropInheritedGitVariables } from "./git-isolation.ts";
 
-/** What an install, a build, a coverage run or the system makes in a checkout, in Git's patterns. */
+/**
+ * What an install, a build, a coverage run or the system makes in a checkout, in Git's patterns. A
+ * new build output in `.gitignore` goes here too; the folders Tack links into, ignored there, do not.
+ */
 const generated = [
   "node_modules/",
   "dist/",

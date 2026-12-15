@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { symlinkSync } from "node:fs";
+import { readFileSync, symlinkSync } from "node:fs";
 import { join, relative } from "node:path";
 import { seedFiles, testFolder } from "@tackup/test-kit/folders";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,12 @@ const repository = async () => {
 describe("what a test run writes into the repository", () => {
   it("starts every test outside the repository, so a run without a folder cannot find it", () => {
     expect(relative(repositoryRoot, process.cwd())).toMatch(/^\.\./);
+  });
+
+  it("checks every run for new paths", () => {
+    expect(readFileSync(join(repositoryRoot, "vitest.config.mts"), "utf8")).toMatch(
+      /^\s*globalSetup: \[.*"\.\/test\/setup\/repository-writes\.ts"/m,
+    );
   });
 
   it("names each new path, one in an ignored folder and a link's target included", async () => {
