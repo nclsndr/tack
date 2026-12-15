@@ -264,7 +264,7 @@ export const questions = [
   {
     question: "Will it touch my files?",
     answer:
-      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create. One kind is written into a file of yours: a hook you turn on goes into Claude Code's or Codex's settings file, beside your entries, and Tack takes out only what it wrote.",
+      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create. One kind is written into a file of yours: a hook you turn on goes into Claude Code's or Codex's settings file, beside your entries, and Tack takes out only what it wrote. Where a project's hooks go into a file your team may commit, as with Codex, Tack writes there only after you turn that on for the project, and the preview says the file may be committed.",
   },
   {
     question: "What if I stop using Tack?",
