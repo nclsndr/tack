@@ -1,6 +1,7 @@
 import { extensionIds } from "@tackup/definitions";
 import { expect, it } from "vitest";
 import type { AdapterId } from "../adapters/adapter-schema.ts";
+import type { HookCatalogEntry } from "../sources/catalog-schema.ts";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 import { profileDelivery } from "./profile-delivery.ts";
 
@@ -56,6 +57,63 @@ it("marks docs in a user profile as blocked because docs need a project", () => 
     skipped: [],
     incomplete: false,
   });
+});
+
+it("says where an adapter that takes a kind for the other target type skips it", () => {
+  const hook = { kind: "hook", name: "review", sourceRegistrationId: source } as const;
+  const inProject = profileDelivery(
+    application({ _tag: "project", projectName: "demo" }, [hook]),
+    on(["codex"]),
+  );
+  expect(inProject.skipped).toEqual([
+    {
+      member: `hook ${source}:review`,
+      adapter: "codex",
+      reason: "Tack does not write hooks for codex in a project that does not share its hooks",
+    },
+  ]);
+  expect(profileDelivery(application({ _tag: "user" }, [hook]), on(["codex"])).skipped).toEqual([]);
+  // A project that shares its hooks for Codex gets them in the file its team may commit.
+  const shared = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
+    ...on(["codex"]),
+    projects: [{ name: "demo", sharedHookFiles: ["codex"] }],
+  });
+  expect(shared.skipped).toEqual([]);
+  expect(shared.notes).toContain(
+    `hook ${source}:review: codex → /work/demo/.codex/hooks.json, a file your team may commit`,
+  );
+  // A hook with an event Codex never runs goes to Claude Code, and is skipped for Codex.
+  const mixed = {
+    activation: "opt-in",
+    address: hook,
+    dependencies: [],
+    description: "Reviews and notifies.",
+    hooks: {
+      Stop: [{ hooks: [{ type: "command", command: "review" }] }],
+      Notification: [{ hooks: [{ type: "command", command: "notify" }] }],
+    },
+    projects: [],
+    directoryPath: "/work/team/hooks",
+    filePath: "/work/team/hooks/review.json",
+    sourcePath: "/work/team",
+    sourceRegistrationId: source,
+  } satisfies HookCatalogEntry;
+  const skipped = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
+    ...on(["claude", "codex"]),
+    projects: [{ name: "demo", sharedHookFiles: ["codex"] }],
+    hooks: [mixed],
+  });
+  expect(skipped.skipped).toEqual([
+    {
+      member: `hook ${source}:review`,
+      adapter: "codex",
+      reason: "codex cannot run all of it, so Tack writes none of it",
+    },
+  ]);
+  expect(skipped.notes).toEqual([
+    `hook ${source}:review: claude → /work/demo/.claude/settings.local.json`,
+    `hook ${source}:review: codex cannot run all of it, so Tack writes none of it`,
+  ]);
 });
 
 it("skips a member for an adapter that cannot take its kind, without making delivery incomplete", () => {

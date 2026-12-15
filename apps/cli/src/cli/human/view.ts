@@ -76,6 +76,7 @@ export const capRows = <A>(items: ReadonlyArray<A>, details: boolean) =>
 export const kindPlurals: Readonly<Record<ResourceKind, string>> = {
   skill: "skills",
   agent: "agents",
+  hook: "hooks",
   script: "scripts",
   docs: "docs",
 };

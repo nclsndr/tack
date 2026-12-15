@@ -1,4 +1,5 @@
-import type { ExtensionId, SourceResource } from "@tackup/definitions";
+import { compareCodeUnits, type ExtensionId, type SourceResource } from "@tackup/definitions";
+import type { AdapterId } from "../adapters/adapter-schema.ts";
 import { layersIn, type ResolvedProfileLayer } from "../choices/profile-layer.ts";
 import { resourceKinds } from "../resources/kinds.ts";
 import type { Choice, Namespace } from "../choices/choice-schema.ts";
@@ -64,6 +65,45 @@ export const withProfileLayers = (
     },
   };
 };
+
+/**
+ * The adapters whose shared hook file a target's project turned on, so the project's hooks go to
+ * that file; none for the user target or a project that turned none on.
+ */
+export const sharedHookFilesOf = (
+  state: { readonly projects: ReadonlyArray<SharedHookProject> },
+  target:
+    | { readonly _tag: "project-root"; readonly projectName: string }
+    | { readonly _tag: "user" },
+): ReadonlyArray<AdapterId> =>
+  target._tag === "user"
+    ? []
+    : (state.projects.find((project) => project.name === target.projectName)?.sharedHookFiles ??
+      []);
+
+/** The part of a registered project that says which shared hook files it turned on. */
+export type SharedHookProject = {
+  readonly name: string;
+  readonly sharedHookFiles?: ReadonlyArray<AdapterId>;
+};
+
+/** Replaces one project's shared hook files; an empty list leaves no key in the document. */
+export const withSharedHookFiles = (
+  state: State,
+  projectName: string,
+  adapters: ReadonlyArray<AdapterId>,
+): State => ({
+  ...state,
+  data: {
+    ...state.data,
+    projects: state.data.projects.map((project) => {
+      if (project.name !== projectName) return project;
+      const { sharedHookFiles: _replaced, ...rest } = project;
+      const stored = [...new Set(adapters)].sort(compareCodeUnits);
+      return { ...rest, ...(stored.length === 0 ? {} : { sharedHookFiles: stored }) };
+    }),
+  },
+});
 
 /** The resources of one owner's kinds a fixed profile application gives a project, if one does. */
 export const fixedResourcesOf = (state: State, projectName: string, owner: ExtensionId) =>

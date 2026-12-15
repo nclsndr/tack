@@ -30,6 +30,8 @@ const declarationKeys = {
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
   agents:
     "A list of folder entries, each a folder of `.md` agents or one `.md` file, linked untranslated for harnesses that read the Claude Code format.",
+  hooks:
+    "A list of folder entries, each a folder of `.json` hooks or one `.json` file in Claude Code's hooks format, written untranslated into Claude Code's settings. Opt-in unless their metadata says otherwise.",
   scripts: "A list of script entries, each one `.ts` module.",
   docs: "A list of docs entries, each a folder of Markdown.",
   profiles: "A list of profile declarations.",
@@ -69,8 +71,8 @@ const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
       },
       {
         title: "Folder entries",
-        declares: ["skills", "agents"],
-        keys: "`skills` and `agents`",
+        declares: ["skills", "agents", "hooks"],
+        keys: "`skills`, `agents` and `hooks`",
         fields: folderEntrySchema.fields,
         described: {
           path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",

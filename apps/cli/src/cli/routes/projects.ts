@@ -31,8 +31,16 @@ import {
   projectRefresh,
   projectRemove,
   projectRename,
+  projectShare,
+  projectUnshare,
 } from "../commands/projects.ts";
-import { projectAddView, projectRenameView } from "../human/mutation-views.ts";
+import {
+  projectAddView,
+  projectRenameView,
+  projectSharedHooksView,
+} from "../human/mutation-views.ts";
+import { setSharedHookFile } from "../../features/choices/shared-hook-files.ts";
+import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { projectInspectView } from "../human/inspection-sources.ts";
 import { projectRefreshView, projectRemoveView } from "../human/removal-views.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
@@ -170,6 +178,23 @@ export const projectCommands = [
           ...(delivery.resources?.warnings ?? []),
         ]);
       }),
+  }),
+  implement(projectShare, {
+    view: projectSharedHooksView,
+    run: (invocation, { stateOptions, outcome }) =>
+      withCommandWriter(stateOptions, (writer) =>
+        setSharedHookFile(writer, invocation, {
+          enabled: true,
+          home: stateOptions.homeDirectory,
+        }).pipe(Effect.map(outcome.applied)),
+      ),
+  }),
+  implement(projectUnshare, {
+    view: projectSharedHooksView,
+    run: (invocation, { stateOptions, outcome }) =>
+      withCommandWriter(stateOptions, (writer) =>
+        setSharedHookFile(writer, invocation, { enabled: false }).pipe(Effect.map(outcome.applied)),
+      ),
   }),
   implement(projectRename, {
     view: projectRenameView,

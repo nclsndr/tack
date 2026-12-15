@@ -65,6 +65,8 @@ export type ReconcileCommandOptions = {
    * skills, and reports only the causes that concern it. Absent, every source is planned.
    */
   readonly source?: string;
+  /** Write again the hook entries changed outside Tack, and adopt identical unrecorded ones. */
+  readonly force?: boolean;
 };
 
 export type PreparedReconciliation = {
@@ -167,6 +169,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     const delivery = profileDelivery(selected.application, {
       enabledAdapters,
       enabledExtensions: state.data.enabledExtensions,
+      projects: state.data.projects,
     });
     return delivery.incomplete === true
       ? [
@@ -215,6 +218,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(plannedResolutions, sourcesSkills.skills),
       targets,
+      sharedHookProjects: state.data.projects,
     }),
     managedLinks: plannedManagedLinks(state, catalog),
     userLinks,

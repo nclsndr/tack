@@ -25,7 +25,7 @@ import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
 import { StateStorageError } from "../../services/state-store.ts";
-import { fileAccessFailure } from "../file-access.ts";
+import { fileAccessFailure, writeFileStaged } from "../file-access.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
 import type { SourceMount } from "@tackup/definitions";
 import { slotProjectOf } from "../extensions/slot-input.ts";
@@ -307,9 +307,7 @@ const writeAll = Effect.fnUntraced(function* (
     if (current.has(skill.entry.skillFilePath)) continue;
     yield* fileSystem.makeDirectory(skill.entry.directoryPath, { recursive: true });
     // A sync applies under the state's writer lock, so no other Tack writes this name meanwhile.
-    const staging = `${skill.entry.skillFilePath}.tmp`;
-    yield* fileSystem.writeFileString(staging, skill.text);
-    yield* fileSystem.rename(staging, skill.entry.skillFilePath);
+    yield* writeFileStaged(skill.entry.skillFilePath, skill.text);
   }
   const folders = yield* fileSystem.readDirectory(projects).pipe(Effect.orElseSucceed(() => []));
   for (const folder of folders.toSorted(compareCodeUnits))

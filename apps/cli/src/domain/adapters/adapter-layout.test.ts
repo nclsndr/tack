@@ -7,7 +7,10 @@ import {
   isKeptLink,
   keptAdapters,
   deliversKind,
+  deliversKindTo,
+  hookSettingsPath,
   managedLinkDestinationPath,
+  sharedHookSettingsPath,
   resourceDirectory,
   resourceName,
 } from "./adapter-layout.ts";
@@ -247,4 +250,22 @@ it("names the disabled adapters kept on one target, who keeps each and its kept 
     { adapter: "codex", by: ["cursor", "gemini", "opencode"], kinds: ["skill"] },
   ]);
   expect(keptAdapters([linkOf("claude", "skill", user)], ["cline", "copilot"])).toEqual([]);
+});
+
+it("writes a project's Codex hooks into its shared hook file only once the project turns it on", () => {
+  const [home, repo] = targets;
+  // Codex reads project hooks only from a file a team may commit, so it takes none by default.
+  expect(hookSettingsPath("codex", repo)).toBeUndefined();
+  expect(deliversKindTo("codex", repo, "hook")).toBe(false);
+  expect(hookSettingsPath("codex", repo, ["codex"])).toBe("/work/repo/.codex/hooks.json");
+  expect(deliversKindTo("codex", repo, "hook", ["codex"])).toBe(true);
+  // The user's file and Claude Code's per-person project file are the same either way.
+  expect(hookSettingsPath("codex", home, ["codex"])).toBe("/home/operator/.codex/hooks.json");
+  expect(sharedHookSettingsPath("codex", home)).toBeUndefined();
+  expect(hookSettingsPath("claude", repo, ["claude"])).toBe(
+    "/work/repo/.claude/settings.local.json",
+  );
+  expect(sharedHookSettingsPath("claude", repo)).toBeUndefined();
+  // A shared hook file never turns on a kind that is not a hook.
+  expect(deliversKindTo("codex", repo, "agent", ["codex"])).toBe(false);
 });

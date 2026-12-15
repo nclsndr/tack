@@ -7,7 +7,7 @@ import { expectRegisteredWithoutAdapters, expectSuccess } from "./envelope.ts";
 import { repositoryRoot, sourceEntrypoint } from "./paths.ts";
 import { runGit } from "./git.ts";
 import { tackProcess } from "./tack-process.ts";
-import { agentText, declare, seedSource, skillText } from "./source-tree.ts";
+import { agentText, declare, hookText, seedSource, skillText } from "./source-tree.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
 
 export type TackWorld = {
@@ -102,6 +102,25 @@ export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWor
   });
   expectSuccess(yield* hostTack(fixture, ["source", "add", ada, "--apply"]));
   expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+});
+
+/**
+ * Registers a `team` source beside the world's own, declaring the folder `hooks` that holds
+ * `review-batches.json`, which runs `tack-review`, with any files given added or put in its place,
+ * and returns its folder.
+ */
+export const addHookSource = Effect.fnUntraced(function* (
+  fixture: TackWorld,
+  files: Readonly<Record<string, string>> = {},
+) {
+  const path = yield* Path.Path;
+  const team = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "team"), {
+    "tack.yaml": declare("team", "hooks: [{path: hooks}]"),
+    "hooks/review-batches.json": hookText("tack-review"),
+    ...files,
+  });
+  expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+  return team;
 });
 
 /**

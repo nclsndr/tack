@@ -7,13 +7,20 @@ import {
   SkillNameSchema,
   MetadataCarrierSchema,
   CatalogQuarantineReasonSchema,
+  HookEventsSchema,
   TackMetadataSchema,
   resourceMetadataVersion,
   type SkillCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
-import { dependencyTargetKinds, ResourceKindSchema } from "../../domain/resources/kinds.ts";
+import {
+  dependencyTargetKinds,
+  resourceKinds,
+  ResourceKindSchema,
+  type ActivationKind,
+} from "../../domain/resources/kinds.ts";
 import { resourceReferenceParts } from "../../domain/references/resource-reference.ts";
 import { SourceLabelSchema } from "../../domain/sources/source-schema.ts";
+import { unkeptHookPart } from "../../domain/settings-entries/settings-document.ts";
 
 /** Whether a reference's source part is a label, never a registration ID. */
 const isSourceLabel = Schema.is(SourceLabelSchema);
@@ -259,7 +266,7 @@ export const parseSkillDocument = Effect.fnUntraced(function* ({
     );
   }
 
-  const metadata = yield* parseResourceMetadata(frontmatter);
+  const metadata = yield* parseResourceMetadata(frontmatter, "skill");
 
   return {
     ...metadata,
@@ -269,9 +276,13 @@ export const parseSkillDocument = Effect.fnUntraced(function* ({
   };
 });
 
-/** Parses the shared metadata carrier used by skills and agents. */
+/**
+ * Parses the shared metadata carrier used by skills, agents and hooks. An activation the
+ * metadata does not set is the default of the resource's kind.
+ */
 export const parseResourceMetadata = Effect.fnUntraced(function* (
   frontmatter: Record<string, unknown>,
+  kind: ActivationKind,
 ) {
   let tackMetadata: typeof TackMetadataSchema.Type | undefined;
   let dependencies: SkillCatalogEntry["dependencies"] = [];
@@ -327,7 +338,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
   }
 
   return {
-    activation: tackMetadata?.activation ?? "default",
+    activation: tackMetadata?.activation ?? resourceKinds[kind].defaultActivation,
     ...(tackMetadata?.["user-activation"] === undefined
       ? {}
       : { userActivation: tackMetadata["user-activation"] }),
@@ -427,7 +438,7 @@ export const parseAgentDocument = Effect.fnUntraced(function* ({
       "name",
     );
   }
-  const metadata = yield* parseResourceMetadata(frontmatter).pipe(
+  const metadata = yield* parseResourceMetadata(frontmatter, "agent").pipe(
     Effect.mapError(recodedAs("agent-metadata-invalid")),
   );
   return {
@@ -436,4 +447,46 @@ export const parseAgentDocument = Effect.fnUntraced(function* ({
     frontmatter,
     name: frontmatter.name,
   };
+});
+
+/**
+ * The keys of a hook file: Claude Code's plugin hooks format, a description and the `hooks` object,
+ * plus Tack metadata. Only `hooks` reaches a harness, so no other key is accepted.
+ */
+const HookFileSchema = Schema.Struct({
+  description: Schema.String.check(Schema.isPattern(/\S/u)),
+  hooks: HookEventsSchema,
+  metadata: Schema.optionalKey(Schema.Unknown),
+});
+
+const decodeHookFile = Schema.decodeUnknownEffect(Schema.fromJsonString(HookFileSchema), {
+  onExcessProperty: "error",
+});
+
+/**
+ * Parses a hook: a JSON object with a non-empty `description` and a `hooks` object whose every
+ * event holds matcher groups, then the shared Tack metadata. Event names, matchers and handlers
+ * pass through unvalidated: they belong to the harness. A hook without metadata is opt-in.
+ */
+export const parseHookDocument = Effect.fnUntraced(function* (encoded: string) {
+  const file = yield* decodeHookFile(encoded).pipe(
+    Effect.mapError((error) =>
+      candidateError(
+        "hook-file-invalid",
+        `A hook file is a JSON object with a non-empty description and a hooks object of event names, each with a list of matcher groups, and no other key but metadata. ${error.message}`,
+      ),
+    ),
+  );
+  // A group the harness would rewrite would no longer be the one Tack wrote, so it is refused here.
+  const unkept = unkeptHookPart(file.hooks);
+  if (unkept !== undefined)
+    return yield* candidateError(
+      "hook-file-invalid",
+      `A hook's matcher groups must keep the shape Claude Code writes back: ${unkept}.`,
+      "hooks",
+    );
+  const metadata = yield* parseResourceMetadata(file, "hook").pipe(
+    Effect.mapError(recodedAs("hook-metadata-invalid")),
+  );
+  return { ...metadata, description: file.description, hooks: file.hooks };
 });

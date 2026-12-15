@@ -9,6 +9,10 @@ import {
 import { ReconciliationApplyResultSchema } from "./reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "./reconciliation-schema.ts";
 import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
+import {
+  SettingsFileApplicationSchema,
+  SettingsFilePlanSchema,
+} from "../settings-entries/plan-schema.ts";
 
 /**
  * The flags that narrow or widen what a sync plans, as the request made them; each key is present
@@ -20,6 +24,8 @@ const SyncOptionsSchema = Schema.Struct({
   ...syncFlagFields,
   /** The source `--source` named, by its label, registration ID or folder, as the request gave it. */
   source: Schema.optionalKey(Schema.String),
+  /** Present when `--force` asked to write again hook entries changed outside Tack. */
+  force: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** The narrowing flags a sync request carried. */
@@ -42,6 +48,11 @@ export const SyncPlanSchema = Schema.Struct({
    * current; applying writes each one that is not, before it links it. Absent when there is none.
    */
   sourcesSkills: Schema.optionalKey(Schema.Array(SourcesSkillReportSchema)),
+  /**
+   * The hook entries of each harness settings file with an action or a conflict; absent when there
+   * is none. Applying writes each file once and records the entries Tack owns there.
+   */
+  settingsEntries: Schema.optionalKey(Schema.Array(SettingsFilePlanSchema)),
   /** The narrowing flags of the request; absent when it gave none. */
   options: Schema.optionalKey(SyncOptionsSchema),
 });
@@ -55,4 +66,6 @@ export const SyncApplicationSchema = Schema.Struct({
   mounts: Schema.Array(MountApplicationSchema),
   /** The mounts of the synced projects whose removal is still owed; absent when none is. */
   pendingRemovals: Schema.optionalKey(OwedRemovalsSchema),
+  /** What applying did to each settings file that had an entry action; absent when none had. */
+  settingsEntries: Schema.optionalKey(Schema.Array(SettingsFileApplicationSchema)),
 });

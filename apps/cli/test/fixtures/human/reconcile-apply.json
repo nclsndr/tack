@@ -617,6 +617,7 @@
         "conflicts": [],
         "delivery": {
           "agent": "delivered",
+          "hook": "delivered",
           "skill": "delivered"
         },
         "summary": {
@@ -773,6 +774,7 @@
         "conflicts": [],
         "delivery": {
           "agent": "unsupported",
+          "hook": "unsupported",
           "skill": "delivered"
         },
         "summary": {

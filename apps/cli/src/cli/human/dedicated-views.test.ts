@@ -466,4 +466,226 @@ describe("sync view", () => {
       "Sources skills wrote tack-sources · project shop wrote tack-sources · project wiki",
     );
   });
+
+  it("names each hook a sync writes into a settings file, and counts it in the statement", () => {
+    // A plan whose links are all up to date, so only the hook entries are work.
+    const resources = humanFixture("plan-after").plan;
+    const record = (name: string) => ({
+      settingsPath: "/Users/ada/.claude/settings.json",
+      adapter: "claude",
+      target: { _tag: "user", canonicalPath: "/Users/ada" },
+      resource: {
+        kind: "hook",
+        name,
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: name }] } }],
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources,
+      mounts: [],
+      settingsEntries: [
+        {
+          ...record("unused"),
+          actions: [
+            {
+              _tag: "entry-add",
+              resource: record("review").resource,
+              entries: record("review").entries,
+            },
+            { _tag: "entry-retire", record: record("lint"), reason: "absent", left: [] },
+          ],
+          conflicts: [],
+          skipped: [],
+        },
+      ],
+    };
+    const rendered = (applied?: unknown) =>
+      flat(
+        renderDedicated(
+          envelopeOf({ command: "sync", plan, ...(applied === undefined ? {} : { applied }) }),
+          plainStyle,
+        ) ?? "",
+      );
+    const preview = rendered();
+    expect(preview).toContain(
+      "Hook entries /Users/ada/.claude/settings.json · claude write review forget lint · absent",
+    );
+    expect(preview).toContain("Next tack sync");
+    const application = (file: Record<string, string>) => ({
+      kind: "sync-application",
+      resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+      mounts: [],
+      settingsEntries: [{ settingsPath: "/Users/ada/.claude/settings.json", ...file }],
+    });
+    const applied = rendered(application({ _tag: "applied" }));
+    expect(applied).toContain("No link changed; 2 other changes applied.");
+    expect(applied).toContain("wrote review forgot lint · absent");
+    // A file applying left unwritten claims no change, and keeps the words of a preview.
+    const failed = rendered(application({ _tag: "failed", issue: "cannot-write" }));
+    expect(failed).toContain("Nothing was applied; 1 item needs attention.");
+    expect(failed).toContain(
+      "/Users/ada/.claude/settings.json · claude · not written write review forget lint · absent",
+    );
+    // Links and settings entries applied by one sync are counted in one statement.
+    const linked = humanFixture("reconcile-apply");
+    const withLinks = flat(
+      renderDedicated(
+        envelopeOf({
+          command: "sync",
+          plan: { ...plan, resources: linked.plan },
+          applied: { ...application({ _tag: "applied" }), resources: linked.applied },
+        }),
+        plainStyle,
+      ) ?? "",
+    );
+    expect(withLinks).toContain(
+      "Applied 2 units: 14 actions applied, 0 failed, 0 skipped. 2 other changes applied.",
+    );
+  });
+
+  it("names each edited handler a forced rewrite replaces, or writes beside, and each it never wrote", () => {
+    const record = {
+      settingsPath: "/Users/ada/.claude/settings.json",
+      adapter: "claude",
+      target: { _tag: "user", canonicalPath: "/Users/ada" },
+      resource: {
+        kind: "hook",
+        name: "fmt",
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      entries: [
+        {
+          event: "PostToolUse",
+          group: {
+            matcher: "Edit|Write",
+            hooks: [
+              { type: "command", command: "lab-fmt --changed" },
+              { type: "command", command: "lab-lint" },
+            ],
+          },
+        },
+      ],
+    };
+    const placed = (command: string) => ({
+      event: "PostToolUse",
+      scope: { matcher: "Edit|Write" },
+      handler: { type: "command", command },
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      settingsEntries: [
+        {
+          ...record,
+          actions: [
+            {
+              _tag: "entry-replace",
+              record,
+              entries: record.entries,
+              replaces: [placed("lab-fmt --all")],
+              ambiguous: [placed("lab-lint")],
+              beside: [placed("user-own")],
+            },
+            {
+              _tag: "entry-remove",
+              record: { ...record, resource: { ...record.resource, name: "lint" } },
+              left: [placed("lab-lint --all")],
+            },
+          ],
+          conflicts: [],
+          skipped: [],
+        },
+      ],
+    };
+    const rendered = (applied?: unknown) =>
+      flat(
+        renderDedicated(
+          envelopeOf({ command: "sync", plan, ...(applied === undefined ? {} : { applied }) }),
+          plainStyle,
+        ) ?? "",
+      );
+    expect(rendered()).toContain(
+      "rewrite fmt · replaces `lab-fmt --all` under PostToolUse `Edit|Write` · writes beside: cannot tell which handler was `lab-lint` under PostToolUse `Edit|Write` · writes beside `user-own` under PostToolUse `Edit|Write`, which does not run Tack's command",
+    );
+    expect(rendered()).toContain(
+      "remove lint · leaves `lab-lint --all` under PostToolUse `Edit|Write`: changed outside Tack",
+    );
+    const applied = rendered({
+      kind: "sync-application",
+      resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+      mounts: [],
+      settingsEntries: [{ _tag: "applied", settingsPath: record.settingsPath }],
+    });
+    expect(applied).toContain(
+      "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write` · wrote beside `user-own` under PostToolUse `Edit|Write`, which does not run Tack's command",
+    );
+    expect(applied).toContain(
+      "removed lint · left `lab-lint --all` under PostToolUse `Edit|Write`: changed outside Tack",
+    );
+    // A drift warning's details are flat text: the view prints them as they are, not as JSON.
+    const drift = renderDedicated(
+      envelopeOf({
+        command: "sync",
+        classification: "partial",
+        plan,
+        diagnostics: [
+          {
+            code: "settings-entry-drift",
+            severity: "warning",
+            message: "The hook fmt was changed outside Tack.",
+            details: {
+              settingsPath: record.settingsPath,
+              hook: "fmt",
+              handlers: "`lab-fmt --changed` under PostToolUse `Edit|Write`",
+            },
+          },
+        ],
+      }),
+      plainStyle,
+    );
+    expect(flat(drift)).toContain(
+      "settingsPath /Users/ada/.claude/settings.json · hook fmt · handlers `lab-fmt --changed` under PostToolUse `Edit|Write`",
+    );
+    expect(drift).not.toContain("{");
+  });
+
+  it("says what of a skipped hook the harness does not run", () => {
+    const skip = (name: string, parts: Record<string, ReadonlyArray<string>>) => ({
+      resource: {
+        kind: "hook",
+        name,
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      events: [],
+      handlerTypes: [],
+      handlerKeys: [],
+      ...parts,
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      settingsEntries: [
+        {
+          settingsPath: "/Users/ada/.codex/hooks.json",
+          adapter: "codex",
+          target: { _tag: "user", canonicalPath: "/Users/ada" },
+          actions: [],
+          conflicts: [],
+          skipped: [
+            skip("notify", { events: ["Notification", "Elicitation"] }),
+            skip("check", { handlerTypes: ["prompt"], handlerKeys: ["asyncRewake", "shell"] }),
+          ],
+        },
+      ],
+    };
+    const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
+    expect(preview).toContain(
+      "skip notify · codex runs no Notification or Elicitation hook " +
+        "skip check · codex runs no prompt handler; codex runs no handler with asyncRewake or shell",
+    );
+  });
 });

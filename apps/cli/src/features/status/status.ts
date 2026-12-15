@@ -6,10 +6,12 @@ import {
   type ResolvedProfileLayer,
 } from "../../domain/choices/profile-layer.ts";
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { allChoices } from "../../domain/state/state-intent.ts";
+import { allChoices, sharedHookFilesOf } from "../../domain/state/state-intent.ts";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
+import {
+  deliversKindTo,
+  managedLinkDestinationPath,
+} from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
@@ -23,7 +25,7 @@ import {
   type PartialCause,
 } from "../reconciliation/partial-cause.ts";
 import {
-  planDestinations,
+  planReconciliationWithDestinations,
   plannedManagedLinks,
   plannerInputCore,
   planRetainedDestination,
@@ -32,7 +34,9 @@ import {
 import type {
   ReconciliationAction,
   ReconciliationConflict,
+  ReconciliationPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
+import { planHookEntries } from "../settings-entries/hook-entries.ts";
 import { collisionReasons } from "../../domain/choices/selection.ts";
 import {
   managedLinkEvidenceEqual,
@@ -288,10 +292,16 @@ const statusNamespace = (
       if (enabledAdapters.length === 0) return [{ address, reason: "no-enabled-adapter" }];
       return enabledAdapters.flatMap((adapter): StatusNamespace["undelivered"] => {
         if (
-          deliversKind(
-            adapterDescriptor(adapter),
+          deliversKindTo(
+            adapter,
             { _tag: namespace._tag === "project" ? "project-root" : "user" },
             address.kind,
+            namespace._tag === "project"
+              ? sharedHookFilesOf(state.data, {
+                  _tag: "project-root",
+                  projectName: namespace.projectName,
+                })
+              : [],
           ) === false
         )
           return [{ address, adapter, reason: "capability-unsupported" }];
@@ -382,7 +392,10 @@ const statusDestinations = Effect.fnUntraced(function* (
   userLinks: ReadonlyArray<UserLink>,
   sourcesSkills: ReadonlyArray<SourcesSkill>,
 ): Effect.fn.Return<
-  ReadonlyArray<StatusDestination>,
+  {
+    readonly plan: ReconciliationPlan;
+    readonly destinations: ReadonlyArray<StatusDestination>;
+  },
   never,
   Destination | FileSystem.FileSystem | Path.Path
 > {
@@ -390,7 +403,7 @@ const statusDestinations = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   // The links and targets sync plans, so status reports only decisions a sync acts on.
   const managedLinks = plannedManagedLinks(state, catalog);
-  const planned = yield* planDestinations({
+  const { plan, destinations: planned } = yield* planReconciliationWithDestinations({
     ...plannerInputCore({
       adapters: state.data.enabledAdapters,
       catalog,
@@ -400,6 +413,7 @@ const statusDestinations = Effect.fnUntraced(function* (
         sourcesSkills,
       ),
       targets,
+      sharedHookProjects: state.data.projects,
     }),
     managedLinks,
     userLinks,
@@ -437,7 +451,7 @@ const statusDestinations = Effect.fnUntraced(function* (
     }
   }
 
-  return yield* Effect.forEach(
+  const destinations = yield* Effect.forEach(
     [...decisions.values()].sort((left, right) =>
       compareCodeUnits(left.destinationPath, right.destinationPath),
     ),
@@ -477,6 +491,7 @@ const statusDestinations = Effect.fnUntraced(function* (
         }),
       ),
   );
+  return { plan, destinations };
 });
 
 const projectCauses = (project: StatusProject): ReadonlyArray<PartialCause> => [
@@ -734,7 +749,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     selections: namespaces.filter((namespace) => namespace.lifecycle === "active"),
     stateDirectory,
   });
-  const destinations = yield* statusDestinations(
+  const { plan, destinations } = yield* statusDestinations(
     state,
     catalog,
     namespaces,
@@ -744,6 +759,8 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     userLinks,
     sourcesSkills.skills,
   );
+  // The hook entries a sync of the same targets would write, planned without writing.
+  const settingsEntries = yield* planHookEntries(state, catalog, plan, { force: false });
   const sourcesSkillReports = yield* Effect.forEach(sourcesSkills.skills, observeSourcesSkill);
   const excludes = userLinkedExcludes(
     userLinks,
@@ -812,6 +829,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),
     selection: selectionEcho(selected),
     scope,
+    ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     sources: sourceStatuses(sourceInspections),
     stateDirectory,
     version: statusReportVersion,

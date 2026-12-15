@@ -17,6 +17,7 @@ import type {
   ProjectRefreshProject,
 } from "../../features/refresh/project-refresh-schema.ts";
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
+import type { KeptHookEntries } from "../../domain/settings-entries/record-schema.ts";
 import type { SelectedRemovalPlanSchema } from "../../features/removal/selected-removal.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
@@ -229,6 +230,27 @@ const selectedRemovalView = (command: SelectedCommand) =>
     });
   });
 
+/**
+ * The hooks whose settings entries a removal leaves running, one paragraph per settings file, then
+ * what takes them out.
+ */
+const keptHookEntryLines = (
+  kept: KeptHookEntries | undefined,
+  until: string,
+  style: Style,
+): ReadonlyArray<string> =>
+  kept === undefined
+    ? []
+    : [
+        ...kept.flatMap(({ settingsPath, hooks }) =>
+          paragraph(
+            `Hook entries stay in ${style.path(settingsPath)} and keep running: ${hooks.join(", ")}.`,
+            { width: style.width },
+          ),
+        ),
+        ...paragraph(until, { width: style.width, paint: style.dim }),
+      ];
+
 // adapter disable
 
 const enabledText = (adapters: ReadonlyArray<string>) =>
@@ -278,6 +300,11 @@ export const adapterDisableView = removalView<"adapter-disable">(
             ),
         ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
         kept.length === 0 ? [] : [style.bold("Kept"), ...keptSummaryLines(kept, style)],
+        keptHookEntryLines(
+          plan.hookEntriesKept,
+          `They stay until ${plan.adapter} is enabled again and synced, or until you remove them by hand.`,
+          style,
+        ),
       ],
       hints: uniqueHints(
         removal === undefined
@@ -450,6 +477,9 @@ const dependantRows = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<str
         ),
       ];
 
+/** The sync of every target, which removes the hook entries of a removed source. */
+const syncEverywhere = commandLine("sync", "--all", "--apply");
+
 /** `tack source remove`: the removal planned or done. */
 export const sourceRemoveView = removalView<"source-remove">(
   ({ plan, applied }, envelope, style, details) => {
@@ -492,12 +522,18 @@ export const sourceRemoveView = removalView<"source-remove">(
         incompleteLayerRows(plan, style),
         profileRows(plan, style),
         dependantRows(plan, style),
+        keptHookEntryLines(
+          plan.hookEntriesKept,
+          `The next \`${syncEverywhere}\` removes them${removal === undefined ? ", once the source is removed" : ""}.`,
+          style,
+        ),
       ],
       hints: uniqueHints(
         removal === undefined
           ? [commandLine("source-remove", name, "--apply"), ...blockedStatusHints([plan.removal])]
           : [
               ...retryHints([removal]),
+              ...(plan.hookEntriesKept === undefined ? [] : [syncEverywhere]),
               // What the dropped profiles brought from other sources leaves at the next sync.
               ...uniqueHints(
                 plan.profileLayers.map((layer) =>
@@ -543,6 +579,11 @@ export const projectRemoveView = removalView<"project-remove">(
           ? []
           : labelLines("Fixed profile application", `${application.profileName}, dropped`, style),
         applied === undefined ? finalizeLines(plan.removal, style) : [],
+        keptHookEntryLines(
+          plan.hookEntriesKept,
+          `They stay until project ${plan.project} is registered again, or until you remove them by hand.`,
+          style,
+        ),
       ],
       hints: uniqueHints(
         removal === undefined

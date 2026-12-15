@@ -1,10 +1,23 @@
 import { Schema } from "effect";
+import { sharedHookFilesOf, type SharedHookProject } from "../state/state-intent.ts";
+import { adapterRunsHook } from "../settings-entries/planning.ts";
+import { hookEntriesOf } from "../settings-entries/settings-document.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
+import {
+  deliversKindTo,
+  deliversKind,
+  hookSettingsPath,
+  sharedHookSettingsPath,
+  managedLinkDestinationPath,
+} from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
-import type { ResourceAddress } from "../sources/catalog-schema.ts";
+import {
+  resourceAddressIdentity,
+  type HookCatalogEntry,
+  type ResourceAddress,
+} from "../sources/catalog-schema.ts";
 import { kindIsOn } from "../extensions/extension-need.ts";
-import { isLinkableKind, resourceKinds } from "../resources/kinds.ts";
+import { deliveryVerb, isHarnessKind, isLinkableKind, resourceKinds } from "../resources/kinds.ts";
 import { type ExtensionId, profileParts } from "@tackup/definitions";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 
@@ -43,6 +56,12 @@ type DeliveryResult =
 const resultText = (result: DeliveryResult) =>
   result._tag === "skipped" ? skipNote(result.skip) : result.text;
 
+/** Each target type, the other one, and how a reason names where the type delivers. */
+const targetTypes = {
+  user: { other: "project-root", where: "for the user" },
+  "project-root": { other: "user", where: "in a project" },
+} as const;
+
 /**
  * Explains each kind's real delivery role without executing or importing resource content. A
  * member an enabled adapter cannot take is skipped for that adapter; delivery is incomplete only when a
@@ -53,16 +72,29 @@ export const profileDelivery = (
   {
     enabledAdapters: adapters,
     enabledExtensions,
+    projects = [],
+    hooks = [],
   }: {
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
+    /** The registered projects, whose shared hook files decide where a project's hooks go. */
+    readonly projects?: ReadonlyArray<SharedHookProject>;
+    /** The catalog's hooks, so a hook a harness cannot run whole is listed as skipped for it. */
+    readonly hooks?: ReadonlyArray<HookCatalogEntry>;
   },
 ) => {
+  const { namespace } = application;
+  const sharedHookFiles = sharedHookFilesOf(
+    { projects },
+    namespace._tag === "user"
+      ? namespace
+      : { _tag: "project-root", projectName: namespace.projectName },
+  );
   const results = application.inventory.flatMap((address): ReadonlyArray<DeliveryResult> => {
     const name = deliveryMemberName(address);
     const kind = address.kind;
-    // Every kind an adapter does not link belongs to an extension, whose part says how it arrives.
-    if (isLinkableKind(kind) === false) {
+    // Every kind an adapter does not deliver belongs to an extension, whose part says how it arrives.
+    if (isHarnessKind(kind) === false) {
       const { owner } = resourceKinds[kind];
       const part = profileParts[owner];
       if (part.projectOnly !== undefined && application.namespace._tag === "user")
@@ -84,15 +116,50 @@ export const profileDelivery = (
             application.namespace._tag === "user" ? ("user" as const) : ("project-root" as const),
           canonicalPath,
         };
-        return deliversKind(adapterDescriptor(adapter), target, kind)
-          ? {
-              _tag: "note",
-              text: `${name}: ${adapter} → ${managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })}`,
-            }
-          : {
-              _tag: "skipped",
-              skip: { member: name, adapter, reason: `Tack does not link ${kind}s for ${adapter}` },
-            };
+        const descriptor = adapterDescriptor(adapter);
+        if (deliversKindTo(adapter, target, kind, sharedHookFiles) === false) {
+          // An adapter that takes the kind for the other target type, as Codex takes hooks for
+          // the user only, is skipped only where it misses it.
+          const { other, where } = targetTypes[target._tag];
+          const only = deliversKind(descriptor, { _tag: other }, kind) ? ` ${where}` : "";
+          // A project turns on the shared hook file it skips for, as Codex's `.codex/hooks.json`.
+          const unshared =
+            kind === "hook" && sharedHookSettingsPath(adapter, target) !== undefined
+              ? " that does not share its hooks"
+              : "";
+          return {
+            _tag: "skipped",
+            skip: {
+              member: name,
+              adapter,
+              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}${unshared}`,
+            },
+          };
+        }
+        // A hook goes to a harness whole or not at all: one it cannot run is skipped there.
+        const hook = hooks.find(
+          (entry) => resourceAddressIdentity(entry.address) === resourceAddressIdentity(address),
+        );
+        if (
+          hook !== undefined &&
+          adapterRunsHook(adapter, { entries: hookEntriesOf(hook.hooks) }) === false
+        )
+          return {
+            _tag: "skipped",
+            skip: {
+              member: name,
+              adapter,
+              reason: `${adapter} cannot run all of it, so Tack writes none of it`,
+            },
+          };
+        const destination = isLinkableKind(kind)
+          ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
+          : hookSettingsPath(adapter, target, sharedHookFiles);
+        const shared =
+          isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target)
+            ? ", a file your team may commit"
+            : "";
+        return { _tag: "note", text: `${name}: ${adapter} → ${destination}${shared}` };
       }),
     );
   });

@@ -4,6 +4,7 @@ import { Effect, Record, Schema } from "effect";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { catalogAddressCandidates } from "../../features/choices/choice.ts";
 import type { SetChoiceResult } from "../../features/choices/choice.ts";
+import type { SharedHookFileChange } from "../../features/choices/shared-hook-files.ts";
 import type { RegisterProjectResult } from "../../features/projects/project.ts";
 import {
   ChoiceProjectNotFoundError,
@@ -118,6 +119,7 @@ const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unkn
           delivery: {
             agent: adapter === "claude" ? "delivered" : "unsupported",
             command: "unsupported",
+            hook: adapter === "claude" ? "delivered" : "unsupported",
             skill: "delivered",
           },
           summary: {
@@ -355,7 +357,7 @@ describe("source add", () => {
           inspection: {
             kind: "source-check",
             sourcePath,
-            counts: { skill: 1, agent: 0, script: 0, docs: 0 },
+            counts: { skill: 1, agent: 0, hook: 0, script: 0, docs: 0 },
             findings: [],
           },
           registrationId: provisional,
@@ -578,6 +580,77 @@ describe("source relocate", () => {
     );
     expect(flat(view(relocated(false)))).toContain(
       `Source ${registrationId} already points at ~/code/moved; nothing changed.`,
+    );
+  });
+});
+
+describe("project share and unshare", () => {
+  const change = (fields: Partial<SharedHookFileChange>): SharedHookFileChange => ({
+    projectName: "demo",
+    adapter: "codex",
+    enabled: true,
+    changed: true,
+    adapterEnabled: true,
+    files: [
+      `${testHome}/code/demo/.codex/hooks.json`,
+      `${testHome}/code/demo-wt/.codex/hooks.json`,
+    ],
+    ...fields,
+  });
+
+  it.effect("names the file the team may commit, and the sync that previews it", () =>
+    Effect.gen(function* () {
+      const envelope = applied("project-share", change({}));
+      const output = view(envelope);
+      expect(flat(output)).toContain(
+        "Each sync of project demo now writes its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
+      );
+      expect(flat(output)).toContain(
+        "Your team may commit this file: the hooks Tack writes there reach every teammate who commits it. Tack writes only its own handlers there.",
+      );
+      expect(yield* parseHintsIn(output)).toEqual(["sync"]);
+      expectViewContract(envelope, terminal);
+    }),
+  );
+
+  it.each([
+    [{ changed: false }, "project demo already shares its hooks for codex; nothing changed."],
+    [
+      { enabled: false },
+      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root; the next sync takes out the entries Tack wrote there.",
+    ],
+    [
+      { enabled: false, changed: false },
+      "project demo does not share its hooks for codex; nothing changed.",
+    ],
+  ] as const)("confirms %o", (fields: Partial<SharedHookFileChange>, confirmation) => {
+    const output = flat(view(applied("project-unshare", change(fields))));
+    expect(output).toContain(confirmation);
+    expect(output.includes("Your team may commit")).toBe(fields.enabled !== false);
+  });
+
+  it.effect("says no sync writes the file until the adapter is enabled", () =>
+    Effect.gen(function* () {
+      const output = view(applied("project-share", change({ adapterEnabled: false, files: [] })));
+      expect(flat(output)).toContain(
+        "Each sync of project demo now writes its hooks for codex into its shared hook file.",
+      );
+      expect(flat(output)).toContain(
+        "codex is not enabled, so no sync writes the file until you enable it.",
+      );
+      expect(yield* parseHintsIn(output)).toEqual(["adapter enable", "sync"]);
+    }),
+  );
+
+  it("says the entries stay while the adapter is off after the project stops sharing", () => {
+    const output = flat(
+      view(applied("project-unshare", change({ enabled: false, adapterEnabled: false }))),
+    );
+    expect(output).toContain(
+      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
+    );
+    expect(output).toContain(
+      "codex is not enabled, so the entries Tack wrote there stay until you enable it and sync.",
     );
   });
 });

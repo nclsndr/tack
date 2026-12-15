@@ -196,7 +196,10 @@ const needsAttention = ({ anchor, project, roots }: ProjectInspection) =>
   (project.removingRoots ?? []).length > 0 ||
   roots.some(({ status }) => status !== "active");
 
-const projectEntry = ({ anchor, project, roots }: ProjectInspection, style: Style): Entry => {
+const projectEntry = (
+  { anchor, project, roots, sharedHookFiles = [] }: ProjectInspection,
+  style: Style,
+): Entry => {
   const removing = projectLifecycle(project) === "removing";
   const observations = [
     {
@@ -215,6 +218,15 @@ const projectEntry = ({ anchor, project, roots }: ProjectInspection, style: Styl
     })),
     ...(project.removingRoots ?? []).map((root) => ({
       cells: [cell("root", style.dim), cell("! removing", style.yellow), cell(style.path(root))],
+      issue: undefined,
+    })),
+    // A shared hook file is one the team may commit, so the list says where Tack writes hooks.
+    ...sharedHookFiles.map((adapter) => ({
+      cells: [
+        cell("hooks", style.dim),
+        cell("! shared", style.yellow),
+        cell(`Tack writes ${adapter} hooks into the file your team may commit`),
+      ],
       issue: undefined,
     })),
   ];

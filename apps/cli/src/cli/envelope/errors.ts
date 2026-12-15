@@ -4,7 +4,7 @@ import type { ExtensionFailure } from "@tackup/definitions";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
 import { Predicate, Schema } from "effect";
-import { posixPath } from "../../domain/identity/portable.ts";
+import { isPlainObject, posixPath } from "../../domain/identity/portable.ts";
 import { stateFormat } from "../../domain/state/state-format.ts";
 import type { InvocationError } from "../commands/index.ts";
 import type {
@@ -14,6 +14,7 @@ import type {
 } from "../../features/choices/choice.ts";
 import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { ProfileLayerError } from "../../features/profiles/profile-layer.ts";
+import type { SharedHookFileError } from "../../features/choices/shared-hook-files.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
 import type {
@@ -104,6 +105,7 @@ export type HostFailure =
   | ImportFetchError
   | InvocationError
   | ProfileLayerError
+  | SharedHookFileError
   | ProjectNotFoundError
   | ProjectRefreshEvidenceError
   | ProjectRegistrationConflictError
@@ -293,6 +295,11 @@ export const errorRegistry: ErrorRegistry = {
     classification: "domain",
     details: ({ findings }) => ({ findings }),
     next: (error) => error.next ?? [],
+  },
+  // An adapter without the file is a wrong request; a project at the home folder cannot take one.
+  SharedHookFileError: {
+    classification: (error) =>
+      error.code === "shared-hook-file-unsupported" ? "invalid-invocation" : "domain",
   },
   ProjectNotFoundError: projectNotFound,
   ProjectRefreshEvidenceError: {
@@ -484,8 +491,7 @@ export type ReferenceFailure = {
   readonly error: HostFailure;
 };
 
-const isDetails = (value: Schema.Json | undefined): value is Details =>
-  Predicate.isObject(value) && !Array.isArray(value);
+const isDetails = (value: Schema.Json | undefined): value is Details => isPlainObject(value);
 
 /** A copy of `record` with `key` set to `value`. */
 const withEntry = (record: Details, key: string, value: Schema.Json): Details =>

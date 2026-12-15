@@ -20,6 +20,10 @@ import type { StateCheckpointWriter, StateOptions } from "../../services/state-s
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
+import {
+  KeptHookEntriesSchema,
+  keptHookEntries,
+} from "../../domain/settings-entries/record-schema.ts";
 
 /** The fixed profile application a removed project drops with it. */
 const DroppedProfileApplicationSchema = Schema.Struct({
@@ -38,6 +42,11 @@ export const ProjectRemovalPlanSchema = Schema.Struct({
   docsAttachments: Schema.Array(DroppedDocsAttachmentSchema),
   profileApplication: Schema.optionalKey(DroppedProfileApplicationSchema),
   profileLayers: Schema.Array(DroppedProfileLayerSchema),
+  /**
+   * The hooks whose settings entries stay in each settings file of the project's roots, running,
+   * until the project is registered again; absent when there is none.
+   */
+  hookEntriesKept: Schema.optionalKey(KeptHookEntriesSchema),
 });
 
 /** The outcome of applying one project removal plan. */
@@ -59,6 +68,10 @@ const planFromState = Effect.fnUntraced(function* (state: State, projectName: st
     scope: { _tag: "project", projectName },
   });
   const application = profileApplicationFor(state, { _tag: "project", projectName });
+  const hookEntriesKept = keptHookEntries(
+    state.data.settingsEntries ?? [],
+    ({ target }) => target._tag === "project-root" && target.projectName === projectName,
+  );
   return {
     kind: "project-removal-plan",
     version: 1,
@@ -79,6 +92,7 @@ const planFromState = Effect.fnUntraced(function* (state: State, projectName: st
             sourceRegistrationId: application.sourceRegistrationId,
           },
         }),
+    ...(hookEntriesKept.length === 0 ? {} : { hookEntriesKept }),
   } satisfies ProjectRemovalPlan;
 });
 

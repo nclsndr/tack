@@ -1,5 +1,10 @@
 import type { Path } from "effect";
-import { linkableKinds, resourceKinds, type LinkableKind } from "../resources/kinds.ts";
+import {
+  linkableKinds,
+  resourceKinds,
+  type HarnessKind,
+  type LinkableKind,
+} from "../resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "./adapter-schema.ts";
 import { adapterDescriptor, adapterIds } from "./adapter.ts";
 
@@ -21,18 +26,22 @@ export type AdapterLayoutLink = {
 
 type TargetKind = Pick<AdapterLayoutTarget, "_tag">;
 
-/** The descriptor fields that hold each linkable kind's folder, at a project and for the user. */
-const kindDirectoryFields = {
+/**
+ * The descriptor fields that hold where each harness kind is delivered, at a project and for the
+ * user: the folder of a linkable kind, the settings file of a kind delivered as entries.
+ */
+const kindDestinationFields = {
   skill: { project: "projectSkillDirectory", user: "userSkillDirectory" },
   agent: { project: "projectAgentDirectory", user: "userAgentDirectory" },
-} as const satisfies Record<AdapterLayoutKind, Record<"project" | "user", keyof AdapterDescriptor>>;
+  hook: { project: "projectHookSettings", user: "userHookSettings" },
+} as const satisfies Record<HarnessKind, Record<"project" | "user", keyof AdapterDescriptor>>;
 
 const resourceDirectorySegments = (
   descriptor: AdapterDescriptor,
   target: TargetKind,
-  kind: AdapterLayoutKind,
+  kind: HarnessKind,
 ): ReadonlyArray<string> | undefined =>
-  descriptor[kindDirectoryFields[kind][target._tag === "project-root" ? "project" : "user"]];
+  descriptor[kindDestinationFields[kind][target._tag === "project-root" ? "project" : "user"]];
 
 const windowsPathPattern = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 
@@ -57,8 +66,69 @@ const joinCanonicalPath = (canonicalPath: string, segments: ReadonlyArray<string
 export const deliversKind = (
   descriptor: AdapterDescriptor,
   target: TargetKind,
-  kind: AdapterLayoutKind,
+  kind: HarnessKind,
 ) => resourceDirectorySegments(descriptor, target, kind) !== undefined;
+
+/**
+ * Where an adapter writes a target's hooks, under the target: a project root's shared hook file
+ * while its project turned it on, else the adapter's own settings file for the target kind.
+ */
+const hookSegments = (
+  adapter: AdapterId,
+  target: TargetKind,
+  sharedHookFiles: ReadonlyArray<AdapterId>,
+): ReadonlyArray<string> | undefined => {
+  const descriptor = adapterDescriptor(adapter);
+  const shared =
+    target._tag === "project-root" && sharedHookFiles.includes(adapter)
+      ? descriptor.sharedProjectHookSettings
+      : undefined;
+  return shared ?? resourceDirectorySegments(descriptor, target, "hook");
+};
+
+/**
+ * A project root's shared hook file for an adapter, the settings file for hooks its team may
+ * commit, such as Codex's `.codex/hooks.json`; absence for the user or an adapter without one.
+ */
+export const sharedHookSettingsPath = (
+  adapter: AdapterId,
+  target: AdapterLayoutTarget,
+): string | undefined => {
+  const segments = adapterDescriptor(adapter).sharedProjectHookSettings;
+  return target._tag === "user" || segments === undefined
+    ? undefined
+    : joinCanonicalPath(target.canonicalPath, segments);
+};
+
+/**
+ * The settings file where an adapter writes the entries of the hooks it delivers to a target, or
+ * absence when it delivers no hook there.
+ *
+ * @param sharedHookFiles The adapters whose shared hook file the target's project turned on: for
+ * them, a project root's hooks go to that file.
+ */
+export const hookSettingsPath = (
+  adapter: AdapterId,
+  target: AdapterLayoutTarget,
+  sharedHookFiles: ReadonlyArray<AdapterId> = [],
+): string | undefined => {
+  const segments = hookSegments(adapter, target, sharedHookFiles);
+  return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
+};
+
+/**
+ * Whether an adapter delivers a kind to a target kind, a hook included in a project that turned the
+ * adapter's shared hook file on.
+ */
+export const deliversKindTo = (
+  adapter: AdapterId,
+  target: TargetKind,
+  kind: HarnessKind,
+  sharedHookFiles: ReadonlyArray<AdapterId> = [],
+) =>
+  kind === "hook"
+    ? hookSegments(adapter, target, sharedHookFiles) !== undefined
+    : deliversKind(adapterDescriptor(adapter), target, kind);
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */
 export const resourceDirectory = (
