@@ -2,7 +2,7 @@
 
 Tack is a Bun and Effect monorepo for the `tack` project.
 
-Tack manages explicitly declared, versioned sources of skills, agents, scripts and docs, and links the selected resources into supported coding-agent locations without copying them or hiding ownership.
+Tack manages explicitly declared, versioned sources of skills, agents, hooks, scripts and docs, and links the selected resources into supported coding-agent locations without copying them or hiding ownership. Hooks are the exception: it writes them into the harness's settings file and records what it wrote.
 
 Read the Vision in [STRATEGY.md](STRATEGY.md) before any product or design decision.
 

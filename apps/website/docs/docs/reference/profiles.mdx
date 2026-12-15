@@ -33,6 +33,10 @@ with `profile-member-reference-invalid`, which names the references it most like
 line that still names the source's old label after a rename gets `profile-member-source-renamed`
 with its replacement. The dependencies of members are added; defaults and picks are not.
 
+A member's kind is `skill`, `agent`, `hook`, `script` or `docs`. A profile is the usual way to carry a
+[hook](./tack-yaml#hooks), which is opt-in; [Carry hooks in a profile](../guides/profiles#carry-hooks-in-a-profile)
+shows how.
+
 `SOURCE:PROFILE` is the reference `tack profile` lists: the source's label and the profile's name,
 such as `tools:ci`.
 
@@ -56,7 +60,8 @@ Scripts and docs in a bundle need `bundle-support` entries in the source's `tack
 resource's `kind` and `name`, `complete: true`, `files` and `prerequisites`. A script that imports no
 package declares `package: none`; one that does needs its package and lock files included and its
 setup stated. An unknown helper, reader module or asset, or a computed import, refuses a complete
-export. The built-in `author-tack-profiles` skill has worked examples.
+export. A hook needs no entry: its file travels, but not the program its command runs, which the other
+machine must have. Add one only to name that program in `prerequisites`. The built-in `author-tack-profiles` skill has worked examples.
 
 ### Format and limits
 

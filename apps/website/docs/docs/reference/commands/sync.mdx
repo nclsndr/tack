@@ -14,7 +14,7 @@ follows: how it writes a link, why it removes one, and which links it adopts or 
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack sync. */}
 
-Preview the links of the selected and attached resources; `--apply` replans and writes them. Bare selects the containing project; `--all` selects every project and the user target.
+Preview the links and hook entries of the selected and attached resources; `--apply` replans and writes them. Bare selects the containing project; `--all` selects every project and the user target.
 
 ```text
 tack sync [flags]
@@ -28,7 +28,7 @@ tack sync [flags]
 | `--cwd <string>`     | Resolve the target from this directory.                                                                                                                               |
 | `--all`              | Select every project and the user target.                                                                                                                             |
 | `--no-adapters`      | Plan without any adapter; not with `--adapter`.                                                                                                                       |
-| `--source <string>`  | Plan only the links of this source.                                                                                                                                   |
+| `--source <string>`  | Plan only the links and hook entries of this source.                                                                                                                  |
 | `--force`            | Write again hook entries changed outside Tack, in place of each edited handler, and adopt identical ones Tack has no record of.                                       |
 | `--project <name>`   | Select a registered project by name; inside it, leave this out.                                                                                                       |
 | `--user`             | Select the user namespace.                                                                                                                                            |
@@ -91,11 +91,13 @@ A disabled adapter's folder that another enabled adapter's agent harness reads k
 sync keeps it in step with your picks. Its unit is headed `codex → app · up to date · kept, read by
 cursor`, and the plan unit names the adapters keeping it in `keptBy`.
 
-What an adapter delivers follows from its directories: every adapter links skills, and only one with directories for agents, Claude Code's, links
-agents. Each plan unit states which kinds its adapter delivers, such as
-`delivery: { agent: "unsupported", skill: "delivered" }`; a selected
-resource of an unsupported kind is not linked for that adapter. The text preview names the adapters a
-selected agent does not reach, such as
+What an adapter delivers follows from its directories and settings files: every adapter links skills,
+only one with directories for agents, Claude Code's, links agents, and only those with a settings
+file for hooks, Claude Code's and Codex's, write hooks. Each plan unit states which kinds its adapter
+delivers to its target, such as
+`delivery: { agent: "unsupported", hook: "unsupported", skill: "delivered" }`; a selected
+resource of an unsupported kind is not delivered for that adapter. The text preview names the
+adapters a selected agent or hook does not reach, such as
 `Agents reach claude only: Tack does not link agents for codex.`, and
 `tack status` lists it as undelivered there with `capability-unsupported`.
 
@@ -104,12 +106,31 @@ each owed removal as a `pending-removal` partial diagnostic. While the docs exte
 neither creates nor removes docs mounts, and warns with `extension-needed` when a registered source
 declares docs.
 
+### Hook entries
+
+A sync also writes the selected [hooks](../tack-yaml#hooks) into each harness's settings file and
+takes out those no longer selected. The preview lists them under `Hook entries`, one block per file:
+
+```text
+Hook entries
+  ~/code/app/.claude/settings.local.json · claude
+    write  review-batches
+  ~/.codex/hooks.json · codex
+    write  review-batches
+    skip  ask · codex runs no prompt handler
+```
+
+A `skip` is a hook the harness cannot run whole; it is no problem and changes no exit code. `--force`
+acts on hook entries only: it writes again a hook whose entries were changed outside Tack, as
+[Hooks](../tack-yaml#hooks) says, and never replaces a link, a file or a folder. In JSON, the plan and
+the result carry `settingsEntries`, as [Automation](../automation#diagnostics) describes.
+
 ### One source
 
 `--source SOURCE` limits a sync to one source, named by its label, its registration ID or its
-folder, as [Name a source](../commands#name-a-source) says. It plans that source's links and docs mounts, and
+folder, as [Name a source](../commands#name-a-source) says. It plans that source's links, hook entries and docs mounts, and
 the sources skill of each namespace that lists the source or still holds one of its links. Every
-other link, mount and sources skill stays as it is, even with a change pending. Each decision is
+other link, hook entry, mount and sources skill stays as it is, even with a change pending. Each decision is
 still made from the whole selection: a name the source shares with another source's selected
 resource is a collision, so the existing link of that name is removed. The plan reports only the
 warnings that concern the source: a quarantined resource or an unhealthy registration of another
@@ -210,7 +231,7 @@ the reported projects, status counts them, lists each under `--details` and in `
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack doctor. */}
 
-Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links and the checks of each extension that is on. Each problem names its next command; a failed check exits 1.
+Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links, hook entries and the checks of each extension that is on. Each problem names its next command; a failed check exits 1.
 
 ```text
 tack doctor [flags]

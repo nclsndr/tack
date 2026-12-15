@@ -81,7 +81,8 @@ tack adapter enable cursor --apply
 {/* End of the generated part. */}
 
 An adapter is machine-wide, so the preview covers every project and the user target. It counts the
-links per adapter and target, as `tack sync --all` does; a hand-made entry in the way stays a
+links per adapter and target, as `tack sync --all` does, and lists the
+[hook entries](./sync#hook-entries) it would write; a hand-made entry in the way stays a
 `foreign-destination` conflict, the rest links, and the setting is recorded. `tack adapter enable`
 never removes an adapter. On a machine without state, `tack adapter enable --apply` enables only the
 adapters it names.
@@ -134,6 +135,9 @@ A link in a folder that another enabled adapter's agent harness reads stays. The
 under `Kept`, such as `codex → app · 2 kept, read by cursor`, and the plan's `kept` names each link
 with the adapters keeping it. `tack sync` keeps that folder in step with your picks until you
 disable the last of those adapters, whose preview then removes those links too and says why.
+
+The entries of [hooks](../tack-yaml#hooks) stay in the harness's settings file and keep running. The
+preview names each file and its hooks; [take them out first](../../guides/remove#take-hooks-out-first).
 
 Cleanup removes a link only with a record. When several adapters reach one physical directory, the
 removal preview names the other adapters that reach it in `alsoReachedBy`, and the next sync

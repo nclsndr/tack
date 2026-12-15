@@ -5,16 +5,16 @@ description: Everything Tack does, in the six parts of the features page - sourc
 
 # Features
 
-Tack keeps your skills, agents, docs and scripts in sources you own and links them into the
-folders each agent harness reads. This page lists every feature in the six parts of the
+Tack keeps your skills, agents, hooks, docs and scripts in sources you own and links them into the
+folders each agent harness reads, or writes a hook into the settings file it reads. This page lists every feature in the six parts of the
 [features page](/features), with the command that shows it. The [guides](./guides/add-a-source)
 walk through each task from start to end.
 
 ## Sources
 
 **Write it once, in one place every project draws from.** A source is a folder, usually a Git
-repository, that hosts your resources. A resource is one thing an agent uses: a skill, an agent, a
-set of docs or a script. The source's `tack.yaml` declares each one; Tack does
+repository, that hosts your resources. A resource is one thing an agent or its harness uses: a
+skill, an agent, a hook, a set of docs or a script. The source's `tack.yaml` declares each one; Tack does
 not guess from folder names.
 
 ```text
@@ -22,6 +22,7 @@ not guess from folder names.
 ├── tack.yaml                    declares the resources below
 ├── skills/review/SKILL.md       a skill
 ├── agents/reviewer.md           an agent
+├── hooks/review-batches.json    a hook
 ├── docs/handbook/               docs
 └── scripts/report.ts            a script
 ```
@@ -50,7 +51,7 @@ arrive with their own `git pull`.
 | Dependencies               | A skill can declare the skills and agents it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                                                    |                                                                                                |
 | Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                                      | `tack source check ~/agent-setup`                                                              |
 | Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                                          | `tack source relocate SOURCE PATH`                                                             |
-| See what the sources offer | Lists every skill, agent, script and docs resource, with its source.                                                                                                                                           | `tack catalog`                                                                                 |
+| See what the sources offer | Lists every skill, agent, hook, script and docs resource, with its source.                                                                                                                                     | `tack catalog`                                                                                 |
 | Tell agents whose it is    | Each sync writes a skill that names the source behind every link, its maintainers and the guidance its authors wrote for agents.                                                                               |                                                                                                |
 
 Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./guides/team-source),
@@ -86,7 +87,8 @@ Tack has an adapter for eight agent harnesses. `tack init --adapter ID` enables 
 without `--adapter`, a first `tack init` enables each one whose folder exists in your home.
 `tack adapter enable` adds one later. Every adapter links skills. Claude Code also links agents,
 its subagent files, into `.claude/agents` and `~/.claude/agents`; no other agent harness gets them.
-The other harnesses get skills only.
+Claude Code and Codex also get [hooks](./reference/tack-yaml#hooks), which Tack writes into their
+settings files. The other harnesses get skills only.
 
 | Agent harness (adapter)        | Project skills     | User skills                 | Project agents   | User agents        |
 | ------------------------------ | ------------------ | --------------------------- | ---------------- | ------------------ |
@@ -108,12 +110,13 @@ Several agent harnesses also read another harness's folder. OpenCode reads `.cla
 read `.claude/skills`. A skill that the Claude Code or Codex adapter links can then show up twice
 in those harnesses. An open agent session can need a restart, or `/reload` in Pi, to see a new link.
 
-| Feature                  | What it does                                                                                                                 | Command                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Add an agent harness     | Previews enabling an adapter and linking every skill you already use into its folder.                                        | `tack adapter enable opencode pi`            |
-| Turn an adapter off      | Previews removing the adapter's links, except those another enabled harness reads.                                           | `tack adapter disable cursor`                |
-| For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.           | `tack pick include team:skill:review --user` |
-| Your agent runs Tack     | Every enabled adapter links the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`                      |
+| Feature                  | What it does                                                                                                                                                                          | Command                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Add an agent harness     | Previews enabling an adapter and linking every skill you already use into its folder.                                                                                                 | `tack adapter enable opencode pi`                   |
+| Turn an adapter off      | Previews removing the adapter's links, except those another enabled harness reads, and lists the hooks that stay.                                                                     | `tack adapter disable cursor`                       |
+| For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.                                                                    | `tack pick include team:skill:review --user`        |
+| Hooks                    | Writes a hook you pick into Claude Code's and Codex's settings files, beside your own entries, and takes out only what it wrote. Opt-in, and Codex gets only a hook it can run whole. | `tack pick include team:hook:review-batches --user` |
+| Your agent runs Tack     | Every enabled adapter links the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps.                                                          | `tack guide onboarding`                             |
 
 ### More agent harnesses, through folders they share
 
@@ -216,8 +219,8 @@ Guide: [Run a script](./guides/run-a-script).
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
 | Preview first              | Commands that change links, or write into your source, print their plan first; `--apply`, or your yes in `tack explore`, writes it. `tack source add`, `tack project add` and turning an adapter on or off preview too, and their `--apply` links. Picks, profiles turned on or off, source moves and docs settings save at once and link nothing. Only `tack init` and turning an extension on or off change links at once, the second for that extension's own skills. | `tack sync --all`  |
 | Each problem names its fix | Checks the whole machine; every problem ends with the command that fixes it.                                                                                                                                                                                                                                                                                                                                                                                             | `tack doctor`      |
-| Leave without a trace      | `tack state reset --apply` removes every link Tack made and its state. Your files stay.                                                                                                                                                                                                                                                                                                                                                                                  | `tack state reset` |
-| Links, never copies        | Tack records every link it makes and removes only those. Files it did not make stay where they are.                                                                                                                                                                                                                                                                                                                                                                      |                    |
+| Leave cleanly              | `tack state reset --apply` removes every link and [hook entry](./reference/tack-yaml#hooks) Tack made, and its state. Your files stay.                                                                                                                                                                                                                                                                                                                                   | `tack state reset` |
+| Links, never copies        | Tack records every link it makes and removes only those. Files it did not make stay where they are. Only hooks are written, not linked: each harness reads them from a settings file, where Tack records its own entries.                                                                                                                                                                                                                                                |                    |
 | Local and quiet            | Tack calls no model and has no telemetry. It reaches the network only for `tack import add` and `tack import check`.                                                                                                                                                                                                                                                                                                                                                     |                    |
 | Built for agents too       | Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.                                                                                                                                                                                                                                                                                                                    |                    |
 
@@ -225,13 +228,13 @@ Guides: [Check health](./guides/check-health), [Remove a source, a project or Ta
 
 ## What Tack does not do yet
 
-- **Write MCP server definitions.** Tack links files. It does not yet write a harness's MCP server
-  entries into its configuration.
+- **Write MCP server definitions.** Tack writes hooks into a harness's settings. It does not yet
+  write MCP server entries into its configuration.
 - **Watch an imported skill upstream.** Tack records the revision it copied and tells you, offline,
   when your copy was edited. `tack import check`, experimental, compares a copy with its upstream when
   you run it; Tack never checks by itself and never applies an upstream change.
-- **Deliver without symbolic links.** Every delivery is a symbolic link, with no copy as a fallback.
-  Windows is untested.
+- **Deliver without symbolic links.** Skills, agents and docs arrive as symbolic links, with no copy
+  as a fallback. Windows is untested.
 
 ## What Tack does not do
 

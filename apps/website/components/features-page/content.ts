@@ -3,7 +3,8 @@
  * claim, the situation it serves, plain lines, one command as its proof, a small figure, and its
  * features: the first three in view, the rest behind "More". Text in `backticks` shows as inline
  * code. Every `command` and `proof` is a real command path whose flags exist (`content.test.ts`
- * runs each one's help). Agents reach Claude Code only, so no line here says otherwise.
+ * runs each one's help). Agents reach Claude Code only, and hooks Claude Code and Codex only, so no
+ * line here says otherwise.
  */
 
 /** One feature: a title, a plain line and, when one shows it, a command. */
@@ -356,10 +357,10 @@ export const lenses = [
   {
     id: "sources",
     name: "Sources",
-    when: "You keep skills, agents, docs and scripts in folders of your own and in your team's.",
+    when: "You keep skills, agents, hooks, docs and scripts in folders of your own and in your team's.",
     claim: "Host it once. Every project draws from it.",
     lines: [
-      "A source is a folder, usually a Git repository, whose `tack.yaml` declares its skills, agents, docs and scripts. Projects link to it.",
+      "A source is a folder, usually a Git repository, whose `tack.yaml` declares its skills, agents, hooks, docs and scripts. Projects link to it.",
       "Add your team's source beside yours: its edits arrive with `git pull`, and its guidance reaches your agents.",
     ],
     proof: "tack source add ~/agent-setup",
@@ -449,7 +450,12 @@ export const lenses = [
       },
       {
         title: "Agents where Claude Code reads them.",
-        text: "Claude Code also gets your agents, its subagent files, as written. Cline, Codex, Copilot CLI, Cursor, Gemini CLI, OpenCode and Pi get skills only.",
+        text: "Claude Code also gets your agents, its subagent files, as written. No other agent harness gets them.",
+      },
+      {
+        title: "Hooks for Claude Code and Codex.",
+        text: "A hook, a program an agent harness runs on its own events, goes into the harness's settings file beside your own entries. It is opt-in, the preview lists it first, and Tack takes out only what it wrote. Codex gets a hook only when it can run all of it.",
+        command: "tack pick include team:hook:review-batches --user",
       },
       {
         title: "Your agent can run Tack.",
@@ -458,7 +464,7 @@ export const lenses = [
       },
       {
         title: "Turn an agent harness off cleanly.",
-        text: "Disabling its adapter previews removing its links. Tack removes only the links it made.",
+        text: "Disabling its adapter previews removing its links. Tack removes only the links it made, and lists the hooks that stay in the harness's settings file.",
         command: "tack adapter disable cursor",
       },
       {
@@ -632,13 +638,13 @@ export const groundRules = {
       command: "tack doctor",
     },
     {
-      title: "Leave without a trace.",
-      text: "`tack state reset --apply` removes every link Tack made and its state. Your files stay.",
+      title: "Leave cleanly.",
+      text: "`tack state reset --apply` removes every link and hook entry Tack made, and its state. Your files stay.",
       command: "tack state reset",
     },
     {
       title: "Links, never copies.",
-      text: "Tack records every link it makes and removes only those. Files it did not make stay where they are.",
+      text: "Tack records every link it makes and removes only those. Files it did not make stay where they are. Only hooks are written, not linked: each harness reads them from a settings file, where Tack records its own entries.",
     },
     {
       title: "Local and quiet.",
@@ -653,7 +659,7 @@ export const groundRules = {
   notYet: [
     {
       title: "Write MCP server definitions.",
-      text: "Tack links files. It does not yet write a harness's MCP server entries into its configuration.",
+      text: "Tack writes hooks into a harness's settings. It does not yet write MCP server entries into its configuration.",
     },
     {
       title: "Watch an imported skill upstream.",
@@ -661,7 +667,7 @@ export const groundRules = {
     },
     {
       title: "Deliver without symbolic links.",
-      text: "Every delivery is a symbolic link, with no copy as a fallback. Windows is untested.",
+      text: "Skills, agents and docs arrive as symbolic links, with no copy as a fallback. Windows is untested.",
     },
   ],
   limitsHeading: "What Tack does not do",

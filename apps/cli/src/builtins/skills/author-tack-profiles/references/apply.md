@@ -20,11 +20,11 @@ Use `tack profile apply SOURCE:PROFILE --user --target-home /isolated/home` with
 
 Apply retains the exact inventory, empty or incomplete included. `tack sync` and recovery use it without adding new defaults or following later edits of the profile file. A changed required closure reports `profile-inventory-unresolved` and needs an explicit reapply, which needs force while intent exists. `pick` and `explore` edits refuse with `profile-fixed-context`: use a separate target for daily selection. `status` and `doctor` show the intended inventory and incomplete delivery.
 
-A member an enabled agent harness adapter cannot take, such as an agent for Codex, is skipped for that adapter only: apply lists it under `Skipped for AGENT`, apply and sync succeed, and doctor's profiles check passes with a note. With no enabled adapter, sync and status report `profile-delivery-incomplete` and doctor's profiles check fails.
+A member an enabled agent harness adapter cannot take, such as an agent for Codex or a hook for Cursor, is skipped for that adapter only: apply lists it under `Skipped for ADAPTER`, apply and sync succeed, and doctor's profiles check passes with a note. With no enabled adapter, sync and status report `profile-delivery-incomplete` and doctor's profiles check fails.
 
 ## Leave a fixed target
 
-Apply is one-way: `--force` erases the picks, docs settings and enabled profiles it replaces, and no command brings them back. A fixed target ends with `tack project remove PROJECT` (then register the project again), `tack source remove SOURCE` of the source that declares the profile, or `tack state reset`; each previews first. For a set to turn on and off, use `tack profile enable` on a target that keeps its own selection.
+Apply is one-way: `--force` erases the picks, docs settings and enabled profiles it replaces, and no command brings them back. A fixed target ends with `tack project remove PROJECT` (then register the project again), `tack source remove SOURCE` of the source that declares the profile, or `tack state reset`; each previews first. A reset takes out the hooks the profile wrote. The two removals leave them running and list them: first apply, with `--force`, a version of the profile without them. For a set to turn on and off, use `tack profile enable` on a target that keeps its own selection.
 
 ## Edit a profile in the terminal explorer
 

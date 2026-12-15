@@ -238,6 +238,15 @@ describe("features reference", () => {
     }
   });
 
+  it("names exactly the agent harnesses that take hooks", () => {
+    const takers = adapterDescriptors
+      .filter(({ userHookSettings }) => userHookSettings !== undefined)
+      .map(({ id }) => id);
+    // The sentence names them by the harness each adapter serves.
+    expect(takers).toEqual(["claude", "codex"]);
+    expect(text.replaceAll(/\s+/gu, " ")).toContain("Claude Code and Codex also get [hooks]");
+  });
+
   it("lists every agent reached through a shared folder, with its folder and scope", () => {
     for (const row of sharedAgents.rows) {
       const line = text.split("\n").find((candidate) => candidate.includes(`[${row.agent}]`));
@@ -246,6 +255,22 @@ describe("features reference", () => {
       expect(line).toContain(`\`${row.folder}\``);
       expect(line).toContain(row.scope);
     }
+  });
+});
+
+describe("docs overview", () => {
+  it("lists exactly the kinds `tack catalog --kind` takes in what Tack manages", () => {
+    const choices = /^\| `--kind <choice>` .*One of (.+)\. \|$/mu.exec(
+      pageText("/docs/reference/commands/selection").replaceAll(/ +\|$/gmu, " |"),
+    )?.[1];
+    const kinds = choices?.split(", ").map((kind) => kind.replaceAll("`", ""));
+    const section = pageText("/docs/").split("## What Tack manages\n")[1]?.split("\n## ")[0] ?? "";
+    const listed = [...section.matchAll(/^\| ([A-Z][a-z]+) +\|/gmu)]
+      .map((match) => (match[1] ?? "").toLowerCase())
+      .filter((name) => name !== "resource")
+      .map((name) => (name === "docs" ? name : name.replace(/s$/u, "")));
+    expect(kinds?.length).toBeGreaterThan(0);
+    expect(listed.toSorted()).toEqual(kinds?.toSorted());
   });
 });
 
@@ -286,9 +311,13 @@ describe("agent support", () => {
     expect(skills?.slice(1, 4)).toEqual(
       folders(adapter.projectSkillDirectory, adapter.userSkillDirectory)[0],
     );
-    // The agents table, when the adapter links agents.
+    // The agents table, when the adapter links agents, then the hooks table, when it writes hooks.
     expect(others.map((cells) => cells.slice(1, 4))).toEqual([
       ...folders(adapter.projectAgentDirectory, adapter.userAgentDirectory),
+      ...folders(
+        adapter.projectHookSettings ?? adapter.sharedProjectHookSettings,
+        adapter.userHookSettings,
+      ),
     ]);
   });
 
@@ -318,6 +347,24 @@ describe("network claims", () => {
     expect(claims.length).toBeGreaterThan(0);
     for (const claim of claims)
       for (const command of networkCommands) expect(claim).toContain(command);
+  });
+});
+
+describe("source format", () => {
+  it("lists the hook settings files of exactly the adapters that take hooks", () => {
+    const section =
+      pageText("/docs/reference/tack-yaml").split("## Hooks\n")[1]?.split("\n## ")[0] ?? "";
+    const rows = [...section.matchAll(/^\| `([a-z]+)` +\| `([^`]+)` +\| `([^`]+)`/gmu)].map(
+      ([, ...cells]) => cells,
+    );
+    expect(rows).toEqual(
+      adapterDescriptors.flatMap((adapter) => {
+        const project = adapter.projectHookSettings ?? adapter.sharedProjectHookSettings;
+        return adapter.userHookSettings === undefined || project === undefined
+          ? []
+          : [[adapter.id, `~/${adapter.userHookSettings.join("/")}`, project.join("/")]];
+      }),
+    );
   });
 });
 

@@ -122,8 +122,8 @@ Each `Next` line Tack prints names the shortest exact target, such as `tack prof
 
 `tack pick include`, `tack pick exclude` and `tack pick remove` name a resource by a reference of
 three parts, all required: `source:kind:name`, such as `tools:skill:review` or
-`tools:agent:deploy`. The source is its label or registration ID, and the kind is `skill` or
-`agent`. `tack catalog` prints each skill and agent in this form, `tack pick` lists each pick in
+`tools:agent:deploy`. The source is its label or registration ID, and the kind is `skill`,
+`agent` or `hook`. `tack catalog` prints each of them in this form, `tack pick` lists each pick in
 it, and any other form fails with `resource-reference-invalid`, as
 [References](./selection#references) says. `tack script run` and the docs commands, whose kind is
 fixed, take `name`, or `source:name` when another source has the same name.
@@ -205,11 +205,11 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack sync, status and doctor](./commands/sync)
 
-| Command                                      | Mode     | What it does                                                                                                                                    |
-| -------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`tack sync`](./commands/sync#tack-sync)     | `(plan)` | Preview the links of the selected and attached resources.                                                                                       |
-| [`tack status`](./commands/sync#tack-status) | `(read)` | Inspect source, project, selection, link and pending-removal health.                                                                            |
-| [`tack doctor`](./commands/sync#tack-doctor) | `(read)` | Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links and the checks of each extension that is on. |
+| Command                                      | Mode     | What it does                                                                                                                                                  |
+| -------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tack sync`](./commands/sync#tack-sync)     | `(plan)` | Preview the links and hook entries of the selected and attached resources.                                                                                    |
+| [`tack status`](./commands/sync#tack-status) | `(read)` | Inspect source, project, selection, link and pending-removal health.                                                                                          |
+| [`tack doctor`](./commands/sync#tack-doctor) | `(read)` | Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links, hook entries and the checks of each extension that is on. |
 
 ### [tack profile](./commands/profile)
 

@@ -25,7 +25,7 @@ const planningFlags = {
   cwd: cwdFlag,
   all: allFlag,
   noAdapters: booleanFlag("no-adapters", "Plan without any adapter; not with --adapter"),
-  source: optionalStringFlag("source", "Plan only the links of this source"),
+  source: optionalStringFlag("source", "Plan only the links and hook entries of this source"),
   force: booleanFlag(
     "force",
     "Write again hook entries changed outside Tack, in place of each edited handler, and adopt identical ones Tack has no record of",
@@ -100,7 +100,7 @@ export const sync = defineCommand({
   help: {
     row: { group: "select-and-deliver", usage: "sync", summary: "create and remove links" },
     description:
-      "Preview the links of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target",
+      "Preview the links and hook entries of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target",
     examples: [{ command: "tack sync --project demo" }, { command: "tack sync --user --apply" }],
   },
 });

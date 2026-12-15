@@ -25,5 +25,5 @@ Run `tack doctor`, then `tack status --project NAME` for each project and `tack 
 - What is still open: skipped steps, unanswered questions, and in quick mode what full setup adds (scope picks, more projects, team repositories).
 - New worktrees and clones get their links when an agent follows the `prepare-tack-checkout` skill.
 - Agent sessions opened before linking may need a restart to see the new skills.
-- To undo, each with a preview first: `tack project remove NAME`, `tack source remove SOURCE`, or `tack state reset` for everything. They remove only links Tack made and never touch the person's files.
+- To undo, each with a preview first: `tack project remove NAME`, `tack source remove SOURCE`, or `tack state reset` for everything. They remove only links Tack made and never touch the person's files. A reset also takes out the hooks Tack wrote. The other two leave them running in the harness's settings files: when hooks are on, turn them off and sync first.
 - After upgrading Tack, run `tack init` again.

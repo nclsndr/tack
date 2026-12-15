@@ -1,12 +1,12 @@
 ---
 title: Agent harness support
-description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills and agents, and how tack init finds it.
+description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills, agents and hooks, and how tack init finds it.
 ---
 
 # Agent harness support
 
 Tack reaches an agent harness in one of two ways. Eight harnesses have an adapter of their own: Tack
-links into their folders, and Claude Code also gets agents.
+links into their folders, Claude Code also gets agents, and Claude Code and Codex also get hooks.
 Nineteen more read skills from a folder an adapter already fills, `.agents/skills` from the Codex
 adapter or `.claude/skills` from the Claude Code adapter, so they get skills once that adapter is
 enabled.
@@ -36,6 +36,14 @@ One adapter also links agents, the `agent` kind, as the same Markdown file:
 | ----------- | -------- | ---------------- | ------------------ | ---------------------- |
 | Claude Code | `claude` | `.claude/agents` | `~/.claude/agents` | subagents              |
 
+Two adapters also deliver hooks, the `hook` kind. Tack does not link a hook: it writes the hook's
+entries into the settings file where the harness reads hooks, beside your own:
+
+| Harness     | Adapter  | Hooks, project                | Hooks, user               |
+| ----------- | -------- | ----------------------------- | ------------------------- |
+| Claude Code | `claude` | `.claude/settings.local.json` | `~/.claude/settings.json` |
+| Codex       | `codex`  | `.codex/hooks.json`           | `~/.codex/hooks.json`     |
+
 `tack init --adapter ID` enables the adapters you name, one `--adapter` for each, and looks for no
 other. Without `--adapter`, the first `tack init` enables an adapter when its agent harness's home
 folder exists: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`,
@@ -51,6 +59,13 @@ What to know about each:
   the agent harnesses a selected agent does not reach, and `tack status` lists it as undelivered
   there. Cursor and GitHub Copilot CLI also read Claude Code agent files; Tack does not link agents
   for them yet.
+- **Only Claude Code and Codex get hooks.** Claude Code gets every hook. Codex gets a hook it can run
+  whole, and runs it once you trust it in Codex's `/hooks`. It reads a project's hooks only from
+  `.codex/hooks.json`, a file your team may commit, so Tack writes there only for a project whose
+  hooks you turned on with
+  [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable). The `tack sync` preview names the harnesses a selected
+  hook does not reach, and `tack status` lists it as undelivered there. The other adapters read no
+  hooks from a settings file Tack writes: OpenCode, for example, runs hooks only as plugins.
 - **Pi** reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust
   the project. Run `/reload` in Pi to see a new link.
@@ -67,10 +82,11 @@ What to know about each:
   reads, such as `.agents/skills` while Cursor is enabled, and `tack sync` keeps that folder in step
   with your picks until the last of those adapters is off. So disabling Codex no longer ends Gemini
   CLI's skill conflict while Gemini CLI is enabled: `tack state clean --all --apply`, then
-  `tack sync --all --apply`, links Gemini CLI's folder only.
+  `tack sync --all --apply`, links Gemini CLI's folder only. Turning an adapter off also leaves its
+  hook entries in the settings file: [take them out first](./guides/remove#take-hooks-out-first).
 - **Standard folders only.** Tack does not follow `XDG_CONFIG_HOME` or `OPENCODE_CONFIG_DIR` for
   OpenCode, `PI_CODING_AGENT_DIR` for Pi, `COPILOT_HOME` for Copilot CLI, `GEMINI_CLI_HOME` for
-  Gemini CLI or `CLINE_DIR` for Cline.
+  Gemini CLI, `CLINE_DIR` for Cline or, for hooks, `CODEX_HOME` for Codex.
 - An open agent session can need a restart to see a new link.
 
 ## Agent harnesses reached through a shared folder

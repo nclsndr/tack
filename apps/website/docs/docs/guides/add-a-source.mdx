@@ -1,6 +1,6 @@
 ---
 title: Add a source
-description: Register a folder of skills, agents and docs as a Tack source, with or without a tack.yaml, check it and deliver it to every project.
+description: Register a folder of skills, agents, hooks and docs as a Tack source, with or without a tack.yaml, check it and deliver it to every project.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -56,7 +56,7 @@ export const applyOutput = [
   "    info extension-needed · extension docs · sources agent-setup · kinds docs ·",
   "    next tack extension enable docs",
   "",
-  "2 skills · 0 agents · 0 scripts · 1 docs",
+  "2 skills · 0 agents · 0 hooks · 0 scripts · 1 docs",
   "",
   "Next",
   "  tack project add NAME --repository-cwd PATH",
@@ -72,7 +72,7 @@ export const teamOutput = [
   "Delivery",
   "Nothing was linked.",
   "",
-  "2 skills · 0 agents · 0 scripts · 0 docs",
+  "2 skills · 0 agents · 0 hooks · 0 scripts · 0 docs",
   "",
   "Next",
   "  tack project add NAME --repository-cwd PATH",
@@ -102,7 +102,7 @@ export const checkOutput = [
 
 # Add a source
 
-A source is a folder you own that holds skills, agents, docs or scripts, with a
+A source is a folder you own that holds skills, agents, hooks, docs or scripts, with a
 `tack.yaml` at its top that says where each kind lives. Tack reads the folder where it is: it
 never moves or copies your files. Register each folder once; every project then picks from it.
 
@@ -237,7 +237,7 @@ Once the source is registered, edit its `tack.yaml` directly. Your agent's built
 
 ## Deliver it
 
-`--apply` links the source as well as registering it: each skill and agent that is on by default
+`--apply` links the source as well as registering it: each resource that is on by default
 goes into every registered project, and a skill picked for you into your home folders, as
 `tack sync --all --source agent-setup` plans them. The preview lists those links under `Delivery`,
 and nothing of your other sources changes. Here no project is registered yet, so nothing is linked:
@@ -257,7 +257,8 @@ tack project add app --apply
 ```
 
 A skill can be opt-in for projects too: it then reaches a project only once you pick it or enable a profile that names it. See
-[Choose what each project gets](./choose-skills). The `handbook` docs are not linked by a sync
+[Choose what each project gets](./choose-skills). A [hook](../reference/tack-yaml#hooks) is opt-in
+unless its file says otherwise, so registering a source starts none of its hooks. The `handbook` docs are not linked by a sync
 alone: attach them first, as [Link docs into a project](./link-docs) shows.
 
 ## Next

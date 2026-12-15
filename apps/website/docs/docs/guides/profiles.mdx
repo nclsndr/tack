@@ -247,7 +247,7 @@ export const disableOutput = [
 # Share a fixed set with a profile
 
 Picks drift: each teammate includes and excludes what suits them. A profile is a file in a source
-that lists the exact skills, agents and docs a project gets. You review it like any other change,
+that lists the exact skills, agents, hooks and docs a project gets. You review it like any other change,
 and whoever applies it gets that set and nothing else, until they apply another one.
 
 <GuideVideo name="profiles" title="Share a fixed set with a profile" />
@@ -317,7 +317,8 @@ profile.
 
 Applying is one-way: it replaces the project's own selection and does not keep it. A fixed project
 ends with `tack project remove`, with `tack source remove` of the source that declares the profile,
-or with `tack state reset`.
+or with `tack state reset`. The first two leave the profile's [hooks](./remove#take-hooks-out-first)
+running; a reset takes them out.
 
 To change the set, edit the profile and commit it, then apply it again. The project already holds
 the profile, so the new apply stops with `profile-existing-selection` until you add `--force`:
@@ -420,6 +421,32 @@ preview shows the members that join and leave. Keep one out with
 
 `--user` enables a profile for you in every project. Its docs members need a project, so a user
 profile skips them.
+
+## Carry hooks in a profile
+
+A [hook](../reference/tack-yaml#hooks) runs a program each time its event happens, without anyone
+asking for it, so no project gets one by default. A profile is how a team gives one to everybody who
+turns the profile on. List it as a member:
+
+```yaml
+# profiles/reviewer.yaml
+version: 1
+name: reviewer
+members:
+  - agent-setup:skill:pr-review
+  - agent-setup:hook:review-batches
+```
+
+Both ways to use a profile show its hooks before any settings file changes: the `tack sync` after
+`tack profile enable` lists them under `Hook entries`, with the file each one goes to, and the
+`tack profile apply` preview names that file beside the member. Read the hook's file in the source
+before you apply: it says which command runs, and on which event.
+
+The preview also lists each hook a harness does not get:
+[Hooks](../reference/tack-yaml#hooks) says which ones reach Claude Code and Codex.
+
+A hook also travels in a bundle, but the program it calls does not: install that program on the
+other machine.
 
 ## Next
 

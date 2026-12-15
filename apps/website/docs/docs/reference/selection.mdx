@@ -6,7 +6,8 @@ description: How a reference names one resource, the order in which picks, enabl
 # Selection and links
 
 Each registered project, and you at user scope, select from the catalog: the sources' defaults,
-your picks and the profiles you enable decide what each one gets, and `tack sync` then links it.
+your picks and the profiles you enable decide what each one gets, and `tack sync` then links it, or
+writes it into a settings file when it is a [hook](#hooks-are-written-not-linked).
 This page is the full set of rules the [selection commands](./commands/selection) and
 [tack sync](./commands/sync#tack-sync) follow. [Targets](./commands#targets) says which project or
 namespace a command acts on.
@@ -15,9 +16,9 @@ namespace a command acts on.
 
 A choice names one resource by a reference of three parts, all required: `source:kind:name`, such
 as `quality-tools:skill:review`. The source is a label or a registration ID, and the kind is
-`skill` or `agent`. Each part is read by its position, and a reference has exactly three: no label
-or name holds a `:`. `tack catalog` prints each skill and agent in this form, and `tack pick`
-lists each pick in it. A built-in skill's reference is printed too, but the skill stays locked.
+`skill`, `agent` or `hook`. Each part is read by its position, and a reference has exactly three: no
+label or name holds a `:`. `tack catalog` prints each skill, agent and hook in this form, and
+`tack pick` lists each pick in it. A built-in skill's reference is printed too, but the skill stays locked.
 Any other form, such as a bare `review` or the older `quality-tools:review`, fails with
 `resource-reference-invalid` and changes nothing; its `details.candidates` lists the references it
 most likely meant, such as `quality-tools:skill:review` and `quality-tools:agent:review`. A
@@ -30,7 +31,8 @@ names the skills Tack generates, and only `pick exclude` takes it: see
 ## What a namespace gets
 
 Which resources a namespace gets without a pick depends on their metadata: see
-[skill metadata](./tack-yaml#skill-metadata). Selections are independent for each project and for
+[skill metadata](./tack-yaml#skill-metadata). A hook is opt-in unless its metadata says otherwise.
+Selections are independent for each project and for
 the user, and every project's agent harness also loads the user's resources.
 
 ### Enabled profiles
@@ -105,6 +107,16 @@ target that holds such a link, for the kinds kept there only: it names the enabl
 the folder in `keptBy`, links new picks there and removes unpicked ones. A target with no kept link
 gets no such unit, so an adapter never opens another adapter's folder.
 
+## Hooks are written, not linked
+
+A selected hook has no link: a sync writes its entries into the settings file where the harness reads
+hooks, and [Hooks](./tack-yaml#hooks) says which file, what Tack owns in it and what each warning
+means. Two of the rules above differ for a hook:
+
+- Each namespace writes its own. A hook selected both for you and for a project is written into both
+  settings files, and a project exclude does not turn off the one you picked for yourself.
+- A disabled adapter writes no hook, even while its folder keeps links another harness reads.
+
 ## The sources skill
 
 Each sync also writes a skill that tells agents which sources stand behind the links, and how to
@@ -112,7 +124,7 @@ edit them. A project gets `tack-sources`; the user's own links get `tack-user-so
 each one in its state directory, under `generated/`, never in a source or a project, and links it
 into every enabled adapter's skills folder like a selected skill. A namespace gets one once it links
 at least one skill, agent or docs resource of a healthy source, and an enabled adapter links
-skills there. A project's skill leaves out a skill or agent that the project leaves to the user's
+skills there. A hook does not count, as it is not linked. A project's skill leaves out a skill or agent that the project leaves to the user's
 link ([How links are written](#how-links-are-written)), so a source linked only for the user is
 listed in `tack-user-sources` alone, unless the project also mounts its docs.
 

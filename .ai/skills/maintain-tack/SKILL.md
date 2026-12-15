@@ -17,18 +17,18 @@ The core's skills are in `apps/cli/src/builtins/skills`, those of the extensions
 | `use-tack/references/setup.md` | `init`, the built-in skills, sources and projects, the extension switches, upgrade, state format, running a checkout. |
 | `use-tack/references/selection.md` | Selection defaults, picks, profile layers (order, diagnostics), `sync`, the adapter table and what each adapter delivers. |
 | `use-tack/references/imports.md` | `import add`, `import remove`, `import check` (experimental) and the `imports` records. |
-| `use-tack/references/maintenance.md` | Refresh, cleanup, removal reasons, links in the way, authoring checks, fixed profiles. |
+| `use-tack/references/maintenance.md` | Refresh, cleanup, removal reasons, links in the way, hook entries with their removal and warnings, authoring checks, fixed profiles. |
 | `use-tack/references/output.md` | The JSON envelope, the stable payloads, exit codes and `internal-error`. |
 | `use-tack/references/explore.md` | `tack explore` modes, rows and keys, for an agent to explain to the operator. |
 | `use-tack/references/onboarding*.md` | The setup that `tack guide onboarding`, `onboarding-2` and `onboarding-3` print. Printed guides take no relative links (name `tack guide TOPIC`); each prints in under 8,000 characters and ends with the command for the next part. |
-| `use-tack/references/day-two.md` | The commands for a new project, worktree, clone, source, skill, script or docs after setup, and for turning an adapter or a profile on or off. |
+| `use-tack/references/day-two.md` | The commands for a new project, worktree, clone, source, skill, script or docs after setup, for turning a hook, an adapter or a profile on or off, and for a project's Codex hook file. |
 | `use-tack/references/agent-instructions.md` | The Tack section for a project's `AGENTS.md`: when to offer it, which file gets it, its exact text. |
 | `manage-tack-sources/SKILL.md` | The source `tack.yaml`, resource names and metadata, dependencies, name clashes, catalog issue fixes. |
 | `manage-tack-sources/references/catalog-issues.md` | Reading `source` and `catalog`, file faults, the fix for each catalog issue, bundle-provided sources. |
 | `manage-tack-sources/references/tack-yaml.md` | Every `tack.yaml` key and version, declared paths, patterns and `profiles` declarations. |
 | `manage-tack-sources/references/metadata.md` | Resource metadata keys and where a `depends-on` edge resolves. |
 | `manage-tack-sources/references/worked-source.md` | A complete source: layout, patterns, scripts, docs, dependencies and name-clash fixes. |
-| `author-tack-profiles/SKILL.md` | Profile files, source linkage, `profile save`, layers (`enable`, `disable`), fixed application and bundles. |
+| `author-tack-profiles/SKILL.md` | Profile files, source linkage, `profile save`, layers (`enable`, `disable`), hooks in a profile, fixed application and bundles. |
 | `author-tack-profiles/references/apply.md` | Fixed application: isolation, force, user targets, retained inventory, skipped members, how a fixed context ends, profile mode in `tack explore`. |
 | `author-tack-profiles/references/copy-workflows.md` | What `profile save`, `profile enable` and `profile apply` each write, with worked commands. |
 | `author-tack-profiles/references/bundles.md` | `bundle-support`, export, inspect, check and apply, integrity and retention. |
@@ -68,9 +68,11 @@ Run these against your change and read the code, not the skill, to decide what i
 | Human output, `--format`, color, `next` | The views in `cli/human`. Skills teach the text view and its `Next` block, and say that text views are unstable and not to be parsed. |
 | Diagnostic or quarantine codes                                | The string literals in `apps/cli/src` and `packages/extension-*/src`. Codes are kebab-case; script run outcome codes are snake_case.                                                                                                                                                                |
 | Docs conflict reasons, mounts, search | `packages/extension-docs/src` (`docs-links.ts`), the code table of `reference/automation.mdx` and the `use-tack-docs` references. Update every name, not one. |
-| Adapters, delivery paths, which kinds an adapter links | `domain/adapters/adapter.ts` and the adapter table in `selection.md`. |
+| Adapters, delivery paths, which kinds an adapter delivers | `domain/adapters/adapter.ts`, the adapter table and the Hooks section in `selection.md`, and the tables of `harness-support.mdx` and `features.mdx`. |
+| A resource kind: its traits, a kind added or removed | `domain/resources/kinds.ts`. Every page and skill that lists kinds: search for the other kinds' names, the website copy in `apps/website/components` included. |
+| Hooks: the hook file, settings files, entries, drift, `--force`, what a removal leaves | `domain/settings-entries`, `features/settings-entries/hook-entries.ts`, `features/choices/project-hooks.ts`, the hook fields of `adapter.ts`, `reference/tack-yaml.mdx#hooks`, `guides/remove.mdx`, `guides/check-health.mdx`, and `use-tack` with its `selection` and `maintenance` references. |
 | Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. |
-| Skill or agent metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
+| Skill, agent or hook metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
 | Source or project health, `doctor` checks | `features/doctor`, `source-schema.ts` warnings, and `manage-tack-sources/references/catalog-issues.md`. |
 | Profiles, fixed application, the `profile` commands | `domain/profiles`, `features/profiles/profile-*.ts`, `cli/commands/profiles.ts`, and `author-tack-profiles` with its `apply` and `copy-workflows` references. |
 | Profile layers: order, diagnostics, `enable` and `disable` | `domain/choices/profile-layer.ts` and `profile-layer-schema.ts`, `features/profiles/profile-layer.ts`, `selection.md`, `reference/selection.mdx` and `reference/commands/profile.mdx`. |

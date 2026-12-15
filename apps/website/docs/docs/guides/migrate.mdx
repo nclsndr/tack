@@ -192,6 +192,11 @@ Claude Code's agents, in `~/.claude/agents` or a repository's `.claude/agents`, 
 way: declare their folder under `agents` in the `tack.yaml`, and Tack links each file back into
 Claude Code's agents folder as written. No other agent harness gets agents.
 
+Hooks you keep in `~/.claude/settings.json` can move too: write each one as a file in Claude Code's
+plugin hooks format, as [Hooks](../reference/tack-yaml#hooks) shows, declare the folder under `hooks`
+and pick the hook. The sync then reports your copy as `settings-entry-foreign`, and
+`tack sync --force --apply` adopts it when it is exactly the same.
+
 ## 1. See what you have
 
 `tack init` sets up Tack and lists what it found in the agent harnesses' user folders. It leaves

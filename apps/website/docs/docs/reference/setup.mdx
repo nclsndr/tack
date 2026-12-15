@@ -39,7 +39,8 @@ once, while existing links keep their recorded source until the next sync replac
 release rejects valid state because it cannot read its format or does not support a recorded
 adapter or resource kind, use a compatible release. A release older than the `agent` kind reports a
 state that records an agent as `state-corrupt` and suggests moving the file aside: upgrade that
-machine instead. Do not reset valid state or remove ownership evidence to make an older release
+machine instead. A release older than the `hook` kind does the same for a state that holds a hook pick, and
+reports one that records only a hook's entries as written by a newer Tack. Do not reset valid state or remove ownership evidence to make an older release
 accept it.
 
 ## Built-in skills
