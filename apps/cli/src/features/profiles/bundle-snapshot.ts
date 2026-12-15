@@ -62,8 +62,11 @@ const refuseTakenBundleNames = Effect.fnUntraced(function* (
     return holders.length === 0 ? [] : [{ label: declaredLabelOf(inspection), holders }];
   });
   // Another bundle's sources, such as an earlier revision kept for recovery, hold no name of it.
+  // Nothing uses the incoming sources before the apply records its application, yet they take
+  // their names as it would.
+  const unused = catalog.unusedBundleSources?.filter((id) => isIncoming(id) === false) ?? [];
   const names = [
-    ...nameClashes(catalog, isIncoming),
+    ...nameClashes({ ...catalog, unusedBundleSources: unused }, isIncoming),
     ...(catalog.takenGeneratedNames ?? []).filter(({ resource }) =>
       isIncoming(resource.sourceRegistrationId),
     ),

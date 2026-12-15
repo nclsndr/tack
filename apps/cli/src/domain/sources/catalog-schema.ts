@@ -561,6 +561,11 @@ export type Catalog = {
    * resource of another source holds, an error until one is renamed. Absent when there is none.
    */
   readonly nameClashes?: ReadonlyArray<ResourceNameTaken>;
+  /**
+   * The registration IDs of the bundle-provided sources nothing in Tack's state uses, such as a
+   * revision another one superseded: their skills and agents hold no name. Absent when none is.
+   */
+  readonly unusedBundleSources?: ReadonlyArray<string>;
   readonly sources?: ReadonlyArray<import("./source-inspection.ts").SourceInspection>;
   readonly unhealthySources: ReadonlyArray<
     Extract<import("./source-inspection.ts").SourceInspection, { status: "unhealthy" }>

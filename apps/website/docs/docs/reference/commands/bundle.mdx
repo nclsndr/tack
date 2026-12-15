@@ -180,7 +180,11 @@ with `tack source remove` first. A name a built-in source or a skill Tack genera
 taken: export the bundle again from a source that renames it. `tack bundle export` and
 `tack bundle check` refuse such a bundle with the same code, as no machine could apply it; they read
 no registered source, so only a built-in or a generated name refuses there. The sources of another
-bundle, such as an earlier revision of this one, hold no name against it.
+bundle, such as an earlier revision of this one, hold no name against it. A bundle's source holds
+its names only while something uses it: a fixed application, an include, an enabled profile, a link
+Tack made or owes the removal of, or a hook's settings entry. Once a later revision supersedes it,
+its payload stays, and another source may take the names it held: `tack source add` accepts them,
+and a clash with it ends.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
 is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign

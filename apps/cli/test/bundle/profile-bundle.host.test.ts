@@ -14,6 +14,8 @@ import { runBundleApply } from "../../src/features/profiles/bundle-apply.ts";
 import { runSyncCommand } from "../../src/features/reconciliation/sync-command.ts";
 import { readInvocationSnapshot } from "../../src/features/snapshot/command-snapshot.ts";
 import { collectProfileInput } from "../../src/features/profiles/profile-copy.ts";
+import { addSource } from "../../src/features/registration/source-add.ts";
+import { checkSource } from "../../src/features/sources/source-check.ts";
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
@@ -339,6 +341,84 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
             ),
           },
         ]);
+      }),
+  );
+  test.effect(
+    "lets a source take a name that only a superseded bundle revision holds, and keeps it taken while the revision is in use",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file, exportAgain } =
+          yield* bundleFixture;
+        // The first revision holds review and its dependency style; the third drops style.
+        expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
+          false,
+        );
+        yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
+        yield* write("other/skills/style/SKILL.md", skillText("style"));
+        const other = path.join(root, "other");
+        const add = run(addSource(options, { sourcePath: other, apply: true, config: undefined }));
+        const before = yield* readState(options);
+        expect(yield* Effect.flip(add)).toMatchObject({ code: "resource-name-taken" });
+        expect(yield* readState(options)).toEqual(before);
+
+        yield* write(
+          "source/skills/review/SKILL.md",
+          skillText("review", { description: "Review" }),
+        );
+        const third = path.join(root, "third.tar.gz");
+        yield* exportAgain(third);
+        const superseded = yield* run(
+          runBundleApply(options, { ...request, file: third, force: true }),
+        );
+        expect(superseded.plan.refused, JSON.stringify(superseded.plan.findings)).toBe(false);
+        // Nothing uses the first revision now, so it holds no name, and it stays retained.
+        const added = yield* add;
+        expect(added._tag).toBe("registered");
+        const snapshot = yield* readInvocationSnapshot(options);
+        expect((yield* snapshot.catalog).nameClashes).toBeUndefined();
+        expect((yield* snapshot.catalog).unusedBundleSources).toHaveLength(1);
+      }),
+  );
+  test.effect(
+    "settles a name clash with a bundle revision once another revision supersedes it",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file, exportAgain } =
+          yield* bundleFixture;
+        expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
+          false,
+        );
+        yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
+        yield* write("other/skills/audit/SKILL.md", skillText("audit"));
+        const other = path.join(root, "other");
+        yield* run(addSource(options, { sourcePath: other, apply: true, config: undefined }));
+        // A later edit gives the registered source the name the applied revision holds.
+        yield* write("other/skills/style/SKILL.md", skillText("style"));
+        const clashesOf = Effect.gen(function* () {
+          const snapshot = yield* readInvocationSnapshot(options);
+          const checked = yield* checkSource(other, yield* snapshot.sourceInspections);
+          return {
+            catalog: (yield* snapshot.catalog).nameClashes ?? [],
+            check: checked.findings.filter(({ code }) => code === "resource-name-taken"),
+          };
+        });
+        const clashing = yield* clashesOf;
+        expect(clashing.catalog.map(({ resource }) => resource.path)).toEqual([
+          path.join(other, "skills", "style"),
+        ]);
+        expect(clashing.check).toHaveLength(1);
+
+        yield* write(
+          "source/skills/review/SKILL.md",
+          skillText("review", { description: "Review" }),
+        );
+        const third = path.join(root, "third.tar.gz");
+        yield* exportAgain(third);
+        const superseded = yield* run(
+          runBundleApply(options, { ...request, file: third, force: true }),
+        );
+        expect(superseded.plan.refused, JSON.stringify(superseded.plan.findings)).toBe(false);
+        expect(yield* clashesOf).toEqual({ catalog: [], check: [] });
       }),
   );
   test.effect("requires inspectable script/docs support and never executes supplied modules", () =>

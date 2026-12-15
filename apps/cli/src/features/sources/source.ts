@@ -50,6 +50,7 @@ import { SourceCheckReportSchema } from "../../domain/sources/source-check.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { mutateState, type StateMutation, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
+import { unusedBundleSources } from "../../domain/state/bundle-use.ts";
 import { discoverSourceDocs } from "./resource-declarations.ts";
 import { kindFoldersAt, undeclaredFoldersMessage } from "./undeclared-folders.ts";
 import { fieldLine } from "../../domain/sources/field-line.ts";
@@ -970,12 +971,30 @@ export const inspectSources = Effect.fnUntraced(function* (state: State) {
         ),
       ),
   );
-  return resolveSourceLabels(inspections);
+  return withUnusedBundles(resolveSourceLabels(inspections), unusedBundleSources(state));
 });
+
+/**
+ * `inspections` with each healthy bundle-provided source that `unused` names marked as
+ * `unusedBundle`, and no other: nothing uses it, so it holds no name. A snapshot whose state uses
+ * other bundle revisions than the one it reuses the inspections of marks them again so.
+ */
+export const withUnusedBundles = (
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+  unused: ReadonlyArray<string>,
+): ReadonlyArray<DeclaredSourceInspection> =>
+  inspections.map((inspection): DeclaredSourceInspection => {
+    const { unusedBundle: _unused, ...unmarked } = inspection;
+    return inspection.status === "healthy" &&
+      inspection.origin === "bundle" &&
+      unused.includes(inspection.registration.id)
+      ? { ...inspection, unusedBundle: true }
+      : unmarked;
+  });
 
 /** Removes authored declaration data from an inspected source's public facts. */
 export const publicSourceInspection = (inspection: DeclaredSourceInspection): SourceInspection => {
   if (inspection.status === "unhealthy") return inspection;
-  const { declaration: _declaration, ...health } = inspection;
+  const { declaration: _declaration, unusedBundle: _unused, ...health } = inspection;
   return health;
 };

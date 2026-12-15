@@ -87,7 +87,7 @@ export const destinationVerdict = Effect.fnUntraced(function* (input: {
   readonly destination: ImportDestination;
   /** The sources present, whose guidance skills' names no skill may take. */
   readonly sources: ReadonlyArray<GuidedSource>;
-  readonly catalog: Pick<Catalog, "entries" | "quarantined" | "sources">;
+  readonly catalog: Pick<Catalog, "entries" | "quarantined" | "sources" | "unusedBundleSources">;
   readonly records: ReadonlyArray<ImportRecord>;
   readonly origin: ImportOrigin;
   readonly candidate: Pick<ImportCandidate, "name" | "folder">;

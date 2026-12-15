@@ -74,7 +74,9 @@ The sources a profile bundle provides follow the same rule: `tack bundle apply` 
 writes anything, a bundle whose sources take a label or a skill or agent name that a source present
 holds, a built-in one or a skill Tack generates included, with `profile-bundle-name-taken`, naming
 each with both sides. Remove the other source first. A bundle applied again holds its own names,
-and the sources of an earlier revision hold none against it.
+and the sources of an earlier revision hold none against it. A bundle's source holds its names only
+while something uses it, such as a fixed application, an include, an enabled profile or a link Tack
+made: once a later revision supersedes it, another source may take them.
 
 A `git pull` or an edit can still bring the same kind and name into two sources: a name clash. It
 is the error `resource-name-taken`, naming both resources, their sources and the one to rename:

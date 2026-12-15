@@ -225,6 +225,9 @@ name is unique across the sources, built-in ones included, so `source add`, `sou
 `import add` and `extension enable` refuse a name another source holds, with `resource-name-taken`,
 and `bundle apply` a bundle whose sources take one, with `profile-bundle-name-taken`; the sources
 of bundles hold no name against each other, as revisions of one bundle are kept side by side. A
+bundle's source holds its names only while something uses it: a fixed application, an include, an
+enabled profile, a link Tack made or owes the removal of, a journal entry or a hook's settings
+entry. A revision another one superseded stays retained and holds none. A
 clash exists only when a later pull or edit brings one: it is the error `resource-name-taken`, which
 `source check`, `source`, `catalog`, `status` and `doctor` report, and renaming one resource, never
 a built-in one or one a bundle provided, settles it. `sync` reports no name clash: when both

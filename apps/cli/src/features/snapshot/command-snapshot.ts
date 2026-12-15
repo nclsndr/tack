@@ -1,12 +1,13 @@
 import { Context, Effect, type FileSystem, Option, type Path } from "effect";
 import { readState, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
-import { resolveCatalog } from "../sources/catalog.ts";
+import { resolveCatalog, withUnusedBundleSources } from "../sources/catalog.ts";
 import type { ResolvedCatalog } from "../../domain/sources/catalog-schema.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { allProfileLayers } from "../../domain/state/state-intent.ts";
+import { unusedBundleSources } from "../../domain/state/bundle-use.ts";
 import { resolveProfileLayers } from "../sources/profile-layers.ts";
-import { inspectSources } from "../sources/source.ts";
+import { inspectSources, withUnusedBundles } from "../sources/source.ts";
 import { inspectProjects } from "../projects/project.ts";
 
 type SourceInspections = ReturnType<typeof inspectSources>;
@@ -56,7 +57,8 @@ export type CommandSnapshot = {
 /**
  * Snapshots `state`. The catalog depends on the registered sources and on the enabled extensions,
  * whose built-in sources it holds, so a snapshot of a document with the same ones as `previous`
- * shares its source inspection and catalog instead of resolving them again.
+ * shares its source inspection and catalog instead of resolving them again. When the document uses
+ * other bundle revisions, it marks them again, as which hold names changed.
  */
 export const makeCommandSnapshot = Effect.fnUntraced(function* (
   state: State,
@@ -67,14 +69,33 @@ export const makeCommandSnapshot = Effect.fnUntraced(function* (
     previous !== undefined &&
     previous.state.data.sources === state.data.sources &&
     previous.state.data.enabledExtensions === state.data.enabledExtensions
-  )
+  ) {
+    const unused = unusedBundleSources(state);
+    if (unusedBundleSources(previous.state).join("\0") === unused.join("\0"))
+      return {
+        state,
+        sourceInspections: previous.sourceInspections,
+        catalog: previous.catalog,
+        profileLayers: yield* cachedLayers(state, previous),
+        projectInspections,
+      } satisfies CommandSnapshot;
+    // Another bundle revision is in use: the same sources, marked again, hold other names.
+    const sourceInspections = yield* Effect.cached(
+      Effect.map(previous.sourceInspections, (inspections) =>
+        withUnusedBundles(inspections, unused),
+      ),
+    );
+    const catalog = yield* Effect.cached(
+      Effect.map(previous.catalog, (resolved) => withUnusedBundleSources(resolved, unused)),
+    );
     return {
       state,
-      sourceInspections: previous.sourceInspections,
-      catalog: previous.catalog,
-      profileLayers: yield* cachedLayers(state, previous),
+      sourceInspections,
+      catalog,
+      profileLayers: yield* cachedLayers(state, { sourceInspections, catalog }),
       projectInspections,
     } satisfies CommandSnapshot;
+  }
   const sourceInspections = yield* Effect.cached(inspectSources(state));
   const catalog = yield* Effect.cached(sourceInspections.pipe(Effect.flatMap(resolveCatalog)));
   return {

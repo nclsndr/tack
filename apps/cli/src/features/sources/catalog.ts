@@ -354,29 +354,46 @@ export const resolveCatalog = Effect.fnUntraced(function* (
       ]),
     ),
   };
-  const resolved = {
-    entries: kept.entries,
-    quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
-    sources: [...inspections]
-      .sort(
-        (left, right) =>
-          compareCodeUnits(left.origin ?? "registered", right.origin ?? "registered") ||
-          compareCodeUnits(left.registration.id, right.registration.id),
-      )
-      .map((inspection) => withResourceWarnings(publicSourceInspection(inspection), kept)),
-  };
-  // A built-in source holds its names first: the fix of a clash with it names the other side.
-  const clashes = nameClashes(resolved, (id) =>
-    inspections.some(({ origin, registration }) => registration.id === id && origin !== "builtin"),
+  return withUnusedBundleSources(
+    {
+      entries: kept.entries,
+      quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
+      sources: [...inspections]
+        .sort(
+          (left, right) =>
+            compareCodeUnits(left.origin ?? "registered", right.origin ?? "registered") ||
+            compareCodeUnits(left.registration.id, right.registration.id),
+        )
+        .map((inspection) => withResourceWarnings(publicSourceInspection(inspection), kept)),
+      ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
+      unhealthySources,
+      declarations: kept.declarations,
+    },
+    inspections.flatMap(({ unusedBundle, registration }) =>
+      unusedBundle === true ? [registration.id] : [],
+    ),
   );
-  return {
-    ...resolved,
-    ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
-    ...(clashes.length === 0 ? {} : { nameClashes: clashes }),
-    unhealthySources,
-    declarations: kept.declarations,
-  };
 });
+
+/**
+ * `catalog` with `unused` as the bundle-provided sources nothing uses, which hold no name, and the
+ * name clashes of its sources that leaves. A snapshot whose state uses other bundle revisions than
+ * the one it reuses the catalog of sets them so, without resolving the catalog again.
+ */
+export const withUnusedBundleSources = (
+  catalog: ResolvedCatalog,
+  unused: ReadonlyArray<string>,
+): ResolvedCatalog => {
+  const { unusedBundleSources: _unused, nameClashes: _clashes, ...rest } = catalog;
+  const marked = { ...rest, ...(unused.length === 0 ? {} : { unusedBundleSources: unused }) };
+  // A built-in source holds its names first: the fix of a clash with it names the other side.
+  const clashes = nameClashes(marked, (id) =>
+    marked.sources.some(
+      ({ origin, registration }) => registration.id === id && origin !== "builtin",
+    ),
+  );
+  return { ...marked, ...(clashes.length === 0 ? {} : { nameClashes: clashes }) };
+};
 
 /**
  * A healthy source with the warnings only its resources in the catalog tell, after those of its
@@ -462,21 +479,24 @@ const isDuplicate = (quarantine: CatalogQuarantine) =>
   quarantine.code === addressDuplicateCodes.skill ||
   quarantine.code === addressDuplicateCodes.other;
 
+/** What the name rules read of a catalog. */
+type NamingCatalog = Pick<Catalog, "entries" | "quarantined" | "sources" | "unusedBundleSources">;
+
 /**
- * Every skill and agent of `catalog` by its name, its source's label, folder and origin, and its
- * path: each entry, and each one a duplicate of its address in its own source quarantines, in the
- * catalog's order.
+ * Every skill and agent of `catalog` that holds its name, by its name, its source's label, folder
+ * and origin, and its path: each entry, and each one a duplicate of its address in its own source
+ * quarantines, in the catalog's order. A bundle-provided source that nothing uses holds no name, so
+ * none of its resources is among them.
  */
-export const namedResourcesOf = (
-  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
-): ReadonlyArray<NamedResource> => {
+export const namedResourcesOf = (catalog: NamingCatalog): ReadonlyArray<NamedResource> => {
+  const unused = new Set(catalog.unusedBundleSources);
   const named = (
     kind: NamedResource["kind"] | undefined,
     name: string,
     source: { readonly sourceRegistrationId: string; readonly sourcePath: string },
     path: string,
   ): ReadonlyArray<NamedResource> => {
-    if (kind === undefined) return [];
+    if (kind === undefined || unused.has(source.sourceRegistrationId)) return [];
     const origin = catalog.sources?.find(
       ({ registration }) => registration.id === source.sourceRegistrationId,
     )?.origin;
@@ -523,7 +543,7 @@ export const namedResourcesOf = (
  * left to {@link refuseTakenGeneratedNames}.
  */
 const takenResourceNames = (
-  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+  catalog: NamingCatalog,
   isAdded: (sourceRegistrationId: string) => boolean,
   mayHold: (resource: NamedResource, other: NamedResource) => boolean = () => true,
 ): ReadonlyArray<ResourceNameTaken> => {
@@ -554,10 +574,11 @@ const takenResourceNames = (
  * source are the duplicates their quarantine reports. Two sources that bundles provide share names
  * as revisions of one bundle do, kept side by side for recovery, so they never clash with each
  * other: the holder of a bundle's resource is the first resource of its name that no bundle
- * provides, wherever the sources of bundles come in the catalog.
+ * provides, wherever the sources of bundles come in the catalog. A bundle's source that nothing
+ * uses neither holds a name nor clashes, by {@link namedResourcesOf}.
  */
 export const nameClashes = (
-  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+  catalog: NamingCatalog,
   isChecked: (sourceRegistrationId: string) => boolean,
 ) =>
   takenResourceNames(
@@ -573,7 +594,7 @@ export const nameClashes = (
  * out of `catalog` takes a name another holds, before a command writes anything.
  */
 export const refuseTakenNames = (
-  catalog: Pick<Catalog, "entries" | "quarantined" | "sources">,
+  catalog: NamingCatalog,
   isAdded: (sourceRegistrationId: string) => boolean,
 ) => refuseUses(takenResourceNames(catalog, isAdded));
 

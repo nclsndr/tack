@@ -65,6 +65,8 @@ export type SourceInspection =
  */
 export type DeclaredSourceInspection = {
   readonly origin?: "builtin" | "bundle";
+  /** Present on a bundle-provided source that nothing in Tack's state uses: it holds no name. */
+  readonly unusedBundle?: true;
 } & SourceLabelFacts &
   (
     | {
