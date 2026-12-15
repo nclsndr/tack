@@ -286,6 +286,11 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
   const deselected = new Map(
     [...recordOf].filter(([identity]) => selected.has(identity) === false),
   );
+  // An edited copy that this plan replaces for a selected hook goes, so no leaving hook leaves it.
+  const replaced = selectedActions.flatMap((action) =>
+    action._tag === "entry-replace" ? action.replaces : [],
+  );
+  // Each deselected record gets an action below, so applying the plan finds these same claims.
   const claimed = claimedHandlers(
     input.fileRecords.filter(
       ({ resource }) => deselected.has(resourceAddressIdentity(resource)) === false,
@@ -297,7 +302,7 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     actions: [
       ...selectedActions,
       ...[...deselected.values()].map((record) =>
-        decideDeselected(record, document, owned, claimed),
+        decideDeselected(record, document, [...owned, ...replaced], claimed),
       ),
     ],
     conflicts: decisions.flatMap(({ conflict }) => (conflict === undefined ? [] : [conflict])),

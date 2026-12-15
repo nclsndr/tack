@@ -10,7 +10,6 @@ import {
   type UnsyncedHookEntries,
 } from "../../domain/settings-entries/plan-schema.ts";
 import {
-  actionResource,
   documentAfter,
   planSettingsFile,
   recordsAfter,
@@ -24,7 +23,7 @@ import {
   settingsText,
 } from "../../domain/settings-entries/settings-document.ts";
 import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
-import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
+import { sortAndDedupeBy, sortAndDedupeStrings } from "../../domain/identity/ordering.ts";
 import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
 import {
@@ -227,7 +226,8 @@ export const planHookEntryRemoval = (
 
 /**
  * The recorded hook entries that no sync plans and that their settings file still holds, or that it
- * may hold when Tack cannot read it: per reason and file, what a cleanup would take out.
+ * may hold when Tack cannot read it: per reason and file, what a cleanup would take out. One cleanup
+ * of them all is planned, so a copy that hooks of two reasons claim is reported for both.
  *
  * @param included - Whether a target is one the caller reports on.
  */
@@ -235,31 +235,33 @@ export const observeUnsyncedHookEntries = Effect.fnUntraced(function* (
   state: State,
   included: (target: SettingsEntryRecord["target"]) => boolean,
 ) {
-  const records = state.data.settingsEntries ?? [];
-  const reasons = UnsyncedHookEntriesSchema.fields.reason.literals;
-  const found = yield* Effect.forEach(reasons, (reason) =>
-    planHookEntryRemoval(
-      records,
-      (record) => included(record.target) && unsyncedReasonOf(state.data, record) === reason,
-    ).pipe(
-      Effect.map((files) =>
-        files.flatMap((file): ReadonlyArray<UnsyncedHookEntries> => {
-          const unreadable = unreadableConflictOf(file);
-          const hooks =
-            unreadable?.hooks ??
-            file.actions
-              .filter(({ _tag }) => _tag === "entry-remove")
-              .map((action) => actionResource(action).name);
-          const { settingsPath, adapter, target } = file;
-          const issue = unreadable === undefined ? {} : { issue: unreadable.issue };
-          return hooks.length === 0
-            ? []
-            : [{ settingsPath, adapter, target, hooks, reason, ...issue }];
-        }),
-      ),
-    ),
+  const records = (state.data.settingsEntries ?? []).filter(({ target }) => included(target));
+  const reasonOf = (record: SettingsEntryRecord) => unsyncedReasonOf(state.data, record);
+  const files = yield* planHookEntryRemoval(
+    state.data.settingsEntries ?? [],
+    (record) => included(record.target) && reasonOf(record) !== undefined,
   );
-  return found.flat();
+  return UnsyncedHookEntriesSchema.fields.reason.literals.flatMap((reason) =>
+    files.flatMap((file): ReadonlyArray<UnsyncedHookEntries> => {
+      const unreadable = unreadableConflictOf(file);
+      const left = (
+        unreadable === undefined
+          ? file.actions.flatMap((action) =>
+              action._tag === "entry-remove" ? [action.record] : [],
+            )
+          : recordsOfFile(records, file.settingsPath)
+      ).filter((record) => reasonOf(record) === reason);
+      const issue = unreadable === undefined ? {} : { issue: unreadable.issue };
+      return left.slice(0, 1).map(({ settingsPath, adapter, target }) => ({
+        settingsPath,
+        adapter,
+        target,
+        hooks: sortAndDedupeStrings(left.map(({ resource }) => resource.name)),
+        reason,
+        ...issue,
+      }));
+    }),
+  );
 });
 
 /**

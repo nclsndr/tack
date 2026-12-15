@@ -848,6 +848,16 @@ describe("equal handlers of several hooks", () => {
       ],
       after: [retimedLint],
     },
+    {
+      case: "never says a leaving hook leaves the edited copy it replaces for another hook",
+      input: { selected: [selectedOf(b)], records: [a, b], force: true },
+      held: [retimedLint],
+      actions: [
+        { _tag: "entry-replace", record: b, replaces: [{ handler: retimedLint.hooks[0] }] },
+        { _tag: "entry-retire", record: a, reason: "absent", left: [] },
+      ],
+      after: [group("lint")],
+    },
   ])("$case", ({ input, held, actions, after }) => {
     const document = { hooks: { UserPromptSubmit: held } };
     const planned = plan({ ...input, observation: { _tag: "document", document } });
