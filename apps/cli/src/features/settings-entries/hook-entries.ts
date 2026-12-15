@@ -33,7 +33,7 @@ import {
   type HookCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { sharedHookFilesOf } from "../../domain/state/state-intent.ts";
+import { projectHooksOf } from "../../domain/state/state-intent.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { writeFileStaged } from "../file-access.ts";
 
@@ -104,10 +104,11 @@ export const planHookEntries = Effect.fnUntraced(function* (
     if (unit.keptBy !== undefined || resolution === undefined) return [];
     const settingsPath =
       unit.delivery.hook === "delivered"
-        ? hookSettingsPath(unit.adapter, unit.target, sharedHookFilesOf(state.data, unit.target))
+        ? hookSettingsPath(unit.adapter, unit.target, projectHooksOf(state.data, unit.target))
         : undefined;
     // A file Tack recorded entries in for this adapter and target, and no longer writes hooks to,
-    // such as a shared hook file the project turned off, has every hook taken out of it.
+    // such as the shared hook file of a project whose hooks were turned off, has every hook taken
+    // out of it.
     const left = [
       ...new Set(
         (state.data.settingsEntries ?? [])

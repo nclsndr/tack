@@ -1,7 +1,7 @@
 import { ExtensionError } from "../../src/features/extensions/extensions.ts";
 import { BundleError } from "../../src/domain/bundles/bundle-error.ts";
 import { ProfileLayerError } from "../../src/features/profiles/profile-layer.ts";
-import { SharedHookFileError } from "../../src/features/choices/shared-hook-files.ts";
+import { ProjectHooksError } from "../../src/features/choices/project-hooks.ts";
 import { FixedProfileError } from "../../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { hostFailureOf } from "#test/support/extension-failures.ts";
@@ -128,12 +128,12 @@ const cases: ReadonlyArray<Case> = [
     },
   },
   {
-    error: new SharedHookFileError({
-      code: "shared-hook-file-unsupported",
+    error: new ProjectHooksError({
+      code: "project-hooks-unsupported",
       message: "claude has no hook file a team commits that Tack writes.",
     }),
     classification: "invalid-invocation",
-    code: "shared-hook-file-unsupported",
+    code: "project-hooks-unsupported",
     message: "claude has no hook file a team commits that Tack writes.",
   },
   {

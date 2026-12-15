@@ -27,21 +27,22 @@ import {
 } from "../../features/registration/project-rename.ts";
 import {
   projectAdd,
+  projectHooksDisable,
+  projectHooksEnable,
+  projectHooksList,
   projectList,
   projectRefresh,
   projectRemove,
   projectRename,
-  projectShare,
-  projectUnshare,
 } from "../commands/projects.ts";
 import {
   projectAddView,
+  projectHooksChangeView,
   projectRenameView,
-  projectSharedHooksView,
 } from "../human/mutation-views.ts";
-import { setSharedHookFile } from "../../features/choices/shared-hook-files.ts";
+import { listProjectHooks, setProjectHooks } from "../../features/choices/project-hooks.ts";
 import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
-import { projectInspectView } from "../human/inspection-sources.ts";
+import { projectHooksListView, projectInspectView } from "../human/inspection-sources.ts";
 import { projectRefreshView, projectRemoveView } from "../human/removal-views.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
 
@@ -179,21 +180,29 @@ export const projectCommands = [
         ]);
       }),
   }),
-  implement(projectShare, {
-    view: projectSharedHooksView,
+  implement(projectHooksList, {
+    view: projectHooksListView,
+    run: (invocation, { stateOptions, outcome }) =>
+      readInvocationSnapshot(stateOptions).pipe(
+        Effect.flatMap(({ state }) => listProjectHooks(state, invocation.projectName)),
+        Effect.map((settings) => outcome.result({ settings })),
+      ),
+  }),
+  implement(projectHooksEnable, {
+    view: projectHooksChangeView,
     run: (invocation, { stateOptions, outcome }) =>
       withCommandWriter(stateOptions, (writer) =>
-        setSharedHookFile(writer, invocation, {
+        setProjectHooks(writer, invocation, {
           enabled: true,
           home: stateOptions.homeDirectory,
         }).pipe(Effect.map(outcome.applied)),
       ),
   }),
-  implement(projectUnshare, {
-    view: projectSharedHooksView,
+  implement(projectHooksDisable, {
+    view: projectHooksChangeView,
     run: (invocation, { stateOptions, outcome }) =>
       withCommandWriter(stateOptions, (writer) =>
-        setSharedHookFile(writer, invocation, { enabled: false }).pipe(Effect.map(outcome.applied)),
+        setProjectHooks(writer, invocation, { enabled: false }).pipe(Effect.map(outcome.applied)),
       ),
   }),
   implement(projectRename, {

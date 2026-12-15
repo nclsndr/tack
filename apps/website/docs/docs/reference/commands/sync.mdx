@@ -201,8 +201,10 @@ keep it from the model; it still counts for the others. In JSON, each adapter ha
 each selected resource: `yours`, `default`, `dependency` or the profile. In JSON, a namespace carries
 `layers`, a decision of reason `profile` lists its `profiles`, and so does an `exclude` or
 `superseded` decision that keeps a member out. While an extension that is off still has mounts in
-the reported projects, status counts them, lists each under `--details` and in `keptMounts`. The
-[status payload](../automation#the-status-payload) describes the JSON.
+the reported projects, status counts them, lists each under `--details` and in `keptMounts`. Under
+`--details` it also says which projects have their
+[project hooks](./project#tack-project-hooks) on; in JSON, such a project lists the adapters in
+`projectHooks`. The [status payload](../automation#the-status-payload) describes the JSON.
 
 ## tack doctor
 
@@ -232,8 +234,8 @@ tack --json doctor
 `tack doctor` is the one read-only health report. It is machine-wide, works before `tack init`,
 never prompts, fetches or repairs, and changes no file. It runs one check per area: `release`,
 `state`, `adapters`, `sources`, `imports`, `profiles`, `profile-definitions`,
-`unregistered-dependency-source`, `projects`, `links`, `settings-entries`, `docs`, `scripts` and
-`extensions`, and one per [setup warning](#setup-warnings) it reports: `resource-shadowed`, `resource-name-clash`,
+`unregistered-dependency-source`, `projects`, `project-hooks`, `links`, `settings-entries`, `docs`,
+`scripts` and `extensions`, and one per [setup warning](#setup-warnings) it reports: `resource-shadowed`, `resource-name-clash`,
 `projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The `docs` and `scripts`
 checks run only while their extension is on.
 
@@ -252,6 +254,9 @@ checks run only while their extension is on.
   warning that names `tack project add NAME`; a worktree of a registered project that refresh has
   not added is a warning that names `tack project refresh --project NAME`, because that worktree has
   no links.
+- **`project-hooks`** never fails: it says for which projects
+  [project hooks](./project#tack-project-hooks) are on and for which they are off, and its
+  `subjects` are the projects with them on.
 - **`links`** fails on drift, foreign entries and pending removals, and only warns on a hand-made
   entry: a file or folder that was at a destination before Tack linked there, which `tack status`
   tags `hand-made` (`destination-hand-made`). Tack keeps it and links everything else. The warning

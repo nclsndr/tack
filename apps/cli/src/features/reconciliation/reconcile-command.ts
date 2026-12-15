@@ -218,7 +218,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(plannedResolutions, sourcesSkills.skills),
       targets,
-      sharedHookProjects: state.data.projects,
+      hookProjects: state.data.projects,
     }),
     managedLinks: plannedManagedLinks(state, catalog),
     userLinks,

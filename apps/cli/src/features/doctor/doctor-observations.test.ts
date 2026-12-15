@@ -16,6 +16,7 @@ import {
   adaptersCheck,
   identityChecks,
   linksCheck,
+  projectHooksCheck,
   projectsCheck,
   settingsEntriesCheck,
   sourcesCheck,
@@ -312,6 +313,21 @@ it("skips without projects, fails on a damaged one and warns about one being rem
     id: "projects",
     outcome: "ok",
     message: "1 registered project, all healthy.",
+  });
+});
+
+it("names the projects whose hooks are on, and skips where no project could have any", () => {
+  const turnedOn: StatusProject = { ...firstProject, name: "web", projectHooks: ["codex"] };
+  expect(projectHooksCheck(report({ projects: [firstProject, turnedOn] }))).toEqual({
+    id: "project-hooks",
+    outcome: "ok",
+    message: `Project hooks, which go to a file your team may commit: codex on for web; off for ${firstProject.name}.`,
+    subjects: ["web"],
+  });
+  expect(projectHooksCheck(report({ projects: [] }))).toEqual({
+    id: "project-hooks",
+    outcome: "skipped",
+    message: "No registered project has hooks to turn on for an enabled adapter.",
   });
 });
 

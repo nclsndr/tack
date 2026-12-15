@@ -181,15 +181,16 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack project](./commands/project)
 
-| Command                                                           | Mode     | What it does                                                                                                                                                               |
-| ----------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`tack project`](./commands/project#tack-project)                 | `(read)` | Register, rename, refresh and remove Git projects.                                                                                                                         |
-| [`tack project add`](./commands/project#tack-project-add)         | `(plan)` | Preview registering the Git repository at the current directory, with every non-bare worktree root, and the links its sync makes.                                          |
-| [`tack project rename`](./commands/project#tack-project-rename)   | `(plan)` | Preview renaming a registered project, keeping its roots, picks, profiles, extension settings and links.                                                                   |
-| [`tack project share`](./commands/project#tack-project-share)     | `(now)`  | Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. |
-| [`tack project unshare`](./commands/project#tack-project-unshare) | `(now)`  | Stop writing a project's hooks into an adapter's shared hook file: the next sync takes out the entries Tack wrote there and keeps everything else.                         |
-| [`tack project refresh`](./commands/project#tack-project-refresh) | `(plan)` | Preview a project's worktree root changes and the links they change.                                                                                                       |
-| [`tack project remove`](./commands/project#tack-project-remove)   | `(plan)` | Preview removing a project's links, picks, extension settings and fixed profile application.                                                                               |
+| Command                                                                       | Mode     | What it does                                                                                                                                                               |
+| ----------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tack project`](./commands/project#tack-project)                             | `(read)` | Register, rename, refresh and remove Git projects.                                                                                                                         |
+| [`tack project add`](./commands/project#tack-project-add)                     | `(plan)` | Preview registering the Git repository at the current directory, with every non-bare worktree root, and the links its sync makes.                                          |
+| [`tack project rename`](./commands/project#tack-project-rename)               | `(plan)` | Preview renaming a registered project, keeping its roots, picks, profiles, extension settings and links.                                                                   |
+| [`tack project hooks`](./commands/project#tack-project-hooks)                 | `(read)` | Turn a project's hooks on or off for an adapter whose project hook file the team may commit.                                                                               |
+| [`tack project hooks enable`](./commands/project#tack-project-hooks-enable)   | `(now)`  | Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. |
+| [`tack project hooks disable`](./commands/project#tack-project-hooks-disable) | `(now)`  | Stop writing a project's hooks into the hook file its team may commit: the next sync takes out the entries Tack wrote there and keeps everything else.                     |
+| [`tack project refresh`](./commands/project#tack-project-refresh)             | `(plan)` | Preview a project's worktree root changes and the links they change.                                                                                                       |
+| [`tack project remove`](./commands/project#tack-project-remove)               | `(plan)` | Preview removing a project's links, picks, extension settings and fixed profile application.                                                                               |
 
 ### [tack catalog, pick and explore](./commands/selection)
 

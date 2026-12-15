@@ -392,16 +392,22 @@ _Avoid_: linkable kind (only the kinds delivered as links)
 A configuration file a harness reads and rewrites, and its operator edits too, such as Claude
 Code's `~/.claude/settings.json`, a project root's `.claude/settings.local.json` or Codex's
 `~/.codex/hooks.json`, where an adapter delivers a kind that is not a file of its own. Tack writes a
-file a team commits only when it is a shared hook file the operator turned on for the project.
+file a team commits only when it is the shared hook file of a project whose project hooks are on.
 _Avoid_: config, settings folder
 
 **Shared hook file**:
 A project root's settings file for hooks that its team may commit, such as Codex's `.codex/hooks.json`.
-Tack writes a project's hooks for an adapter there only once the operator turns it on for that
-project with `tack project share`, never because the adapter is enabled, and the sync preview marks
-the file. Ownership, drift and `--force` work there as in any settings file; once it is turned off,
-the next sync takes Tack's entries out. Claude Code has none Tack writes.
+Tack writes a project's hooks for an adapter there only while its project hooks are on, and the sync
+preview marks the file. Ownership, drift and `--force` work there as in any settings file. Claude
+Code has none Tack writes.
 _Avoid_: committed settings, team file
+
+**Project hooks**:
+A project's setting, on or off for one adapter with a shared hook file, that lets Tack write the
+project's hooks into that file. It is off until the operator turns it on for the named project with
+`tack project hooks enable`, never because the adapter is enabled; once it is off again, the next
+sync takes Tack's entries out.
+_Avoid_: shared hooks, sharing a project's hooks
 
 **Settings entry**:
 One part of a settings file that Tack wrote for a selected resource, such as one matcher group of a

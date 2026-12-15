@@ -257,51 +257,50 @@ const renameFacts = (
 ];
 
 /**
- * `tack project share` and `unshare`: whether syncs now write the project's hooks into
+ * `tack project hooks enable` and `disable`: whether syncs now write the project's hooks into
  * the shared hook file of each root, which the team may commit, and the sync that previews it.
  */
-export const projectSharedHooksView = mutationView<"project-share" | "project-unshare">(
-  (change, style) => {
-    const project = `project ${change.projectName}`;
-    const file =
-      change.files[0] === undefined ? "its shared hook file" : style.path(change.files[0]);
-    const where = change.files.length > 1 ? `${file} and the same file in each other root` : file;
-    return {
-      scope: project,
-      confirmation: change.enabled
-        ? change.changed
-          ? `Each sync of ${project} now writes its hooks for ${change.adapter} into ${where}.`
-          : `${project} already shares its hooks for ${change.adapter}; nothing changed.`
-        : change.changed
-          ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}${change.adapterEnabled ? "; the next sync takes out the entries Tack wrote there" : ""}.`
-          : `${project} does not share its hooks for ${change.adapter}; nothing changed.`,
-      body: [
-        ...(change.enabled
-          ? [
-              paragraph(`${sharedHookFileNote} Tack writes only its own handlers there.`, {
-                width: style.width,
-                paint: style.yellow,
-              }),
-            ]
-          : []),
-        ...(change.adapterEnabled
-          ? []
-          : [
-              paragraph(
-                change.enabled
-                  ? `${change.adapter} is not enabled, so no sync writes the file until you enable it.`
-                  : `${change.adapter} is not enabled, so the entries Tack wrote there stay until you enable it and sync.`,
-                { width: style.width },
-              ),
-            ]),
-      ],
-      hints: [
-        ...(change.adapterEnabled ? [] : [commandLine("adapter-enable", change.adapter)]),
-        ...(change.changed ? [commandLine("sync", "--project", change.projectName)] : []),
-      ],
-    };
-  },
-);
+export const projectHooksChangeView = mutationView<
+  "project-hooks-enable" | "project-hooks-disable"
+>((change, style) => {
+  const project = `project ${change.projectName}`;
+  const file = change.files[0] === undefined ? "its shared hook file" : style.path(change.files[0]);
+  const where = change.files.length > 1 ? `${file} and the same file in each other root` : file;
+  return {
+    scope: project,
+    confirmation: change.enabled
+      ? change.changed
+        ? `Each sync of ${project} now writes its hooks for ${change.adapter} into ${where}.`
+        : `The ${change.adapter} hooks of ${project} are already on; nothing changed.`
+      : change.changed
+        ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}${change.adapterEnabled ? "; the next sync takes out the entries Tack wrote there" : ""}.`
+        : `The ${change.adapter} hooks of ${project} are already off; nothing changed.`,
+    body: [
+      ...(change.enabled
+        ? [
+            paragraph(`${sharedHookFileNote} Tack writes only its own handlers there.`, {
+              width: style.width,
+              paint: style.yellow,
+            }),
+          ]
+        : []),
+      ...(change.adapterEnabled
+        ? []
+        : [
+            paragraph(
+              change.enabled
+                ? `${change.adapter} is not enabled, so no sync writes the file until you enable it.`
+                : `${change.adapter} is not enabled, so the entries Tack wrote there stay until you enable it and sync.`,
+              { width: style.width },
+            ),
+          ]),
+    ],
+    hints: [
+      ...(change.adapterEnabled ? [] : [commandLine("adapter-enable", change.adapter)]),
+      ...(change.changed ? [commandLine("sync", "--project", change.projectName)] : []),
+    ],
+  };
+});
 
 /**
  * `tack project rename`: the project's new name, the roots it keeps, the extension folders that

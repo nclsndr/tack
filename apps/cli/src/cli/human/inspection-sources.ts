@@ -197,7 +197,7 @@ const needsAttention = ({ anchor, project, roots }: ProjectInspection) =>
   roots.some(({ status }) => status !== "active");
 
 const projectEntry = (
-  { anchor, project, roots, sharedHookFiles = [] }: ProjectInspection,
+  { anchor, project, projectHooks = [], roots }: ProjectInspection,
   style: Style,
 ): Entry => {
   const removing = projectLifecycle(project) === "removing";
@@ -221,10 +221,10 @@ const projectEntry = (
       issue: undefined,
     })),
     // A shared hook file is one the team may commit, so the list says where Tack writes hooks.
-    ...sharedHookFiles.map((adapter) => ({
+    ...projectHooks.map((adapter) => ({
       cells: [
         cell("hooks", style.dim),
-        cell("! shared", style.yellow),
+        cell("! on", style.yellow),
         cell(`Tack writes ${adapter} hooks into the file your team may commit`),
       ],
       issue: undefined,
@@ -279,3 +279,40 @@ export const projectInspectView = resultView<"project-list">(({ projects }, _env
         : [commandLine("project-refresh", "--project", firstAttention.project.name)],
   };
 });
+
+/**
+ * `tack project hooks`: each project, whether its hooks for an adapter go to the shared hook file
+ * its team may commit, and that file in each root.
+ */
+export const projectHooksListView = resultView<"project-hooks-list">(
+  ({ settings }, _envelope, style) => {
+    const on = settings.filter(({ enabled }) => enabled).length;
+    return {
+      scope: `${on} of ${settings.length} on`,
+      body: [
+        settings.length === 0
+          ? paragraph("No projects are registered.", { width: style.width })
+          : [
+              ...headingLines("Project hooks", "in files your team may commit", style),
+              ...entryLines(
+                settings.map(({ adapter, adapterEnabled, enabled, files, projectName }) => ({
+                  head: [
+                    cell(projectName, style.bold),
+                    cell(adapter),
+                    // On is marked as the project list marks it: the team may commit the file.
+                    enabled ? cell("! on", style.yellow) : cell("off", style.dim),
+                    cell(adapterEnabled ? "" : `${adapter} is not enabled`, style.dim),
+                  ],
+                  details: facts(
+                    files.map((file) => ["file", style.path(file)] as const),
+                    4,
+                    style,
+                  ),
+                })),
+                style,
+              ),
+            ],
+      ],
+    };
+  },
+);

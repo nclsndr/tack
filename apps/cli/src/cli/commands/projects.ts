@@ -9,8 +9,11 @@ import {
   type HelpRow,
 } from "@tackup/definitions";
 import { AdapterIdSchema, type AdapterId } from "../../domain/adapters/adapter-schema.ts";
-import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
-import { SharedHookFileChangeSchema } from "../../features/choices/shared-hook-files.ts";
+import { sharedHookAdapters } from "../../domain/adapters/adapter.ts";
+import {
+  ProjectHooksChangeSchema,
+  ProjectHooksPayloadSchema,
+} from "../../features/choices/project-hooks.ts";
 import { Effect } from "effect";
 import { Argument, Flag } from "effect/cli";
 import {
@@ -162,25 +165,53 @@ export const projectRename = defineCommand({
   },
 });
 
-/** The grammar of a command that turns one adapter's shared hook file on or off for a project. */
-const sharedHookGrammar = {
-  adapter: Argument.Literals("adapter", AdapterIdSchema.literals).pipe(
-    Argument.withDescription(
-      `The adapter whose project hook file the team may commit: ${adapterDescriptors
-        .filter((descriptor) => descriptor.sharedProjectHookSettings !== undefined)
-        .map((descriptor) => descriptor.id)
-        .join(", ")}`,
-    ),
-  ),
-  // The flag every project command shares says it can be left out inside the project; this one
-  // cannot, as a shared hook file is turned on explicitly for a named project.
-  projectName: optionalFlag(
+/**
+ * The `--project` flag of the `project hooks` commands. The flag other commands share says it can be
+ * left out inside the project; here the project is never taken from the current directory.
+ */
+const namedProjectFlag = (description: string) =>
+  optionalFlag(
     Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema), Flag.withMetavar("name")),
-    "The registered project, by name; required",
-  ),
+    description,
+  );
+
+/** `tack project hooks`: whether each project's hooks go to its shared hook file. */
+export const projectHooksList = defineCommand({
+  tag: "project-hooks-list",
+  owner: "core",
+  grammar: { projectName: namedProjectFlag("List only this registered project, by name") },
+  writes: "nothing",
+  payloads: { result: ProjectHooksPayloadSchema },
+  help: {
+    row: {
+      group: "inspect",
+      usage: "project hooks",
+      summary: "which projects write their hooks into the hook file their team may commit",
+    },
+    description:
+      "Turn a project's hooks on or off for an adapter whose project hook file the team may commit; bare, list every project with the setting and the file",
+    examples: [{ command: "tack project hooks" }, { command: "tack project hooks --project demo" }],
+  },
+});
+
+/** The row `project hooks enable` and `project hooks disable` share. */
+const projectHooksSwitchRow: HelpRow = {
+  group: "select-and-deliver",
+  usage: "project hooks enable|disable <adapter>",
+  summary: "write a project's hooks into the hook file its team may commit, or stop",
 };
 
-const sharedHookRequest = ({
+/** The grammar of a command that turns one project's hooks for an adapter on or off. */
+const projectHooksGrammar = {
+  adapter: Argument.Literals("adapter", AdapterIdSchema.literals).pipe(
+    Argument.withDescription(
+      `The adapter whose project hook file the team may commit: ${sharedHookAdapters.join(", ")}`,
+    ),
+  ),
+  projectName: namedProjectFlag("The registered project, by name; required"),
+};
+
+const projectHooksRequest = ({
   adapter,
   projectName,
 }: {
@@ -188,51 +219,44 @@ const sharedHookRequest = ({
   readonly projectName: string | undefined;
 }) =>
   projectName === undefined
-    ? invalidSelector("A shared hook file belongs to one project: name it with --project.")
+    ? invalidSelector("Project hooks are turned on or off for one project: name it with --project.")
     : Effect.succeed({ adapter, projectName });
 
-/** The row `project share` and `project unshare` share. */
-const sharedHookRow: HelpRow = {
-  group: "select-and-deliver",
-  usage: "project share|unshare <adapter>",
-  summary: "write a project's hooks into the hook file its team may commit, or stop",
-};
-
-/** `tack project share`: let syncs write a project's hooks into an adapter's shared hook file. */
-export const projectShare = defineCommand({
-  tag: "project-share",
+/** `tack project hooks enable`: let syncs write a project's hooks into its shared hook file. */
+export const projectHooksEnable = defineCommand({
+  tag: "project-hooks-enable",
   owner: "core",
-  grammar: sharedHookGrammar,
-  decode: sharedHookRequest,
+  grammar: projectHooksGrammar,
+  decode: projectHooksRequest,
   operands: { adapter: "free" },
   writes: "intent",
   // It refuses a root whose shared hook file is the user's own, so it reads the home folder.
   userTarget: "always",
-  inverse: "project-unshare",
-  payloads: { applied: SharedHookFileChangeSchema },
+  inverse: "project-hooks-disable",
+  payloads: { applied: ProjectHooksChangeSchema },
   help: {
-    row: sharedHookRow,
+    row: projectHooksSwitchRow,
     description:
       "Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first",
-    examples: [{ command: "tack project share codex --project demo" }],
+    examples: [{ command: "tack project hooks enable codex --project demo" }],
   },
 });
 
-/** `tack project unshare`: the next sync takes Tack's entries out of the shared hook file. */
-export const projectUnshare = defineCommand({
-  tag: "project-unshare",
+/** `tack project hooks disable`: the next sync takes Tack's entries out of the shared hook file. */
+export const projectHooksDisable = defineCommand({
+  tag: "project-hooks-disable",
   owner: "core",
-  grammar: sharedHookGrammar,
-  decode: sharedHookRequest,
+  grammar: projectHooksGrammar,
+  decode: projectHooksRequest,
   operands: { adapter: "free" },
   writes: "intent",
-  inverse: "project-share",
-  payloads: { applied: SharedHookFileChangeSchema },
+  inverse: "project-hooks-enable",
+  payloads: { applied: ProjectHooksChangeSchema },
   help: {
-    row: sharedHookRow,
+    row: projectHooksSwitchRow,
     description:
-      "Stop writing a project's hooks into an adapter's shared hook file: the next sync takes out the entries Tack wrote there and keeps everything else",
-    examples: [{ command: "tack project unshare codex --project demo" }],
+      "Stop writing a project's hooks into the hook file its team may commit: the next sync takes out the entries Tack wrote there and keeps everything else",
+    examples: [{ command: "tack project hooks disable codex --project demo" }],
   },
 });
 

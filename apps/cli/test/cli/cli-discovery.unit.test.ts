@@ -414,6 +414,7 @@ it.effect(
         "pick",
         "profile",
         "project",
+        "project hooks",
         "script history",
         "source",
       ]);

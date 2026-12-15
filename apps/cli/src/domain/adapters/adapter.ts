@@ -113,3 +113,8 @@ export const adapterDescriptor = (adapter: AdapterId): AdapterDescriptor => ({
 
 /** Every adapter descriptor in table order. */
 export const adapterDescriptors = adapterIds.map(adapterDescriptor);
+
+/** The adapters with a shared hook file, whose project hooks an operator turns on per project. */
+export const sharedHookAdapters: ReadonlyArray<AdapterId> = adapterDescriptors
+  .filter((descriptor) => descriptor.sharedProjectHookSettings !== undefined)
+  .map((descriptor) => descriptor.id);

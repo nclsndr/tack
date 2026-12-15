@@ -12,6 +12,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
 import { projectIgnoreLines } from "../../domain/status/ignore-lines.ts";
+import { projectHooksText } from "../../domain/status/project-hooks.ts";
 import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
 import { collisionCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
 import { collisionReasons } from "../../domain/choices/selection.ts";
@@ -349,7 +350,12 @@ const descriptionFacts = (report: StatusPayload) =>
       ] as const,
   );
 
-const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<string> => {
+const overviewLines = (
+  report: StatusPayload,
+  style: Style,
+  details: boolean,
+): ReadonlyArray<string> => {
+  const projectHooks = details ? projectHooksText(report) : undefined;
   const unhealthySources = report.sources.filter(({ status }) => status === "unhealthy").length;
   const declaringNothing = report.sources.filter(
     (source) => source.status === "healthy" && (source.warnings ?? []).length > 0,
@@ -391,6 +397,7 @@ const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
         ],
       ],
       ...(projects.length === 0 ? [] : [["Projects", [cell(projects.join(", "))]] as const]),
+      ...(projectHooks === undefined ? [] : [["Project hooks", [cell(projectHooks)]] as const]),
       ...(report.imports.total === 0 && report.imports.problems.length === 0
         ? []
         : [
@@ -526,7 +533,7 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
       sections(
         headerLines(envelope, scopeText(report.scope), style),
         destinationLines(report, style, details),
-        overviewLines(report, style),
+        overviewLines(report, style, details),
         ...report.namespaces
           .filter(
             (namespace) =>

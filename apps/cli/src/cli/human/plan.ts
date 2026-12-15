@@ -428,7 +428,7 @@ export const reachLines = (
               `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not ${deliveryVerb(kind)} ${kindPlurals[kind]} for ${without.join(", ")}.`,
             ]
           : []),
-        // A project gets an adapter's hooks once it shares them in the file its team may commit.
+        // A project gets an adapter's hooks once it turns them on for the file its team may commit.
         ...(kind === "hook"
           ? unsupported
               .filter(
@@ -444,7 +444,7 @@ export const reachLines = (
               )
               .map(
                 (adapter) =>
-                  `\`tack project share ${adapter}\` writes a project's hooks for ${adapter} into the file its team may commit.`,
+                  `\`tack project hooks enable ${adapter}\` writes a project's hooks for ${adapter} into the file its team may commit.`,
               )
           : []),
         ...(kind === "hook"
