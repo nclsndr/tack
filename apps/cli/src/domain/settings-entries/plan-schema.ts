@@ -60,7 +60,8 @@ export type SettingsEntryAction = typeof SettingsEntryActionSchema.Type;
  * - `settings-entry-foreign`: a selected hook Tack has no record of, one of whose groups the file
  *   already holds beyond Tack's own records. It is delivered already, by hand, by another tool or
  *   by Tack on another machine, and stays theirs; `sync --force` adopts it when every group matches.
- * - `settings-file-unreadable`: the file has the `issue`, so Tack writes nothing to it.
+ * - `settings-file-unreadable`: the file has the `issue`, so Tack writes nothing to it, and the
+ *   entries of each of the `hooks` recorded there stay.
  */
 const SettingsEntryConflictSchema = Schema.Union([
   Schema.TaggedStruct("settings-entry-drift", {
@@ -69,7 +70,10 @@ const SettingsEntryConflictSchema = Schema.Union([
     missing: Schema.Array(PlacedHandlerSchema).check(Schema.isMinLength(1)),
   }),
   Schema.TaggedStruct("settings-entry-foreign", { resource: HookAddressSchema }),
-  Schema.TaggedStruct("settings-file-unreadable", { issue: SettingsIssueSchema }),
+  Schema.TaggedStruct("settings-file-unreadable", {
+    issue: SettingsIssueSchema,
+    hooks: Schema.Array(Schema.String),
+  }),
 ]);
 export type SettingsEntryConflict = typeof SettingsEntryConflictSchema.Type;
 

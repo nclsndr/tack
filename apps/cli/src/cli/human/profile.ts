@@ -18,7 +18,7 @@ import {
   ReconciliationSelectionSchema,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import { unitSections } from "./plan.ts";
-import { hookEntriesSection } from "./sync.ts";
+import { hookEntriesSection } from "./hook-entries.ts";
 import { docsRows } from "./removal-rows.ts";
 import { addressText, diagnosticLines, headerLines, issueLines, sections } from "./view.ts";
 import { pathFrom } from "./text.ts";

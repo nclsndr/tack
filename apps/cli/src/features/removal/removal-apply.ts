@@ -16,6 +16,7 @@ import {
   type PendingRemovalLastResult,
 } from "../../domain/links/pending-removal-schema.ts";
 import { removeMounts } from "../links/mount-links.ts";
+import { applyHookEntries } from "../settings-entries/hook-entries.ts";
 import {
   mountLink,
   mountPendingRemovalsOf,
@@ -90,12 +91,24 @@ const transitionProjectForRemoval = (state: State, plan: RemovalPlan): State => 
   });
 };
 
-/** Seeds durable evidence and applies the owning lifecycle transition before filesystem mutation. */
+/** The settings entry records a state still holds: each stands for entries left in their file. */
+const entryRecordsOf = (state: State) => state.data.settingsEntries ?? [];
+
+/**
+ * Seeds durable evidence and applies the owning lifecycle transition before filesystem mutation. A
+ * reset keeps the settings entry records still there, whose file it could not change: forgetting
+ * them would leave their hooks running with no Tack that knows them.
+ */
 export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
   const seeded = seedPendingWithPath(state, plan);
   if (plan.scope._tag !== "reset") return transitionProjectForRemoval(seeded, plan);
+  const settingsEntries = entryRecordsOf(seeded);
   return {
-    data: { ...emptyState().data, links: onlyOwedRemovals(seeded.data.links) },
+    data: {
+      ...emptyState().data,
+      links: onlyOwedRemovals(seeded.data.links),
+      ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
+    },
     format: seeded.format,
   };
 };
@@ -154,6 +167,7 @@ export const isMinimalRecoveryState = (state: State) => {
     data.projects.length === 0 &&
     data.userChoices.length === 0 &&
     data.journal === undefined &&
+    entryRecordsOf(state).length === 0 &&
     data.links.length > 0 &&
     data.links.every((record) => record.pendingOnly === true)
   );
@@ -228,8 +242,10 @@ const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
 
 /**
  * Applies a removal plan built from `writer.current()` under this same writer lock, after the
- * caller recovered the journal, as one prepared batch (see `runPreparedBatch`). The state is
- * written twice at most, whatever the plan holds:
+ * caller recovered the journal. Hook entries leave their settings files first, as a sync takes them
+ * out: each file is written, then its records are forgotten, so a run that stops keeps the records of
+ * every file it did not reach. The links then go as one prepared batch (see `runPreparedBatch`),
+ * which writes the state twice at most, whatever the plan holds:
  *
  * 1. **Prepare.** One checkpoint seeds every obligation, harness links and docs mounts alike, and
  *    the lifecycle transition, and journals every unlink. Reset and a retry of a state that holds
@@ -239,7 +255,7 @@ const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
  * 3. **Settle.** One checkpoint records every result, finalizes the scope the plan names and clears
  *    the journal, deciding an unlink that did not run or did not finish by observation as recovery
  *    does. It runs when the actions end however they end. A terminal cleanup that leaves nothing
- *    owed deletes the state document instead of writing it.
+ *    owed and no settings entry record deletes the state document instead of writing it.
  */
 export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
@@ -250,6 +266,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   StatePersistenceError,
   Destination | FileSystem.FileSystem | Path.Path
 > {
+  const settingsEntries = yield* applyHookEntries(writer, plan.settingsEntries ?? []);
   const prepare = (state: State) => prepareRemovalState(transitionState(state), plan);
   const terminalCleanup =
     plan.scope._tag === "reset" ||
@@ -270,6 +287,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
       const { removedProject, state } = settledRemovalState(settled, plan);
       if (
         terminalCleanup &&
+        entryRecordsOf(state).length === 0 &&
         statePendingRemovals(state).length === 0 &&
         mountPendingRemovalsOf(state.data.links).length === 0
       ) {
@@ -297,6 +315,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   return {
     actions,
     ...(mountActions.length === 0 ? {} : { mountActions }),
+    ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     finalizedProject: finalized,
     kind: "managed-removal-application" as const,
     pendingRemovals: writer.stateExists()

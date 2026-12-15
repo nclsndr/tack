@@ -473,8 +473,11 @@ export const removalAppliedSummary = (result: RemovalResult) => {
 };
 
 /** Whether applying a removal plan would change anything: a link to remove or a record to forget. */
-export const removalHasChanges = (plan: Pick<RemovalPlan, "actions" | "mountActions">) =>
+export const removalHasChanges = (
+  plan: Pick<RemovalPlan, "actions" | "mountActions" | "settingsEntries">,
+) =>
   plan.actions.some((action) => action._tag !== "blocked") ||
+  (plan.settingsEntries ?? []).some((file) => file.actions.length > 0) ||
   (plan.mountActions ?? []).some((action) => action.action === "remove");
 
 // Scope
@@ -539,7 +542,7 @@ export const removalScopeBlock = (
   return scopeLines(
     scope._tag === "maintenance"
       ? "retained cleanup of projects and roots being removed"
-      : "every managed link and retained cleanup obligation",
+      : "every managed link, hook entry and retained cleanup obligation",
     style,
   );
 };

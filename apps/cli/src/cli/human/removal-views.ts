@@ -25,6 +25,7 @@ import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
+import { hookEntriesSection, hookRemovalSummary, settingsEntryCounts } from "./hook-entries.ts";
 import type { HumanView } from "./human-view.ts";
 import { blockedStatusHints, retryHints, uniqueHints } from "./removal-hints.ts";
 import {
@@ -107,15 +108,19 @@ const cleanupDocsSummary = (plan: RemovalPlan, applied: RemovalResult | undefine
     ? docsSummary({ actions: plan.mountActions ?? [] }, false)
     : docsAppliedSummary(applied.mountActions ?? []);
 
-/** Summary phrases of one cleanup, as a preview or as an application. */
-const cleanupSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =>
-  applied === undefined
-    ? [...removalPreviewSummary(plan), ...cleanupDocsSummary(plan, applied)]
-    : [...removalAppliedSummary(applied), ...cleanupDocsSummary(plan, applied)];
+/**
+ * Summary phrases of one cleanup, as a preview or as an application. The hook entries close it,
+ * counted by the files an application wrote.
+ */
+const cleanupSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) => [
+  ...(applied === undefined ? removalPreviewSummary(plan) : removalAppliedSummary(applied)),
+  ...cleanupDocsSummary(plan, applied),
+  ...hookRemovalSummary(plan.settingsEntries ?? [], applied?.settingsEntries),
+];
 
 /**
- * The count per adapter and target, the action rows (capped unless `details`), docs rows and
- * retained obligations of one cleanup.
+ * The count per adapter and target, the action rows (capped unless `details`), docs rows, hook
+ * entries per settings file and retained obligations of one cleanup.
  */
 const cleanupBlocks = (
   plan: RemovalPlan,
@@ -131,6 +136,7 @@ const cleanupBlocks = (
     targetSummaryLines(plan, applied, style),
     actions.length === 0 ? [] : [style.bold("Actions"), ...actions],
     docs.length === 0 ? [] : [style.bold("Docs links"), ...docs],
+    ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
     applied === undefined || applied.pendingRemovals.length === 0
       ? []
       : [style.bold("Pending cleanup"), ...pendingRows(pending.harness, pending.mounts, style)],
@@ -169,9 +175,13 @@ const selectedRemovalView = (command: SelectedCommand) =>
   removalView<SelectedCommand>(({ plan, applied }, envelope, style, details) => {
     const selection = plan.selection;
     const summary = cleanupSummary(plan, applied);
+    // A settings file that stays as it was keeps its records, and the state that holds them.
+    const entriesLeft =
+      settingsEntryCounts(plan.settingsEntries ?? [], applied?.settingsEntries).attention > 0;
     const stateDeleted =
       applied !== undefined &&
       command === "state-reset" &&
+      entriesLeft === false &&
       applied.pendingRemovals.length === 0 &&
       applied.actions.every((outcome) => outcome._tag === "applied");
     return frameView(envelope, style, {
@@ -222,7 +232,7 @@ const selectedRemovalView = (command: SelectedCommand) =>
               ...blockedStatusHints([plan]),
             ]
           : command === "state-reset"
-            ? applied.actions.some((outcome) => outcome._tag !== "applied")
+            ? entriesLeft || applied.actions.some((outcome) => outcome._tag !== "applied")
               ? [commandLine("state-reset", "--apply")]
               : []
             : retryHints([applied]),

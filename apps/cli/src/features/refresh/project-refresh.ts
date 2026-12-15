@@ -425,8 +425,8 @@ export type ProjectRefreshCommandOptions = {
 
 /**
  * Roots whose retained evidence the refresh cleanup must settle: every handed-off root, plus a
- * deregistered root that still owns docs links, so its docs evidence retires with the removal
- * plan even though the root itself is gone.
+ * deregistered root that still owns docs links or hook entries, so their records retire with the
+ * removal plan even though the root itself is gone.
  */
 const cleanupTargets = (plan: ProjectRefreshPlan, projected: State) =>
   sortAndDedupeBy(
@@ -436,9 +436,16 @@ const cleanupTargets = (plan: ProjectRefreshPlan, projected: State) =>
         const ownsDocs = managedMountsOf(projected.data.links).some(
           (link) => link.projectName === projectName && link.root === removal.canonicalRoot,
         );
-        return removal.action === "handoff" || ownsDocs
-          ? [{ _tag: "project-root", canonicalPath: removal.canonicalRoot, projectName }]
-          : [];
+        const target = {
+          _tag: "project-root",
+          canonicalPath: removal.canonicalRoot,
+          projectName,
+        } as const;
+        const ownsHookEntries = (projected.data.settingsEntries ?? []).some(
+          (record) =>
+            managedLinkTargetIdentity(record.target) === managedLinkTargetIdentity(target),
+        );
+        return removal.action === "handoff" || ownsDocs || ownsHookEntries ? [target] : [];
       }),
     ),
     managedLinkTargetIdentity,

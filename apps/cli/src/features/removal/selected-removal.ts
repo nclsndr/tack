@@ -11,7 +11,11 @@ import {
   type ManagedTarget,
   type SelectionEcho,
 } from "../projects/project.ts";
-import { projectLifecycle, type Selector } from "../../domain/projects/project-schema.ts";
+import {
+  projectLifecycle,
+  type ResolvedSelector,
+  type Selector,
+} from "../../domain/projects/project-schema.ts";
 import { runManagedRemoval, type RemovalExecution } from "./removal.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
@@ -54,6 +58,28 @@ const removalTarget = (target: ManagedTarget): ManagedLinkTarget => {
     : { _tag: "user", canonicalPath: target.pending.canonicalPath };
 };
 
+/**
+ * The roots that settings entry records name and no registered project holds any more, such as those
+ * of a removed project, which no selection of registered targets reaches. A clean covers the ones its
+ * selector spans, so it takes out the hook entries that still run there.
+ */
+const orphanedEntryTargets = (
+  state: State,
+  selector: ResolvedSelector,
+): ReadonlyArray<ManagedLinkTarget> =>
+  (state.data.settingsEntries ?? []).flatMap(({ target }) =>
+    target._tag === "project-root" &&
+    (selector._tag === "all" ||
+      (selector._tag === "project" && selector.projectName === target.projectName)) &&
+    state.data.projects.every(
+      (project) =>
+        project.name !== target.projectName ||
+        [...project.roots, ...project.removingRoots].includes(target.canonicalPath) === false,
+    )
+      ? [target]
+      : [],
+  );
+
 type SelectedRequest = { readonly request: RemovalRequest; readonly selection: SelectionEcho };
 
 const selectedRequest = Effect.fnUntraced(function* (
@@ -86,7 +112,10 @@ const selectedRequest = Effect.fnUntraced(function* (
     }
   }
   const targets = sortAndDedupeBy(
-    selection.targets.map((target) => removalTarget(target)),
+    [
+      ...selection.targets.map((target) => removalTarget(target)),
+      ...(mode === "clean" ? orphanedEntryTargets(state, selector) : []),
+    ],
     managedLinkTargetIdentity,
   );
   return {

@@ -377,6 +377,10 @@ makes it partial. A hook whose entries a sync would write, rewrite or remove is 
 link not yet created is: status reports `settings-entry-pending`, which names the sync that
 applies it. `tack doctor` fails its `settings-entries` check on either.
 
+`tack state clean` and `tack state reset` take Tack's hook entries out of the settings files they
+cover, as a sync does with a hook no longer selected, and `tack project refresh` does so for a worktree
+that left its project. Each lists the entries per settings file in its preview.
+
 `source remove`, `adapter disable` and `project remove` do not remove hook entries yet: they keep
 running. Each command's preview and result list the hooks whose entries stay, per settings file,
 and say what takes them out. After `source remove`, the next `tack sync --all --apply` removes

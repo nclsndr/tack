@@ -4,7 +4,7 @@ import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";
 import { reachLines, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import { labelLines } from "./removal-rows.ts";
-import { hookEntriesSection, settingsEntryCounts } from "./sync.ts";
+import { hookEntriesSection, settingsEntryCounts } from "./hook-entries.ts";
 import { paragraph } from "./text.ts";
 import { plural, withoutPayload } from "./view.ts";
 

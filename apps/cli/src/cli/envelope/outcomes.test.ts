@@ -296,7 +296,7 @@ describe("hook entries of a sync", () => {
         missing: [placed("lab-lint", {}), placed("lab-lint --fix", { matcher: "*" })],
       },
       { _tag: "settings-entry-foreign", resource },
-      { _tag: "settings-file-unreadable", issue: "not-json" },
+      { _tag: "settings-file-unreadable", issue: "not-json", hooks: ["fmt"] },
     ],
     skipped: [],
   } as const;

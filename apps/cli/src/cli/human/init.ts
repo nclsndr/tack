@@ -15,7 +15,7 @@ import { handMadeLines } from "./hand-made.ts";
 import { linkableKinds } from "../../domain/resources/kinds.ts";
 import { attentionOf, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import type { Style } from "./style.ts";
-import { hookEntriesSection, settingsEntryCounts } from "./sync.ts";
+import { hookEntriesSection, settingsEntryCounts } from "./hook-entries.ts";
 import { cell, wrapText } from "./text.ts";
 import {
   diagnosticLines,

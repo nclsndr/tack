@@ -628,6 +628,27 @@ describe("reset", () => {
 
   it("keeps the view contract", () => {
     expectViewContract(cleanupEnvelope("state-reset", resetPlan));
+    expectViewContract(
+      cleanupEnvelope("state-reset", {
+        ...resetPlan,
+        settingsEntries: [
+          {
+            settingsPath: "/home/me/.claude/settings.json",
+            adapter: "claude",
+            target: userTarget,
+            actions: [],
+            conflicts: [
+              {
+                _tag: "settings-file-unreadable",
+                issue: "not-json",
+                hooks: ["format-every-file-the-agent-writes", "review-batches"],
+              },
+            ],
+            skipped: [],
+          },
+        ],
+      }),
+    );
   });
 
   it.effect("keeps the state and hints reset --apply when an action did not settle", () =>
