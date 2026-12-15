@@ -3,9 +3,8 @@ import {
   InvocationIssue,
   previewApply,
   booleanFlag,
-  optionalFlag,
   optionalStringFlag,
-  ProjectNameSchema,
+  projectNameFlag,
   type HelpRow,
 } from "@tackup/definitions";
 import { AdapterIdSchema, type AdapterId } from "../../domain/adapters/adapter-schema.ts";
@@ -15,7 +14,7 @@ import {
   ProjectHooksPayloadSchema,
 } from "../../features/choices/project-hooks.ts";
 import { Effect } from "effect";
-import { Argument, Flag } from "effect/cli";
+import { Argument } from "effect/cli";
 import {
   ProjectInspectionsPayloadSchema,
   ProjectRegistrationPayloadSchema,
@@ -166,20 +165,13 @@ export const projectRename = defineCommand({
 });
 
 /**
- * The `--project` flag of the `project hooks` commands. The flag other commands share says it can be
- * left out inside the project; here the project is never taken from the current directory.
+ * `tack project hooks`: whether each project's hooks go to its shared hook file. The `--project` flag
+ * of these commands has its own help: they never take the project from the current directory.
  */
-const namedProjectFlag = (description: string) =>
-  optionalFlag(
-    Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema), Flag.withMetavar("name")),
-    description,
-  );
-
-/** `tack project hooks`: whether each project's hooks go to its shared hook file. */
 export const projectHooksList = defineCommand({
   tag: "project-hooks-list",
   owner: "core",
-  grammar: { projectName: namedProjectFlag("List only this registered project, by name") },
+  grammar: { projectName: projectNameFlag("List only this registered project, by name") },
   writes: "nothing",
   payloads: { result: ProjectHooksPayloadSchema },
   help: {
@@ -208,7 +200,7 @@ const projectHooksGrammar = {
       `The adapter whose project hook file the team may commit: ${sharedHookAdapters.join(", ")}`,
     ),
   ),
-  projectName: namedProjectFlag("The registered project, by name; required"),
+  projectName: projectNameFlag("The registered project, by name; required"),
 };
 
 const projectHooksRequest = ({

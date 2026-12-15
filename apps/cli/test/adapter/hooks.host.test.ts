@@ -368,7 +368,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(yield* refusal(["claude", ...project])).toEqual([
             [
               "project-hooks-unsupported",
-              "claude has no hook file a team commits that Tack writes. Its project hooks go to each root's .claude/settings.local.json, which stays out of commits.",
+              "claude has no hook file a team commits that Tack writes. Its hooks for a project go to each root's .claude/settings.local.json, which stays out of commits.",
             ],
           ]);
           expect(yield* refusal(["cursor", ...project])).toEqual([
@@ -411,7 +411,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             projectHooks: [undefined],
             doctor: [
               "ok",
-              "Project hooks, which go to a file your team may commit: codex off for workspace.",
+              "Project hooks in files your team may commit: codex off for workspace.",
               undefined,
             ],
           });
@@ -437,7 +437,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             projectHooks: [["codex"]],
             doctor: [
               "ok",
-              "Project hooks, which go to a file your team may commit: codex on for workspace.",
+              "Project hooks in files your team may commit: codex on for workspace.",
               ["workspace"],
             ],
           });

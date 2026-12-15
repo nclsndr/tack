@@ -403,10 +403,10 @@ Code has none Tack writes.
 _Avoid_: committed settings, team file
 
 **Project hooks**:
-A project's setting, on or off for one adapter with a shared hook file, that lets Tack write the
-project's hooks into that file. It is off until the operator turns it on for the named project with
-`tack project hooks enable`, never because the adapter is enabled; once it is off again, the next
-sync takes Tack's entries out.
+The hooks a project selects, as a harness runs them in that project. For an adapter with a shared hook
+file they are on or off: Tack writes them into that file only while they are on. They are off until
+the operator turns them on for the named project with `tack project hooks enable`, never because the
+adapter is enabled; once they are off again, the next sync takes Tack's entries out.
 _Avoid_: shared hooks, sharing a project's hooks
 
 **Settings entry**:

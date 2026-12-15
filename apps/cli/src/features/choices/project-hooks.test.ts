@@ -88,6 +88,18 @@ it.layer(LiveTestLayer)("turning a project's hooks on and off", (test) => {
       expect(yield* listProjectHooks(state, undefined)).toEqual([{ ...setting, enabled: false }]);
       yield* setProjectHooks(writer, codexInApp, { enabled: true, home: "/home/ada" });
       expect(yield* listProjectHooks(current(), "app")).toEqual([{ ...setting, enabled: true }]);
+      // With a second project, the name narrows the list to its own setting.
+      const site = {
+        name: "site",
+        gitCommonDirectory: "/work/site/.git",
+        roots: ["/work/site"],
+        removingRoots: [],
+      };
+      const both = { ...state, data: { ...state.data, projects: [...state.data.projects, site] } };
+      const named = (settings: Effect.Success<ReturnType<typeof listProjectHooks>>) =>
+        settings.map(({ projectName }) => projectName);
+      expect(named(yield* listProjectHooks(both, undefined))).toEqual(["app", "site"]);
+      expect(named(yield* listProjectHooks(both, "site"))).toEqual(["site"]);
       expect(yield* Effect.flip(listProjectHooks(state, "site"))).toMatchObject({
         code: "choice-project-not-found",
         projectName: "site",

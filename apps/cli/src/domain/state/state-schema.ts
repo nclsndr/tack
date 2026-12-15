@@ -7,7 +7,7 @@ import { ProjectPathSchema, ProjectRecordSchema } from "../projects/project-sche
 import { SelectableAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceRegistrationSchema } from "../sources/source-schema.ts";
 import { AdapterIdSchema, EnabledAdaptersSchema } from "../adapters/adapter-schema.ts";
-import { adapterDescriptor } from "../adapters/adapter.ts";
+import { sharedHookAdapters } from "../adapters/adapter.ts";
 import {
   LinkEvidenceSchema,
   LinkRecordsSchema,
@@ -47,9 +47,7 @@ const ProjectHooksSchema = Schema.Array(AdapterIdSchema)
   )
   .check(
     Schema.makeFilter((adapters) =>
-      adapters.every(
-        (adapter) => adapterDescriptor(adapter).sharedProjectHookSettings !== undefined,
-      )
+      adapters.every((adapter) => sharedHookAdapters.includes(adapter))
         ? []
         : ["Project hooks must name adapters with a shared hook file."],
     ),

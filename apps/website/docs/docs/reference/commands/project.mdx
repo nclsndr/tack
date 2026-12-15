@@ -216,6 +216,9 @@ tack project hooks enable codex --project demo
 
 {/* End of the generated part. */}
 
+Let Tack write a project's hooks for Codex into the project's `.codex/hooks.json`, the file its team
+may commit:
+
 ```sh
 tack project hooks enable codex --project app
 tack sync --project app            # preview: the file is marked as one your team may commit
@@ -231,9 +234,9 @@ hooks to every teammate, and Codex runs a new or changed hook only once each per
 `/hooks`.
 
 Claude Code has no such file Tack writes: `tack project hooks enable claude` is refused with
-`project-hooks-unsupported`, and its project hooks stay in each person's
-`.claude/settings.local.json`. A project with a root at your home folder cannot have its hooks
-there: that root's `.codex/hooks.json` is your own Codex hook file, and the command is refused with
+`project-hooks-unsupported`, and the project's hooks for it stay in each person's
+`.claude/settings.local.json`. You cannot turn the hooks on for a project with a root at your home
+folder: that root's `.codex/hooks.json` is your own Codex hook file, and the command is refused with
 `project-hooks-user-file`. When `HOME` is empty, Tack cannot tell whether a root is your home
 folder, and refuses with `project-hooks-home-unknown`.
 

@@ -321,13 +321,13 @@ it("names the projects whose hooks are on, and skips where no project could have
   expect(projectHooksCheck(report({ projects: [firstProject, turnedOn] }))).toEqual({
     id: "project-hooks",
     outcome: "ok",
-    message: `Project hooks, which go to a file your team may commit: codex on for web; off for ${firstProject.name}.`,
+    message: `Project hooks in files your team may commit: codex on for web; off for ${firstProject.name}.`,
     subjects: ["web"],
   });
   expect(projectHooksCheck(report({ projects: [] }))).toEqual({
     id: "project-hooks",
     outcome: "skipped",
-    message: "No registered project has hooks to turn on for an enabled adapter.",
+    message: "No project is registered, or no enabled adapter has a hook file a team may commit.",
   });
 });
 

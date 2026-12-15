@@ -11,7 +11,7 @@ import {
   type ReconciliationUnitPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import { adapterDescriptor, sharedHookAdapters } from "../../domain/adapters/adapter.ts";
 import { deliveryVerb, harnessKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import {
   resourceAddressIdentity,
@@ -433,7 +433,7 @@ export const reachLines = (
           ? unsupported
               .filter(
                 (adapter) =>
-                  adapterDescriptor(adapter).sharedProjectHookSettings !== undefined &&
+                  sharedHookAdapters.includes(adapter) &&
                   plan.units.some(
                     (unit) =>
                       unit.adapter === adapter &&

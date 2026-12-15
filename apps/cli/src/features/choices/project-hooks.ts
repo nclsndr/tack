@@ -78,7 +78,7 @@ export type ProjectHooksSwitch =
 const privateFileText = (descriptor: AdapterDescriptor) =>
   descriptor.projectHookSettings === undefined
     ? `Tack writes no hook for ${descriptor.id} in a project.`
-    : `Its project hooks go to each root's ${descriptor.projectHookSettings.join("/")}, which stays out of commits.`;
+    : `Its hooks for a project go to each root's ${descriptor.projectHookSettings.join("/")}, which stays out of commits.`;
 
 /** One project's setting for one adapter, read from a state. */
 const settingOf = (
@@ -125,11 +125,10 @@ const requireSharedHookFile = Effect.fnUntraced(function* (
   change: ProjectHooksSwitch,
 ) {
   yield* requireChoiceNamespace(state, { _tag: "project", projectName });
-  const descriptor = adapterDescriptor(adapter);
-  if (descriptor.sharedProjectHookSettings === undefined)
+  if (sharedHookAdapters.includes(adapter) === false)
     return yield* new ProjectHooksError({
       code: "project-hooks-unsupported",
-      message: `${adapter} has no hook file a team commits that Tack writes. ${privateFileText(descriptor)}`,
+      message: `${adapter} has no hook file a team commits that Tack writes. ${privateFileText(adapterDescriptor(adapter))}`,
     });
   if (change.enabled === false) return undefined;
   if (change.home === undefined)

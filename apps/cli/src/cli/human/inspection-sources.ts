@@ -190,6 +190,10 @@ const rootMark = (status: "active" | "stale" | "unhealthy", style: Style) =>
       ? cell("! missing", style.yellow)
       : cell("✗ unhealthy", style.red);
 
+/** Whether a project's hooks are on: on is marked, as they go to a file the team may commit. */
+const projectHooksMark = (enabled: boolean, style: Style) =>
+  enabled ? cell("! on", style.yellow) : cell("off", style.dim);
+
 const needsAttention = ({ anchor, project, roots }: ProjectInspection) =>
   projectLifecycle(project) === "removing" ||
   anchor.status === "unhealthy" ||
@@ -224,7 +228,7 @@ const projectEntry = (
     ...projectHooks.map((adapter) => ({
       cells: [
         cell("hooks", style.dim),
-        cell("! on", style.yellow),
+        projectHooksMark(true, style),
         cell(`Tack writes ${adapter} hooks into the file your team may commit`),
       ],
       issue: undefined,
@@ -299,8 +303,7 @@ export const projectHooksListView = resultView<"project-hooks-list">(
                   head: [
                     cell(projectName, style.bold),
                     cell(adapter),
-                    // On is marked as the project list marks it: the team may commit the file.
-                    enabled ? cell("! on", style.yellow) : cell("off", style.dim),
+                    projectHooksMark(enabled, style),
                     cell(adapterEnabled ? "" : `${adapter} is not enabled`, style.dim),
                   ],
                   details: facts(

@@ -302,13 +302,13 @@ export const projectHooksCheck = (status: StatusReport): DoctorCheck => {
   if (text === undefined)
     return skippedCheck(
       "project-hooks",
-      "No registered project has hooks to turn on for an enabled adapter.",
+      "No project is registered, or no enabled adapter has a hook file a team may commit.",
     );
   const on = status.projects.filter(({ projectHooks = [] }) => projectHooks.length > 0);
   return {
     id: "project-hooks",
     outcome: "ok",
-    message: `Project hooks, which go to a file your team may commit: ${text}.`,
+    message: `Project hooks in files your team may commit: ${text}.`,
     ...(on.length === 0 ? {} : { subjects: sorted(on.map(({ name }) => name)) }),
   };
 };
