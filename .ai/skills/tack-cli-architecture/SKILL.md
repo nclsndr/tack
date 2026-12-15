@@ -1,6 +1,6 @@
 ---
 name: tack-cli-architecture
-description: Where code goes in Tack - the CLI's layers, the layers inside the larger packages, the path of one command, the domain language, which workspace may depend on which, where a helper two layers or packages share lives, and the decisions behind them. Use before adding a command, feature or domain concept to `apps/cli`, adding a module or folder to a package, moving code between layers or workspaces, placing a shared helper, or adding a workspace or a dependency between workspaces. Code and test rules are the repo-code-quality skill.
+description: Where code goes in Tack - the CLI's layers, the layers inside the larger packages, the path of one command, the domain language, which workspace may depend on which, where a helper two layers or packages share lives, and the decisions behind them. Use before adding a resource kind or a new place Tack writes (run its lifecycle sweep), adding a command, feature or domain concept to `apps/cli`, adding a module or folder to a package, moving code between layers or workspaces, placing a shared helper, or adding a workspace or a dependency between workspaces. Code and test rules are the repo-code-quality skill.
 ---
 
 # Where code goes in Tack
@@ -27,6 +27,7 @@ The public contract (modes, the envelope, payload kinds, the stable set, exit co
 - **A command**: one spec and one implementation, which share its tag; the view is part of the implementation. Follow [references/command-lifecycle.md](references/command-lifecycle.md) step by step; the compiler names most of what is missing.
 - **Behaviour a command performs**: a use case in `features/<folder>`, called by the route and by the explorer when it offers the same change. The route keeps only transport: reading flags and input, wording diagnostics, encoding the outcome.
 - **A domain concept**: its word in `CONTEXT.md` first, then the same word in code. Read [references/domain-language.md](references/domain-language.md) before naming a type or a folder.
+- **A resource kind, or a write surface** (a file, folder or record Tack did not write before): run the sweep in [references/lifecycle-sweep.md](references/lifecycle-sweep.md) while you design it, and again on the finished change. It walks every command that creates, changes, forgets or removes records, and the PR body carries its table.
 - **A schema**: in `domain` when the state file stores it or two features share it, otherwise beside the feature that produces it.
 - **A capability a test must replace**: a small service in `services`, its live layer in `platform`, supplied once by `bootstrap`. Pure policy stays a plain function in `domain`.
 - **A move between layers or folders**: run the boundary test after each move; it names the import or the cycle that breaks the order.
