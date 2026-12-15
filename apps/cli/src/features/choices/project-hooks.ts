@@ -7,7 +7,7 @@ import {
   type AdapterDescriptor,
 } from "../../domain/adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
-import { projectHooksOf, withProjectHooks } from "../../domain/state/state-intent.ts";
+import { projectHookAdaptersOf, withProjectHookAdapters } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { requireChoiceNamespace, requireRegisteredProject } from "./choice.ts";
@@ -87,7 +87,9 @@ const settingOf = (
 ): ProjectHooksSetting => ({
   projectName,
   adapter,
-  enabled: projectHooksOf(state.data, { _tag: "project-root", projectName }).includes(adapter),
+  enabled: projectHookAdaptersOf(state.data, { _tag: "project-root", projectName }).includes(
+    adapter,
+  ),
   adapterEnabled: state.data.enabledAdapters.includes(adapter),
   files: state.data.projects
     .filter(({ name }) => name === projectName)
@@ -175,10 +177,10 @@ export const setProjectHooks = Effect.fn("choices.setProjectHooks")(function* (
   return yield* writer.checkpoint((state) =>
     Effect.gen(function* () {
       yield* requireSharedHookFile(state, request, canonical);
-      const current = projectHooksOf(state.data, { _tag: "project-root", projectName });
+      const current = projectHookAdaptersOf(state.data, { _tag: "project-root", projectName });
       const changed = current.includes(adapter) !== enabled;
       const next = changed
-        ? withProjectHooks(
+        ? withProjectHookAdapters(
             state,
             projectName,
             enabled ? [...current, adapter] : current.filter((each) => each !== adapter),

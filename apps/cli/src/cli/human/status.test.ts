@@ -62,7 +62,7 @@ describe("status view", () => {
   it("says whether each project's hooks are on, only with --details", () => {
     const [demo] = payload.projects;
     if (demo === undefined) throw new Error("The status-trouble fixture has no project.");
-    const projects = [demo, { ...demo, name: "web", projectHooks: ["codex" as const] }];
+    const projects = [demo, { ...demo, name: "web", projectHookAdapters: ["codex" as const] }];
     const text = `Project hooks codex on for web; off for ${demo.name}`;
     expect(render({ projects }, true).flatText).toContain(text);
     expect(render({ projects }).flatText).not.toContain("Project hooks");

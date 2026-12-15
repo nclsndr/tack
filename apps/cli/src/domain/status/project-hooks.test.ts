@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { projectHooksText } from "./project-hooks.ts";
 
-const on = (name: string) => ({ name, projectHooks: ["codex"] as const });
+const on = (name: string) => ({ name, projectHookAdapters: ["codex"] as const });
 const off = (name: string) => ({ name });
 
 it.each([

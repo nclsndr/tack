@@ -76,11 +76,11 @@ export const deliversKind = (
 const hookSegments = (
   adapter: AdapterId,
   target: TargetKind,
-  projectHooks: ReadonlyArray<AdapterId>,
+  projectHookAdapters: ReadonlyArray<AdapterId>,
 ): ReadonlyArray<string> | undefined => {
   const descriptor = adapterDescriptor(adapter);
   const shared =
-    target._tag === "project-root" && projectHooks.includes(adapter)
+    target._tag === "project-root" && projectHookAdapters.includes(adapter)
       ? descriptor.sharedProjectHookSettings
       : undefined;
   return shared ?? resourceDirectorySegments(descriptor, target, "hook");
@@ -104,15 +104,15 @@ export const sharedHookSettingsPath = (
  * The settings file where an adapter writes the entries of the hooks it delivers to a target, or
  * absence when it delivers no hook there.
  *
- * @param projectHooks The adapters whose project hooks the target's project turned on: for them, a
- * project root's hooks go to its shared hook file.
+ * @param projectHookAdapters The adapters whose project hooks the target's project turned on: for
+ * them, a project root's hooks go to its shared hook file.
  */
 export const hookSettingsPath = (
   adapter: AdapterId,
   target: AdapterLayoutTarget,
-  projectHooks: ReadonlyArray<AdapterId> = [],
+  projectHookAdapters: ReadonlyArray<AdapterId> = [],
 ): string | undefined => {
-  const segments = hookSegments(adapter, target, projectHooks);
+  const segments = hookSegments(adapter, target, projectHookAdapters);
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
@@ -124,10 +124,10 @@ export const deliversKindTo = (
   adapter: AdapterId,
   target: TargetKind,
   kind: HarnessKind,
-  projectHooks: ReadonlyArray<AdapterId> = [],
+  projectHookAdapters: ReadonlyArray<AdapterId> = [],
 ) =>
   kind === "hook"
-    ? hookSegments(adapter, target, projectHooks) !== undefined
+    ? hookSegments(adapter, target, projectHookAdapters) !== undefined
     : deliversKind(adapterDescriptor(adapter), target, kind);
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */

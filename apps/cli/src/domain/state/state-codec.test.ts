@@ -208,15 +208,15 @@ it.effect("keeps the project hooks a project turned on, and writes no key for no
     const base = runtimeFixture({
       data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
     });
-    const turnedOn = (projectHooks: ReadonlyArray<"codex">): State => ({
+    const turnedOn = (projectHookAdapters: ReadonlyArray<"codex">): State => ({
       ...base,
       data: {
         ...base.data,
-        projects: base.data.projects.map((project) => ({ ...project, projectHooks })),
+        projects: base.data.projects.map((project) => ({ ...project, projectHookAdapters })),
       },
     });
     const document = yield* encodeState(turnedOn(["codex"]));
-    expect(document.data.projects[0]).toMatchObject({ projectHooks: ["codex"] });
+    expect(document.data.projects[0]).toMatchObject({ projectHookAdapters: ["codex"] });
     expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(turnedOn(["codex"]));
     expect(JSON.stringify(yield* encodeState(turnedOn([])))).toBe(
       JSON.stringify(yield* encodeState(base)),
@@ -227,7 +227,7 @@ it.effect("keeps the project hooks a project turned on, and writes no key for no
 it.effect.each([
   ["an adapter without a shared hook file", ["claude"]],
   ["a repeated adapter", ["codex", "codex"]],
-])("refuses project hooks that name %s", ([, projectHooks]) =>
+])("refuses project hooks that name %s", ([, projectHookAdapters]) =>
   Effect.gen(function* () {
     const project = {
       name: "app",
@@ -239,7 +239,7 @@ it.effect.each([
     expect(
       yield* failsDecoding({
         ...document,
-        data: { ...document.data, projects: [{ ...project, projectHooks }] },
+        data: { ...document.data, projects: [{ ...project, projectHookAdapters }] },
       }),
     ).toBe(true);
     expect(

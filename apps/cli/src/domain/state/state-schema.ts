@@ -38,7 +38,7 @@ const ChoicesSchema = Schema.Array(StoredChoiceSchema).check(
  * The adapters whose project hooks a project turned on, sorted and unique: each is an adapter with a
  * shared hook file, such as Codex's `.codex/hooks.json`.
  */
-const ProjectHooksSchema = Schema.Array(AdapterIdSchema)
+const ProjectHookAdaptersSchema = Schema.Array(AdapterIdSchema)
   .check(
     sortedUnique((adapter) => adapter, {
       duplicate: "Project hooks must name each adapter once.",
@@ -62,7 +62,7 @@ const ProjectSchema = Schema.Struct({
   /** The parts of the extensions' state slices that belong to this project, such as docs settings. */
   extensions: Schema.optionalKey(ProjectSlicesSchema),
   /** The adapters whose project hooks the operator turned on: they go to the shared hook file. */
-  projectHooks: Schema.optionalKey(ProjectHooksSchema),
+  projectHookAdapters: Schema.optionalKey(ProjectHookAdaptersSchema),
 }).check(
   Schema.makeFilter((project) => {
     // The published record omits an empty handoff collection; the runtime always holds one.

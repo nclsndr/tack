@@ -6,7 +6,7 @@ import {
   type ResolvedProfileLayer,
 } from "../../domain/choices/profile-layer.ts";
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { allChoices, projectHooksOf } from "../../domain/state/state-intent.ts";
+import { allChoices, projectHookAdaptersOf } from "../../domain/state/state-intent.ts";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import {
   deliversKindTo,
@@ -189,7 +189,9 @@ const statusProject = Effect.fnUntraced(function* (
     ...contributed,
     lifecycle,
     name: inspection.project.name,
-    ...(inspection.projectHooks === undefined ? {} : { projectHooks: inspection.projectHooks }),
+    ...(inspection.projectHookAdapters === undefined
+      ? {}
+      : { projectHookAdapters: inspection.projectHookAdapters }),
     roots: [...activeRoots, ...removingRoots].sort((left, right) =>
       compareCodeUnits(left.path, right.path),
     ),
@@ -298,7 +300,7 @@ const statusNamespace = (
             { _tag: namespace._tag === "project" ? "project-root" : "user" },
             address.kind,
             namespace._tag === "project"
-              ? projectHooksOf(state.data, {
+              ? projectHookAdaptersOf(state.data, {
                   _tag: "project-root",
                   projectName: namespace.projectName,
                 })

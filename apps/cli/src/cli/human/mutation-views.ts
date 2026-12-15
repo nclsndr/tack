@@ -273,7 +273,7 @@ export const projectHooksChangeView = mutationView<
         ? `Each sync of ${project} now writes its hooks for ${change.adapter} into ${where}.`
         : `The ${change.adapter} hooks of ${project} are already on; nothing changed.`
       : change.changed
-        ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}${change.adapterEnabled ? "; the next sync takes out the entries Tack wrote there" : ""}.`
+        ? `Syncs of ${project} no longer write its hooks for ${change.adapter} into ${where}${change.adapterEnabled ? "; the next sync takes out any entries Tack wrote there" : ""}.`
         : `The ${change.adapter} hooks of ${project} are already off; nothing changed.`,
     body: [
       ...(change.enabled
@@ -290,13 +290,16 @@ export const projectHooksChangeView = mutationView<
             paragraph(
               change.enabled
                 ? `${change.adapter} is not enabled, so no sync writes the file until you enable it.`
-                : `${change.adapter} is not enabled, so the entries Tack wrote there stay until you enable it and sync.`,
+                : `${change.adapter} is not enabled, so any entries Tack wrote there stay until you enable it and sync.`,
               { width: style.width },
             ),
           ]),
     ],
     hints: [
-      ...(change.adapterEnabled ? [] : [commandLine("adapter-enable", change.adapter)]),
+      // Turning hooks off that were off already may have left no entry, so it suggests no adapter.
+      ...(change.adapterEnabled || (change.enabled === false && change.changed === false)
+        ? []
+        : [commandLine("adapter-enable", change.adapter)]),
       ...(change.changed ? [commandLine("sync", "--project", change.projectName)] : []),
     ],
   };

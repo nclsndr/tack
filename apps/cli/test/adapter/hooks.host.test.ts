@@ -334,9 +334,12 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           );
 
           // Enabling Codex is not the opt-in: the committed file stays as the team wrote it.
-          expect(flat(yield* humanTack(world, ["sync", ...project]))).toContain(
-            "`tack project hooks enable codex` writes a project's hooks for codex into the file its team may commit.",
+          const hint = flat(yield* humanTack(world, ["sync", ...project]));
+          expect(hint).toContain(
+            "`tack project hooks enable codex --project workspace` writes the hooks of project workspace for codex into the file its team may commit.",
           );
+          // The command the preview prints, which turns the hooks on below exactly as printed.
+          const printed = /`tack (project hooks enable [^`]*)`/u.exec(hint)?.[1]?.split(" ") ?? [];
           expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
           /** Whether status lists the hook as one Codex does not get in the project. */
           const undeliveredForCodex = Effect.fnUntraced(function* () {
@@ -394,7 +397,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             const check = checks.find(({ id }) => id === "project-hooks");
             return {
               hooks: hooks.result,
-              projectHooks: projects.map(({ projectHooks }) => projectHooks),
+              projectHookAdapters: projects.map(({ projectHookAdapters }) => projectHookAdapters),
               doctor: [check?.outcome, check?.message, check?.subjects],
               details: flat(yield* humanTack(world, ["status", ...project, "--details"])),
             };
@@ -408,7 +411,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           const before = yield* reported();
           expect(before).toMatchObject({
             hooks: { kind: "project-hooks", settings: [{ ...setting, enabled: false }] },
-            projectHooks: [undefined],
+            projectHookAdapters: [undefined],
             doctor: [
               "ok",
               "Project hooks in files your team may commit: codex off for workspace.",
@@ -417,9 +420,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           });
           expect(before.details).toContain("Project hooks codex off for workspace");
 
-          const on = expectSuccess(
-            yield* hostTack(world, ["project", "hooks", "enable", "codex", ...project]),
-          );
+          const on = expectSuccess(yield* hostTack(world, printed));
           expect(on.applied).toEqual({
             kind: "project-hooks-change",
             ...setting,
@@ -434,7 +435,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           const after = yield* reported();
           expect(after).toMatchObject({
             hooks: { kind: "project-hooks", settings: [{ ...setting, enabled: true }] },
-            projectHooks: [["codex"]],
+            projectHookAdapters: [["codex"]],
             doctor: [
               "ok",
               "Project hooks in files your team may commit: codex on for workspace.",
@@ -445,7 +446,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           // The project list says where Tack writes the project's hooks.
           const listed = expectSuccess(yield* hostTack(world, ["project"]));
           expect(listed.result).toMatchObject({
-            projects: [{ project: { name: "workspace" }, projectHooks: ["codex"] }],
+            projects: [{ project: { name: "workspace" }, projectHookAdapters: ["codex"] }],
           });
           expect(flat(yield* humanTack(world, ["project"]))).toContain(
             "hooks ! on Tack writes codex hooks into the file your team may commit",
@@ -597,7 +598,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           const document = JSON.parse(stored);
           document.data.projects = document.data.projects.map(
             (project: { readonly name: string }) =>
-              project.name === "home" ? { ...project, projectHooks: ["codex"] } : project,
+              project.name === "home" ? { ...project, projectHookAdapters: ["codex"] } : project,
           );
           yield* fs.writeFileString(statePath, JSON.stringify(document));
           expectSuccess(

@@ -3,7 +3,7 @@ import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import { linkableKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { projectHooksOf, type ProjectHooksIntent } from "../../domain/state/state-intent.ts";
+import { projectHookAdaptersOf, type ProjectHooksIntent } from "../../domain/state/state-intent.ts";
 import {
   deliversKindTo,
   deliversKind,
@@ -884,7 +884,7 @@ const planUnit = Effect.fnUntraced(function* (
           descriptor.id,
           target,
           "hook",
-          projectHooksOf({ projects: input.hookProjects ?? [] }, target),
+          projectHookAdaptersOf({ projects: input.hookProjects ?? [] }, target),
         )
           ? ("delivered" as const)
           : ("unsupported" as const),

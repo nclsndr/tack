@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { projectHooksOf, type ProjectHooksIntent } from "../state/state-intent.ts";
+import { projectHookAdaptersOf, type ProjectHooksIntent } from "../state/state-intent.ts";
 import { adapterRunsHook } from "../settings-entries/planning.ts";
 import { hookEntriesOf } from "../settings-entries/settings-document.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
@@ -84,7 +84,7 @@ export const profileDelivery = (
   },
 ) => {
   const { namespace } = application;
-  const projectHooks = projectHooksOf(
+  const projectHookAdapters = projectHookAdaptersOf(
     { projects },
     namespace._tag === "user"
       ? namespace
@@ -117,7 +117,7 @@ export const profileDelivery = (
           canonicalPath,
         };
         const descriptor = adapterDescriptor(adapter);
-        if (deliversKindTo(adapter, target, kind, projectHooks) === false) {
+        if (deliversKindTo(adapter, target, kind, projectHookAdapters) === false) {
           // An adapter that takes the kind for the other target type, as Codex takes hooks for
           // the user only, is skipped only where it misses it.
           const { other, where } = targetTypes[target._tag];
@@ -154,7 +154,7 @@ export const profileDelivery = (
           };
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
-          : hookSettingsPath(adapter, target, projectHooks);
+          : hookSettingsPath(adapter, target, projectHookAdapters);
         const shared =
           isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target)
             ? ", a file your team may commit"

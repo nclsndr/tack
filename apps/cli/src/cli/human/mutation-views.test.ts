@@ -617,7 +617,7 @@ describe("project hooks enable and disable", () => {
     [{ changed: false }, "The codex hooks of project demo are already on; nothing changed."],
     [
       { enabled: false },
-      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root; the next sync takes out the entries Tack wrote there.",
+      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root; the next sync takes out any entries Tack wrote there.",
     ],
     [
       { enabled: false, changed: false },
@@ -644,17 +644,32 @@ describe("project hooks enable and disable", () => {
     }),
   );
 
-  it("says the entries stay while the adapter is off after the project's hooks are turned off", () => {
-    const output = flat(
-      view(applied("project-hooks-disable", change({ enabled: false, adapterEnabled: false }))),
-    );
-    expect(output).toContain(
+  it.effect.each([
+    [
+      true,
       "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
-    );
-    expect(output).toContain(
-      "codex is not enabled, so the entries Tack wrote there stay until you enable it and sync.",
-    );
-  });
+      ["adapter enable", "sync"],
+    ],
+    // Hooks that were never on left no entry: nothing claims one, or suggests enabling Codex for it.
+    [false, "The codex hooks of project demo are already off; nothing changed.", []],
+  ] as const)(
+    "claims no written entry when hooks are turned off with the adapter off (changed: %s)",
+    ([changed, confirmation, hints]) =>
+      Effect.gen(function* () {
+        const output = view(
+          applied(
+            "project-hooks-disable",
+            change({ enabled: false, changed, adapterEnabled: false }),
+          ),
+        );
+        expect(flat(output)).toContain(confirmation);
+        expect(flat(output)).toContain(
+          "codex is not enabled, so any entries Tack wrote there stay until you enable it and sync.",
+        );
+        expect(flat(output)).not.toContain("the entries Tack wrote");
+        expect(yield* parseHintsIn(output)).toEqual(hints);
+      }),
+  );
 });
 
 describe("project rename", () => {

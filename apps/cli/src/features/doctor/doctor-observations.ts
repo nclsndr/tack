@@ -304,7 +304,9 @@ export const projectHooksCheck = (status: StatusReport): DoctorCheck => {
       "project-hooks",
       "No project is registered, or no enabled adapter has a hook file a team may commit.",
     );
-  const on = status.projects.filter(({ projectHooks = [] }) => projectHooks.length > 0);
+  const on = status.projects.filter(
+    ({ projectHookAdapters = [] }) => projectHookAdapters.length > 0,
+  );
   return {
     id: "project-hooks",
     outcome: "ok",

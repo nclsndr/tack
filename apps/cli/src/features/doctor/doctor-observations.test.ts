@@ -317,7 +317,7 @@ it("skips without projects, fails on a damaged one and warns about one being rem
 });
 
 it("names the projects whose hooks are on, and skips where no project could have any", () => {
-  const turnedOn: StatusProject = { ...firstProject, name: "web", projectHooks: ["codex"] };
+  const turnedOn: StatusProject = { ...firstProject, name: "web", projectHookAdapters: ["codex"] };
   expect(projectHooksCheck(report({ projects: [firstProject, turnedOn] }))).toEqual({
     id: "project-hooks",
     outcome: "ok",

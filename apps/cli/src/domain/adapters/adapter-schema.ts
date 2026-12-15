@@ -56,8 +56,8 @@ const AdapterDestinationsSchema = Schema.Struct({
   userHookSettings: Schema.optionalKey(AdapterDirectorySchema),
   /**
    * The settings file for hooks in a project root that the project's team may commit, its shared
-   * hook file. Tack writes a project's hooks there only once the operator turns it on for that
-   * project, and then in place of `projectHookSettings`.
+   * hook file. Tack writes a project's hooks there only while its project hooks are on for the
+   * adapter, and then in place of `projectHookSettings`.
    */
   sharedProjectHookSettings: Schema.optionalKey(AdapterDirectorySchema),
   /**

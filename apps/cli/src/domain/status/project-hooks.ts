@@ -15,7 +15,8 @@ export const projectHooksText = (report: {
   readonly projects: ReadonlyArray<ProjectHooksIntent>;
 }): string | undefined => {
   const texts = sharedHookAdapters.flatMap((adapter) => {
-    const isOn = (project: ProjectHooksIntent) => (project.projectHooks ?? []).includes(adapter);
+    const isOn = (project: ProjectHooksIntent) =>
+      (project.projectHookAdapters ?? []).includes(adapter);
     const on = report.projects.filter(isOn);
     const off = report.projects.filter((project) => isOn(project) === false);
     const isEnabled = report.enabledAdapters.includes(adapter);

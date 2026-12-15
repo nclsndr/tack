@@ -125,7 +125,7 @@ export const StatusProjectSchema = Schema.Struct({
   lifecycle: ProjectLifecycleSchema,
   name: ProjectNameSchema,
   /** The adapters whose project hooks are on, as `project` lists them; absent when none is. */
-  projectHooks: Schema.optionalKey(Schema.Array(AdapterIdSchema)),
+  projectHookAdapters: Schema.optionalKey(Schema.Array(AdapterIdSchema)),
   roots: Schema.Array(StatusProjectRootSchema).check(
     sortedUnique(
       (root) => root.path,

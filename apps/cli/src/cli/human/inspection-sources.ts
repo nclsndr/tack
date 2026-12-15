@@ -201,7 +201,7 @@ const needsAttention = ({ anchor, project, roots }: ProjectInspection) =>
   roots.some(({ status }) => status !== "active");
 
 const projectEntry = (
-  { anchor, project, projectHooks = [], roots }: ProjectInspection,
+  { anchor, project, projectHookAdapters = [], roots }: ProjectInspection,
   style: Style,
 ): Entry => {
   const removing = projectLifecycle(project) === "removing";
@@ -225,7 +225,7 @@ const projectEntry = (
       issue: undefined,
     })),
     // A shared hook file is one the team may commit, so the list says where Tack writes hooks.
-    ...projectHooks.map((adapter) => ({
+    ...projectHookAdapters.map((adapter) => ({
       cells: [
         cell("hooks", style.dim),
         projectHooksMark(true, style),

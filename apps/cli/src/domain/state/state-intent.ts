@@ -70,7 +70,7 @@ export const withProfileLayers = (
  * The adapters whose project hooks a target's project turned on, so its hooks go to the shared hook
  * file; none for the user target or a project that turned none on.
  */
-export const projectHooksOf = (
+export const projectHookAdaptersOf = (
   state: { readonly projects: ReadonlyArray<ProjectHooksIntent> },
   target:
     | { readonly _tag: "project-root"; readonly projectName: string }
@@ -78,16 +78,17 @@ export const projectHooksOf = (
 ): ReadonlyArray<AdapterId> =>
   target._tag === "user"
     ? []
-    : (state.projects.find((project) => project.name === target.projectName)?.projectHooks ?? []);
+    : (state.projects.find((project) => project.name === target.projectName)?.projectHookAdapters ??
+      []);
 
 /** The part of a registered project that says for which adapters its project hooks are on. */
 export type ProjectHooksIntent = {
   readonly name: string;
-  readonly projectHooks?: ReadonlyArray<AdapterId>;
+  readonly projectHookAdapters?: ReadonlyArray<AdapterId>;
 };
 
 /** Replaces the adapters of one project's hooks; an empty list leaves no key in the document. */
-export const withProjectHooks = (
+export const withProjectHookAdapters = (
   state: State,
   projectName: string,
   adapters: ReadonlyArray<AdapterId>,
@@ -97,9 +98,9 @@ export const withProjectHooks = (
     ...state.data,
     projects: state.data.projects.map((project) => {
       if (project.name !== projectName) return project;
-      const { projectHooks: _replaced, ...rest } = project;
+      const { projectHookAdapters: _replaced, ...rest } = project;
       const stored = [...new Set(adapters)].sort(compareCodeUnits);
-      return { ...rest, ...(stored.length === 0 ? {} : { projectHooks: stored }) };
+      return { ...rest, ...(stored.length === 0 ? {} : { projectHookAdapters: stored }) };
     }),
   },
 });

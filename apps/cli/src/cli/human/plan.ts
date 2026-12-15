@@ -12,6 +12,7 @@ import {
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { adapterDescriptor, sharedHookAdapters } from "../../domain/adapters/adapter.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { deliveryVerb, harnessKinds, type HarnessKind } from "../../domain/resources/kinds.ts";
 import {
   resourceAddressIdentity,
@@ -380,6 +381,41 @@ export const unitSections = (
 };
 
 /**
+ * How to turn on the hooks of the projects that select one and have them off for an adapter with a
+ * shared hook file: the command for the first of them, which runs as printed, and the list of the
+ * others' settings. Nothing is said for a project that selects no hook.
+ */
+const turnOnNotes = (
+  plan: typeof ReconciliationCommandPlanSchema.Type,
+  adapter: AdapterId,
+): ReadonlyArray<string> => {
+  const selecting = new Set(
+    plan.namespaceResolutions.flatMap(({ namespace, resolution }) =>
+      namespace._tag === "project" &&
+      selectedDependencyAddresses(resolution).some(({ kind }) => kind === "hook")
+        ? [namespace.projectName]
+        : [],
+    ),
+  );
+  const [first, ...others] = new Set(
+    plan.units.flatMap((unit) =>
+      unit.adapter === adapter &&
+      unit.keptBy === undefined &&
+      unit.target._tag === "project-root" &&
+      unit.delivery.hook === "unsupported" &&
+      selecting.has(unit.target.projectName)
+        ? [unit.target.projectName]
+        : [],
+    ),
+  );
+  return first === undefined
+    ? []
+    : [
+        `\`${commandLine("project-hooks-enable", adapter, "--project", first)}\` writes the hooks of project ${first} for ${adapter} into the file its team may commit.${others.length === 0 ? "" : ` \`${commandLine("project-hooks-list")}\` lists the other projects.`}`,
+      ];
+};
+
+/**
  * Why a selected agent or hook is missing from a harness, or arrives limited: only some adapters
  * deliver each kind, and some harnesses run a hook Tack writes differently. Nothing is said when
  * every selected kind arrives as authored.
@@ -431,21 +467,8 @@ export const reachLines = (
         // A project gets an adapter's hooks once it turns them on for the file its team may commit.
         ...(kind === "hook"
           ? unsupported
-              .filter(
-                (adapter) =>
-                  sharedHookAdapters.includes(adapter) &&
-                  plan.units.some(
-                    (unit) =>
-                      unit.adapter === adapter &&
-                      unit.keptBy === undefined &&
-                      unit.target._tag === "project-root" &&
-                      unit.delivery.hook === "unsupported",
-                  ),
-              )
-              .map(
-                (adapter) =>
-                  `\`tack project hooks enable ${adapter}\` writes a project's hooks for ${adapter} into the file its team may commit.`,
-              )
+              .filter((adapter) => sharedHookAdapters.includes(adapter))
+              .flatMap((adapter) => turnOnNotes(plan, adapter))
           : []),
         ...(kind === "hook"
           ? reach.flatMap((adapter) => {

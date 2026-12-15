@@ -76,7 +76,7 @@ it("says where an adapter that takes a kind for the other target type skips it",
   // A project with its Codex hooks on gets them in the file its team may commit.
   const turnedOn = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
     ...on(["codex"]),
-    projects: [{ name: "demo", projectHooks: ["codex"] }],
+    projects: [{ name: "demo", projectHookAdapters: ["codex"] }],
   });
   expect(turnedOn.skipped).toEqual([]);
   expect(turnedOn.notes).toContain(
@@ -100,7 +100,7 @@ it("says where an adapter that takes a kind for the other target type skips it",
   } satisfies HookCatalogEntry;
   const skipped = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
     ...on(["claude", "codex"]),
-    projects: [{ name: "demo", projectHooks: ["codex"] }],
+    projects: [{ name: "demo", projectHookAdapters: ["codex"] }],
     hooks: [mixed],
   });
   expect(skipped.skipped).toEqual([
