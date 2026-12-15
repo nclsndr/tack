@@ -1,6 +1,6 @@
 # Maintain, check and remove
 
-Refreshing worktrees, cleaning and removing managed links, removal reasons and links in the way, checks, and naming a source.
+Refreshing worktrees, cleaning and removing managed links, removal reasons and links in the way, hook entries and their warnings, checks, and naming a source.
 
 ## Maintain and remove managed links
 
@@ -22,7 +22,7 @@ tack state reset
 tack state reset --apply
 ```
 
-A new worktree has no links: from it, `tack project refresh --apply` adds its root, then `tack sync` previews its links. Until then, `status` there warns `worktree-not-registered`. `state clean` removes managed links and the hook entries Tack wrote for the selected scope and keeps configuration; `state clean --pending` retries the removals that could not be made safely. `adapter disable` previews cleanup on every project and the user target, and lists under `Kept` the links another enabled adapter's agent harness still reads; after `--apply`, run `tack status --all`. A cleanup view counts its actions per adapter and target and lists the first 10; `--details` lists them all. A project whose link stays blocked keeps `removal requested` until a second `--apply` or `state clean --pending` settles it. `state reset` previews removal of all managed links, hook entries and state, and finalizes only after cleanup settles: use it only when explicitly asked. `settings-entry-left` names an edited handler they leave running. After `settings-file-unreadable` or `settings-file-unwritable`, fix the file and run the command again. `source remove`, `project remove` and `adapter disable` leave hook entries running and list them; `status` keeps listing those no sync plans. `settings-entry-owed` there names the `state clean --pending` that takes out the entries of a root that left its project.
+A new worktree has no links: from it, `tack project refresh --apply` adds its root, then `tack sync` previews its links. Until then, `status` there warns `worktree-not-registered`. `state clean` removes managed links and the hook entries Tack wrote for the selected scope and keeps configuration; `state clean --pending` retries the removals that could not be made safely. `adapter disable` previews cleanup on every project and the user target, and lists under `Kept` the links another enabled adapter's agent harness still reads; after `--apply`, run `tack status --all`. A cleanup view counts its actions per adapter and target and lists the first 10; `--details` lists them all. A project whose link stays blocked keeps `removal requested` until a second `--apply` or `state clean --pending` settles it. `state reset` previews removal of all managed links, hook entries and state, and finalizes only after cleanup settles: use it only when explicitly asked. `source remove`, `project remove` and `adapter disable` leave hooks running: read [Hook entries](#hook-entries) first when one is in use.
 
 ## Removal reasons and links in the way
 
@@ -36,6 +36,24 @@ Leave foreign files and drifted links in place: Tack's ownership evidence decide
 - `unrecorded`: exactly the link Tack would write, such as one a clone checks out. `sync --apply` adopts it.
 - `foreign-destination`: any other entry in the way. `git rm` it when the repository commits it, or move it away, and ignore Tack's links in `.gitignore`.
 - `hand-made`: a file or folder that was there before Tack linked. Tack keeps it, links everything else, and `doctor` warns. Ask the operator whether to keep theirs with the `tack pick exclude` that `doctor` names, which unlinks Tack's resource for every agent harness of that project, or to move theirs away and sync.
+
+## Hook entries
+
+A hook is not a link but entries in a harness's settings file, which the harness and the operator also edit. Tack records what it wrote, finds it again handler by handler through any rewrite of the file, and removes only that. Never edit or delete the operator's own entries to clear a warning.
+
+A sync takes a hook out once nothing selects it. Some commands take hooks out themselves, and others leave them running:
+
+- `state clean` and `state reset` take out the entries Tack wrote for their targets, and `project refresh` those of a worktree that left its project. The preview lists each one under `Hook entries`, per file. After a clean the picks stay, so the next sync writes the selected hooks again.
+- `source remove`, `project remove` and `adapter disable` leave hooks running and list them. To avoid that, first remove the pick or disable the profile, then `tack sync --all` and `--apply`. Afterwards, `tack sync --all --apply` takes out those of a removed source, registering the project again with `--apply` those of a removed project, as its picks are gone, and enabling the adapter again, then a sync once nothing selects them, those of a disabled adapter. `tack state clean --all --apply` takes out all of them, with every managed link: sync again after it. `status` lists the ones no sync plans under `Hook entries left running`.
+
+These warnings name the file and the hook, and `doctor` fails its `settings-entries` check on a conflict, a pending change or an owed removal:
+
+- `settings-entry-pending` (`status` only): a sync would write, rewrite or remove entries. Preview the sync it names.
+- `settings-entry-drift`: a handler Tack wrote was changed, moved or removed, and Tack leaves it. Offer to update the hook in its source, or preview `tack sync --force`: it writes the hook again in place of each edited handler that still runs the same command, and beside any other. Its preview names each one; `--apply` only after a yes.
+- `settings-entry-foreign`: the file already holds a group of the hook that Tack has no record of. `--force` adopts it when it matches exactly.
+- `settings-entry-left`: Tack took a hook out, but an edited copy keeps running. The operator removes it by hand if they do not want it.
+- `settings-entry-owed` (`status` only): a worktree left its project, but Tack could not take its hooks out. Run the `state clean --pending` it names.
+- `settings-file-unreadable`, and `settings-file-unwritable` with `--apply` only: the file is not the JSON Tack expects, or is read-only. Tack wrote nothing to it and kept its records: report it, let the operator repair it, then run the command again.
 
 ## Setup warnings
 

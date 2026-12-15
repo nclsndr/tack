@@ -17,7 +17,7 @@ export const doctor = defineCommand({
       summary: "machine-wide health; each problem names its next command",
     },
     description:
-      "Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links and the checks of each extension that is on. Each problem names its next command; a failed check exits 1",
+      "Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links, hook entries and the checks of each extension that is on. Each problem names its next command; a failed check exits 1",
     examples: [{ command: "tack doctor" }, { command: "tack --json doctor" }],
   },
 });

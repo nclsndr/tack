@@ -19,6 +19,8 @@ Each term is in the glossary except the resolved selector, which only the code n
 | Pick | The CLI word for a choice: `tack pick`, checked by `checkPick` and stored by `setChoice` | a second concept; a pick is a choice |
 | Harness | The program that runs agents and reads skills and agent definitions from its folders, such as Claude Code. `harnessHomes` and `HarnessDetection` in `features/setup/machine-init.ts` find one; a link into its folders is a harness link | an agent, the AI working in a session; an adapter |
 | Adapter | `AdapterId` and the adapter table in `domain/adapters/adapter.ts`: the destinations one harness prefers | a harness, since one adapter can serve several harnesses |
+| Harness kind | `HarnessKind` in `domain/resources/kinds.ts`: a kind an adapter delivers, as a managed link or as settings entries | `LinkableKind`, only the kinds delivered as links |
+| Settings entry | `domain/settings-entries` plans and records them, `features/settings-entries/hook-entries.ts` writes them: one part of a harness's settings file that Tack wrote for a hook | a managed link; a `tack.yaml` or catalog entry |
 | Document | The Markdown or MDX file a docs resource holds, as code that reads, checks or cites it names it: `checkDocument`, `documentIconUses`, `DocumentRule`, the `document-load` issue, the `document` of a search hit | a page; a state, YAML or skill document |
 | Page | What the reader renders from one document: `ReaderPage`, `pageRoute`, the corpus's `pages`, the `/__tack/page` route and the reader's own text. One document renders as one page | a document, the file it is built from |
 

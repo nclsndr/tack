@@ -44,7 +44,7 @@ const figures: Record<LensId, string> = {
   agents: `One sync links \`${agentsFigure.source}\` into each agent harness's folder in a project, and the agent \`reviewer.md\` into the harnesses that take agents:\n\n| Agent harness | Skill | Agent |\n| --- | --- | --- |\n${agentsFigure.links
     .map((link) => {
       const agent = agentsFigure.agentFiles.find((entry) => entry.agent === link.agent);
-      return `| ${link.agent} | \`${link.path}\` | ${agent === undefined ? "skills only" : `\`${agent.path}\``} |`;
+      return `| ${link.agent} | \`${link.path}\` | ${agent === undefined ? "none" : `\`${agent.path}\``} |`;
     })
     .join("\n")}`,
   profiles: profileFigure.steps

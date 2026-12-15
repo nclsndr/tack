@@ -108,10 +108,19 @@ plan or result per owner and project, each with its `owner` and its actions. `ta
 `keptMounts` while an extension that is off still has mounts in the reported projects: each with its
 `owner`, `projectName`, `destinationPath` and `state` (`linked`, `absent` or `changed`).
 
-`unsyncedHookEntries` lists the [hook entries](./tack-yaml#hooks) Tack recorded that no sync plans and
-that keep running, per settings file: `adapter`, `target`, `hooks`, and as `reason` `root-handed-off`,
-`root-unregistered` or `adapter-disabled`. The first is an owed removal, with the warning
-`settings-entry-owed`.
+**Hook entries.** The `tack sync` plan and `tack status` carry `settingsEntries` while a harness's
+settings file has something to report: one plan per file, with its `settingsPath`, `adapter` and
+`target`, its `actions`, its `conflicts` and the `skipped` hooks the harness cannot run whole. In the
+result of `tack sync --apply`, each file is `applied` or `failed` with its `issue`. A conflict is also a diagnostic of its
+own code, `settings-entry-drift`, `settings-entry-foreign` or `settings-file-unreadable`. Status
+and sync report `settings-entry-left`; only status reports a change still to make, as
+`settings-entry-pending`, and only a command that writes the file reports `settings-file-unwritable`.
+[Hooks](./tack-yaml#hooks) says what each code means and how to settle it.
+
+`tack status` also carries `unsyncedHookEntries`, the hook entries Tack recorded that no sync plans
+and that keep running, per settings file: `adapter`, `target`, `hooks`, and as `reason`
+`root-handed-off`, `root-unregistered` or `adapter-disabled`. The first is an owed removal, with the
+warning `settings-entry-owed`.
 
 **Removals still owed.** `tack status`, the `tack sync` plan and result, and every removal result
 carry `pendingRemovals`: one list of the removals still owed, harness links and mounts alike, in

@@ -37,7 +37,7 @@ Run `tack status`.
 
 ## 5. Link
 
-Run `tack sync`, read its targets, then `tack sync --apply`. It reconciles every worktree of the project. Report a `! partial` line and continue.
+Run `tack sync`, read it, then `tack sync --apply`. It reconciles every worktree of the project. Report `Hook entries` and `! partial` lines and continue.
 
 ## 6. Confirm
 

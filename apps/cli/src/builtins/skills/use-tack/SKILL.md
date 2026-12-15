@@ -1,6 +1,6 @@
 ---
 name: use-tack
-description: Operate Tack, which links skills and agents into agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
+description: Operate Tack, which delivers skills, agents and hooks to agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
 metadata:
   tack: |
     version: 1
@@ -10,7 +10,7 @@ metadata:
 
 # Use Tack
 
-Tack links skills and agents from registered sources into enabled agent harnesses. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
+Tack links skills and agents from registered sources into enabled agent harnesses, and writes hooks into their settings files. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
 - A new project, worktree, clone, source or skill after setup, or an adapter or a profile turned on or off: `tack guide day-two`.
@@ -23,7 +23,7 @@ Read the reference for the task:
 - [setup](references/setup.md): `init`, built-in skills, extensions, sources and projects, upgrade, state.
 - [selection](references/selection.md): defaults, picks, profiles on and off, `sync`, adapters and delivery paths.
 - [imports](references/imports.md): copy skills from GitHub into a source.
-- [maintenance](references/maintenance.md): refresh, cleanup, removals, links in the way, checks, naming a source.
+- [maintenance](references/maintenance.md): refresh, cleanup, removals, links in the way, hook warnings, checks, naming a source.
 - [output](references/output.md): the JSON envelope and exit codes.
 - [explore](references/explore.md): `tack explore`, the operator's terminal editor; under an agent (`terminal-required`) use `tack catalog`, `tack status` and `tack pick`.
 
@@ -41,7 +41,7 @@ Do only what was asked: pick or sync nothing beyond the request; preview before 
 
 ## Executable, state and selectors
 
-Find `tack` once per session with `command -v tack`. If there is none, report exactly: "Tack is not installed: no tack on PATH. Install it with npm install --global @tackup/cli." Installing and upgrading Tack is the operator's decision: `tack upgrade` names the command, and `tack init` then relinks the built-in skills. `tack init` is safe to repeat.
+Find `tack` once per session with `command -v tack`. If there is none, report exactly: "Tack is not installed: no tack on PATH. Install it with npm install --global @tackup/cli." Installing and upgrading Tack is the operator's decision: `tack upgrade` names the command, and `tack init` then relinks the built-in skills.
 
 State defaults to `~/.tack`; `TACK_STATE_DIR` or a root `--state-dir PATH` selects another. Keep one state directory per workflow.
 
@@ -59,7 +59,7 @@ Built-in skills ship with Tack and are always delivered; `pick` refuses them wit
 
 Read-only, for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile`, `tack status`.
 
-To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview often means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply.
+To deliver a resource: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview often means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply. A hook runs a program unasked: name each one under `Hook entries` too.
 
 ## Preview, apply and verify
 
@@ -67,4 +67,4 @@ To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PRO
 
 Read the reason beside each planned removal before applying. `source-unhealthy`, `quarantined` and the diagnostic `profile-layer-unresolved` mean a broken file, not a choice: fix it with `tack source check SOURCE` or `tack profile check SOURCE:PROFILE`, as its Next names, instead of applying the removal. After applying, run `status` for the same scope and fix what it reports. Leave foreign files and drifted links in place: Tack's ownership evidence decides what it may remove ([links in the way](references/maintenance.md#removal-reasons-and-links-in-the-way)). `tack state reset --apply` answers only an explicit request to remove all Tack-managed links and state.
 
-For authoring, loop: write files, run their command group's check (`tack source check [SOURCE...]`, bare for the current folder's source; `tack profile check SOURCE:PROFILE`; `tack bundle check FILE`) until clean. Errors exit 1, warnings exit 0.
+For authoring, loop: write files, run `tack source check [SOURCE...]` or [their group's check](references/maintenance.md#check-authored-files) until clean.

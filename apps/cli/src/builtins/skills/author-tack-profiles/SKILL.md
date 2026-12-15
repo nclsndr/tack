@@ -52,7 +52,9 @@ Everything a profile brings, members and their required dependencies, must hold 
 
 ## Carry hooks
 
-A hook runs a program on every matching agent event, so it is opt-in: a profile is how a configuration carries one. List it as a member, such as `team:hook:review-batches`. Before anything is written, show the operator what each harness gets: `tack profile apply` without `--apply`, or `tack sync --project PROJECT` after `profile enable`, lists each settings file under `Hook entries`, and any harness that skips the hook. Apply only once they agree. A `settings-entry-drift` warning means a handler Tack wrote was changed: update the source or run `tack sync --force --apply`, which replaces the edited handler its preview names, and never delete the operator's group; Codex gets hooks for the user only, skips a hook it cannot run whole, and runs a new one once trusted in its `/hooks`.
+A hook runs a program on every matching agent event, so it is opt-in: a profile is how a configuration carries one. List it as a member, such as `team:hook:review-batches`. Before anything is written, show the operator what each harness gets: `tack sync --project PROJECT` after `profile enable` lists each settings file under `Hook entries`, and `tack profile apply` without `--apply` names the file beside the member. Both list each harness that skips the hook, and neither shows what it runs: read the hook's file in the source and name its events and commands. Apply only once they agree.
+
+Claude Code gets every hook. Codex gets one it can run whole, and in a project only while `tack project hooks` shows them on; no other harness gets any. The `use-tack` skill owns that switch, Codex's trust step and the `settings-entry-*` warnings. `tack profile disable` and a sync take the hooks out again; ending a fixed target with `project remove` or `source remove` does not.
 
 ## Apply a fixed profile
 

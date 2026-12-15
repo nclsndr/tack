@@ -30,7 +30,7 @@ enough. Tack adds what the script does not keep:
   then a sync.
 - A preview of what it will link before it does: `tack sync --all` writes nothing until you add
   `--apply`.
-- A record of each link, so Tack removes only its own: `tack state reset --apply`.
+- A record of each link, so Tack removes only its own links: `tack state reset --apply`.
 - Broken links found for you: `tack status --project app`.
 - Your own skills beside your team's, from as many repositories as you keep:
   `tack source add ~/code/acme-agent-skills`.
@@ -55,12 +55,12 @@ tool's docs did not say, not that the tool cannot.
 
 ### Where skills live and what reaches the agent harness
 
-| Tool                                                  | Where your skills live                                                       | How a skill reaches the agent harness                    | What it delivers                                              |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
-| Tack                                                  | Folders and Git repositories you own, read in place                          | A symbolic link                                          | Skills, agents for Claude Code, docs and scripts              |
-| [`skills` CLI](https://github.com/vercel-labs/skills) | A repository, a URL or a local folder, installed into a project or your home | A symbolic link to a copy in `.agents/skills`, or a copy | Skills                                                        |
-| [APM](https://microsoft.github.io/apm)                | Packages from Git and marketplaces, declared in `apm.yml`                    | Generated or copied files                                | Instructions, skills, prompts, agents, hooks, plugins and MCP |
-| [dotagents](https://dotagents.sentry.dev)             | Git, HTTPS or local sources, declared in `agents.toml`                       | A copy in `.agents`, then symbolic links                 | Skills, MCP, hooks, subagents and plugins                     |
+| Tool                                                  | Where your skills live                                                       | How a skill reaches the agent harness                    | What it delivers                                                                  |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Tack                                                  | Folders and Git repositories you own, read in place                          | A symbolic link                                          | Skills, agents for Claude Code, hooks for Claude Code and Codex, docs and scripts |
+| [`skills` CLI](https://github.com/vercel-labs/skills) | A repository, a URL or a local folder, installed into a project or your home | A symbolic link to a copy in `.agents/skills`, or a copy | Skills                                                                            |
+| [APM](https://microsoft.github.io/apm)                | Packages from Git and marketplaces, declared in `apm.yml`                    | Generated or copied files                                | Instructions, skills, prompts, agents, hooks, plugins and MCP                     |
+| [dotagents](https://dotagents.sentry.dev)             | Git, HTTPS or local sources, declared in `agents.toml`                       | A copy in `.agents`, then symbolic links                 | Skills, MCP, hooks, subagents and plugins                                         |
 
 ### Projects, worktrees and agent harnesses
 
@@ -85,8 +85,9 @@ runs scripts beside the skills.
 
 ## Where Tack is not the right choice
 
-- **You want MCP servers, hooks or rules files written for each agent harness.** APM and dotagents
-  write them. Tack does not yet.
+- **You want MCP servers or rules files written for each agent harness, or hooks in more than two.**
+  APM and dotagents write them. Tack writes hooks for Claude Code and Codex only, and no MCP server
+  or rules file yet.
 - **You work on Windows.** Tack's links are untested there. APM documents Windows.
 - **You want third-party skills updated from a lockfile.** The `skills` CLI and APM track
   updates. Tack keeps your own copy; `tack import check`, experimental, reports an upstream change when you

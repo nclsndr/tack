@@ -86,8 +86,8 @@ new skill, `write-changelog`, was written into a source but not synced yet:
 A failed check exits with code `1`; warnings and skipped checks exit `0`. Doctor works before
 `tack init` too, and then names it as the first step.
 
-When a project's fixed profile holds a member an enabled adapter cannot take, such as a command with
-Claude Code enabled, the `profiles` check passes and names the skipped member in a note. See
+When a project's fixed profile holds a member an enabled adapter cannot take, such as an agent with
+Codex enabled, the `profiles` check passes and names the skipped member in a note. See
 [Share a fixed set with a profile](./profiles#when-an-agent-cannot-take-a-member).
 
 One failure has no single command to run:
@@ -117,6 +117,24 @@ command that fixes it. Run inside a project, it reads that project:
 
 `tack status --project app --details` lists every link, what each adapter delivers and why, and
 the lines for `.gitignore`.
+
+A [hook](../reference/tack-yaml#hooks) has no link: Tack writes it into a harness's settings file.
+`tack status` reports it with codes of its own, each naming the file and the hook, and the
+`settings-entries` check of `tack doctor` fails on them:
+
+| State                      | Meaning                                                                        | What to do                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `settings-entry-pending`   | A sync would write, rewrite or remove the hook's entries.                      | `tack sync`, then `--apply`                                                                         |
+| `settings-entry-drift`     | Someone changed, moved or removed a handler Tack wrote. Tack leaves it.        | Change the hook in its source, or preview `tack sync --force`, which names each handler it replaces |
+| `settings-entry-foreign`   | The hook is in the file already, such as one you pasted by hand.               | `tack sync --force` adopts it when it is exactly the source's; otherwise remove yours and sync      |
+| `settings-entry-owed`      | A worktree left its project, but Tack could not take its hooks out.            | Repair the file, then run the `tack state clean --pending` that status names                        |
+| `settings-file-unreadable` | The settings file is not valid JSON, or its `hooks` is not an object of lists. | Repair the file, then sync                                                                          |
+
+`settings-entry-left` says that Tack took a hook out but an edited copy of it keeps running, which you
+remove by hand. `settings-file-unwritable` comes from a command with `--apply`, when the file is
+read-only: repair the file and run the command again. `tack status` also lists, under
+`Hook entries left running`, the hooks that a removed project or a disabled adapter
+[left behind](./remove#take-hooks-out-first), and `tack doctor` warns of them.
 
 ## Before anyone uses it
 

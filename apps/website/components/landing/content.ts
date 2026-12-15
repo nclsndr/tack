@@ -75,7 +75,7 @@ export const story = {
     {
       id: "sources",
       title: "Write it once.",
-      text: "Skills, agents and docs live in sources: folders you own and Git repositories your team shares.",
+      text: "Skills, agents, hooks and docs live in sources: folders you own and Git repositories your team shares.",
       proof: "~/skills/review/SKILL.md",
       region: { left: 1.6, top: 5.5, width: 27.6, height: 67.5 },
       caption: { left: 31, top: 12 },
@@ -149,7 +149,8 @@ export const demo = {
  * The features, as a strip of six parts that each lead to their section of the features page,
  * which has the commands, figures and details. The parts follow the features page's order, and
  * `content.test.ts` keeps their ids and names in step with it. Text in `backticks` shows as inline
- * code. Agents reach Claude Code only, so no line here says otherwise.
+ * code. Agents reach Claude Code only, and hooks Claude Code and Codex only, so no line here says
+ * otherwise.
  */
 export const features = {
   label: "Features",
@@ -161,7 +162,7 @@ export const features = {
     {
       id: "sources",
       name: "Sources",
-      line: "A source hosts your skills, agents, docs and scripts, yours beside your team's. Every project links to it; edits arrive with `git pull`. Agents learn who maintains each source and its rules.",
+      line: "A source hosts your skills, agents, hooks, docs and scripts, yours beside your team's. Every project links to it; edits arrive with `git pull`. Agents learn who maintains each source and its rules.",
     },
     {
       id: "projects",
@@ -215,7 +216,7 @@ export const getStarted = {
     },
     {
       title: "Leaves cleanly",
-      text: "`tack state reset --apply` removes every link it made. Your files stay.",
+      text: "`tack state reset --apply` removes every link and hook entry it made. Your files stay.",
     },
   ],
   manualIntro:
@@ -263,12 +264,12 @@ export const questions = [
   {
     question: "Will it touch my files?",
     answer:
-      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create.",
+      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create. One kind is written into a file of yours: a hook you turn on goes into Claude Code's or Codex's settings file, beside your entries, and Tack takes out only what it wrote.",
   },
   {
     question: "What if I stop using Tack?",
     answer:
-      "Your skills are plain SKILL.md folders in your own sources. tack state reset --apply removes every link Tack created and its state. Your files stay.",
+      "Your skills are plain SKILL.md folders in your own sources. tack state reset --apply removes every link Tack created, every hook entry it wrote into your settings files, and its state. Your files stay.",
   },
   {
     question: "Does it call a model or send data?",

@@ -324,7 +324,7 @@ directory inside that home.
 
 Sync keeps the applied set, refuses a changed dependency closure, and `tack status` and
 `tack doctor` show the fixed intent. Picks in a fixed project are refused. A member an enabled
-adapter cannot take, such as a command with Claude Code, is skipped for that adapter
+adapter cannot take, such as an agent or a hook with Cursor, is skipped for that adapter
 (`delivery.skipped` in the apply plan) and still reaches every adapter that takes it; apply and sync
 stay successful, and doctor notes the skip. With no enabled adapter, delivery stays partial on retry,
 sync and status, and fails doctor. Scripts keep their role: run by reference. A hand-written profile

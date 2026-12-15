@@ -4,7 +4,7 @@ A source declaration is version 1, the only version Tack reads. Beside resource 
 
 **The label.** `name` is the label operators and other sources write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens. Every `tack.yaml` declares it: the label never comes from the folder. `tack`, `tack-docs`, `tack-scripts` and generated `bundle-` labels are reserved, a registration-ID-shaped value is rejected, and two sources with one label cannot qualify a reference until one changes. Picks store IDs, never labels.
 
-**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only what it holds, such as `agents` alone. Each resource key is a list and may be empty: `skills: []`. A kind with no entries has no resources, whatever folders exist, so name every folder that holds resources. Group folders, the folders between a declared folder and a resource, organize a source and never change a name. `skills` and `agents` entries have a `path` to a folder or one resource, `.` for the source folder, and optional `include` and `exclude` globs that need a folder. A key an extension adds takes entries of its own shape, which that extension's skill gives. Add `exclude` patterns only for what must stay out, such as archives: `exclude: ["**/_*/**"]`.
+**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only what it holds, such as `agents` alone. Each resource key is a list and may be empty: `skills: []`. A kind with no entries has no resources, whatever folders exist, so name every folder that holds resources. Group folders, the folders between a declared folder and a resource, organize a source and never change a name. `skills`, `agents` and `hooks` entries have a `path` to a folder or one resource, `.` for the source folder, and optional `include` and `exclude` globs that need a folder. A key an extension adds takes entries of its own shape, which that extension's skill gives. Add `exclude` patterns only for what must stay out, such as archives: `exclude: ["**/_*/**"]`.
 
 ## The source folder
 
@@ -41,9 +41,27 @@ agents:
   - path: agents
 ```
 
-**Hooks.** A `hooks` entry declares a folder of hooks, or one `.json` file, in Claude Code's plugin hooks format: a JSON object with a non-empty `description`, a `hooks` object of event names, each with a list of matcher groups, and optional `metadata.tack`, the skill metadata YAML string. No other key is accepted, or the file is quarantined with `hook-file-invalid`. A group holds only `matcher` and a non-empty `hooks` list, and a handler only the keys its `type` takes in Claude Code's settings schema: Claude Code drops any other key when it rewrites the file, so Tack refuses it with `hook-file-invalid`. The name is the filename without `.json`. Events, matchers and handler values pass through untranslated. A hook runs a program on every matching event, so it is opt-in unless its metadata sets `activation: default`; ship it in a profile. Tack does not link a hook: it writes each matcher group into Claude Code's settings, `.claude/settings.local.json` in each project root and `~/.claude/settings.json` for the user, and into Codex's `~/.codex/hooks.json`, and a project root's `.codex/hooks.json` only once the operator turns that project's hooks on with `tack project hooks enable codex --project PROJECT` as the team may commit it, when Codex runs all of it: every event the hook names, and only `command` handlers with no key but `type`, `command`, `timeout`, `statusMessage` and `async`. It records what it wrote, finds it again handler by handler through any rewrite of the file, and removes only its own handlers. A command reaches its program by name on `PATH`, such as `tack script run`, since the entry holds no source path. Other agent harnesses get no hook. An edit in the source reaches the harness at the next applied `tack sync`.
+**Hooks.** A `hooks` entry declares a folder of hooks, or one `.json` file, in Claude Code's plugin hooks format: a JSON object with a non-empty `description`, a `hooks` object of event names, each with a list of matcher groups, and optional `metadata.tack`, the skill metadata YAML string. No other key is accepted, or the file is quarantined with `hook-file-invalid`. A group holds only `matcher` and a non-empty `hooks` list, and a handler only the keys its `type` takes in Claude Code's settings schema: Claude Code drops any other key when it rewrites the file, so Tack refuses it with `hook-file-invalid`. The name is the filename without `.json`. Events, matchers and handler values pass through untranslated. A hook runs a program on every matching event, so it is opt-in unless its metadata sets `activation: default`. Set that only when the operator agrees that everyone who links the source runs it; otherwise ship the hook in a profile, as the `author-tack-profiles` skill says. A command reaches its program by name on `PATH`, such as `tack script run`, since the settings hold no source path. An edit in the source reaches the harness at the next applied `tack sync`.
 
-**Hook warnings.** `settings-entry-drift` means a handler Tack wrote into a settings file was changed, moved or removed there; the warning names it. Tack leaves it as it is: update the hook in the source, or run `tack sync --force --apply` to write the hook's groups again in place of each edited handler it can tell apart, which its preview names; a handler that runs another command than Tack's is never replaced, and the preview says Tack writes beside it. Never delete the operator's group to clear the warning. `settings-entry-left` means a hook no longer selected left an edited copy of its handler, which keeps running: the operator removes it by hand if they do not want it. `tack status` reports the same warnings, and `settings-entry-pending` for entries a sync would still write or remove; `tack doctor` fails its `settings-entries` check on either. `settings-entry-foreign` means the file already holds a group of the hook that Tack has no record of; `--force` adopts it when it matches exactly. Codex gets hooks for the user, and in a project only while its hooks are on, as `tack project hooks enable codex --project PROJECT` turns them. It skips a hook it cannot run whole, which the sync preview lists under `Hook entries` with what Codex does not run, and it runs a new or changed hook only once you trust it in its `/hooks` view.
+Only Claude Code and Codex get hooks, written into their settings files, not linked. Codex gets a hook only when it runs all of it, so a hook meant for both uses only events Codex runs and only `command` handlers, with no key but `type`, `command`, `timeout`, `statusMessage` and `async`; the sync preview lists a skipped hook with what Codex does not run. The `use-tack` skill owns the rest: which files, and how to settle each `settings-entry-*` warning. A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`: upgrade every machine that links the source before you add the key.
+
+```yaml
+version: 1
+name: review-hooks
+hooks:
+  - path: hooks
+```
+
+```json
+{
+  "description": "Adds the pending reviews to the next turn.",
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "review-pending", "timeout": 10 }] }
+    ]
+  }
+}
+```
 
 `kind` is no key of a `tack.yaml`. `tack source check` refuses it with `declaration-schema-invalid` and prints the `tack.yaml` to write instead, with the kind's `.` entry.
 

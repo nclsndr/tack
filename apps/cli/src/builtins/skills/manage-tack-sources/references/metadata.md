@@ -1,6 +1,6 @@
 # Resource metadata and dependencies in detail
 
-Skills and agents may carry Tack metadata in the `metadata.tack` YAML string of their frontmatter:
+A resource may carry Tack metadata in its `metadata.tack` YAML string, which a skill or an agent holds in its frontmatter:
 
 ```yaml
 metadata:
@@ -14,11 +14,13 @@ metadata:
       - base-skills:skill:lint
 ```
 
-`activation` sets default selection for projects and `user-activation` for the user. Both accept `default` or `opt-in`; omitted, projects get `default` and the user gets `opt-in`. `projects` limits default selection to the named projects and does not restrict the user. An explicit pick wins in its own namespace, then an enabled profile that names the resource.
+A hook is JSON, so its `metadata.tack` is the same YAML as one JSON string: `"metadata": { "tack": "version: 1\ndependencies:\n  - base-skills:skill:lint\n" }`.
+
+`activation` sets default selection for projects and `user-activation` for the user. Both accept `default` or `opt-in`; omitted, projects get `default` and the user gets `opt-in`. A hook that omits `activation` is `opt-in` for projects too. `projects` limits default selection to the named projects and does not restrict the user. An explicit pick wins in its own namespace, then an enabled profile that names the resource.
 
 Dependencies are declared per resource, in `metadata.tack.dependencies`; `depends-on` in the source's `tack.yaml` is the source-level allow list. A required dependency is selected with its requester even when opt-in, and excluding it blocks the requester. See [the worked source](worked-source.md) for matching declarations and frontmatter.
 
-Each edge is one `source:kind:name` reference, as `tack catalog` prints it: the label of the source, the kind (`skill` or `agent`) and the name. Write the source by its label, its own source included, never by registration ID. Every edge is required: a selected resource brings every resource its edges name, opt-in ones included, and an edge that cannot resolve blocks it. An edge that is not such a reference quarantines its resource with `skill-metadata-dependency-invalid` (`agent-metadata-invalid` for an agent). These rules decide where an edge resolves:
+Each edge is one `source:kind:name` reference, as `tack catalog` prints it: the label of the source, the kind (`skill` or `agent`; a hook can have dependencies but cannot be one) and the name. Write the source by its label, its own source included, never by registration ID. Every edge is required: a selected resource brings every resource its edges name, opt-in ones included, and an edge that cannot resolve blocks it. An edge that is not such a reference quarantines its resource with `skill-metadata-dependency-invalid` (`agent-metadata-invalid` for an agent, `hook-metadata-invalid` for a hook). These rules decide where an edge resolves:
 
 1. An edge looks only in the source its label names, so a resource of the same name elsewhere leaves it missing.
 2. A resource may depend on a resource in its own source.

@@ -127,8 +127,9 @@ This guide uses a machine where Claude Code and Codex are enabled, with the proj
 ## Add an agent harness
 
 Enabling an adapter previews the setting and every link the new agent harness needs: the project's
-skills and agents, and in your user folders Tack's built-in skills and your user picks. The
-harnesses you already had are not touched.
+skills and agents, and in your user folders Tack's built-in skills and your user picks. For Claude
+Code and Codex it also lists the hooks it would write into their settings files. The harnesses you
+already had are not touched.
 
 <Terminal commands={["tack adapter enable opencode"]} output={enableOutput} />
 
@@ -154,6 +155,9 @@ Apply it with `tack adapter disable opencode --apply`. Tack removes only links i
 put in the agent harness's folder by hand stays. A harness can still see a skill through another
 harness's folder, such as OpenCode reading `.claude/skills`.
 
+Hooks stay in the settings files of Claude Code and Codex and keep running: the preview lists them.
+[Take them out first](./remove#take-hooks-out-first).
+
 A link stays while another enabled adapter's agent harness reads its folder. Disabling Codex while
 Cursor is enabled keeps the links in `.agents/skills`, which Cursor reads: the preview lists them
 under `Kept` with the adapters that read them, and they go when you disable the last of those
@@ -174,7 +178,7 @@ and the links in your user folders still reach that project.
 
 Many agent harnesses read `.agents/skills`, which the Codex adapter fills, or `.claude/skills`,
 which the Claude Code adapter fills. Enable that adapter and they get your skills, but not your
-commands. The [features reference](../features#more-agent-harnesses-through-folders-they-share)
+agents or hooks. The [features reference](../features#more-agent-harnesses-through-folders-they-share)
 lists them, with the ones that read only a project's folder or only your home's.
 
 ## Next

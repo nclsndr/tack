@@ -49,7 +49,7 @@ it resolves inside the source.
 _Avoid_: root (a project worktree), location (a remote import location), target
 
 **Declared folder**:
-A folder named by a skills or agents declaration. Tack finds that kind's resources
+A folder named by a skills, agents or hooks declaration. Tack finds that kind's resources
 anywhere inside it, narrowed by the declaration's patterns, except inside a folder of another
 source.
 _Avoid_: kind folder, root, area, scope
@@ -150,7 +150,7 @@ _Avoid_: reference (the text an operator types), qualified name, path
 **Resource reference**:
 The text an operator or agent types to name one resource. `tack pick` reads only
 `source:kind:name`, exactly three parts read by position: the source part is a source
-label or a source registration ID, and the kind is `skill` or `agent`. Every pick
+label or a source registration ID, and the kind is `skill`, `agent` or `hook`. Every pick
 command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
 form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
 printed too, but the skill stays locked. A profile member is the same form with a label for its
@@ -317,7 +317,7 @@ sets none leaves the default of the kind: `default`, or `opt-in` for a hook.
 _Avoid_: loading, invocation, installed state
 
 **Project compatibility**:
-A skill or agent's declared restriction on default selection in project namespaces. An explicit
+A skill, agent or hook's declared restriction on default selection in project namespaces. An explicit
 positive choice or an enabled profile can force selection outside that restriction.
 _Avoid_: activation, harness compatibility, run-target applicability
 
@@ -333,7 +333,7 @@ each. A pick and a choice are the same record.
 _Avoid_: install, pin, selection
 
 **Resource dependency**:
-An edge from a skill or an agent to a skill or an agent, written as one `source:kind:name`
+An edge from a skill, an agent or a hook to a skill or an agent, written as one `source:kind:name`
 reference whose source is a label. It resolves only in the source that label names: the requester's
 own, or one the requester's source declares. Every dependency is
 required: it extends selection, and one that cannot resolve blocks its requester.
@@ -375,8 +375,8 @@ _Avoid_: activation, delivery
 ### Harness delivery and maintenance
 
 **Harness**:
-An agent harness: the program that runs agents and reads skills and agent definitions from its folders,
-such as Claude Code, Codex or Cursor. Tack reaches a harness through the adapter whose
+An agent harness: the program that runs agents, reads skills and agent definitions from its folders,
+and may read hooks from a settings file, such as Claude Code, Codex or Cursor. Tack reaches a harness through the adapter whose
 destinations it reads, so one adapter can serve several harnesses: every harness that reads
 `.agents/skills` gets what the `codex` adapter links there.
 _Avoid_: agent (the AI that works in a session), coding agent, host, client

@@ -177,7 +177,7 @@ tack source check /sources/tools/docs/architecture.mdx
 ```
 
 `tack source check` reads a whole source: its declaration and resources, the dependency edges of
-its skills and agents, its declared profiles and, with the docs extension on, its documents. A path to
+its skills, agents and hooks, its declared profiles and, with the docs extension on, its documents. A path to
 a file or a folder inside a source checks that whole source, the nearest folder above that holds a
 `tack.yaml`, so documents are checked through their source. A folder of skills without a
 `tack.yaml` is the warning `check-not-a-source`, with the declaration `tack source add` would
@@ -309,7 +309,8 @@ the source keeps them as unresolved members. A source that names the removed one
 reported, because its resources that require the removed source's resources become blocked. A link
 that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The
 built-in source and bundle-provided sources cannot be removed, and the source folder is never
-touched.
+touched. The entries of the source's [hooks](../tack-yaml#hooks) stay in each harness's settings file
+until the next `tack sync --all --apply`; the preview names each file and its hooks.
 
 ## Next
 

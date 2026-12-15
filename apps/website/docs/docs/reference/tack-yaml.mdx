@@ -1,6 +1,6 @@
 ---
 title: Source format
-description: Every key of a source's tack.yaml, the rules for declared paths, names, patterns and nested sources, agents, skill metadata and dependencies.
+description: Every key of a source's tack.yaml, the rules for declared paths, names, patterns and nested sources, agents, hooks, skill metadata and dependencies.
 ---
 
 # Source format
@@ -39,6 +39,8 @@ skills:
 agents:
   - path: agents # every .md file below it is an agent
   - path: prompts/review.md # one agent
+hooks:
+  - path: hooks # every .json file below it is a hook
 scripts:
   - name: report
     path: tools/report.ts
@@ -153,7 +155,7 @@ whose folder holds `SKILL.md` is one skill, and the source is unhealthy with `so
 Every `path`, docs included, is `.` for the source folder, or non-empty, relative and
 `/`-separated, with no `.`, `..`, empty segment or backslash. It resolves, after symbolic links, to
 a place inside the source and exists with the right type: a folder for `skills`, a folder or `.md` file
-for `agents`, a `.ts` file for `scripts`, a folder for `docs`. A declared path may be a
+for `agents`, a folder or `.json` file for `hooks`, a `.ts` file for `scripts`, a folder for `docs`. A declared path may be a
 symbolic link to a place inside the source. Everything found inside a declared folder must resolve
 inside that folder, or it is refused with `resource-boundary-violation`; to use content elsewhere in
 the source, declare that path.
@@ -194,6 +196,7 @@ finding. A `tack.yaml` inside a skill folder is the skill's content.
   description.
 - An agent is named by its file name without `.md`, which must match the frontmatter
   `name`, and has a description.
+- A hook is named by its file name without `.json`, and has a description.
 - A script is named by its declared `name`.
 
 Group folders never change a name. Two resources of one kind and name in one source are both
@@ -206,18 +209,18 @@ leaves the declared folder.
 ## Patterns
 
 `include` and `exclude` use the glob dialect of the docs reader's `content` setting and match a
-resource's path relative to the declared folder: a skill's folder path or an agent's file
-path. A resource is contributed when it matches an `include` pattern (every path when
+resource's path relative to the declared folder: a skill's folder path, or an agent's or a hook's
+file path. A resource is contributed when it matches an `include` pattern (every path when
 `include` is absent) and no `exclude` pattern. A folder whose relative path followed by `/` matches
 an `exclude` pattern is not entered, so nothing inside it is read or reported. Patterns need a
-declared folder: on a single skill or agent the entry is quarantined. Folders whose name
+declared folder: on a single skill, agent or hook the entry is quarantined. Folders whose name
 starts with an underscore mean nothing unless a pattern says so; `exclude: ["**/_*/**"]` skips them
 at any depth.
 
 ## Sources that load nothing
 
-A `tack.yaml` with none of `skills`, `agents` or `scripts` (`docs` does not count) whose
-root holds a folder named `skills`, `agents` or `scripts` makes the source unhealthy
+A `tack.yaml` with none of `skills`, `agents`, `hooks` or `scripts` (`docs` does not count) whose
+root holds a folder named `skills`, `agents`, `hooks` or `scripts` makes the source unhealthy
 with `declaration-resources-undeclared`. Its message names each folder and the entry that declares
 it. Tack writes nothing: edit `tack.yaml`, or write `skills: []` when a folder is ordinary content. A
 sync preview shows `source-unhealthy` with that code beside each removal the unhealthy source would
@@ -292,7 +295,7 @@ Tack metadata. Hooks are a preview: their shape and delivery may change before t
       { "hooks": [{ "type": "command", "command": "tack-review", "timeout": 10 }] }
     ]
   },
-  "metadata": { "tack": "version: 1\nprojects: [app]\n" }
+  "metadata": { "tack": "version: 1\nactivation: default\nprojects: [app]\n" }
 }
 ```
 
@@ -333,6 +336,10 @@ adapter reads hooks from a settings file: OpenCode runs hooks only as JavaScript
 
 A command finds its program by name, on `PATH` or as `tack script run`, since the settings hold no
 path into the source. An edit in the source reaches the harness at the next applied `tack sync`.
+
+Claude Code makes Git ignore `.claude/settings.local.json` when it creates the file itself. When Tack
+creates it first, nothing does: add it to your `.gitignore`. `tack status` lists the lines for links
+and docs mounts only.
 
 Harnesses and people rewrite these files: Claude Code re-serializes the whole file when it saves a
 permission or a model. Tack finds its entries handler by handler, under the same event and matcher,
@@ -381,17 +388,14 @@ applies it. `tack doctor` fails its `settings-entries` check on either.
 cover, as a sync does with a hook no longer selected, and `tack project refresh` does so for a worktree
 that left its project. Each lists the entries per settings file in its preview.
 
-`source remove`, `adapter disable` and `project remove` do not remove hook entries yet: they keep
-running. Each command's preview and result list the hooks whose entries stay, per settings file,
-and say what takes them out. After `source remove`, the next `tack sync --all --apply` removes
-them, and the command names it. After `adapter disable`, they stay until the adapter is enabled
-again and synced; after `project remove`, until the project is registered again. Until then,
-`tack state clean --all --apply` takes them out with every managed link, and the next sync writes
-what is still selected again, or you remove them from the file by hand. `tack status` lists the
-entries that no sync plans under `Hook entries left running`, and `tack doctor` warns of them.
+`source remove`, `adapter disable` and `project remove` leave hook entries running. Each command's
+preview and result list the hooks whose entries stay, per settings file, and
+[Take hooks out first](../guides/remove#take-hooks-out-first) says what takes them out afterwards.
+`tack status` lists the entries that no sync plans under `Hook entries left running`, and
+`tack doctor` warns of them.
 
 A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`,
-and reports a state that records a settings entry as written by a newer Tack. Upgrade every machine that
+and refuses a state that names a hook, as [State format](./setup#state-format) says. Upgrade every machine that
 links the source before you add the key.
 
 ## Skill metadata
@@ -415,12 +419,16 @@ metadata:
 ---
 ```
 
+A hook file has no frontmatter: it holds the same YAML as the string `metadata.tack` of its JSON, as
+the example under [Hooks](#hooks) shows. A hook can depend on a skill or an agent, and is opt-in for
+projects too when it leaves `activation` out.
+
 The two activation settings are independent:
 
-| Namespace | Setting           | Default when omitted | `projects`                     |
-| --------- | ----------------- | -------------------- | ------------------------------ |
-| Project   | `activation`      | `default`            | Filters the default selection. |
-| User      | `user-activation` | `opt-in`             | Does not restrict selection.   |
+| Namespace | Setting           | Default when omitted              | `projects`                     |
+| --------- | ----------------- | --------------------------------- | ------------------------------ |
+| Project   | `activation`      | `default`, or `opt-in` for a hook | Filters the default selection. |
+| User      | `user-activation` | `opt-in`                          | Does not restrict selection.   |
 
 Both settings accept `default` and `opt-in`. An explicit include or exclude wins in its own
 namespace. Required dependencies can select an opt-in skill; excluding that dependency blocks the
@@ -434,7 +442,8 @@ Dependencies name skills or agents. Each edge is one `source:kind:name` referenc
 prints it: the label of the source, its own source included, then the kind and the name. Every edge
 is required. An edge that is not such a reference, names a source by registration ID, or names
 another kind quarantines its resource with `skill-metadata-dependency-invalid` or
-`skill-metadata-dependency-kind-unsupported` (`agent-metadata-invalid` for an agent). `tack catalog --json` reports each edge as its three parts, `{ kind, name, source }`. An edge resolves by these rules:
+`skill-metadata-dependency-kind-unsupported` (`agent-metadata-invalid` for an agent,
+`hook-metadata-invalid` for a hook). `tack catalog --json` reports each edge as its three parts, `{ kind, name, source }`. An edge resolves by these rules:
 
 1. An edge looks only in the source its label names: a resource of the same name elsewhere leaves
    it missing.
