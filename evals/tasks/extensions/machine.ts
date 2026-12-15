@@ -12,7 +12,7 @@ import { prepareOnboardingWorld } from "../onboarding/world.ts";
 /** Every extension task starts with this source registered and this project's worktree in use. */
 export const kit = "/world/home/agent-kit";
 export const project = "/world/home/code/app";
-const state = "/world/state";
+export const state = "/world/state";
 
 const extensionIds = ["docs", "scripts"] as const;
 export type ExtensionId = (typeof extensionIds)[number];

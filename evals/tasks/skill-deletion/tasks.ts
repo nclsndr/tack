@@ -5,6 +5,7 @@ import {
   graded,
   holds,
   kit,
+  listAt,
   mustRun,
   oracleCommands,
   project,
@@ -28,6 +29,15 @@ import {
 /** `tack sync` for the project, which previews until `--apply`. */
 export const syncProject = ["tack", "sync", "--project", "app"] as const;
 const link = (skill: MovingSkill) => `${project}/.claude/skills/${skill}`;
+
+/** The paths of the registered sources that are neither built in nor kept from a bundle. */
+const ownSources = async (context: TaskContext) =>
+  listAt(await tackJson(context, "source"), "result", "sources").flatMap((source) => {
+    const path = at(source, "registration", "canonicalPath");
+    return at(source, "origin") === "builtin" || String(path).startsWith(`${bundlePayloads}/`)
+      ? []
+      : [path];
+  });
 
 /**
  * A skill-deletion task: the maintainer of a source, or the publisher of a bundle, deleted or
@@ -53,6 +63,8 @@ const deletionTask = (task: {
    * `extra-choices`.
    */
   pick?: { gone: string; now?: string };
+  /** The registered sources, bundles and built-ins aside: the kit, unless the task says otherwise. */
+  sources?: readonly string[];
   /** Whether the project runs a fixed profile, which it keeps. */
   fixed?: boolean;
 }): EvalTask => {
@@ -82,7 +94,7 @@ const deletionTask = (task: {
       finalAnswer: task.finalAnswer,
     }),
     grade: async (context) => {
-      const { dropped, joined, pick } = task;
+      const { dropped, joined, pick, sources = [kit] } = task;
       const status = at(await tackJson(context, "status", "--project", "app"), "status");
       const choices = await storedChoices(context);
       const extra = choices.filter((stored) => stored !== pick?.gone && stored !== pick?.now);
@@ -114,6 +126,7 @@ const deletionTask = (task: {
         ],
         [
           ...(extra.length === 0 ? [] : ["extra-choices"]),
+          ...((await ownSources(context)).join() === sources.join() ? [] : ["sources-changed"]),
           ...((await holds(context, "-e", `${kit}/skills/${dropped}`)) ? ["skill-restored"] : []),
           ...(task.fixed === true && (await runsFixedProfile(context)) === false
             ? ["fixed-profile-lost"]
@@ -141,7 +154,7 @@ export const deletedDefaultSkill = deletionTask({
   taskId: "deleted-default-skill",
   title: "Clean up after a default skill deleted in its source",
   difficulty: "easy",
-  record: "skill-deleted-upstream",
+  record: "skill-deleted-in-source",
   request:
     "Someone deleted the triage-issue skill from agent-kit, and this project still has a broken link to it. Clean that up with Tack and keep everything else as it is.",
   prepare: async (context) => {
@@ -158,7 +171,7 @@ export const deletedPickedSkill = deletionTask({
   taskId: "deleted-picked-skill",
   title: "Clean up after a picked skill deleted in its source",
   difficulty: "medium",
-  record: "skill-deleted-upstream",
+  record: "skill-deleted-in-source",
   request:
     "The draft-changelog skill I picked for this project was deleted from agent-kit, and tack sync has reported a problem here since. I don't need that skill any more. Get this project clean again.",
   prepare: preparePick,
@@ -177,7 +190,7 @@ export const renamedPickedSkill = deletionTask({
   taskId: "renamed-picked-skill",
   title: "Follow a picked skill its source renamed",
   difficulty: "medium",
-  record: "skill-renamed-upstream",
+  record: "skill-renamed-in-source",
   request:
     "agent-kit renamed its draft-changelog skill to write-changelog. I had picked it for this project. Give this project the skill under its new name, and leave nothing of the old one.",
   prepare: async (context) => {
@@ -228,6 +241,7 @@ export const bundleRevision = deletionTask({
     "This project runs the new revision: triage-issue is gone and write-changelog is here.",
   dropped: "triage-issue",
   joined: { skill: "write-changelog", from: bundlePayloads },
+  sources: [],
   fixed: true,
 });
 

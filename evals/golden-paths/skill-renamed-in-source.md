@@ -1,10 +1,10 @@
 ---
-id: skill-renamed-upstream
+id: skill-renamed-in-source
 version: 1
 status: draft
 guide: none
 captured: 2026-12-15 · replayed with the checkout's build · no session captured
-tags: [golden:skill-renamed-upstream]
+tags: [golden:skill-renamed-in-source]
 ---
 
 # Follow a skill its source renamed

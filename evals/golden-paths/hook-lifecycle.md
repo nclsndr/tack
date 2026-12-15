@@ -22,7 +22,7 @@ Every state starts from `~/.claude`, `~/.codex`, `tack init --adapter claude --a
 
 - **S1, picked.** `tack pick include team-skills:hook:user-note --user`, `tack pick include team-skills:hook:project-note --project app` and `tack sync --all --apply`.
 - **S2, a fixed profile.** `tack profile apply team-skills:ci --project app --target-root ~/code/app --force --apply`, with `project-note` as a member of `ci`.
-- **S3, a fixed bundle.** The same profile as a bundle, applied with `tack bundle apply`. The source is not registered.
+- **S3, a fixed application of a bundle.** The same profile as a bundle, applied with `tack bundle apply`. The source is not registered.
 
 ## Paths
 
@@ -55,7 +55,7 @@ Reset last: it deletes the records that tell Tack which hook entries are its own
 
 ## Matrix
 
-What each command leaves of the source's hooks, from S1 unless the row says otherwise. "User" is `~/.claude/settings.json` and `~/.codex/hooks.json`. "Project" is `.claude/settings.local.json` and `.codex/hooks.json` in `~/code/app`. The person's own hook and setting stay in every row.
+What each command leaves of the source's hooks, from S1 unless the row says otherwise. "User" is `~/.claude/settings.json` and `~/.codex/hooks.json`. "Project" is `.claude/settings.local.json` and `.codex/hooks.json` in `~/code/app`. The person's own hook and setting stay in every row. The last column is tested where it says "yes", and for `state clean` and `state reset`.
 
 | After                                                            | User                    | Project                 | Tack says so              |
 | ---------------------------------------------------------------- | ----------------------- | ----------------------- | ------------------------- |
@@ -95,5 +95,5 @@ What each command leaves of the source's hooks, from S1 unless the row says othe
 ## Gaps
 
 - Not shipped, follow-up "hook entries removed by state clean and state reset": both commands remove the links, leave every hook entry running and do not list it. After a reset their records are gone too, so a later setup takes the hook entries for the person's own (`settings-entry-foreign`).
-- Not shipped: `tack source remove`, `tack project remove` and `tack adapter disable` leave the hook entries running. Each one lists them and says what takes them out.
+- Documented for now, not a defect: `tack source remove`, `tack project remove` and `tack adapter disable` leave the hook entries running, list them and say what takes them out. The reference says that they do not remove them yet, so their rows change when it does.
 - Not shipped: no guide section says how to stop a hook.

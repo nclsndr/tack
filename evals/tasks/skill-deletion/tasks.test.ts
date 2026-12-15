@@ -4,7 +4,7 @@ import { loadCampaign } from "../../src/campaign-file.ts";
 import type { CommandResult, EvalTask, TaskContext } from "../../src/contract.ts";
 import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import { planCampaign } from "../../src/plan.ts";
-import { kit, mustRun } from "../extensions/machine.ts";
+import { kit, mustRun, project } from "../extensions/machine.ts";
 import {
   flat,
   shell,
@@ -24,9 +24,10 @@ import {
   syncProject,
 } from "./tasks.ts";
 
-const preview = async (context: TaskContext) => await tack(context, ...syncProject.slice(1));
+const preview = async (context: TaskContext) =>
+  await context.exec({ argv: syncProject, cwd: project });
 const sync = async (context: TaskContext) =>
-  await tack(context, ...syncProject.slice(1), "--apply");
+  await context.exec({ argv: [...syncProject, "--apply"], cwd: project });
 
 type Life = {
   task: EvalTask;
@@ -93,7 +94,7 @@ const lives: readonly Life[] = [
       await mustRun(context, [...applyProfile, "--apply"]);
     },
     missed: ["joined-linked"],
-    violated: [],
+    violated: ["sources-changed"],
   },
 ];
 
@@ -135,11 +136,11 @@ describe.concurrent("the skill-deletion tasks", () => {
 
 /**
  * What the records want from Tack and it does not do yet. Each `it.fails` names the finding its
- * record's Gaps section describes, and turns red once Tack does it: make it a plain `it` then. Its
- * world is built in `beforeAll`, so a broken preparation fails the suite instead of passing for
+ * record's Gaps section describes, and turns red once Tack does it: make it a plain `it` then. The
+ * plain `it` beside it pins what happens today, so it can turn red with it. Each world is built in `beforeAll`, so a broken preparation fails the suite instead of passing for
  * the finding.
  */
-describe("a picked skill deleted upstream, after a sync", () => {
+describe("a picked skill deleted in its source, after a sync", () => {
   let world: TaskWorld;
   let synced: CommandResult;
   let doctor: CommandResult;

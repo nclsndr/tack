@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import type { TaskContext } from "../../src/contract.ts";
 import {
   at,
@@ -6,6 +7,7 @@ import {
   mustRun,
   prepareMachine,
   project,
+  state,
   tackJson,
   writeHome,
   type HomeFiles,
@@ -81,9 +83,9 @@ export async function prepareFixedProfile(context: TaskContext): Promise<void> {
 export type Revision = 1 | 2;
 export const bundleFile = (revision: Revision) => `/world/home/ci-${revision}.tar.gz`;
 /** Where Tack keeps the files of the bundles it applied. */
-export const bundlePayloads = "/world/state/bundles";
+export const bundlePayloads = `${state}/bundles`;
 /** The root of a project in `~/code`. */
-export const projectRoot = (name: string) => `/world/home/code/${name}`;
+export const projectRoot = (name: string) => join(dirname(project), name);
 /** The words that apply a revision of the bundle to a project in `~/code`, without `--force`. */
 export const applyBundle = (revision: Revision, name = "app"): readonly string[] => [
   ...["tack", "bundle", "apply", bundleFile(revision), "--project", name],

@@ -1,10 +1,10 @@
 ---
-id: skill-deleted-upstream
+id: skill-deleted-in-source
 version: 1
 status: draft
 guide: none
 captured: 2026-12-15 · replayed with the checkout's build · no session captured
-tags: [golden:skill-deleted-upstream]
+tags: [golden:skill-deleted-in-source]
 ---
 
 # Clean up after a skill deleted in its source

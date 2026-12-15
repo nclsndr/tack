@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CommandResult, TaskContext } from "../../src/contract.ts";
-import { at, holds, listAt, mustRun, resolved, tackJson } from "../extensions/machine.ts";
-import { flat, tack } from "../extensions/task-world.test-support.ts";
+import { at, holds, listAt, mustRun, project, resolved, tackJson } from "../extensions/machine.ts";
+import { flat } from "../extensions/task-world.test-support.ts";
 import { localContext } from "../task-context.test-support.ts";
 import {
   applyBundle,
@@ -238,7 +238,7 @@ describe.each(scenarios)("what Tack keeps of a bundle, $scenario", ({ steps, pre
       await prepare(context);
       for (const { after, commands } of steps) {
         for (const command of commands.slice(0, -1)) await mustRun(context, command);
-        const result = await tack(context, ...(commands.at(-1) ?? []).slice(1));
+        const result = await context.exec({ argv: commands.at(-1) ?? [], cwd: project });
         seen.set(after, { kept: await observe(context, result.exitCode), result });
       }
     } finally {
