@@ -77,14 +77,16 @@ export async function prepareFixedProfile(context: TaskContext): Promise<void> {
   await writeHome(context, profileFile());
 }
 
-const bundleFile = (revision: 1 | 2) => `/world/home/ci-${revision}.tar.gz`;
-/** The words that apply a revision of the bundle to the project, without `--force`. */
-export const applyBundle = (revision: 1 | 2): readonly string[] => [
-  ...["tack", "bundle", "apply", bundleFile(revision), "--project", "app"],
-  ...["--target-root", project],
+/** The bundle's two revisions, in the order their publisher exported them. */
+export type Revision = 1 | 2;
+export const bundleFile = (revision: Revision) => `/world/home/ci-${revision}.tar.gz`;
+/** The words that apply a revision of the bundle to a project in `~/code`, without `--force`. */
+export const applyBundle = (revision: Revision, name = "app"): readonly string[] => [
+  ...["tack", "bundle", "apply", bundleFile(revision), "--project", name],
+  ...["--target-root", `/world/home/code/${name}`],
 ];
 /** Exports the kit's profile, as it is now, as a revision of the bundle. */
-export const exportBundle = async (context: TaskContext, revision: 1 | 2) =>
+export const exportBundle = async (context: TaskContext, revision: Revision) =>
   await mustRun(context, [
     ...["tack", "bundle", "export", "agent-kit:ci", bundleFile(revision), "--apply"],
   ]);

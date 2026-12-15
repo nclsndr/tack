@@ -13,7 +13,7 @@ import {
   type TaskWorld,
 } from "../extensions/task-world.test-support.ts";
 import { suite } from "../index.ts";
-import { addSkill, applyBundle, applyProfile } from "./machine.ts";
+import { addSkill, applyProfile } from "./machine.ts";
 import {
   bundleRevision,
   deletedDefaultSkill,
@@ -190,23 +190,5 @@ describe("a fixed profile whose member was deleted, after a sync", () => {
   // Finding 3: an unresolved member blocks the plan, and the empty plan reads as a clean one.
   it.fails("finding 3: the sync does not call the project up to date", () => {
     expect(flat(synced)).not.toContain("Everything is up to date");
-  });
-});
-
-describe("a bundle applied again after a state reset", () => {
-  let world: TaskWorld;
-  let applied: CommandResult;
-  beforeAll(async () => {
-    world = await taskWorld(bundleRevision);
-    await mustRun(world.context, ["tack", "state", "reset", "--apply"]);
-    await mustRun(world.context, ["tack", "init", "--adapter", "claude"]);
-    await mustRun(world.context, ["tack", "project", "add", "app", "--apply"]);
-    applied = await tack(world.context, ...applyBundle(1).slice(1), "--apply");
-  }, 180_000);
-  afterAll(async () => await world.close());
-
-  // Finding 2: the reset leaves the bundle's files in the state directory, and apply refuses them.
-  it.fails("finding 2: the files the reset left do not refuse the same bundle", () => {
-    expect(flat(applied)).not.toContain("profile-bundle-identity");
   });
 });
