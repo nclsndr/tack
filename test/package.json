@@ -11,6 +11,7 @@
     "@babel/parser": "catalog:",
     "@tackup/definitions": "workspace:*",
     "@tackup/docs": "workspace:*",
+    "@tackup/test-kit": "workspace:*",
     "effect": "catalog:"
   }
 }

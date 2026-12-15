@@ -21,7 +21,7 @@ The root `test/` folder is the private workspace `@tackup/test`: its checks of t
 | `apps/website` | The landing page and the public docs | `@tackup/cli`, `@tackup/agent-kit` | a copy of the CLI's behaviour: the demo runs the CLI's browser core, `@tackup/cli/core` | no; deployed as the site |
 | `evals` | The Docker-only agent evals | `@tackup/agent-kit`, `@tackup/cli` | anything a release ships | no |
 | `scripts` | Build, gates, release, versioning and generated files | nothing | product behaviour | no |
-| `test` | The checks of the whole repository, their scan kit, and the Vitest setup the tests of every workspace run | `@tackup/definitions`, `@tackup/docs` | a helper another workspace's tests import: it goes to `@tackup/test-kit` | no |
+| `test` | The checks of the whole repository, their scan kit, and the Vitest setup the tests of every workspace run | `@tackup/definitions`, `@tackup/docs`; `@tackup/test-kit` in tests | a helper another workspace's tests import: it goes to `@tackup/test-kit` | no |
 
 `scripts/package/build.command.ts` builds the two published packages.
 

@@ -963,7 +963,8 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         const stateDirectory = path.join(root, "state");
         const anchor = path.join(root, "anchor");
         yield* fileSystem.makeDirectory(anchor, { recursive: true });
-        const cwd = path.resolve(".");
+        const cwd = path.join(root, "repository");
+        yield* fileSystem.makeDirectory(cwd);
         const git = fakeGit(yield* fileSystem.realPath(anchor), [
           { path: yield* fileSystem.realPath(cwd) },
         ]);

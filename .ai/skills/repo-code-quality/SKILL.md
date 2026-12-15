@@ -116,7 +116,7 @@ Shared test code lives only in `apps/cli/test/support/`, in the root `test/` fol
 - Write a short YAML or Markdown file as one string.
 - Build skills, declarations and scripts with their text builders: `skillText`, `declare`, `scriptText`.
 
-The root `test/` folder, the private workspace `@tackup/test`, holds what is not the CLI's: `setup/`, which Vitest runs before any test of any workspace (`build-cli.ts` builds `apps/cli/dist` once; `git-isolation.ts` drops inherited `GIT_*` variables), and `repo/`, the checks of the whole repository with the scan kit in `support/`: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index). Its files import one another by relative path; no other workspace's tests import them.
+The root `test/` folder, the private workspace `@tackup/test`, holds what is not the CLI's: `setup/`, which Vitest runs before any test of any workspace (`build-cli.ts` builds `apps/cli/dist` once; `git-isolation.ts` drops inherited `GIT_*` variables; `outside-repository.ts` starts every test in the temporary folder, so name a repository file from `repositoryRoot`, never from the current folder; `repository-writes.ts` fails a run that leaves a new path in the repository, ignored folders included), and `repo/`, the checks of the whole repository with the scan kit in `support/`: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index). Its files import one another by relative path; no other workspace's tests import them.
 
 The main modules of the CLI kit:
 

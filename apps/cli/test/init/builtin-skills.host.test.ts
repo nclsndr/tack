@@ -6,12 +6,21 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { afterAll, expect, it, vi } from "vitest";
 import { Schema } from "effect";
 import { builtinSourceNames, extensionIds, extensionManifests } from "@tackup/definitions";
 import { builtinSkills, builtinWorld } from "#test/support/builtin-world.ts";
+
+// Tack reads the folder of its built-ins once, when its modules load, so it is set before the
+// imports. A copy between `earlier` and `later` lets a fixture sort on either side of it.
+const machine = await vi.hoisted(async () => {
+  const { scratchFolder } = await import("@tackup/test-kit/folders");
+  const folder = await scratchFolder({ "earlier/.keep": "", "later/.keep": "" });
+  process.env["TACK_BUILTINS_DIR"] = `${folder.root}/installed`;
+  return folder;
+});
+afterAll(machine.remove);
 
 const CatalogViewSchema = Schema.Struct({
   complete: Schema.Boolean,
@@ -112,10 +121,9 @@ it("requires a global choice for ordinary skills and preserves dependency select
   expect(existsSync(link("git"))).toBe(false);
 });
 
-const sourceBefore = resolve(import.meta.dirname, "../..");
 const locations = [
-  ["after", tmpdir()],
-  ["before", sourceBefore],
+  ["after", join(machine.root, "later")],
+  ["before", join(machine.root, "earlier")],
 ] as const;
 
 it.each(locations)(
