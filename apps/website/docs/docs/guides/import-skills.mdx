@@ -1,6 +1,6 @@
 ---
 title: Import skills from GitHub
-description: Copy chosen skills from a GitHub repository into a source you own, see where they will reach, and keep track of where they came from.
+description: Copy chosen skills from a GitHub repository into a source you own, see where they will reach, keep track of where they came from, and check them for upstream changes.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -88,12 +88,22 @@ export const importsOutput = [
   "    imported 2026-11-23 · unchanged",
 ].join("\n");
 
+export const checkOutput = [
+  "tack import check · 1 imported skill · ✓ success",
+  "",
+  "agent-setup:pdf  skills/pdf",
+  "    github:anthropics/skills · tracking the default branch · e4bb5d960d87 ·",
+  "    imported 2026-11-23 · unchanged",
+  "    ✓ upstream unchanged at c82f95bc9d46",
+].join("\n");
+
 # Import skills from GitHub
 
 `tack import add` copies skills you choose from a GitHub repository into a source you own. From then
 on the copy is an ordinary skill of that source: you edit it, commit it and sync it like any other.
 Tack records where it came from in the source's `tack.yaml`, so it can tell later whether you
-changed it. It is the only Tack command that reaches the network.
+changed it. `tack import add` and `tack import check` are the only Tack commands that reach the
+network.
 
 <GuideVideo name="import-skills" title="Import skills from GitHub" />
 
@@ -156,9 +166,30 @@ To delete an imported skill and its record, preview `tack import remove agent-se
 `--apply`. A skill you changed needs `--force`, and the preview lists what you would lose. The next
 sync removes its links.
 
+## 5. Check for upstream changes
+
+`tack import check` is experimental: it may change before it is stable. It fetches the repository a
+skill came from and reports whether the skill's folder changed there since you imported it. Name one
+skill, or none to check them all:
+
+<Terminal commands={["tack import check agent-setup:pdf"]} output={checkOutput} />
+
+It only reads. Tack never runs it for you and never applies an upstream change. When the upstream
+changed, the check lists the files, and `--diff` adds their line changes. Read them, then run the two
+commands under `Next` to take the new version:
+
+```sh
+tack import check agent-setup:pdf --diff
+tack import remove agent-setup:pdf --apply
+tack import add github:anthropics/skills/skills/pdf --skill pdf --into agent-setup:skills --apply
+```
+
+The first command under `Next` deletes your copy. When you edited it, that command carries `--force`
+and your edits are lost, so commit them in your source first. Then sync as in step 3.
+
 ## Next
 
 - [Write a skill](./write-a-skill) of your own.
 - [Choose what each project gets](./choose-skills), since an imported skill follows its source's
   defaults.
-- [tack import](../reference/commands/import) for every location, refusal and record.
+- [tack import](../reference/commands/import) for every location, refusal, record and check result.
