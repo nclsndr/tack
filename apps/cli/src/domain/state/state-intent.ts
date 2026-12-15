@@ -67,28 +67,28 @@ export const withProfileLayers = (
 };
 
 /**
- * The adapters whose shared hook file a target's project turned on, so the project's hooks go to
- * that file; none for the user target or a project that turned none on.
+ * The adapters whose project hooks a target's project turned on, so its hooks go to the shared hook
+ * file; none for the user target or a project that turned none on.
  */
-export const sharedHookFilesOf = (
-  state: { readonly projects: ReadonlyArray<SharedHookProject> },
+export const projectHookAdaptersOf = (
+  state: { readonly projects: ReadonlyArray<ProjectHooksIntent> },
   target:
     | { readonly _tag: "project-root"; readonly projectName: string }
     | { readonly _tag: "user" },
 ): ReadonlyArray<AdapterId> =>
   target._tag === "user"
     ? []
-    : (state.projects.find((project) => project.name === target.projectName)?.sharedHookFiles ??
+    : (state.projects.find((project) => project.name === target.projectName)?.projectHookAdapters ??
       []);
 
-/** The part of a registered project that says which shared hook files it turned on. */
-export type SharedHookProject = {
+/** The part of a registered project that says for which adapters its project hooks are on. */
+export type ProjectHooksIntent = {
   readonly name: string;
-  readonly sharedHookFiles?: ReadonlyArray<AdapterId>;
+  readonly projectHookAdapters?: ReadonlyArray<AdapterId>;
 };
 
-/** Replaces one project's shared hook files; an empty list leaves no key in the document. */
-export const withSharedHookFiles = (
+/** Replaces the adapters of one project's hooks; an empty list leaves no key in the document. */
+export const withProjectHookAdapters = (
   state: State,
   projectName: string,
   adapters: ReadonlyArray<AdapterId>,
@@ -98,9 +98,9 @@ export const withSharedHookFiles = (
     ...state.data,
     projects: state.data.projects.map((project) => {
       if (project.name !== projectName) return project;
-      const { sharedHookFiles: _replaced, ...rest } = project;
+      const { projectHookAdapters: _replaced, ...rest } = project;
       const stored = [...new Set(adapters)].sort(compareCodeUnits);
-      return { ...rest, ...(stored.length === 0 ? {} : { sharedHookFiles: stored }) };
+      return { ...rest, ...(stored.length === 0 ? {} : { projectHookAdapters: stored }) };
     }),
   },
 });

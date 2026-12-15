@@ -150,9 +150,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
           ...(project.extensions === undefined
             ? {}
             : { extensions: canonicalProjectSlices(project.extensions) }),
-          ...(project.sharedHookFiles === undefined || project.sharedHookFiles.length === 0
+          ...(project.projectHookAdapters === undefined || project.projectHookAdapters.length === 0
             ? {}
-            : { sharedHookFiles: [...project.sharedHookFiles].sort(compareCodeUnits) }),
+            : { projectHookAdapters: [...project.projectHookAdapters].sort(compareCodeUnits) }),
         })),
         userChoices: byKey(state.data.userChoices, (choice) =>
           resourceAddressIdentity(choice.address),

@@ -71,16 +71,16 @@ export const deliversKind = (
 
 /**
  * Where an adapter writes a target's hooks, under the target: a project root's shared hook file
- * while its project turned it on, else the adapter's own settings file for the target kind.
+ * while its project's hooks are on, else the adapter's own settings file for the target kind.
  */
 const hookSegments = (
   adapter: AdapterId,
   target: TargetKind,
-  sharedHookFiles: ReadonlyArray<AdapterId>,
+  projectHookAdapters: ReadonlyArray<AdapterId>,
 ): ReadonlyArray<string> | undefined => {
   const descriptor = adapterDescriptor(adapter);
   const shared =
-    target._tag === "project-root" && sharedHookFiles.includes(adapter)
+    target._tag === "project-root" && projectHookAdapters.includes(adapter)
       ? descriptor.sharedProjectHookSettings
       : undefined;
   return shared ?? resourceDirectorySegments(descriptor, target, "hook");
@@ -104,30 +104,30 @@ export const sharedHookSettingsPath = (
  * The settings file where an adapter writes the entries of the hooks it delivers to a target, or
  * absence when it delivers no hook there.
  *
- * @param sharedHookFiles The adapters whose shared hook file the target's project turned on: for
- * them, a project root's hooks go to that file.
+ * @param projectHookAdapters The adapters whose project hooks the target's project turned on: for
+ * them, a project root's hooks go to its shared hook file.
  */
 export const hookSettingsPath = (
   adapter: AdapterId,
   target: AdapterLayoutTarget,
-  sharedHookFiles: ReadonlyArray<AdapterId> = [],
+  projectHookAdapters: ReadonlyArray<AdapterId> = [],
 ): string | undefined => {
-  const segments = hookSegments(adapter, target, sharedHookFiles);
+  const segments = hookSegments(adapter, target, projectHookAdapters);
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
 /**
- * Whether an adapter delivers a kind to a target kind, a hook included in a project that turned the
- * adapter's shared hook file on.
+ * Whether an adapter delivers a kind to a target kind, a hook included in a project that turned its
+ * project hooks on for the adapter.
  */
 export const deliversKindTo = (
   adapter: AdapterId,
   target: TargetKind,
   kind: HarnessKind,
-  sharedHookFiles: ReadonlyArray<AdapterId> = [],
+  projectHookAdapters: ReadonlyArray<AdapterId> = [],
 ) =>
   kind === "hook"
-    ? hookSegments(adapter, target, sharedHookFiles) !== undefined
+    ? hookSegments(adapter, target, projectHookAdapters) !== undefined
     : deliversKind(adapterDescriptor(adapter), target, kind);
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */

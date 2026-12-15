@@ -11,6 +11,7 @@ const DoctorCheckIdSchema = Schema.Literals([
   "sources",
   "imports",
   "projects",
+  "project-hooks",
   "links",
   "settings-entries",
   "docs",

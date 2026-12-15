@@ -26,9 +26,9 @@ Write it in a declared skills folder and run `tack source check SOURCE` (bare: t
 
 `tack profile` lists the profiles. `tack profile enable SOURCE:PROFILE --project PROJECT` (or `--user`) and `tack profile disable` write at once and change no pick: name the command and get the yes first. Then `tack sync --project PROJECT` previews; `--apply` after the yes. Report the members that join or leave, the ones the person's excludes keep out, and the way back: the other command and a sync, which returns exactly to their own picks and defaults. Never copy members into picks to emulate it, and never use `tack profile apply` for it: apply is one-way and erases the project's own selection.
 
-## Share a project's hooks with its team
+## Turn a project's Codex hooks on or off
 
-Codex reads project hooks only from `.codex/hooks.json`, a file the team may commit, so Tack writes none there until the person asks. `tack project share codex --project PROJECT` turns that on for one project and `tack project unshare codex` turns it off; both write at once, so name the command and get the yes first. Enabling Codex never does it. Then `tack sync --project PROJECT` previews: report the file, which the preview marks as one the team may commit, and that every teammate who commits it runs the hooks. After `unshare`, the next sync takes out only the entries Tack wrote there. Claude Code has no such file: its project hooks stay in each person's `.claude/settings.local.json`.
+Codex reads project hooks only from `.codex/hooks.json`, a file the team may commit, so Tack writes none there until the person asks. `tack project hooks` shows the setting of each project. `tack project hooks enable codex --project PROJECT` turns it on for one project and `tack project hooks disable codex --project PROJECT` turns it off; both write at once, so name the command and get the yes first. Enabling Codex never does it. Then `tack sync --project PROJECT` previews: report the file, which the preview marks as one the team may commit, and that every teammate who commits it runs the hooks. After `disable`, the next sync takes out only the entries Tack wrote there. Claude Code has no such file: its project hooks stay in each person's `.claude/settings.local.json`.
 
 ## Turn an adapter on or off
 

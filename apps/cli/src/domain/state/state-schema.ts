@@ -7,7 +7,7 @@ import { ProjectPathSchema, ProjectRecordSchema } from "../projects/project-sche
 import { SelectableAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceRegistrationSchema } from "../sources/source-schema.ts";
 import { AdapterIdSchema, EnabledAdaptersSchema } from "../adapters/adapter-schema.ts";
-import { adapterDescriptor } from "../adapters/adapter.ts";
+import { sharedHookAdapters } from "../adapters/adapter.ts";
 import {
   LinkEvidenceSchema,
   LinkRecordsSchema,
@@ -35,23 +35,21 @@ const ChoicesSchema = Schema.Array(StoredChoiceSchema).check(
 );
 
 /**
- * The adapters whose shared hook file a project turned on, sorted and unique: each is an adapter with
- * one, such as Codex's `.codex/hooks.json`.
+ * The adapters whose project hooks a project turned on, sorted and unique: each is an adapter with a
+ * shared hook file, such as Codex's `.codex/hooks.json`.
  */
-const SharedHookFilesSchema = Schema.Array(AdapterIdSchema)
+const ProjectHookAdaptersSchema = Schema.Array(AdapterIdSchema)
   .check(
     sortedUnique((adapter) => adapter, {
-      duplicate: "Shared hook files must name each adapter once.",
-      unordered: "Shared hook files must use canonical code-unit ordering.",
+      duplicate: "Project hooks must name each adapter once.",
+      unordered: "Project hooks must use canonical code-unit ordering.",
     }),
   )
   .check(
     Schema.makeFilter((adapters) =>
-      adapters.every(
-        (adapter) => adapterDescriptor(adapter).sharedProjectHookSettings !== undefined,
-      )
+      adapters.every((adapter) => sharedHookAdapters.includes(adapter))
         ? []
-        : ["A shared hook file must be one its adapter has."],
+        : ["Project hooks must name adapters with a shared hook file."],
     ),
   );
 
@@ -63,8 +61,8 @@ const ProjectSchema = Schema.Struct({
   profileLayers: Schema.optionalKey(ProfileLayersSchema),
   /** The parts of the extensions' state slices that belong to this project, such as docs settings. */
   extensions: Schema.optionalKey(ProjectSlicesSchema),
-  /** The adapters whose shared hook file the operator turned on for this project. */
-  sharedHookFiles: Schema.optionalKey(SharedHookFilesSchema),
+  /** The adapters whose project hooks the operator turned on: they go to the shared hook file. */
+  projectHookAdapters: Schema.optionalKey(ProjectHookAdaptersSchema),
 }).check(
   Schema.makeFilter((project) => {
     // The published record omits an empty handoff collection; the runtime always holds one.

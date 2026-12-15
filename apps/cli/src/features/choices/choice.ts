@@ -150,19 +150,21 @@ export const withChoice = (
 const sortChoices = (choices: ReadonlyArray<Choice>) =>
   [...choices].sort((left, right) => compareCodeUnits(choiceIdentity(left), choiceIdentity(right)));
 
+/** The registered project of a name, one being removed included; fails when no project has it. */
+export const requireRegisteredProject = (state: State, projectName: string) => {
+  const project = state.data.projects.find((candidate) => candidate.name === projectName);
+  return project === undefined
+    ? Effect.fail(new ChoiceProjectNotFoundError({ code: "choice-project-not-found", projectName }))
+    : Effect.succeed(project);
+};
+
 /** Fails unless the namespace is the user's or a registered project that is not being removed. */
 export const requireChoiceNamespace = (state: State, namespace: Namespace) =>
   Match.value(namespace).pipe(
     Match.tag("user", () => Effect.void),
     Match.tag("project", ({ projectName }) =>
       Effect.gen(function* () {
-        const project = state.data.projects.find((candidate) => candidate.name === projectName);
-        if (project === undefined) {
-          return yield* new ChoiceProjectNotFoundError({
-            code: "choice-project-not-found",
-            projectName,
-          });
-        }
+        const project = yield* requireRegisteredProject(state, projectName);
         if (projectLifecycle(project) === "removing") {
           return yield* new ChoiceProjectRemovingError({
             code: "choice-project-removing",
@@ -366,15 +368,7 @@ export const listChoices = Effect.fn("choices.listChoices")(function* (
   namespace?: Namespace,
 ) {
   // Listing never mutates, so a project being removed still lists its retained choices.
-  if (
-    namespace?._tag === "project" &&
-    !state.data.projects.some((project) => project.name === namespace.projectName)
-  ) {
-    return yield* new ChoiceProjectNotFoundError({
-      code: "choice-project-not-found",
-      projectName: namespace.projectName,
-    });
-  }
+  if (namespace?._tag === "project") yield* requireRegisteredProject(state, namespace.projectName);
   const choices = choicesFrom(state);
 
   return sortChoices(

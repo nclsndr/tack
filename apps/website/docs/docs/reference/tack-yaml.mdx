@@ -314,14 +314,15 @@ metadata sets `activation: default`. A file that breaks a rule is quarantined:
 Tack does not link a hook. It writes each matcher group, as its own group, into the settings file of
 each harness that reads hooks, and records what it wrote:
 
-| Adapter  | For you                   | In a project root                                                              |
-| -------- | ------------------------- | ------------------------------------------------------------------------------ |
-| `claude` | `~/.claude/settings.json` | `.claude/settings.local.json`, the file Claude Code keeps out of commits       |
-| `codex`  | `~/.codex/hooks.json`     | `.codex/hooks.json`, a file a team may commit, only once the project shares it |
+| Adapter  | For you                   | In a project root                                                                    |
+| -------- | ------------------------- | ------------------------------------------------------------------------------------ |
+| `claude` | `~/.claude/settings.json` | `.claude/settings.local.json`, the file Claude Code keeps out of commits             |
+| `codex`  | `~/.codex/hooks.json`     | `.codex/hooks.json`, a file a team may commit, only while the project's hooks are on |
 
 Codex reads project hooks only from `.codex/hooks.json`, which a team may commit, so Tack writes
-there only for a project that turned it on with
-[`tack project share codex`](./commands/project#tack-project-share); enabling Codex never does. The
+there only for a project whose hooks you turned on with
+[`tack project hooks enable codex`](./commands/project#tack-project-hooks-enable); enabling Codex
+never does. The
 preview marks that file as one your team may commit. Tack never writes Claude Code's committed
 `.claude/settings.json`. Codex gets a hook only when
 it runs all of it: every event the hook names, and every handler, which must be a `command` handler

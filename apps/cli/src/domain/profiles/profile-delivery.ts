@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { sharedHookFilesOf, type SharedHookProject } from "../state/state-intent.ts";
+import { projectHookAdaptersOf, type ProjectHooksIntent } from "../state/state-intent.ts";
 import { adapterRunsHook } from "../settings-entries/planning.ts";
 import { hookEntriesOf } from "../settings-entries/settings-document.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
@@ -77,14 +77,14 @@ export const profileDelivery = (
   }: {
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
-    /** The registered projects, whose shared hook files decide where a project's hooks go. */
-    readonly projects?: ReadonlyArray<SharedHookProject>;
+    /** The registered projects, whose project hooks settings decide where a project's hooks go. */
+    readonly projects?: ReadonlyArray<ProjectHooksIntent>;
     /** The catalog's hooks, so a hook a harness cannot run whole is listed as skipped for it. */
     readonly hooks?: ReadonlyArray<HookCatalogEntry>;
   },
 ) => {
   const { namespace } = application;
-  const sharedHookFiles = sharedHookFilesOf(
+  const projectHookAdapters = projectHookAdaptersOf(
     { projects },
     namespace._tag === "user"
       ? namespace
@@ -117,22 +117,22 @@ export const profileDelivery = (
           canonicalPath,
         };
         const descriptor = adapterDescriptor(adapter);
-        if (deliversKindTo(adapter, target, kind, sharedHookFiles) === false) {
+        if (deliversKindTo(adapter, target, kind, projectHookAdapters) === false) {
           // An adapter that takes the kind for the other target type, as Codex takes hooks for
           // the user only, is skipped only where it misses it.
           const { other, where } = targetTypes[target._tag];
           const only = deliversKind(descriptor, { _tag: other }, kind) ? ` ${where}` : "";
-          // A project turns on the shared hook file it skips for, as Codex's `.codex/hooks.json`.
-          const unshared =
+          // The operator can turn this project's hooks on for an adapter with a shared hook file.
+          const turnedOff =
             kind === "hook" && sharedHookSettingsPath(adapter, target) !== undefined
-              ? " that does not share its hooks"
+              ? " whose project hooks are off"
               : "";
           return {
             _tag: "skipped",
             skip: {
               member: name,
               adapter,
-              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}${unshared}`,
+              reason: `Tack does not ${deliveryVerb(kind)} ${kind}s for ${adapter}${only}${turnedOff}`,
             },
           };
         }
@@ -154,7 +154,7 @@ export const profileDelivery = (
           };
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
-          : hookSettingsPath(adapter, target, sharedHookFiles);
+          : hookSettingsPath(adapter, target, projectHookAdapters);
         const shared =
           isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target)
             ? ", a file your team may commit"

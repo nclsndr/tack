@@ -99,8 +99,8 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       });
       // No extension is on without state, so no extension's check is listed.
       expect(checkOf(report, "docs")).toBeUndefined();
-      // Ten areas and the five setup checks.
-      expect(report.summary.skipped).toBe(15);
+      // Eleven areas and the five setup checks.
+      expect(report.summary.skipped).toBe(16);
       expect(report.summary.total).toBe(report.checks.length);
     }),
   );

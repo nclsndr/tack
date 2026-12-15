@@ -10,12 +10,13 @@ import { importAdd, importList, importRemove } from "./imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
 import {
   projectAdd,
+  projectHooksDisable,
+  projectHooksEnable,
+  projectHooksList,
   projectList,
   projectRefresh,
   projectRemove,
   projectRename,
-  projectShare,
-  projectUnshare,
 } from "./projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
 import { stateClean, stateInit, stateReset } from "./state.ts";
@@ -58,10 +59,11 @@ export const commandSpecs = [
   extensionList,
   pickList,
   importList,
+  projectHooksList,
   profileEnable,
   profileDisable,
-  projectShare,
-  projectUnshare,
+  projectHooksEnable,
+  projectHooksDisable,
   profileSave,
   bundleExport,
   profileApply,

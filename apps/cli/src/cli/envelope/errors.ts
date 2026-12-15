@@ -14,7 +14,7 @@ import type {
 } from "../../features/choices/choice.ts";
 import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { ProfileLayerError } from "../../features/profiles/profile-layer.ts";
-import type { SharedHookFileError } from "../../features/choices/shared-hook-files.ts";
+import type { ProjectHooksError } from "../../features/choices/project-hooks.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
 import type {
@@ -105,7 +105,7 @@ export type HostFailure =
   | ImportFetchError
   | InvocationError
   | ProfileLayerError
-  | SharedHookFileError
+  | ProjectHooksError
   | ProjectNotFoundError
   | ProjectRefreshEvidenceError
   | ProjectRegistrationConflictError
@@ -297,9 +297,9 @@ export const errorRegistry: ErrorRegistry = {
     next: (error) => error.next ?? [],
   },
   // An adapter without the file is a wrong request; a project at the home folder cannot take one.
-  SharedHookFileError: {
+  ProjectHooksError: {
     classification: (error) =>
-      error.code === "shared-hook-file-unsupported" ? "invalid-invocation" : "domain",
+      error.code === "project-hooks-unsupported" ? "invalid-invocation" : "domain",
   },
   ProjectNotFoundError: projectNotFound,
   ProjectRefreshEvidenceError: {

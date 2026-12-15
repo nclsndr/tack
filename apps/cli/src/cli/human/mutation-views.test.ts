@@ -4,7 +4,7 @@ import { Effect, Record, Schema } from "effect";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { catalogAddressCandidates } from "../../features/choices/choice.ts";
 import type { SetChoiceResult } from "../../features/choices/choice.ts";
-import type { SharedHookFileChange } from "../../features/choices/shared-hook-files.ts";
+import type { ProjectHooksChange } from "../../features/choices/project-hooks.ts";
 import type { RegisterProjectResult } from "../../features/projects/project.ts";
 import {
   ChoiceProjectNotFoundError,
@@ -584,8 +584,8 @@ describe("source relocate", () => {
   });
 });
 
-describe("project share and unshare", () => {
-  const change = (fields: Partial<SharedHookFileChange>): SharedHookFileChange => ({
+describe("project hooks enable and disable", () => {
+  const change = (fields: Partial<ProjectHooksChange>): ProjectHooksChange => ({
     projectName: "demo",
     adapter: "codex",
     enabled: true,
@@ -600,7 +600,7 @@ describe("project share and unshare", () => {
 
   it.effect("names the file the team may commit, and the sync that previews it", () =>
     Effect.gen(function* () {
-      const envelope = applied("project-share", change({}));
+      const envelope = applied("project-hooks-enable", change({}));
       const output = view(envelope);
       expect(flat(output)).toContain(
         "Each sync of project demo now writes its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
@@ -614,24 +614,26 @@ describe("project share and unshare", () => {
   );
 
   it.each([
-    [{ changed: false }, "project demo already shares its hooks for codex; nothing changed."],
+    [{ changed: false }, "The codex hooks of project demo are already on; nothing changed."],
     [
       { enabled: false },
-      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root; the next sync takes out the entries Tack wrote there.",
+      "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root; the next sync takes out any entries Tack wrote there.",
     ],
     [
       { enabled: false, changed: false },
-      "project demo does not share its hooks for codex; nothing changed.",
+      "The codex hooks of project demo are already off; nothing changed.",
     ],
-  ] as const)("confirms %o", (fields: Partial<SharedHookFileChange>, confirmation) => {
-    const output = flat(view(applied("project-unshare", change(fields))));
+  ] as const)("confirms %o", (fields: Partial<ProjectHooksChange>, confirmation) => {
+    const output = flat(view(applied("project-hooks-disable", change(fields))));
     expect(output).toContain(confirmation);
     expect(output.includes("Your team may commit")).toBe(fields.enabled !== false);
   });
 
   it.effect("says no sync writes the file until the adapter is enabled", () =>
     Effect.gen(function* () {
-      const output = view(applied("project-share", change({ adapterEnabled: false, files: [] })));
+      const output = view(
+        applied("project-hooks-enable", change({ adapterEnabled: false, files: [] })),
+      );
       expect(flat(output)).toContain(
         "Each sync of project demo now writes its hooks for codex into its shared hook file.",
       );
@@ -642,17 +644,32 @@ describe("project share and unshare", () => {
     }),
   );
 
-  it("says the entries stay while the adapter is off after the project stops sharing", () => {
-    const output = flat(
-      view(applied("project-unshare", change({ enabled: false, adapterEnabled: false }))),
-    );
-    expect(output).toContain(
+  it.effect.each([
+    [
+      true,
       "Syncs of project demo no longer write its hooks for codex into ~/code/demo/.codex/hooks.json and the same file in each other root.",
-    );
-    expect(output).toContain(
-      "codex is not enabled, so the entries Tack wrote there stay until you enable it and sync.",
-    );
-  });
+      ["adapter enable", "sync"],
+    ],
+    // Hooks that were never on left no entry: nothing claims one, or suggests enabling Codex for it.
+    [false, "The codex hooks of project demo are already off; nothing changed.", []],
+  ] as const)(
+    "claims no written entry when hooks are turned off with the adapter off (changed: %s)",
+    ([changed, confirmation, hints]) =>
+      Effect.gen(function* () {
+        const output = view(
+          applied(
+            "project-hooks-disable",
+            change({ enabled: false, changed, adapterEnabled: false }),
+          ),
+        );
+        expect(flat(output)).toContain(confirmation);
+        expect(flat(output)).toContain(
+          "codex is not enabled, so any entries Tack wrote there stay until you enable it and sync.",
+        );
+        expect(flat(output)).not.toContain("the entries Tack wrote");
+        expect(yield* parseHintsIn(output)).toEqual(hints);
+      }),
+  );
 });
 
 describe("project rename", () => {

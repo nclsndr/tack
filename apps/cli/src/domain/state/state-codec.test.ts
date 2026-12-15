@@ -203,22 +203,22 @@ it.effect.each(invalidLayers)("refuses %s", ([, extra]) =>
   }),
 );
 
-it.effect("keeps the shared hook files a project turned on, and writes no key for none", () =>
+it.effect("keeps the project hooks a project turned on, and writes no key for none", () =>
   Effect.gen(function* () {
     const base = runtimeFixture({
       data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
     });
-    const shared = (sharedHookFiles: ReadonlyArray<"codex">): State => ({
+    const turnedOn = (projectHookAdapters: ReadonlyArray<"codex">): State => ({
       ...base,
       data: {
         ...base.data,
-        projects: base.data.projects.map((project) => ({ ...project, sharedHookFiles })),
+        projects: base.data.projects.map((project) => ({ ...project, projectHookAdapters })),
       },
     });
-    const document = yield* encodeState(shared(["codex"]));
-    expect(document.data.projects[0]).toMatchObject({ sharedHookFiles: ["codex"] });
-    expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(shared(["codex"]));
-    expect(JSON.stringify(yield* encodeState(shared([])))).toBe(
+    const document = yield* encodeState(turnedOn(["codex"]));
+    expect(document.data.projects[0]).toMatchObject({ projectHookAdapters: ["codex"] });
+    expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(turnedOn(["codex"]));
+    expect(JSON.stringify(yield* encodeState(turnedOn([])))).toBe(
       JSON.stringify(yield* encodeState(base)),
     );
   }),
@@ -227,7 +227,7 @@ it.effect("keeps the shared hook files a project turned on, and writes no key fo
 it.effect.each([
   ["an adapter without a shared hook file", ["claude"]],
   ["a repeated adapter", ["codex", "codex"]],
-])("refuses a project's shared hook files that name %s", ([, sharedHookFiles]) =>
+])("refuses project hooks that name %s", ([, projectHookAdapters]) =>
   Effect.gen(function* () {
     const project = {
       name: "app",
@@ -239,7 +239,7 @@ it.effect.each([
     expect(
       yield* failsDecoding({
         ...document,
-        data: { ...document.data, projects: [{ ...project, sharedHookFiles }] },
+        data: { ...document.data, projects: [{ ...project, projectHookAdapters }] },
       }),
     ).toBe(true);
     expect(

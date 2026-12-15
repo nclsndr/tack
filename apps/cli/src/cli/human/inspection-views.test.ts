@@ -87,18 +87,23 @@ const capture = Effect.gen(function* () {
   yield* record("extensionDisable", "extension", "disable", "docs");
   yield* invoke("extension", "enable", "docs");
   yield* record("projectInspectEmpty", "project");
+  yield* record("projectHooksEmpty", "project", "hooks");
   yield* record("docsListNoProject", "docs", "--project", "nope");
   yield* invoke("source", "add", handbook, "--apply");
   yield* invoke("source", "add", guide, "--apply");
   yield* invoke("source", "add", broken, "--apply");
   yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
+  yield* record("projectHooksOff", "project", "hooks");
   yield* invoke("pick", "include", "handbook:skill:review", "--project", "workspace");
   yield* invoke("pick", "exclude", "guide:skill:review", "--user");
   yield* record("choiceListAll", "pick");
   yield* record("choiceListProject", "pick", "--project", "workspace");
   yield* invoke("adapter", "enable", "cursor", "codex", "--apply");
   yield* record("adapterList", "adapter");
+  yield* invoke("project", "hooks", "enable", "codex", "--project", "workspace");
+  yield* record("projectHooksOn", "project", "hooks", "--project", "workspace");
+  yield* record("projectHooksNoProject", "project", "hooks", "--project", "nope");
   yield* record("docsListNone", "docs", "--project", "workspace");
   yield* record("docsTargetNone", "docs", "target", "--project", "workspace");
   yield* invoke("docs", "attach", "handbook", "--project", "workspace");
@@ -159,6 +164,10 @@ const capturedNames = [
   "projectInspectEmpty",
   "docsListNoProject",
   "projectInspect",
+  "projectHooksEmpty",
+  "projectHooksOff",
+  "projectHooksOn",
+  "projectHooksNoProject",
   "choiceListAll",
   "choiceListProject",
   "adapterList",
@@ -352,6 +361,28 @@ describe("source", () => {
     expect(linesOf(output)[0]).toBe("tack source · ✗ persistence");
     expect(output).toContain("state-unreadable");
     expect(hintsIn(output)).toEqual([]);
+  });
+});
+
+describe("project hooks", () => {
+  it("shows each project's setting with the file in each root, and an adapter that is off", () => {
+    const off = render(envelopeOf("projectHooksOff"), wide);
+    expect(linesOf(off)[0]).toBe("tack project hooks · 0 of 1 on · ✓ success");
+    expect(flat(off)).toContain(
+      `workspace codex off codex is not enabled file ${captured.root}/project/.codex/hooks.json`,
+    );
+    const on = render(envelopeOf("projectHooksOn"), wide);
+    expect(linesOf(on)[0]).toBe("tack project hooks · 1 of 1 on · ✓ success");
+    expect(flat(on)).toContain(
+      `workspace codex ! on file ${captured.root}/project/.codex/hooks.json`,
+    );
+  });
+
+  it("says when no project is registered, and refuses an unknown one with the list", () => {
+    expect(render(envelopeOf("projectHooksEmpty"))).toContain("No projects are registered.");
+    const unknown = envelopeOf("projectHooksNoProject");
+    expect(unknown.diagnostics).toMatchObject([{ code: "project-not-found" }]);
+    expect(hintsIn(render(unknown))).toEqual(["tack project"]);
   });
 });
 

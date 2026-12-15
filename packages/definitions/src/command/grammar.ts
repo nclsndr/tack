@@ -54,9 +54,15 @@ export type Selector =
 /** Current-directory override used by target-aware command families. */
 export const cwdFlag = optionalStringFlag("cwd", "Resolve the target from this directory");
 
+/** A `--project` flag that takes a registered project's name, with the help one command gives it. */
+export const projectNameFlag = (description: string) =>
+  optionalFlag(
+    Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema), Flag.withMetavar("name")),
+    description,
+  );
+
 /** Project selector flag. */
-export const projectFlag = optionalFlag(
-  Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema), Flag.withMetavar("name")),
+export const projectFlag = projectNameFlag(
   "Select a registered project by name; inside it, leave this out",
 );
 

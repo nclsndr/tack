@@ -38,6 +38,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         "sources",
         "imports",
         "projects",
+        "project-hooks",
         "links",
         "settings-entries",
         "extensions",
@@ -45,8 +46,8 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       ])
         expect(outcomeOf(report, id)?.outcome, id).toBe("skipped");
       expect(outcomeOf(report, "docs")).toBeUndefined();
-      // Twelve checks and the five setup checks, which read the state too.
-      expect(report.summary).toMatchObject({ failed: 0, total: 17 });
+      // Thirteen checks and the five setup checks, which read the state too.
+      expect(report.summary).toMatchObject({ failed: 0, total: 18 });
       expect(yield* fileSystem.exists(path.join(home, ".tack"))).toBe(false);
     }).pipe(Effect.scoped),
   );

@@ -4,6 +4,7 @@ import { compareCodeUnits, plural, skippedCheck, sorted } from "@tackup/definiti
 import type { StatusDestination, StatusReport } from "../../domain/status/status-schema.ts";
 import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
+import { projectHooksText } from "../../domain/status/project-hooks.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
@@ -290,6 +291,28 @@ export const projectsCheck = (
         subjects: sorted(removing.map(({ name }) => name)),
         next: next(["tack", "state", "clean", "--pending", "--project", firstRemoving.name]),
       };
+};
+
+/**
+ * Which projects have their project hooks on, so that Tack writes them into a file the team may
+ * commit; its subjects are those projects. Either setting is the operator's choice, never a problem.
+ */
+export const projectHooksCheck = (status: StatusReport): DoctorCheck => {
+  const text = projectHooksText(status);
+  if (text === undefined)
+    return skippedCheck(
+      "project-hooks",
+      "No project is registered, or no enabled adapter has a hook file a team may commit.",
+    );
+  const on = status.projects.filter(
+    ({ projectHookAdapters = [] }) => projectHookAdapters.length > 0,
+  );
+  return {
+    id: "project-hooks",
+    outcome: "ok",
+    message: `Project hooks in files your team may commit: ${text}.`,
+    ...(on.length === 0 ? {} : { subjects: sorted(on.map(({ name }) => name)) }),
+  };
 };
 
 /**

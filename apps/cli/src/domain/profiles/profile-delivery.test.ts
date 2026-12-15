@@ -69,17 +69,17 @@ it("says where an adapter that takes a kind for the other target type skips it",
     {
       member: `hook ${source}:review`,
       adapter: "codex",
-      reason: "Tack does not write hooks for codex in a project that does not share its hooks",
+      reason: "Tack does not write hooks for codex in a project whose project hooks are off",
     },
   ]);
   expect(profileDelivery(application({ _tag: "user" }, [hook]), on(["codex"])).skipped).toEqual([]);
-  // A project that shares its hooks for Codex gets them in the file its team may commit.
-  const shared = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
+  // A project with its Codex hooks on gets them in the file its team may commit.
+  const turnedOn = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
     ...on(["codex"]),
-    projects: [{ name: "demo", sharedHookFiles: ["codex"] }],
+    projects: [{ name: "demo", projectHookAdapters: ["codex"] }],
   });
-  expect(shared.skipped).toEqual([]);
-  expect(shared.notes).toContain(
+  expect(turnedOn.skipped).toEqual([]);
+  expect(turnedOn.notes).toContain(
     `hook ${source}:review: codex → /work/demo/.codex/hooks.json, a file your team may commit`,
   );
   // A hook with an event Codex never runs goes to Claude Code, and is skipped for Codex.
@@ -100,7 +100,7 @@ it("says where an adapter that takes a kind for the other target type skips it",
   } satisfies HookCatalogEntry;
   const skipped = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
     ...on(["claude", "codex"]),
-    projects: [{ name: "demo", sharedHookFiles: ["codex"] }],
+    projects: [{ name: "demo", projectHookAdapters: ["codex"] }],
     hooks: [mixed],
   });
   expect(skipped.skipped).toEqual([

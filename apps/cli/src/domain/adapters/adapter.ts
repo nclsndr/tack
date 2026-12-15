@@ -39,7 +39,7 @@ const adapterTable = {
     sameName: { skill: "both" },
     // Codex reads hooks in Claude Code's three levels from `~/.codex/hooks.json`, and in a trusted
     // project only from `.codex/hooks.json`, a file a team may commit, so Tack writes a project's
-    // hooks there only once the operator turns that shared hook file on for the project. It runs a
+    // hooks there only once the operator turns the project's hooks on for Codex. It runs a
     // new or changed hook once the operator trusts it in `/hooks`. Its command handlers take
     // `type`, `command`, `timeout`, `statusMessage` and `async`; it skips `prompt` and `agent`
     // handlers, and does not document its `mcp_tool` fields as Claude Code's:
@@ -113,3 +113,8 @@ export const adapterDescriptor = (adapter: AdapterId): AdapterDescriptor => ({
 
 /** Every adapter descriptor in table order. */
 export const adapterDescriptors = adapterIds.map(adapterDescriptor);
+
+/** The adapters with a shared hook file, whose project hooks an operator turns on per project. */
+export const sharedHookAdapters: ReadonlyArray<AdapterId> = adapterDescriptors
+  .filter((descriptor) => descriptor.sharedProjectHookSettings !== undefined)
+  .map((descriptor) => descriptor.id);

@@ -260,6 +260,47 @@ describe("sync plan view", () => {
     expect(render({ plan: swapped }).flatText).toContain("Hooks reach codex in projects only.");
   });
 
+  it("prints the whole command that turns hooks on, for a project that selects one", () => {
+    const { plan } = planOf("reconcile-preview");
+    const [resolution] = plan.namespaceResolutions;
+    const codex = plan.units.find((unit) => unit.adapter === "codex");
+    if (resolution === undefined || codex === undefined) throw new Error("The fixture is empty.");
+    const hook = {
+      kind: "hook",
+      name: "review-batches",
+      sourceRegistrationId: "0d5b3402-2162-4620-ae41-ddc81538eb23",
+    } as const;
+    const resolutionOf = (projectName: string, selectsHook: boolean) => ({
+      ...resolution,
+      namespace: { _tag: "project", projectName },
+      resolution: {
+        ...resolution.resolution,
+        groups: selectsHook ? [{ _tag: "selected", members: [hook] }] : [],
+      },
+    });
+    const unitOf = (projectName: string) => ({
+      ...codex,
+      actions: [],
+      target: { _tag: "project-root", canonicalPath: `/fx/${projectName}`, projectName },
+    });
+    const text = (...projects: ReadonlyArray<readonly [name: string, selectsHook: boolean]>) =>
+      render({
+        plan: {
+          ...plan,
+          namespaceResolutions: projects.map(([name, selects]) => resolutionOf(name, selects)),
+          units: projects.map(([name]) => unitOf(name)),
+        },
+      }).flatText;
+    const command =
+      "`tack project hooks enable codex --project site` writes the hooks of project site for codex into the file its team may commit.";
+    const others = "`tack project hooks` lists the other projects.";
+    // A project that selects no hook is never the one named.
+    const one = text(["app", false], ["site", true]);
+    expect(one).toContain(command);
+    expect(one).not.toContain(others);
+    expect(text(["site", true], ["web", true])).toContain(`${command} ${others}`);
+  });
+
   it("names what a project unit leaves to the user's link", () => {
     const { plan } = planOf("plan-before");
     const [unit] = plan.units;

@@ -22,8 +22,8 @@ export const SettingsEntryRecordSchema = Schema.Struct({
   entries: HookEntriesSchema,
 }).check(
   Schema.makeFilter((record) =>
-    // A project's hooks go to its shared hook file while the project turns it on, and stay
-    // recorded there after it turns it off, until a sync removes them.
+    // A project's hooks go to its shared hook file while its project hooks are on, and stay
+    // recorded there after they are turned off, until a sync removes them.
     [
       hookSettingsPath(record.adapter, record.target),
       sharedHookSettingsPath(record.adapter, record.target),

@@ -252,7 +252,7 @@ it("names the disabled adapters kept on one target, who keeps each and its kept 
   expect(keptAdapters([linkOf("claude", "skill", user)], ["cline", "copilot"])).toEqual([]);
 });
 
-it("writes a project's Codex hooks into its shared hook file only once the project turns it on", () => {
+it("writes a project's Codex hooks into its shared hook file only while its project hooks are on", () => {
   const [home, repo] = targets;
   // Codex reads project hooks only from a file a team may commit, so it takes none by default.
   expect(hookSettingsPath("codex", repo)).toBeUndefined();
