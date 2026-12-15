@@ -358,7 +358,8 @@ file's groups as they are:
 
 `--force` takes out the edited copy of each recorded handler the file no longer holds: a handler
 that Tack's records do not hold, under the same event, that runs the same command, prompt, URL or
-MCP tool with another timeout, matcher or other field. A handler that runs anything else is never
+MCP tool with another timeout, matcher or other field. A handler that the same sync adopts for
+another hook is that hook's own, so it is no edited copy. A handler that runs anything else is never
 replaced, however much else it shares with Tack's, as it may be one you wrote before Tack or after
 deleting Tack's: Tack writes its group beside it, and the preview says ``writes beside `…`, which
 does not run Tack's command``. A handler whose command you edited is therefore kept beside Tack's. Its preview names each
@@ -373,6 +374,11 @@ left, or `changed` when the file holds an edited copy of a handler, found as `--
 An edited copy keeps running, whether the rest of the hook was removed or not: the warning
 `settings-entry-left` names it, and you remove it by hand if you do not want it. A handler whose command was
 changed is no edited copy: removing the hook leaves it running without a warning.
+
+Two hooks may write the same handler. Equal handlers carry no mark of whose they are, so when the
+file holds fewer copies than Tack wrote, one copy is enough for every picked hook that wants it.
+Tack never removes a copy that a hook that stays still needs: the hook that leaves is then listed as
+`forget`, and the handler keeps running for the other.
 
 A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
 the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with

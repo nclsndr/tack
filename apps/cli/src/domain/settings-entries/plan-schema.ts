@@ -28,6 +28,9 @@ import {
  * - `entry-retire` forgets the record of a hook no longer selected when the file holds none of its
  *   handlers as recorded any more, and leaves the file as it is. They are `absent`, or `changed`
  *   when the file holds an edited copy of one: `left` lists those, which keep running.
+ *
+ * Several hooks may record equal handlers. A removal never takes a copy that the record of a hook
+ * that stays claims, so a hook whose every copy left is claimed is retired.
  */
 const SettingsEntryActionSchema = Schema.Union([
   Schema.TaggedStruct("entry-add", { resource: HookAddressSchema, entries: HookEntriesSchema }),

@@ -115,12 +115,10 @@ export type SettingsIssue = typeof SettingsIssueSchema.Type;
 /** The `hooks` of a settings document: each event with its list of matcher groups. */
 type SettingsHooks = Readonly<Record<string, ReadonlyArray<Schema.Json>>>;
 
-/**
- * The matcher groups the hooks hold under an event, none when they do not name it. An event may have
- * the name of a member every object inherits, such as `constructor`, so only an own key counts.
- */
+/** The matcher groups the hooks hold under an event, none when they do not name it. */
 const groupsUnder = (hooks: SettingsHooks, event: string): ReadonlyArray<Schema.Json> =>
-  Object.hasOwn(hooks, event) ? (hooks[event] ?? []) : [];
+  // A map, not the object: an event such as `constructor` must not find an inherited member.
+  new Map(Object.entries(hooks)).get(event) ?? [];
 
 /**
  * A settings document: a JSON object whose keys belong to the harness, Tack's entries among them,
@@ -231,7 +229,7 @@ const holdersOf = (hooks: SettingsHooks, placed: PlacedHandler) =>
   });
 
 /** Whether two placed handlers are the same handler in the same place. */
-export const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
+const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
   left.event === right.event &&
   sameScope(left.scope, right.scope) &&
   deepStrictEqual(left.handler, right.handler);

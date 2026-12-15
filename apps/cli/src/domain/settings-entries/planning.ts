@@ -141,26 +141,26 @@ const decideUnrecorded = (
 };
 
 /**
- * What one selected hook needs: nothing, its groups written, replaced, adopted, or a conflict. A
+ * What a selected hook Tack has a record of needs: nothing, its groups replaced, or a conflict. A
  * recorded handler the file no longer holds is drift, and one copy is enough for every hook that
  * wants it; `--force` writes the hook's groups again in place of each edited copy it can tell apart,
- * and beside the others.
+ * and beside the others. None of the `owned` handlers is an edited copy.
  */
-const decideSelected = (
+const decideRecorded = (
   hook: SelectedHook,
-  record: SettingsEntryRecord | undefined,
+  record: SettingsEntryRecord,
   document: SettingsDocument,
-  input: SettingsFileInput,
+  owned: ReadonlyArray<PlacedHandler>,
+  force: boolean,
 ): Decision => {
-  if (record === undefined) return decideUnrecorded(hook, document, input);
   const { missing, replaces, ambiguous, beside } = editedHandlers(
     document,
     record.entries,
-    recordedHandlers(input.fileRecords),
+    owned,
     [],
   );
   if (missing.length > 0)
-    return input.force === true
+    return force === true
       ? {
           action: {
             _tag: "entry-replace",
@@ -196,21 +196,24 @@ const decideSelected = (
 const decideDeselected = (
   record: SettingsEntryRecord,
   document: SettingsDocument,
-  input: SettingsFileInput,
+  owned: ReadonlyArray<PlacedHandler>,
   claimed: ReadonlyArray<PlacedHandler>,
 ): SettingsEntryAction => {
-  const { missing, replaces } = editedHandlers(
-    document,
-    record.entries,
-    recordedHandlers(input.fileRecords),
-    claimed,
-  );
+  const { missing, replaces } = editedHandlers(document, record.entries, owned, claimed);
   if (missing.length < handlersOf(record.entries).length)
     return { _tag: "entry-remove", record, left: replaces };
   return replaces.length === 0
     ? { _tag: "entry-retire", record, reason: "absent", left: [] }
     : { _tag: "entry-retire", record, reason: "changed", left: replaces };
 };
+
+/** The handlers of the hooks that a file's actions adopt. */
+const adoptedHandlers = (actions: ReadonlyArray<SettingsEntryAction>) =>
+  actions.flatMap((action) => (action._tag === "entry-adopt" ? handlersOf(action.entries) : []));
+
+/** The actions among decisions. */
+const actionsOf = (decisions: ReadonlyArray<Decision>) =>
+  decisions.flatMap(({ action }) => (action === undefined ? [] : [action]));
 
 /**
  * The handlers the file holds for hooks that a file's actions leave there: those of each record no
@@ -227,9 +230,7 @@ const claimedHandlers = (
     ...recordedHandlers(
       records.filter(({ resource }) => concerned.has(resourceAddressIdentity(resource)) === false),
     ),
-    ...actions.flatMap((action) =>
-      action._tag === "entry-adopt" ? handlersOf(action.entries) : [],
-    ),
+    ...adoptedHandlers(actions),
   ];
 };
 
@@ -263,10 +264,25 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
   );
   const selected = new Set(runnable.map((hook) => resourceAddressIdentity(hook.resource)));
-  const decisions = runnable.map((hook) =>
-    decideSelected(hook, recordOf.get(resourceAddressIdentity(hook.resource)), document, input),
+  const hooks = runnable.map((hook) => {
+    const record = recordOf.get(resourceAddressIdentity(hook.resource));
+    return record === undefined
+      ? { decision: decideUnrecorded(hook, document, input) }
+      : { hook, record };
+  });
+  // A handler that is exactly one of a hook adopted here is that hook's, never another's edited copy.
+  const owned = [
+    ...recordedHandlers(input.fileRecords),
+    ...adoptedHandlers(
+      actionsOf(hooks.flatMap((each) => ("decision" in each ? [each.decision] : []))),
+    ),
+  ];
+  const decisions = hooks.map((each) =>
+    "decision" in each
+      ? each.decision
+      : decideRecorded(each.hook, each.record, document, owned, input.force),
   );
-  const selectedActions = decisions.flatMap(({ action }) => (action === undefined ? [] : [action]));
+  const selectedActions = actionsOf(decisions);
   const deselected = new Map(
     [...recordOf].filter(([identity]) => selected.has(identity) === false),
   );
@@ -281,7 +297,7 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     actions: [
       ...selectedActions,
       ...[...deselected.values()].map((record) =>
-        decideDeselected(record, document, input, claimed),
+        decideDeselected(record, document, owned, claimed),
       ),
     ],
     conflicts: decisions.flatMap(({ conflict }) => (conflict === undefined ? [] : [conflict])),

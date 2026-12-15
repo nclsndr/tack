@@ -166,6 +166,36 @@ it.layer(LiveTestLayer)("hook handlers in a settings file", (hookIt) => {
     ),
   );
 
+  hookIt.effect("a forced sync keeps the handler it adopts, another hook's narrowed by hand", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const everywhere = { hooks: { PostToolUse: [group("lab-fmt")] } };
+        const onEdits = { hooks: { PostToolUse: [{ matcher: "Edit", ...group("lab-fmt") }] } };
+        const user = yield* userHooks(world, {
+          fmt: hookText("lab-fmt", everywhere),
+          "fmt-edits": hookText("lab-fmt", onEdits),
+        });
+        yield* user.pick("include", "fmt");
+        expectSuccess(yield* user.sync());
+        yield* user.edit(onEdits);
+        yield* user.pick("include", "fmt-edits");
+
+        const forced = expectSuccess(
+          yield* hostTack(world, ["sync", "--user", "--force", "--apply"]),
+        );
+        expect(forced.plan).toMatchObject({
+          settingsEntries: [
+            { actions: [{ _tag: "entry-replace", replaces: [] }, { _tag: "entry-adopt" }] },
+          ],
+        });
+        expect(yield* user.held).toEqual({
+          hooks: { PostToolUse: [...onEdits.hooks.PostToolUse, ...everywhere.hooks.PostToolUse] },
+        });
+        expect(expectSuccess(yield* user.status).diagnostics).toEqual([]);
+      }),
+    ),
+  );
+
   // The harness owns event names, and an object inherits a member of each of these names.
   hookIt.effect("delivers and removes a hook of an event named as an inherited member", () =>
     withTackWorld((world) =>

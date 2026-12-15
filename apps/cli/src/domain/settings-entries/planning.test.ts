@@ -743,6 +743,11 @@ describe("equal handlers of several hooks", () => {
   });
   const selectedOf = ({ resource, entries }: SettingsEntryRecord) => ({ resource, entries });
   const [a, b, c] = [recordOf("a", lint), recordOf("b", lint), recordOf("c", lint)];
+  /** A hook whose own handler is `lint`'s with another timeout. */
+  const slow = {
+    resource: hook("slow"),
+    entries: [{ event: "UserPromptSubmit", group: retimedLint }],
+  };
 
   it.each<{
     readonly case: string;
@@ -824,18 +829,24 @@ describe("equal handlers of several hooks", () => {
       after: [group("lint"), group("fmt")],
     },
     {
-      case: "leaves with --force the copy it adopts for one hook, which is another's edited one",
-      input: {
-        selected: [
-          selectedOf(a),
-          { resource: hook("slow"), entries: [{ event: "UserPromptSubmit", group: retimedLint }] },
-        ],
-        records: [a],
-        force: true,
-      },
+      case: "never takes with --force a handler it adopts for one hook for another's edited copy",
+      input: { selected: [selectedOf(a), slow], records: [a], force: true },
       held: [retimedLint],
-      actions: [{ _tag: "entry-replace", record: a }, { _tag: "entry-adopt" }],
+      actions: [
+        { _tag: "entry-replace", record: a, replaces: [], ambiguous: [], beside: [] },
+        { _tag: "entry-adopt", resource: slow.resource },
+      ],
       after: [retimedLint, group("lint")],
+    },
+    {
+      case: "never names a handler it adopts as the edited copy a leaving hook leaves",
+      input: { selected: [slow], records: [a], force: true },
+      held: [retimedLint],
+      actions: [
+        { _tag: "entry-adopt", resource: slow.resource },
+        { _tag: "entry-retire", record: a, reason: "absent", left: [] },
+      ],
+      after: [retimedLint],
     },
   ])("$case", ({ input, held, actions, after }) => {
     const document = { hooks: { UserPromptSubmit: held } };

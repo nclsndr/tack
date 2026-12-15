@@ -419,7 +419,9 @@ One part of a settings file that Tack wrote for a selected resource, such as one
 hook under one event. Tack writes it untranslated and adds no marker to it. It finds it again
 handler by handler: each handler under the same event, in a group of the same matcher, whatever the
 layout, the key order or the group that holds it now. A missing matcher, `""` and `"*"` are one
-matcher, as Claude Code reads them. Every other part of the file stays the operator's.
+matcher, as Claude Code reads them. Several hooks may record equal handlers: one copy in the file is
+enough for all of them, and Tack never removes a copy that the record of a hook that stays claims.
+Every other part of the file stays the operator's.
 _Avoid_: entry alone (a `tack.yaml`, catalog or journal entry), managed entry, owned key
 
 **Extension**:
@@ -529,8 +531,8 @@ _Avoid_: link record (one per link destination), entry list
 
 **Edited handler**:
 A handler in a settings file that is the operator's edit of one Tack recorded and the file no longer
-holds: no record holds it, and under the same event it runs the same command, prompt, URL or MCP
-tool. A handler that runs anything else may be the operator's own, however much else it shares with
+holds: no record holds it, the same sync does not adopt it for another hook, and under the same
+event it runs the same command, prompt, URL or MCP tool. A handler that runs anything else may be the operator's own, however much else it shares with
 Tack's, so it is never taken for an edited one. `sync --force` replaces
 it with the hook's own; a record of a hook no longer selected is retired as `changed` when one is
 left, or a removal leaves one, and the warning `settings-entry-left` names it, as it keeps running. Several candidates are
