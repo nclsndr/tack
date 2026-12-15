@@ -72,7 +72,7 @@ const deliverHook = Effect.fnUntraced(function* (world: TackWorld) {
   for (const file of Object.values(settings)) yield* write(file, JSON.stringify(theirs));
   for (const args of [
     ["adapter", "enable", "claude", "codex", "--apply"],
-    ["project", "share", "codex", "--project", "workspace"],
+    ["project", "hooks", "enable", "codex", "--project", "workspace"],
     ["pick", "include", "team:hook:review-batches", "--user"],
     ["pick", "include", "team:hook:review-batches", "--project", "workspace"],
     ["sync", "--all", "--apply"],
@@ -106,8 +106,8 @@ const entriesAfter = {
   toTheNextSync: [
     "source-relocate",
     "project-rename",
-    "project-share",
-    "project-unshare",
+    "project-hooks-enable",
+    "project-hooks-disable",
     "pick-include",
     "pick-exclude",
     "pick-remove",
@@ -530,7 +530,7 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
       ],
     },
     { runs: [["project", "rename", "workspace", "app", "--apply"]] },
-    { runs: [["project", "unshare", "codex", "--project", "workspace"]] },
+    { runs: [["project", "hooks", "disable", "codex", "--project", "workspace"]] },
     { runs: [["pick", "exclude", "team:hook:review-batches", "--user"]] },
     {
       runs: [
