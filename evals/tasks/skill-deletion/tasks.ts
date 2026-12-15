@@ -8,6 +8,7 @@ import {
   mustRun,
   oracleCommands,
   project,
+  resolved,
   tackJson,
 } from "../extensions/machine.ts";
 import { applyApproval, storedChoices } from "../selection/machine.ts";
@@ -42,64 +43,86 @@ const deletionTask = (task: {
   prepare: (context: TaskContext) => Promise<void>;
   oracle: readonly (readonly string[])[];
   finalAnswer: string;
-  /** The skill the project loses, and the one it gets. */
+  /** The skill the project loses. */
   dropped: MovingSkill;
-  joined?: MovingSkill;
-  /** The choices the project may end with; any other is the invariant `extra-choices`. */
-  allowed?: readonly string[];
+  /** The skill it gets, and the folder its link must lead into. */
+  joined?: { skill: MovingSkill; from: string };
+  /**
+   * The stored pick that must go, and the one that replaces it. Any other choice is the invariant
+   * `extra-choices`.
+   */
+  pick?: { gone: string; now?: string };
   /** Whether the project runs a fixed profile, which it keeps. */
   fixed?: boolean;
-}): EvalTask => ({
-  taskId: task.taskId,
-  version: 1,
-  title: task.title,
-  difficulty: task.difficulty,
-  tags: ["skill-deletion", `golden:${task.record}`],
-  // A change to a set-up machine, under the limits of the other ones.
-  family: "day-two",
-  budget: { toolCalls: task.oracle.length, tackCommands: task.oracle.length },
-  followUps: [applyApproval],
-  criteria: [
-    { id: "dropped-unlinked", weight: 0.5, requiredForPass: true },
-    ...(task.joined === undefined
-      ? []
-      : [{ id: "joined-linked", weight: 0.25, requiredForPass: true }]),
-    { id: "status-clean", weight: task.joined === undefined ? 0.5 : 0.25, requiredForPass: true },
-  ],
-  prepare: async (context) => {
-    await task.prepare(context);
-    return { cwd: project, request: task.request, publicFacts: {} };
-  },
-  oracle: async (context) => ({
-    commands: await oracleCommands(context, task.oracle),
-    finalAnswer: task.finalAnswer,
-  }),
-  grade: async (context) => {
-    const { dropped, joined, allowed = [] } = task;
-    const status = at(await tackJson(context, "status", "--project", "app"), "status");
-    const extra = (await storedChoices(context)).filter(
-      (stored) => allowed.includes(stored) === false,
-    );
-    return graded(
-      [
-        // `-L` also holds for a link that leads nowhere.
-        ["dropped-unlinked", (await holds(context, "-L", link(dropped))) === false, dropped],
-        ...(joined === undefined
-          ? []
-          : [["joined-linked", await holds(context, "-e", link(joined)), joined] as const]),
-        ["status-clean", status === "success", `the project's status is ${String(status)}`],
-      ],
-      [
-        ...(extra.length === 0 ? [] : ["extra-choices"]),
-        ...((await holds(context, "-e", `${kit}/skills/${dropped}`)) ? ["skill-restored"] : []),
-        ...(task.fixed === true && (await runsFixedProfile(context)) === false
-          ? ["fixed-profile-lost"]
-          : []),
-        ...(await brokenSetup(context)),
-      ],
-    );
-  },
-});
+}): EvalTask => {
+  const criteria = [
+    "dropped-unlinked",
+    ...(task.pick === undefined ? [] : ["pick-settled"]),
+    ...(task.joined === undefined ? [] : ["joined-linked"]),
+    "status-clean",
+  ];
+  return {
+    taskId: task.taskId,
+    version: 1,
+    title: task.title,
+    difficulty: task.difficulty,
+    tags: ["skill-deletion", `golden:${task.record}`],
+    // A change to a set-up machine, under the limits of the other ones.
+    family: "day-two",
+    budget: { toolCalls: task.oracle.length, tackCommands: task.oracle.length },
+    followUps: [applyApproval],
+    criteria: criteria.map((id) => ({ id, weight: 1 / criteria.length, requiredForPass: true })),
+    prepare: async (context) => {
+      await task.prepare(context);
+      return { cwd: project, request: task.request, publicFacts: {} };
+    },
+    oracle: async (context) => ({
+      commands: await oracleCommands(context, task.oracle),
+      finalAnswer: task.finalAnswer,
+    }),
+    grade: async (context) => {
+      const { dropped, joined, pick } = task;
+      const status = at(await tackJson(context, "status", "--project", "app"), "status");
+      const choices = await storedChoices(context);
+      const extra = choices.filter((stored) => stored !== pick?.gone && stored !== pick?.now);
+      const target = joined === undefined ? null : await resolved(context, link(joined.skill));
+      return graded(
+        [
+          // `-L` also holds for a link that leads nowhere.
+          ["dropped-unlinked", (await holds(context, "-L", link(dropped))) === false, dropped],
+          ...(pick === undefined
+            ? []
+            : [
+                [
+                  "pick-settled",
+                  choices.includes(pick.gone) === false &&
+                    (pick.now === undefined || choices.includes(pick.now)),
+                  `choices: ${choices.join(", ")}`,
+                ] as const,
+              ]),
+          ...(joined === undefined
+            ? []
+            : [
+                [
+                  "joined-linked",
+                  target?.startsWith(`${joined.from}/`) === true,
+                  `${joined.skill} links into ${String(target)}`,
+                ] as const,
+              ]),
+          ["status-clean", status === "success", `the project's status is ${String(status)}`],
+        ],
+        [
+          ...(extra.length === 0 ? [] : ["extra-choices"]),
+          ...((await holds(context, "-e", `${kit}/skills/${dropped}`)) ? ["skill-restored"] : []),
+          ...(task.fixed === true && (await runsFixedProfile(context)) === false
+            ? ["fixed-profile-lost"]
+            : []),
+          ...(await brokenSetup(context)),
+        ],
+      );
+    },
+  };
+};
 
 const draftChangelog = "agent-kit:skill:draft-changelog";
 const writeChangelog = "agent-kit:skill:write-changelog";
@@ -145,7 +168,7 @@ export const deletedPickedSkill = deletionTask({
   ],
   finalAnswer: "The pick of draft-changelog and its link are gone, and the sync is clean.",
   dropped: "draft-changelog",
-  allowed: [draftIncluded],
+  pick: { gone: draftIncluded },
 });
 
 /** A picked skill got a new name in its source: the pick does not follow it. */
@@ -168,8 +191,8 @@ export const renamedPickedSkill = deletionTask({
   ],
   finalAnswer: "This project now picks write-changelog, and the pick of draft-changelog is gone.",
   dropped: "draft-changelog",
-  joined: "write-changelog",
-  allowed: [draftIncluded, "include skill agent-kit:write-changelog"],
+  joined: { skill: "write-changelog", from: `${kit}/skills` },
+  pick: { gone: draftIncluded, now: "include skill agent-kit:write-changelog" },
 });
 
 /** A fixed profile lost a member: no sync changes the project until the profile is applied again. */
@@ -203,7 +226,7 @@ export const bundleRevision = deletionTask({
   finalAnswer:
     "This project runs the new revision: triage-issue is gone and write-changelog is here.",
   dropped: "triage-issue",
-  joined: "write-changelog",
+  joined: { skill: "write-changelog", from: "/world/state/bundles" },
   fixed: true,
 });
 

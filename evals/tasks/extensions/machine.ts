@@ -84,6 +84,14 @@ export const readText = async (context: TaskContext, path: string): Promise<stri
 /** Whether a `test` expression holds in the task container, such as `-L PATH`. */
 export const holds = async (context: TaskContext, ...expression: readonly string[]) =>
   (await context.exec({ argv: ["test", ...expression], cwd: "/world" })).exitCode === 0;
+/** Where a link ends up, every link on the way followed, or `null` when it leads nowhere. */
+export const resolved = async (context: TaskContext, link: string): Promise<string | null> => {
+  const { exitCode, stdout } = await context.exec({
+    argv: ["realpath", link],
+    cwd: "/world",
+  });
+  return exitCode === 0 ? stdout.trim() : null;
+};
 /** The fixture files whose text is no longer what preparation wrote. */
 export const changedFiles = async (
   context: TaskContext,

@@ -102,8 +102,10 @@ export async function prepareBundles(context: TaskContext): Promise<void> {
   await mustRun(context, [...applyBundle(1), "--apply"]);
 }
 
-/** Whether the project still runs a fixed profile. */
+/** Whether the project still runs the profile `ci`, the kit's or a bundle's, as a fixed application. */
 export const runsFixedProfile = async (context: TaskContext): Promise<boolean> =>
-  listAt(await tackJson(context, "profile"), "result", "profiles").some((profile) =>
-    listAt(profile, "appliedTo").some((target) => at(target, "projectName") === "app"),
+  listAt(await tackJson(context, "profile"), "result", "profiles").some(
+    (profile) =>
+      at(profile, "name") === "ci" &&
+      listAt(profile, "appliedTo").some((target) => at(target, "projectName") === "app"),
   );

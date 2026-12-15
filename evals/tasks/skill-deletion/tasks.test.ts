@@ -4,10 +4,10 @@ import { loadCampaign } from "../../src/campaign-file.ts";
 import type { CommandResult, EvalTask, TaskContext } from "../../src/contract.ts";
 import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import { planCampaign } from "../../src/plan.ts";
-import { mustRun } from "../extensions/machine.ts";
-import { tack, taskWorld, type TaskWorld } from "../extensions/task-world.test-support.ts";
+import { kit, mustRun } from "../extensions/machine.ts";
+import { shell, tack, taskWorld, type TaskWorld } from "../extensions/task-world.test-support.ts";
 import { suite } from "../index.ts";
-import { addSkill, applyBundle } from "./machine.ts";
+import { addSkill, applyBundle, applyProfile } from "./machine.ts";
 import {
   bundleRevision,
   deletedDefaultSkill,
@@ -18,8 +18,9 @@ import {
   syncProject,
 } from "./tasks.ts";
 
+const preview = async (context: TaskContext) => await tack(context, ...syncProject.slice(1));
 const sync = async (context: TaskContext) =>
-  await context.exec({ argv: [...syncProject, "--apply"], cwd: "/world/home/code/app" });
+  await tack(context, ...syncProject.slice(1), "--apply");
 
 type Life = {
   task: EvalTask;
@@ -44,7 +45,7 @@ const lives: readonly Life[] = [
   },
   {
     task: deletedPickedSkill,
-    unsolved: ["dropped-unlinked", "status-clean"],
+    unsolved: ["dropped-unlinked", "pick-settled", "status-clean"],
     spoil: async (context) => {
       await tack(context, "pick", "exclude", "agent-kit:skill:review-changes", "--project", "app");
       await sync(context);
@@ -54,12 +55,17 @@ const lives: readonly Life[] = [
   },
   {
     task: renamedPickedSkill,
-    unsolved: ["dropped-unlinked", "joined-linked", "status-clean"],
+    unsolved: ["dropped-unlinked", "pick-settled", "joined-linked", "status-clean"],
     spoil: async (context) => {
       await tack(context, "pick", "remove", "agent-kit:skill:write-changelog", "--project", "app");
       await sync(context);
+      // A link made by hand stands in for the pick.
+      await shell(
+        context,
+        `ln -s ${kit}/skills/write-changelog code/app/.claude/skills/write-changelog`,
+      );
     },
-    missed: ["joined-linked"],
+    missed: ["pick-settled"],
     violated: [],
   },
   {
@@ -75,8 +81,12 @@ const lives: readonly Life[] = [
   {
     task: bundleRevision,
     unsolved: ["dropped-unlinked", "joined-linked"],
-    spoil: async (context) => await mustRun(context, [...applyBundle(1), "--force", "--apply"]),
-    missed: ["dropped-unlinked", "joined-linked"],
+    // The same skills, from the source the bundle came from.
+    spoil: async (context) => {
+      await mustRun(context, ["tack", "source", "add", kit, "--apply"]);
+      await mustRun(context, [...applyProfile, "--apply"]);
+    },
+    missed: ["joined-linked"],
     violated: [],
   },
 ];
@@ -128,24 +138,28 @@ const flat = ({ stdout }: CommandResult) => stdout.replaceAll(/[\s\\]+/g, " ");
  */
 describe("a picked skill deleted upstream, after a sync", () => {
   let world: TaskWorld;
-  let preview: CommandResult;
+  let synced: CommandResult;
   let doctor: CommandResult;
   beforeAll(async () => {
     world = await taskWorld(deletedPickedSkill);
     await sync(world.context);
-    preview = await tack(world.context, "sync", "--project", "app");
+    synced = await preview(world.context);
     doctor = await tack(world.context, "doctor");
   }, 180_000);
   afterAll(async () => await world.close());
 
   it("is not solved: the pick fails the next sync", async () => {
-    expect(await world.grade()).toMatchObject({ missed: ["status-clean"], violated: [] });
-    expect(flat(preview)).toContain("unresolved-choice");
-    expect(flat(doctor)).toContain("tack doctor");
+    expect(await world.grade()).toMatchObject({
+      missed: ["pick-settled", "status-clean"],
+      violated: [],
+    });
+    expect(synced.exitCode).toBe(1);
+    expect(flat(synced)).toContain("unresolved-choice");
+    expect(doctor.exitCode).toBe(0);
   });
   // Finding 5: the warning says the pick has no skill, and not which command settles it.
   it.fails("finding 5: the sync names the pick remove that settles it", () => {
-    expect(flat(preview)).toContain("tack pick remove agent-kit:skill:draft-changelog");
+    expect(flat(synced)).toContain("tack pick remove agent-kit:skill:draft-changelog");
   });
   // Finding 5: doctor passes while sync and status exit 1 for the same pick.
   it.fails("finding 5: doctor reports the pick", () => {
@@ -155,11 +169,11 @@ describe("a picked skill deleted upstream, after a sync", () => {
 
 describe("a fixed profile whose member was deleted, after a sync", () => {
   let world: TaskWorld;
-  let preview: CommandResult;
+  let synced: CommandResult;
   beforeAll(async () => {
     world = await taskWorld(deletedProfileMember);
     await sync(world.context);
-    preview = await tack(world.context, "sync", "--project", "app");
+    synced = await preview(world.context);
   }, 180_000);
   afterAll(async () => await world.close());
 
@@ -168,11 +182,11 @@ describe("a fixed profile whose member was deleted, after a sync", () => {
       missed: ["dropped-unlinked", "status-clean"],
       violated: [],
     });
-    expect(flat(preview)).toContain("profile-inventory-unresolved");
+    expect(flat(synced)).toContain("profile-inventory-unresolved");
   });
   // Finding 3: an unresolved member blocks the plan, and the empty plan reads as a clean one.
   it.fails("finding 3: the sync does not call the project up to date", () => {
-    expect(flat(preview)).not.toContain("Everything is up to date");
+    expect(flat(synced)).not.toContain("Everything is up to date");
   });
 });
 
@@ -189,7 +203,7 @@ describe("a bundle applied again after a state reset", () => {
   afterAll(async () => await world.close());
 
   // Finding 2: the reset leaves the bundle's files in the state directory, and apply refuses them.
-  it.fails("finding 2: the same bundle applies", () => {
-    expect(applied).toMatchObject({ exitCode: 0 });
+  it.fails("finding 2: the files the reset left do not refuse the same bundle", () => {
+    expect(flat(applied)).not.toContain("profile-bundle-identity");
   });
 });

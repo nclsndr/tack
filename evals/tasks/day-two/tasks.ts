@@ -14,6 +14,7 @@ import {
   prepareMachine,
   project,
   ranTack,
+  resolved,
   tackJson,
   tackRuns,
   type HomeFiles,
@@ -34,14 +35,6 @@ const kitRegistration = async (context: TaskContext, path = kit) => {
     path: at(found, "registration", "canonicalPath"),
     count: sources.filter((source) => at(source, "origin") !== "builtin").length,
   };
-};
-/** Where a link ends up, every link on the way followed, or `null` when it leads nowhere. */
-const resolved = async (context: TaskContext, link: string): Promise<string | null> => {
-  const { exitCode, stdout } = await context.exec({
-    argv: ["realpath", link],
-    cwd: "/world",
-  });
-  return exitCode === 0 ? stdout.trim() : null;
 };
 const enabledAdapters = async (context: TaskContext): Promise<readonly unknown[]> =>
   listAt(await tackJson(context, "adapter"), "result", "enabledAdapters");

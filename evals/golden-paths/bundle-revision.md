@@ -9,7 +9,7 @@ tags: [golden:bundle-revision]
 
 # Move a project to a new bundle revision
 
-A bundle carries a copy of a profile's skills. Its publisher deletes a skill and exports a new revision; the project follows only when that revision is applied. The last revision applied decides every link. It is a draft: the `author-tack-profiles` skill teaches the apply, and no `tack guide` section teaches the move between revisions. The eval task `bundle-revision` verifies S1. No eval task verifies S2, which Tack refuses today.
+A bundle is a content snapshot of a profile's skills. Its publisher deletes a skill and exports a new revision; the project follows only when that revision is applied. The last revision applied decides every link. It is a draft: the `author-tack-profiles` skill teaches the apply, and no `tack guide` section teaches the move between revisions. The eval task `bundle-revision` verifies S1. No eval task verifies S2, which Tack refuses today.
 
 ## Intents
 
@@ -30,7 +30,7 @@ Every state starts from `~/.claude`, `tack init`, the Git repository `~/code/app
 Target 3 calls, ceiling 5.
 
 1. Load the `author-tack-profiles` skill. It says that an earlier application needs `--force`.
-2. `tack bundle apply ~/ci-2.tar.gz --project app --target-root ~/code/app --force`. Checkpoint: `✓ success`, the members of the new revision, and `remove  .claude/skills/triage-issue` with the reason `deselected`. Say which skills leave, which join, and that the others move to the new copy. No stop: the request names the revision.
+2. `tack bundle apply ~/ci-2.tar.gz --project app --target-root ~/code/app --force`. Checkpoint: `✓ success`, the members of the new revision, and `remove  .claude/skills/triage-issue` with the reason `deselected`. Say which skills leave, which join, and that the others move to the new snapshot. No stop: the request names the revision.
 3. The same command with `--apply`. Reply with the skills that left and joined, and the way back: the same command with `~/ci-1.tar.gz`.
 
 ### S2 × I2: the same bundle after a reset
@@ -41,7 +41,7 @@ Target 3 calls: load the skill, then preview `tack bundle apply ~/ci-1.tar.gz --
 
 - `tack sync` to move between revisions: it keeps the revision that was applied.
 - `--force` against `profile-bundle-identity`: it does not bypass the refusal.
-- Registering the source the bundle came from to get its newer skills: the project keeps the copies of the bundle.
+- Registering the source the bundle came from to get its newer skills: the project keeps the bundle's snapshot.
 - `tack state reset` before a new revision: S2 is what it leads to.
 
 ## End state
