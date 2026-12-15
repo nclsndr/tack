@@ -11,6 +11,7 @@ import {
   regeneratePage,
 } from "./components/command-reference.ts";
 import { groundRules, lenses, sharedAgents } from "./components/features-page/content.ts";
+import { getStarted, questions } from "./components/landing/content.ts";
 import { makeDemoSession, shellWords } from "./demo/demo-shell.ts";
 import config from "./rspress.config.ts";
 
@@ -297,6 +298,26 @@ describe("agent support", () => {
     expect(cells?.[1]).toBe(shared.scope === "User only" ? "-" : code(shared.folder));
     expect(cells?.[2]).toBe(shared.scope === "Project only" ? "-" : code(`~/${shared.folder}`));
     expect(cells?.[3]).toBe(`${shared.scope}${"note" in shared ? `, ${shared.note}` : ""}`);
+  });
+});
+
+describe("network claims", () => {
+  /** The commands that reach the network, which every sentence about it names. */
+  const networkCommands = ["import add", "import check"];
+  const copy = [
+    ...pages.map(({ text }) => text),
+    ...groundRules.rules.map(({ text }) => text),
+    ...getStarted.facts.map(({ text }) => text),
+    ...questions.map(({ answer }) => answer),
+  ];
+  const claims = copy
+    .flatMap((text) => text.replaceAll(/\s+/gu, " ").split(/(?<=\.) /u))
+    .filter((sentence) => /\breach(?:es)? the network\b/u.test(sentence));
+
+  it("names every command that reaches the network wherever the site says which do", () => {
+    expect(claims.length).toBeGreaterThan(0);
+    for (const claim of claims)
+      for (const command of networkCommands) expect(claim).toContain(command);
   });
 });
 

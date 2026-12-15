@@ -16,7 +16,7 @@ The core's skills are in `apps/cli/src/builtins/skills`, those of the extensions
 | `use-tack/SKILL.md` | Finding resources, the executable, state and scope, preview and apply, the stable JSON contract. |
 | `use-tack/references/setup.md` | `init`, the built-in skills, sources and projects, the extension switches, upgrade, state format, running a checkout. |
 | `use-tack/references/selection.md` | Selection defaults, picks, profile layers (order, diagnostics), `sync`, the adapter table and what each adapter delivers. |
-| `use-tack/references/imports.md` | `import add`, `import remove` and the `imports` records. |
+| `use-tack/references/imports.md` | `import add`, `import remove`, `import check` (experimental) and the `imports` records. |
 | `use-tack/references/maintenance.md` | Refresh, cleanup, removal reasons, links in the way, authoring checks, fixed profiles. |
 | `use-tack/references/output.md` | The JSON envelope, the stable payloads, exit codes and `internal-error`. |
 | `use-tack/references/explore.md` | `tack explore` modes, rows and keys, for an agent to explain to the operator. |

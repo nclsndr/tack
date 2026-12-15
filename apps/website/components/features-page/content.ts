@@ -366,7 +366,7 @@ export const lenses = [
     details: [
       {
         title: "Skills from GitHub, copied into your source.",
-        text: "Tack copies the skills you pick into your source and records where they came from. From then on the copy is yours.",
+        text: "Tack copies the skills you pick into your source and records where they came from. From then on the copy is yours. `tack import check`, experimental, reports upstream changes when you run it.",
         command: "tack import add github:org/repo --skill pdf --into agent-setup",
       },
       {
@@ -642,7 +642,7 @@ export const groundRules = {
     },
     {
       title: "Local and quiet.",
-      text: "Tack calls no model and has no telemetry. Tack itself reaches the network only for `tack import add`, to fetch from GitHub.",
+      text: "Tack calls no model and has no telemetry. Tack itself reaches the network only for `tack import add` and `tack import check`, to fetch from GitHub.",
     },
     {
       title: "Built for agents too.",

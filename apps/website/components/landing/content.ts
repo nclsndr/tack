@@ -273,7 +273,7 @@ export const questions = [
   {
     question: "Does it call a model or send data?",
     answer:
-      "No. Tack is a local CLI. It calls no model and has no telemetry. Only tack import add reaches the network, to fetch from GitHub.",
+      "No. Tack is a local CLI. It calls no model and has no telemetry. Only tack import add and tack import check reach the network, to fetch from GitHub.",
   },
 ] as const;
 
