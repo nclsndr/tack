@@ -197,7 +197,9 @@ at the folder's place. Adding, removing or reordering a skill or agent changes t
 A source gets none when it declares no guidance, or when it has no label: another source declares
 the same label, so neither has it (`source-label-clash`). When `<label>-guidance-tk` would pass the 64 characters of a skill name, which a label over
 52 characters makes it do, it gets none either, and the source check warns with
-`source-guidance-name-long`. The built-in sources declare guidance, so the user gets
+`source-guidance-name-long`. A source a bundle registers never gets one: a bundle carries its skills,
+agents and docs but not its guidance, as
+[tack bundle apply](./commands/bundle#tack-bundle-apply) says. The built-in sources declare guidance, so the user gets
 `tack-guidance-tk`, and `tack-docs-guidance-tk` or `tack-scripts-guidance-tk` while that extension is
 on. [Source format](./tack-yaml#description-and-guidance) describes the keys, and
 [Tell agents how to use a source](../guides/source-guidance) shows a whole skill.

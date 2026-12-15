@@ -165,6 +165,12 @@ machine needs no original source, no earlier sync and no `--force`. Existing int
 incomplete one, still needs `--force`, and files Tack did not make stay protected. A bundle never
 falls back to its original sources, and its defaults never reach other projects.
 
+A bundle carries skills, agents, scripts and docs, but no guidance skill. The `tack.yaml` it writes
+for each source declares only those resources, without the source's `description` or `guidance`, so
+a source the bundle registers declares no guidance and gets no `<label>-guidance-tk`. Its `bundle-`
+label, which comes from a digest, would also make that name pass the 64 characters of a skill name.
+The guidance stays with the original source: register it to read its guidance skill.
+
 Each label and each skill or agent name is unique across Tack's state, so `tack bundle apply`
 refuses, before it writes anything, a bundle whose sources take a label or a skill or agent name
 that a source present holds, a built-in one or a skill Tack generates included: the refusal
