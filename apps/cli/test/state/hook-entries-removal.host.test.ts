@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { commandSpecs } from "../../src/cli/commands/command-specs.ts";
 import { decodeState } from "../../src/domain/state/state-codec.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
@@ -41,6 +42,18 @@ const recordedFiles = Effect.fnUntraced(function* (world: TackWorld) {
   if ((yield* fs.exists(state)) === false) return [];
   const document = yield* decodeState(yield* readJson(state));
   return (document.data.settingsEntries ?? []).map(({ settingsPath }) => settingsPath).toSorted();
+});
+
+/** The status diagnostics and the settings-entries check of doctor, which read the same report. */
+const health = Effect.fnUntraced(function* (world: TackWorld) {
+  const status = decodeEnvelope((yield* hostTack(world, ["status", "--all"])).stdout);
+  const doctor = decodeEnvelope((yield* hostTack(world, ["doctor"])).stdout);
+  const report = Schema.decodeUnknownSync(DoctorReportSchema)(doctor.result);
+  return {
+    status,
+    check: report.checks.find(({ id }) => id === "settings-entries"),
+    text: flat(yield* humanTack(world, ["status", "--all"])),
+  };
 });
 
 /** The arguments that apply a fixed profile, or a bundle of one, to the world's project. */
@@ -236,6 +249,12 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
           ).toMatchObject([warning]);
           const run = expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
           expect(run.diagnostics).toMatchObject([warning]);
+          // Nothing else is left of the state, and status and doctor still show the entries.
+          const left = yield* health(world);
+          expect(left.text).toContain(
+            "Hook entries left running ~/.codex/hooks.json: review-batches",
+          );
+          expect(left.check).toMatchObject({ outcome: "warning", subjects: [settings.userCodex] });
           expect(yield* fs.readFileString(settings.userCodex)).toBe("{ broken");
           expect(yield* recordedFiles(world)).toEqual([settings.userCodex]);
           // A retry of owed links has nothing to do with the record, and never deletes it.
@@ -358,6 +377,25 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
           },
         ]);
         expect(yield* recordedFiles(world)).toContain(projectClaude);
+        // Status and doctor name what is owed and its retry, long after the refresh said so.
+        const owed = yield* health(world);
+        const retry = "tack state clean --pending --project workspace";
+        expect(owed.status.status).toBe("partial");
+        expect(owed.status.diagnostics).toContainEqual(
+          expect.objectContaining({
+            code: "settings-entry-owed",
+            message: expect.stringMatching(
+              /it is not valid JSON\. Fix it, then run `tack state clean --pending --project workspace --apply`/u,
+            ),
+            details: { settingsPath: projectClaude, hooks: "review-batches" },
+          }),
+        );
+        expect(owed.check?.outcome).toBe("failed");
+        expect(owed.check?.next?.join(" ")).toContain(retry);
+        expect(owed.check?.message).toContain(projectClaude);
+        expect(flat(yield* humanTack(world, ["status", "--project", "workspace"]))).toContain(
+          retry,
+        );
         // The root stays owed, so each retry finds it until its file can be changed.
         const pending = ["state", "clean", "--pending"];
         const still = expectPartial(yield* hostTack(world, [...pending, "--all", "--apply"]));
@@ -394,12 +432,61 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         expectPartial(yield* hostTack(world, refresh));
         expect(yield* recordedFiles(world)).toContain(projectClaude);
         yield* write(projectClaude, JSON.stringify(both));
-        const retry = ["state", "clean", "--pending", "--project", "solo", "--apply"];
-        expectSuccess(yield* hostTack(world, retry));
+        // A plain clean takes the entries out and keeps the project, as its picks would go with it.
+        expectSuccess(yield* hostTack(world, ["state", "clean", "--project", "solo", "--apply"]));
+        expect(yield* readJson(projectClaude)).toEqual(theirs);
+        const retry = ["state", "clean", "--pending", "--project", "solo"];
+        const left = flat(yield* humanTack(world, retry));
+        expect(left).toContain("Project solo has no active root left");
+        expect(left).toContain("Next tack state clean --pending --project solo --apply");
+        expectSuccess(yield* hostTack(world, [...retry, "--apply"]));
         expect(yield* readJson(projectClaude)).toEqual(theirs);
         expect(yield* recordedFiles(world)).not.toContain(projectClaude);
         const projects = expectSuccess(yield* hostTack(world, ["project"]));
         expect(JSON.stringify(projects.result)).not.toContain('"solo"');
+      }),
+    ),
+  );
+
+  hookIt.effect("a clean that settles a root that left its project finishes its handoff", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* runGit(world.primaryRoot, ["worktree", "add", "--detach", world.worktreeRoot]);
+        const refresh = ["project", "refresh", "--project", "workspace", "--apply"];
+        expectSuccess(yield* hostTack(world, refresh));
+        yield* deliverHook(world);
+        const { projectClaude } = yield* settingsFiles(world, world.worktreeRoot);
+        yield* write(projectClaude, "{ broken");
+        yield* fs.remove(path.join(world.primaryRoot, ".git", "worktrees"), { recursive: true });
+        const refused = flat(yield* humanTack(world, refresh));
+        expect(refused).toContain("1 settings file not readable");
+        expect(refused).toContain("Next tack state clean --pending --project workspace");
+        yield* write(projectClaude, JSON.stringify(both));
+        // Run again without --pending, the clean covers the root and leaves nothing to retry.
+        expectSuccess(
+          yield* hostTack(world, ["state", "clean", "--project", "workspace", "--apply"]),
+        );
+        expect(yield* readJson(projectClaude)).toEqual(theirs);
+        const projects = expectSuccess(yield* hostTack(world, ["project"]));
+        expect(JSON.stringify(projects.result)).not.toContain(world.worktreeRoot);
+      }),
+    ),
+  );
+
+  hookIt.effect("a clean says which settings file it cannot use, and names its retry", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const settings = yield* deliverHook(world);
+        yield* write(settings.userClaude, "{ broken");
+        yield* fs.chmod(settings.userCodex, 0o444);
+        const clean = ["state", "clean", "--user"];
+        expect(flat(yield* humanTack(world, clean))).toContain("1 settings file not readable");
+        const applied = flat(yield* humanTack(world, [...clean, "--apply"]));
+        expect(applied).toContain("1 settings file not readable, 1 settings file not written");
+        expect(applied).toContain("Next tack state clean --user --apply");
       }),
     ),
   );
@@ -493,6 +580,18 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         for (const file of Object.values(settings))
           expect(yield* readJson(file), file).toEqual(both);
         expect(yield* recordedFiles(world)).toEqual(Object.values(settings).toSorted());
+        // What no sync plans any more stays in sight: the entries a source remove left are pending.
+        const { status, check, text } = yield* health(world);
+        if (row.args[0] === "source") {
+          expect(check?.next?.slice(0, 3)).toEqual(["tack", "sync", "--all"]);
+          expect(status.diagnostics).toContainEqual(
+            expect.objectContaining({ code: "settings-entry-pending" }),
+          );
+          return;
+        }
+        expect(text).toContain("Hook entries left running");
+        expect(text).toContain("tack state clean");
+        expect(check).toMatchObject({ outcome: "warning", subjects: named });
       }),
     ),
   );
@@ -531,6 +630,9 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
     },
     { runs: [["project", "rename", "workspace", "app", "--apply"]] },
     { runs: [["project", "hooks", "disable", "codex", "--project", "workspace"]] },
+    { runs: [["project", "hooks", "enable", "codex", "--project", "workspace"]] },
+    { runs: [["pick", "include", "team:hook:review-batches", "--user"]] },
+    { runs: [["pick", "remove", "team:hook:review-batches", "--user"]] },
     { runs: [["pick", "exclude", "team:hook:review-batches", "--user"]] },
     {
       runs: [

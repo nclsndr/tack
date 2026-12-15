@@ -35,6 +35,7 @@ import {
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { destinationObservationMessage } from "../links/managed-link-ownership.ts";
 import { classifyDestination, isOwnedClaim } from "../links/link-delivery.ts";
+import { unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 import { planMountRemoval } from "../links/mount-links.ts";
 import { planHookEntryRemoval } from "../settings-entries/hook-entries.ts";
 import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
@@ -284,7 +285,7 @@ const hookEntriesInScope = (
   const project = stateProjects(state).find((candidate) => candidate.name === target.projectName);
   if (project?.removalIntent === "project") return false;
   if (scope._tag === "maintenance")
-    return project?.removingRoots.includes(target.canonicalPath) === true;
+    return unsyncedReasonOf(state.data, record) === "root-handed-off";
   return (
     scope._tag === "retry-targets" &&
     targetMatches(record, scope.targets) &&
@@ -407,6 +408,24 @@ export const planRemoval = Effect.fnUntraced(function* (
     }),
   );
   const cause = causeForRemovalRequest(scope, request.cause);
+  // The projects whose handed-off roots a retry finishes once nothing is owed there.
+  const handoffs =
+    scope._tag === "maintenance" || scope._tag === "retry-targets"
+      ? stateProjects(state)
+          .filter((candidate) =>
+            candidate.removingRoots.some(
+              (canonicalPath) =>
+                scope._tag === "maintenance" ||
+                targetMatches(
+                  {
+                    target: { _tag: "project-root", canonicalPath, projectName: candidate.name },
+                  },
+                  scope.targets,
+                ),
+            ),
+          )
+          .map((candidate) => reportProjectRecord(candidate))
+      : [];
   const mountActions = yield* Effect.forEach(
     docsEvidenceForRemoval(state, evidenceScope),
     planMountRemoval,
@@ -428,13 +447,7 @@ export const planRemoval = Effect.fnUntraced(function* (
     ...(mountActions.length === 0 ? {} : { mountActions }),
     ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     ...(project === undefined ? {} : { expectedProject: reportProjectRecord(project) }),
-    ...(scope._tag === "maintenance"
-      ? {
-          expectedProjects: stateProjects(state)
-            .filter((candidate) => candidate.removingRoots.length > 0)
-            .map((candidate) => reportProjectRecord(candidate)),
-        }
-      : {}),
+    ...(scope._tag === "maintenance" || handoffs.length > 0 ? { expectedProjects: handoffs } : {}),
     finalizeProject,
     kind: "managed-removal-plan",
     scope,

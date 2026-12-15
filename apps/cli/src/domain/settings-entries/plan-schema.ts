@@ -91,6 +91,27 @@ const SkippedHookSchema = Schema.Struct({
 /** A selected hook the harness does not get, with what of it the harness cannot run. */
 export type SkippedHook = typeof SkippedHookSchema.Type;
 
+/**
+ * Hook entries Tack recorded in one settings file that no sync plans, so nothing but a cleanup takes
+ * them out while the file holds them:
+ *
+ * - `root-handed-off`: their root left its project, and Tack owes their removal.
+ * - `root-unregistered`: no registered project holds their root, as after `project remove`.
+ * - `adapter-disabled`: their adapter is not enabled.
+ *
+ * `issue` is why Tack cannot read the file; absent when it can.
+ */
+export const UnsyncedHookEntriesSchema = Schema.Struct({
+  settingsPath: CanonicalPathSchema,
+  adapter: AdapterIdSchema,
+  target: ManagedLinkTargetSchema,
+  hooks: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+  reason: Schema.Literals(["root-handed-off", "root-unregistered", "adapter-disabled"]),
+  issue: Schema.optionalKey(SettingsIssueSchema),
+});
+/** Recorded hook entries of one settings file that no sync plans. */
+export type UnsyncedHookEntries = typeof UnsyncedHookEntriesSchema.Type;
+
 /** The plan for one settings file of one adapter and target. */
 export const SettingsFilePlanSchema = Schema.Struct({
   settingsPath: CanonicalPathSchema,

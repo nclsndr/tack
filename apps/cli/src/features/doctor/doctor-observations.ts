@@ -1,6 +1,7 @@
 import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
-import { compareCodeUnits, plural, skippedCheck, sorted } from "@tackup/definitions";
+import { compareCodeUnits, plural, selectorFlags, skippedCheck, sorted } from "@tackup/definitions";
+import type { UnsyncedHookEntries } from "../../domain/settings-entries/plan-schema.ts";
 import type { StatusDestination, StatusReport } from "../../domain/status/status-schema.ts";
 import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
@@ -448,12 +449,17 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
   };
 };
 
+/** Hook entries no sync plans, as one clause: each settings file with its hooks. */
+const unsyncedText = (files: ReadonlyArray<UnsyncedHookEntries>) =>
+  files.map(({ settingsPath, hooks }) => `${hooks.join(", ")} in ${settingsPath}`).join("; ");
+
 /**
  * The hook entries of every target: `ok` when a sync would change none and meets no conflict,
  * otherwise failed, as the links check fails on a link a sync would create or on drift. It names
  * each conflict by its code, hook and settings file, and counts the files with entries to change;
- * `tack sync --all` previews both, each conflict worded with its fix. A hook a harness skips is no
- * problem.
+ * `tack sync --all` previews both, each conflict worded with its fix. Entries Tack owes the removal
+ * of fail it too, with the retry of that removal. Entries that a removal or a disabled adapter left
+ * running are a warning. A hook a harness skips is no problem.
  */
 export const settingsEntriesCheck = (status: StatusReport, next: NextCommand): DoctorCheck => {
   const files = status.settingsEntries ?? [];
@@ -469,13 +475,29 @@ export const settingsEntriesCheck = (status: StatusReport, next: NextCommand): D
     }),
   );
   const pending = files.filter((file) => file.actions.length > 0);
-  if (conflicts.length === 0 && pending.length === 0)
+  const unsynced = status.unsyncedHookEntries ?? [];
+  const owed = unsynced.filter(({ reason }) => reason === "root-handed-off");
+  const kept = unsynced.filter(({ reason }) => reason !== "root-handed-off");
+  const failed = conflicts.length + pending.length + owed.length > 0;
+  if (failed === false && kept.length === 0)
     return {
       id: "settings-entries",
       outcome: "ok",
       message: "Every settings file holds the hook entries Tack recorded, and none is pending.",
     };
+  const bySync = conflicts.length + pending.length > 0;
+  const [firstOwed] = owed;
   const parts = [
+    ...(owed.length === 0
+      ? []
+      : [
+          `Hook entries of a root that left its project still owe their removal: ${unsyncedText(owed)}`,
+        ]),
+    ...(kept.length === 0
+      ? []
+      : [
+          `Hook entries that no sync plans keep running: ${unsyncedText(kept)}. tack status --all says why and what takes them out`,
+        ]),
     ...(conflicts.length === 0
       ? []
       : [`${plural(conflicts.length, "hook entry conflict")}: ${conflicts.join("; ")}`]),
@@ -485,16 +507,23 @@ export const settingsEntriesCheck = (status: StatusReport, next: NextCommand): D
   ];
   return {
     id: "settings-entries",
-    outcome: "failed",
-    message: `${parts.join(". ")}. tack sync --all previews each one with its fix.`,
+    outcome: failed ? "failed" : "warning",
+    message: `${parts.join(". ")}.${bySync ? " tack sync --all previews each one with its fix." : ""}`,
     subjects: sorted([
-      ...new Set(
-        files.flatMap((file) =>
+      ...new Set([
+        ...files.flatMap((file) =>
           file.conflicts.length + file.actions.length === 0 ? [] : [file.settingsPath],
         ),
-      ),
+        ...unsynced.map(({ settingsPath }) => settingsPath),
+      ]),
     ]),
-    next: next(["tack", "sync", "--all"]),
+    next: next(
+      bySync
+        ? ["tack", "sync", "--all"]
+        : firstOwed === undefined
+          ? ["tack", "status", "--all"]
+          : ["tack", "state", "clean", "--pending", ...selectorFlags(firstOwed.target)],
+    ),
   };
 };
 

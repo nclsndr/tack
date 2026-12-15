@@ -365,6 +365,10 @@ const entryConflictDetails = (file: SettingsFilePlan, conflict: SettingsEntryCon
   }
 };
 
+/** The command that retries the removals owed on one target. */
+const pendingCleanCommand = (target: SettingsFilePlan["target"]) =>
+  commandLine("state-clean", "--pending", ...selectorFlags(target), "--apply");
+
 /** The diagnostic code of a settings file that Tack left as it is. */
 const settingsIssueCode = (issue: SettingsFileIssue) =>
   issue === "cannot-write" ? "settings-file-unwritable" : "settings-file-unreadable";
@@ -421,7 +425,7 @@ const removalEntryWarnings = (
     );
     const retry =
       plan.scope._tag === "retry-targets" || plan.scope._tag === "maintenance"
-        ? `run \`${commandLine("state-clean", "--pending", ...selectorFlags(file.target), "--apply")}\``
+        ? `run \`${pendingCleanCommand(file.target)}\``
         : "run this command again";
     return [...unreadable, ...failed].map(({ issue, hooks }) => ({
       retry,
@@ -478,7 +482,8 @@ const entryWarnings = (
 /**
  * What `status` reports of the settings entries a sync of its targets would plan: the warnings a
  * sync gives, and one `settings-entry-pending` per file with entries to write, rewrite, adopt,
- * remove or forget, as a link a sync would create is pending work.
+ * remove or forget, as a link a sync would create is pending work. Entries whose root left its
+ * project are an owed removal, one `settings-entry-owed` per file.
  */
 const statusEntryWarnings = (report: StatusReport) => {
   const syncFlags = selectorFlags(report.selection.selector);
@@ -499,6 +504,18 @@ const statusEntryWarnings = (report: StatusReport) => {
             },
           ];
     }),
+    ...(report.unsyncedHookEntries ?? []).flatMap(
+      ({ settingsPath, target, hooks, reason, issue }) =>
+        reason === "root-handed-off"
+          ? [
+              {
+                code: "settings-entry-owed",
+                message: `${target.canonicalPath} left its project, but Tack has not taken the hook entries of ${andList(hooks)} out of ${settingsPath} yet. ${issue === undefined ? "Run" : `Tack cannot use the file: ${settingsIssueWords[issue]}. Fix it, then run`} \`${pendingCleanCommand(target)}\`.`,
+                details: { settingsPath, hooks: andList(hooks) },
+              },
+            ]
+          : [],
+    ),
   ];
 };
 

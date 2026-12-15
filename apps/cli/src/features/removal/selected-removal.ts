@@ -6,7 +6,6 @@ import {
 } from "../../domain/links/managed-link-schema.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import {
-  projectAllRoots,
   selectionEcho,
   selectTargets,
   type ManagedTarget,
@@ -29,6 +28,7 @@ import { ReconciliationSelectionSchema } from "../../domain/reconciliation/recon
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
+import { unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 
 /** Invocation-scoped inputs for cleaning or retrying managed links on selected targets. */
 export type SelectedRemovalOptions = {
@@ -84,18 +84,15 @@ const orphanedSettingsEntryTargets = (
   state: State,
   selector: ResolvedSelector,
 ): ReadonlyArray<ManagedLinkTarget> =>
-  (state.data.settingsEntries ?? []).flatMap(({ target }) =>
-    target._tag === "project-root" &&
-    (selector._tag === "all" ||
-      (selector._tag === "project" && selector.projectName === target.projectName)) &&
-    state.data.projects.every(
-      (project) =>
-        project.name !== target.projectName ||
-        projectAllRoots(project).includes(target.canonicalPath) === false,
-    )
+  (state.data.settingsEntries ?? []).flatMap((record) => {
+    const { target } = record;
+    return target._tag === "project-root" &&
+      (selector._tag === "all" ||
+        (selector._tag === "project" && selector.projectName === target.projectName)) &&
+      unsyncedReasonOf(state.data, record) === "root-unregistered"
       ? [target]
-      : [],
-  );
+      : [];
+  });
 
 type SelectedRequest = { readonly request: RemovalRequest; readonly selection: SelectionEcho };
 

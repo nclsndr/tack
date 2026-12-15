@@ -869,7 +869,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
         );
         expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
         const kept =
-          "Hook entries stay in ~/.codex/hooks.json and keep running: review-batches. They stay until codex is enabled again and synced, or until you remove them by hand.";
+          "Hook entries stay in ~/.codex/hooks.json and keep running: review-batches. They stay until codex is enabled again and synced, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.";
         expect(flat(yield* humanTack(world, ["adapter", "disable", "codex"]))).toContain(kept);
         expect(flat(yield* humanTack(world, ["adapter", "disable", "codex", "--apply"]))).toContain(
           kept,
@@ -897,7 +897,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           ],
         });
         expect(flat(yield* humanTack(world, ["project", "remove", "workspace"]))).toContain(
-          "and keep running: review-batches. They stay until project workspace is registered again, or until you remove them by hand.",
+          "and keep running: review-batches. They stay until project workspace is registered again, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.",
         );
       }),
     ),

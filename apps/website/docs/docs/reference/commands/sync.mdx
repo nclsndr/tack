@@ -265,7 +265,10 @@ checks run only while their extension is on.
 - **`settings-entries`** fails when a sync of every target would meet a hook entry conflict
   (`settings-entry-drift`, `settings-entry-foreign` or `settings-file-unreadable`) or would change
   a hook's entries in a settings file, and names `tack sync --all`, whose preview words each
-  conflict with its fix. A hook a harness skips is no problem.
+  conflict with its fix. It also fails while a root that left its project still owes the removal of
+  hook entries (`settings-entry-owed` in `tack status`), and names `tack state clean --pending`. It
+  only warns on entries left running by a removed project or a disabled adapter. A hook a harness
+  skips is no problem.
 
 Each check has an outcome of `ok`, `warning`, `failed` or `skipped`, a message and, when a cause is
 known, the exact command that addresses it, as a preview unless the operation is immediate. It never

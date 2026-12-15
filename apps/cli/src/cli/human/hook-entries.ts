@@ -59,7 +59,8 @@ export const settingsEntryCounts = (
 
 /**
  * The hook entries of a cleanup as summary phrases: those it takes out of their settings files and
- * the records it only forgets, then, once applied, the files it left unwritten.
+ * the records it only forgets, then the files it cannot read and, once applied, those it left
+ * unwritten.
  */
 export const hookRemovalSummary = (
   plans: ReadonlyArray<SettingsFilePlan>,
@@ -74,10 +75,14 @@ export const hookRemovalSummary = (
           `${plural(count, "hook entry", "hook entries")} ${applied === undefined ? preview : done}`,
         ];
   };
+  const unreadable = plans.filter(({ conflicts }) =>
+    conflicts.some(({ _tag }) => _tag === "settings-file-unreadable"),
+  ).length;
   const unwritten = unwrittenCount(applied);
   return [
     ...phrase("entry-remove", "to remove", "removed"),
     ...phrase("entry-retire", "to forget", "forgotten"),
+    ...(unreadable === 0 ? [] : [`${plural(unreadable, "settings file")} not readable`]),
     ...(unwritten === 0 ? [] : [`${plural(unwritten, "settings file")} not written`]),
   ];
 };

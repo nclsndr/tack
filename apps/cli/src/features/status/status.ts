@@ -36,7 +36,7 @@ import type {
   ReconciliationConflict,
   ReconciliationPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
-import { planHookEntries } from "../settings-entries/hook-entries.ts";
+import { observeUnsyncedHookEntries, planHookEntries } from "../settings-entries/hook-entries.ts";
 import { collisionReasons } from "../../domain/choices/selection.ts";
 import {
   managedLinkEvidenceEqual,
@@ -764,6 +764,9 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   );
   // The hook entries a sync of the same targets would write, planned without writing.
   const settingsEntries = yield* planHookEntries(state, catalog, plan, { force: false });
+  const unsyncedHookEntries = yield* observeUnsyncedHookEntries(state, (target) =>
+    scopeIncludesTarget(scope, target),
+  );
   const sourcesSkillReports = yield* Effect.forEach(sourcesSkills.skills, observeSourcesSkill);
   const excludes = userLinkedExcludes(
     userLinks,
@@ -833,6 +836,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     selection: selectionEcho(selected),
     scope,
     ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
+    ...(unsyncedHookEntries.length === 0 ? {} : { unsyncedHookEntries }),
     sources: sourceStatuses(sourceInspections),
     stateDirectory,
     version: statusReportVersion,

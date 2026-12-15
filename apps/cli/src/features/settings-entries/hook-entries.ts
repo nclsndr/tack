@@ -3,9 +3,11 @@ import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import type {
-  SettingsFileApplication,
-  SettingsFilePlan,
+import {
+  UnsyncedHookEntriesSchema,
+  type SettingsFileApplication,
+  type SettingsFilePlan,
+  type UnsyncedHookEntries,
 } from "../../domain/settings-entries/plan-schema.ts";
 import {
   documentAfter,
@@ -35,7 +37,7 @@ import {
   type HookCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { projectHookAdaptersOf } from "../../domain/state/state-intent.ts";
+import { projectHookAdaptersOf, unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { writeFileStaged } from "../file-access.ts";
 
@@ -220,6 +222,55 @@ export const planHookEntryRemoval = (
       });
     }),
   );
+
+/**
+ * The recorded hook entries that no sync plans and that their settings file still holds, or that it
+ * may hold when Tack cannot read it: per reason and file, what a cleanup would take out.
+ *
+ * @param included - Whether a target is one the caller reports on.
+ */
+export const observeUnsyncedHookEntries = Effect.fnUntraced(function* (
+  state: State,
+  included: (target: SettingsEntryRecord["target"]) => boolean,
+) {
+  const records = state.data.settingsEntries ?? [];
+  const reasons = UnsyncedHookEntriesSchema.fields.reason.literals;
+  const found = yield* Effect.forEach(reasons, (reason) =>
+    planHookEntryRemoval(
+      records,
+      (record) => included(record.target) && unsyncedReasonOf(state.data, record) === reason,
+    ).pipe(
+      Effect.map((files) =>
+        files.flatMap(
+          ({ settingsPath, adapter, target, actions, conflicts }): Array<UnsyncedHookEntries> => {
+            const unreadable = conflicts.find(({ _tag }) => _tag === "settings-file-unreadable");
+            const hooks =
+              unreadable?._tag === "settings-file-unreadable"
+                ? unreadable.hooks
+                : actions.flatMap((action) =>
+                    action._tag === "entry-remove" ? [action.record.resource.name] : [],
+                  );
+            return hooks.length === 0
+              ? []
+              : [
+                  {
+                    settingsPath,
+                    adapter,
+                    target,
+                    hooks,
+                    reason,
+                    ...(unreadable?._tag === "settings-file-unreadable"
+                      ? { issue: unreadable.issue }
+                      : {}),
+                  },
+                ];
+          },
+        ),
+      ),
+    ),
+  );
+  return found.flat();
+});
 
 /**
  * Writes a settings file through a staged file beside the file it resolves to. A settings file that

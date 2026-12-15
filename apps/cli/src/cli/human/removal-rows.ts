@@ -474,8 +474,13 @@ export const removalAppliedSummary = (result: RemovalResult) => {
 
 /** Whether applying a removal plan would change anything: a link to remove or a record to forget. */
 export const removalHasChanges = (
-  plan: Pick<RemovalPlan, "actions" | "mountActions" | "settingsEntries">,
+  plan: Pick<RemovalPlan, "actions" | "mountActions" | "settingsEntries" | "expectedProjects">,
 ) =>
+  // A retry also finishes the roots that left these projects, even when nothing is left there, unless
+  // something there still blocks it.
+  ((plan.expectedProjects ?? []).length > 0 &&
+    plan.actions.every((action) => action._tag !== "blocked") &&
+    (plan.settingsEntries ?? []).every((file) => file.conflicts.length === 0)) ||
   plan.actions.some((action) => action._tag !== "blocked") ||
   (plan.settingsEntries ?? []).some((file) => file.actions.length > 0) ||
   (plan.mountActions ?? []).some((action) => action.action === "remove");

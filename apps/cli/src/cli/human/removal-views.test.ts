@@ -798,7 +798,7 @@ describe("adapter disable", () => {
       ),
     ]) {
       expect(flat(output)).toContain(
-        "Hook entries stay in /home/me/.cursor/hooks.json and keep running: fmt, guard. They stay until cursor is enabled again and synced, or until you remove them by hand.",
+        "Hook entries stay in /home/me/.cursor/hooks.json and keep running: fmt, guard. They stay until cursor is enabled again and synced, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.",
       );
     }
     expectViewContract(adapterEnvelope(plan), { views });
@@ -1201,7 +1201,7 @@ describe("project remove", () => {
       hookEntriesKept: [keptHooks("/home/me/demo/.claude/settings.local.json")],
     });
     expect(flat(render(registrationEnvelope("project remove", plan)))).toContain(
-      "Hook entries stay in /home/me/demo/.claude/settings.local.json and keep running: fmt, guard. They stay until project demo is registered again, or until you remove them by hand.",
+      "Hook entries stay in /home/me/demo/.claude/settings.local.json and keep running: fmt, guard. They stay until project demo is registered again, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.",
     );
   });
 });

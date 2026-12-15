@@ -27,7 +27,7 @@ import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { hookEntriesSection, hookRemovalSummary, settingsEntryCounts } from "./hook-entries.ts";
 import type { HumanView } from "./human-view.ts";
-import { blockedStatusHints, retryHints, uniqueHints } from "./removal-hints.ts";
+import { blockedStatusHints, leftEntryHints, retryHints, uniqueHints } from "./removal-hints.ts";
 import {
   cleanupDocsRows,
   docsChanges,
@@ -143,9 +143,17 @@ const cleanupBlocks = (
   ];
 };
 
-/** What finalizing the projects of a preview will do once cleanup settles. */
+/** What finalizing the projects of a preview, or the roots that left them, will do once cleanup settles. */
 const finalizeLines = (plan: RemovalPlan, style: Style): ReadonlyArray<string> => {
-  if (!plan.finalizeProject) return [];
+  if (!plan.finalizeProject)
+    return (plan.expectedProjects ?? []).flatMap(({ name, roots, removingRoots = [] }) =>
+      paragraph(
+        roots.length === 0
+          ? `Project ${name} has no active root left: its registration is removed once all its cleanup settles.`
+          : `Project ${name} lets go of ${removingRoots.map((root) => style.path(root)).join(", ")} once all its cleanup settles.`,
+        { width: style.width, paint: style.dim },
+      ),
+    );
   const names =
     plan.scope._tag === "maintenance"
       ? (plan.expectedProjects ?? []).map((project) => project.name)
@@ -235,7 +243,15 @@ const selectedRemovalView = (command: SelectedCommand) =>
             ? entriesLeft || applied.actions.some((outcome) => outcome._tag !== "applied")
               ? [commandLine("state-reset", "--apply")]
               : []
-            : retryHints([applied]),
+            : [
+                ...retryHints([applied]),
+                // A link a clean leaves is owed; its hook entries are only the clean's to take out.
+                ...(plan.scope._tag !== "selected-targets"
+                  ? leftEntryHints(plan, applied)
+                  : entriesLeft
+                    ? [commandLine("state-clean", ...selectionArgs(selection), "--apply")]
+                    : []),
+              ],
       ),
     });
   });
@@ -260,6 +276,9 @@ const keptHookEntryLines = (
         ),
         ...paragraph(until, { width: style.width, paint: style.dim }),
       ];
+
+/** The cleanup that reaches the entries of any target, a removed project's included. */
+const untilCleanAll = `until \`${commandLine("state-clean", "--all", "--apply")}\` takes them out with every managed link`;
 
 // adapter disable
 
@@ -312,7 +331,7 @@ export const adapterDisableView = removalView<"adapter-disable">(
         kept.length === 0 ? [] : [style.bold("Kept"), ...keptSummaryLines(kept, style)],
         keptHookEntryLines(
           plan.hookEntriesKept,
-          `They stay until ${plan.adapter} is enabled again and synced, or until you remove them by hand.`,
+          `They stay until ${plan.adapter} is enabled again and synced, ${untilCleanAll}, or until you remove them by hand.`,
           style,
         ),
       ],
@@ -591,7 +610,7 @@ export const projectRemoveView = removalView<"project-remove">(
         applied === undefined ? finalizeLines(plan.removal, style) : [],
         keptHookEntryLines(
           plan.hookEntriesKept,
-          `They stay until project ${plan.project} is registered again, or until you remove them by hand.`,
+          `They stay until project ${plan.project} is registered again, ${untilCleanAll}, or until you remove them by hand.`,
           style,
         ),
       ],
@@ -905,6 +924,9 @@ export const projectRefreshView = removalView<"project-refresh">(
             ]
           : [
               ...retryHints(applied.removals, applied.refresh.removedProjects),
+              ...plan.removals.flatMap((removal, index) =>
+                leftEntryHints(removal, applied.removals[index]),
+              ),
               ...[
                 ...new Set(
                   applied.mounts

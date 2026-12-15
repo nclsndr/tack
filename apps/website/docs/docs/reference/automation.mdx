@@ -108,6 +108,11 @@ plan or result per owner and project, each with its `owner` and its actions. `ta
 `keptMounts` while an extension that is off still has mounts in the reported projects: each with its
 `owner`, `projectName`, `destinationPath` and `state` (`linked`, `absent` or `changed`).
 
+`unsyncedHookEntries` lists the [hook entries](./tack-yaml#hooks) Tack recorded that no sync plans and
+that keep running, per settings file: `adapter`, `target`, `hooks`, and as `reason` `root-handed-off`,
+`root-unregistered` or `adapter-disabled`. The first is an owed removal, with the warning
+`settings-entry-owed`.
+
 **Removals still owed.** `tack status`, the `tack sync` plan and result, and every removal result
 carry `pendingRemovals`: one list of the removals still owed, harness links and mounts alike, in
 destination order. Each entry holds the `cause`, the `destinationPath`, the link's evidence (a mount's

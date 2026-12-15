@@ -30,6 +30,7 @@ import {
   handOffRoot,
   removeProject,
 } from "../../domain/state/project-lifecycle.ts";
+import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
 import {
   concludeResult,
@@ -116,7 +117,6 @@ export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
 /** Finalizes projects whose selected cleanup obligations have all settled. */
 const finalizeRemovalScope = (state: State, plan: RemovalPlan): State => {
   if (
-    plan.scope._tag === "selected-targets" ||
     plan.scope._tag === "reset" ||
     plan.scope._tag === "adapter" ||
     plan.scope._tag === "source"
@@ -124,12 +124,21 @@ const finalizeRemovalScope = (state: State, plan: RemovalPlan): State => {
     return state;
   }
   if (plan.scope._tag === "maintenance") return finalizeHandoffs(state);
-  if (plan.scope._tag === "retry-targets") {
+  if (plan.scope._tag === "retry-targets" || plan.scope._tag === "selected-targets") {
+    // A clean keeps the configuration: it finishes the handoff of a root its project outlives, and
+    // leaves a project with no active root, whose picks would go with it, to a retry.
+    const clean = plan.scope._tag === "selected-targets";
+    const outlives = (name: string) =>
+      stateProjects(state).some(
+        (project) => project.name === name && projectLifecycle(project) === "active",
+      );
     return finalizeHandoffs(
       state,
       new Set(
         plan.scope.targets.flatMap((target) =>
-          target._tag === "project-root" ? [target.projectName] : [],
+          target._tag === "project-root" && (clean === false || outlives(target.projectName))
+            ? [target.projectName]
+            : [],
         ),
       ),
     );

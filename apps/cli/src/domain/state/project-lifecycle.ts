@@ -1,6 +1,7 @@
 import { sortAndDedupeStrings } from "../identity/ordering.ts";
 import type { State, StateProject } from "./state-schema.ts";
 import { projectLifecycle } from "../projects/project-schema.ts";
+import { unsyncedReasonOf } from "./state-intent.ts";
 
 /**
  * The lifecycle of a registered project as pure state transitions. A root is active, handed off
@@ -155,17 +156,14 @@ const holdsHarnessLinks = (state: State, projectName: string, root?: string) =>
       (root === undefined || record.target.canonicalPath === root),
   );
 
-/**
- * Whether a handoff root still owes the removal of hook entries, whose settings file could not be
- * changed. A project the operator asked to remove owes none: its entries stay, and its plan names them.
- */
-const owesHookEntries = (state: State, project: StateProject, root: string) =>
-  project.removalIntent !== "project" &&
+/** Whether a handoff root still owes the removal of hook entries, whose file could not be changed. */
+const owesHookEntries = (state: State, projectName: string, root: string) =>
   (state.data.settingsEntries ?? []).some(
-    ({ target }) =>
-      target._tag === "project-root" &&
-      target.projectName === project.name &&
-      target.canonicalPath === root,
+    (record) =>
+      record.target._tag === "project-root" &&
+      record.target.projectName === projectName &&
+      record.target.canonicalPath === root &&
+      unsyncedReasonOf(state.data, record) === "root-handed-off",
   );
 
 /**
@@ -185,7 +183,7 @@ export const finalizeHandoffs = (
     if (handoffRoots.length === 0) return [project];
     const retainedRoots = handoffRoots.filter(
       (root) =>
-        holdsHarnessLinks(state, project.name, root) || owesHookEntries(state, project, root),
+        holdsHarnessLinks(state, project.name, root) || owesHookEntries(state, project.name, root),
     );
     const removing = projectLifecycle(project) === "removing";
     const holdsAnyLink = holdsHarnessLinks(state, project.name);
