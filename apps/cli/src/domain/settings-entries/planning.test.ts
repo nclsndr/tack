@@ -38,7 +38,7 @@ const plan = (input: Partial<SettingsFileInput>) =>
     observation: { _tag: "absent" },
     force: false,
     // By default every record of the file is in scope, so its entries are all Tack owns there.
-    ownedEntries: (input.records ?? []).flatMap((each) => each.entries),
+    fileRecords: input.records ?? [],
     ...input,
   });
 
@@ -319,7 +319,7 @@ describe("planning one settings file", () => {
       case: "counts a group Tack wrote for a hook of another source as Tack's",
       input: {
         selected: [review],
-        ownedEntries: [entry("review")],
+        fileRecords: [record("twin", "review")],
         observation: holding("review"),
       },
       actions: [{ _tag: "entry-add", resource: hook("review"), entries: [entry("review")] }],
@@ -589,6 +589,7 @@ describe("applying one settings file's plan", () => {
           hooks: { UserPromptSubmit: [group("theirs"), group("lint"), group("old")] },
         },
         filePlan.actions,
+        [record("lint", "lint"), record("old", "old")],
       ),
     ).toEqual({
       model: "opus",
@@ -680,7 +681,7 @@ describe("applying one settings file's plan", () => {
     const document = {
       hooks: { UserPromptSubmit: [group("review"), group("mine"), group("review --mine")] },
     };
-    expect(documentAfter(document, removal.actions)).toEqual({
+    expect(documentAfter(document, removal.actions, [partlyChanged])).toEqual({
       hooks: { UserPromptSubmit: [group("mine"), group("review --mine")] },
     });
     expect(recordsAfter([partlyChanged], removal)).toEqual([]);
@@ -695,13 +696,14 @@ describe("applying one settings file's plan", () => {
       // The operator's own handler runs under another matcher, so it is not the edited one.
       const theirs = { matcher: "Edit", ...group("theirs") };
       const document = { hooks: { UserPromptSubmit: [theirs, editedGroup] } };
+      const records = [{ ...record("review", "review"), entries: [recorded] }];
       const forced = plan({
         selected: [{ resource: hook("review"), entries: [recorded] }],
-        records: [{ ...record("review", "review"), entries: [recorded] }],
+        records,
         observation: { _tag: "document", document },
         force: true,
       });
-      expect(documentAfter(document, forced.actions)).toEqual({
+      expect(documentAfter(document, forced.actions, records)).toEqual({
         hooks: { UserPromptSubmit: [theirs, recorded.group] },
       });
     },
@@ -717,7 +719,7 @@ describe("applying one settings file's plan", () => {
       observation: { _tag: "document", document },
       force: true,
     });
-    expect(documentAfter(document, forced.actions)).toEqual({
+    expect(documentAfter(document, forced.actions, [record("review", "review")])).toEqual({
       hooks: { UserPromptSubmit: [own, group("review")] },
     });
   });
@@ -725,7 +727,123 @@ describe("applying one settings file's plan", () => {
   it("records an adopted hook and writes nothing for it", () => {
     const adopted = plan({ selected: [review], observation: holding("review"), force: true });
     const document = { hooks: { UserPromptSubmit: [group("review")] } };
-    expect(documentAfter(document, adopted.actions)).toEqual(document);
+    expect(documentAfter(document, adopted.actions, [])).toEqual(document);
     expect(recordsAfter([], adopted)).toEqual([record("review", "review")]);
+  });
+});
+
+// Equal handlers carry no mark of whose they are: the file can hold fewer copies than Tack recorded,
+// and a removal then takes none that the record of a hook that stays claims.
+describe("equal handlers of several hooks", () => {
+  const lint = entry("lint");
+  const retimedLint = { hooks: [{ type: "command", command: "lint", timeout: 60 }] };
+  const recordOf = (name: string, ...entries: SettingsEntryRecord["entries"]) => ({
+    ...record(name, "lint"),
+    entries,
+  });
+  const selectedOf = ({ resource, entries }: SettingsEntryRecord) => ({ resource, entries });
+  const [a, b, c] = [recordOf("a", lint), recordOf("b", lint), recordOf("c", lint)];
+
+  it.each<{
+    readonly case: string;
+    readonly input: Partial<SettingsFileInput>;
+    readonly held: ReadonlyArray<ReturnType<typeof group>>;
+    readonly actions: ReadonlyArray<object>;
+    readonly after: ReadonlyArray<ReturnType<typeof group>>;
+  }>([
+    {
+      case: "takes one copy for the hook that leaves when the file holds one for each",
+      input: { selected: [selectedOf(b)], records: [a, b] },
+      held: [group("lint"), group("lint")],
+      actions: [{ _tag: "entry-remove", record: a }],
+      after: [group("lint")],
+    },
+    {
+      case: "only forgets the hook that leaves when the one copy left is the other's",
+      input: { selected: [selectedOf(b)], records: [a, b] },
+      held: [group("lint")],
+      actions: [{ _tag: "entry-retire", record: a, reason: "absent", left: [] }],
+      after: [group("lint")],
+    },
+    {
+      case: "leaves two hooks the two copies a third one leaves behind",
+      input: { selected: [selectedOf(b), selectedOf(c)], records: [a, b, c] },
+      held: [group("lint"), group("lint")],
+      actions: [{ _tag: "entry-retire", record: a }],
+      after: [group("lint"), group("lint")],
+    },
+    {
+      case: "takes the last copy once every hook that claims it leaves",
+      input: { records: [a, b] },
+      held: [group("theirs"), group("lint")],
+      actions: [
+        { _tag: "entry-remove", record: a },
+        { _tag: "entry-remove", record: b },
+      ],
+      after: [group("theirs")],
+    },
+    {
+      case: "keeps the copy of a hook of a source the sync does not cover",
+      input: { records: [a], fileRecords: [a, b] },
+      held: [group("lint")],
+      actions: [{ _tag: "entry-retire", record: a }],
+      after: [group("lint")],
+    },
+    {
+      case: "names the edited copy a leaving hook leaves, beside the copy of the other",
+      input: { selected: [selectedOf(c)], records: [b, c] },
+      held: [retimedLint, group("lint")],
+      actions: [{ _tag: "entry-retire", record: b, reason: "changed" }],
+      after: [retimedLint, group("lint")],
+    },
+    {
+      case: "takes the other handlers of a leaving hook, and not the one another hook claims",
+      input: {
+        selected: [selectedOf(b)],
+        records: [recordOf("a", lint, entry("review")), b],
+      },
+      held: [group("lint"), group("review")],
+      actions: [{ _tag: "entry-remove", left: [] }],
+      after: [group("lint")],
+    },
+    {
+      case: "takes one of the copies a hook writes twice, and leaves the other hook's",
+      input: { selected: [selectedOf(b)], records: [recordOf("a", lint, lint), b] },
+      held: [group("lint"), group("lint")],
+      actions: [{ _tag: "entry-remove" }],
+      after: [group("lint")],
+    },
+    {
+      case: "rewrites a hook its source changed, and leaves the copy of the other",
+      input: {
+        selected: [selectedOf(a), { ...selectedOf(b), entries: [entry("fmt")] }],
+        records: [a, b],
+      },
+      held: [group("lint")],
+      actions: [{ _tag: "entry-replace", record: b }],
+      after: [group("lint"), group("fmt")],
+    },
+    {
+      case: "leaves with --force the copy it adopts for one hook, which is another's edited one",
+      input: {
+        selected: [
+          selectedOf(a),
+          { resource: hook("slow"), entries: [{ event: "UserPromptSubmit", group: retimedLint }] },
+        ],
+        records: [a],
+        force: true,
+      },
+      held: [retimedLint],
+      actions: [{ _tag: "entry-replace", record: a }, { _tag: "entry-adopt" }],
+      after: [retimedLint, group("lint")],
+    },
+  ])("$case", ({ input, held, actions, after }) => {
+    const document = { hooks: { UserPromptSubmit: held } };
+    const planned = plan({ ...input, observation: { _tag: "document", document } });
+    expect(planned.conflicts).toEqual([]);
+    expect(planned.actions).toMatchObject(actions);
+    expect(
+      documentAfter(document, planned.actions, input.fileRecords ?? input.records ?? []),
+    ).toEqual({ hooks: { UserPromptSubmit: after } });
   });
 });

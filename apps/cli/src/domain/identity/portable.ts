@@ -25,10 +25,11 @@ export const isPlainObject = (value: unknown): value is Readonly<Record<string, 
 
 /**
  * Node's `util.isDeepStrictEqual` for the plain data Tack compares (primitives, arrays and plain
- * objects): primitives by `Object.is`, containers by prototype, keys and items.
+ * objects): primitives by `Object.is`, containers by prototype, keys and items. Unlike Node's, it
+ * holds -0 and 0 equal, as JSON text that Tack writes has one zero.
  */
 export const deepStrictEqual = (left: unknown, right: unknown): boolean => {
-  if (Object.is(left, right)) return true;
+  if (left === right || Object.is(left, right)) return true;
   if (isRecord(left) === false || isRecord(right) === false) return false;
   if (Object.getPrototypeOf(left) !== Object.getPrototypeOf(right)) return false;
   const keys = Object.keys(left);

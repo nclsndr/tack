@@ -6,7 +6,7 @@ import { decodeState } from "../../src/domain/state/state-codec.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { declare, write } from "#test/support/source-tree.ts";
+import { declare, hookText, write } from "#test/support/source-tree.ts";
 import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
 import type { TackWorld } from "#test/support/tack-world.ts";
 
@@ -92,6 +92,26 @@ const deliverHook = Effect.fnUntraced(function* (world: TackWorld) {
   ])
     expectSuccess(yield* hostTack(world, args));
   for (const file of Object.values(settings)) expect(yield* readJson(file), file).toEqual(both);
+  return settings;
+});
+
+/**
+ * Delivers a second hook, `twin`, whose handler equals the one `deliverHook` delivered, for the same
+ * targets, and returns the settings files.
+ */
+const deliverTwin = Effect.fnUntraced(function* (world: TackWorld) {
+  const path = yield* Path.Path;
+  const settings = yield* deliverHook(world);
+  yield* write(
+    path.join(path.dirname(world.sourceDirectory), "team", "hooks", "twin.json"),
+    hookText("tack-review"),
+  );
+  for (const args of [
+    ["pick", "include", "team:hook:twin", "--user"],
+    ["pick", "include", "team:hook:twin", "--project", "workspace"],
+    ["sync", "--all", "--apply"],
+  ])
+    expectSuccess(yield* hostTack(world, args));
   return settings;
 });
 
@@ -190,6 +210,64 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         expect(yield* recordedFiles(world)).toEqual(
           Object.values(settings)
             .filter((file) => removed.includes(file) === false)
+            .toSorted(),
+        );
+      }),
+    ),
+  );
+
+  hookIt.effect.each([
+    { runs: [["state", "clean", "--user", "--apply"]], emptied: userFiles },
+    { runs: [["state", "reset", "--apply"]], emptied: [...userFiles, ...projectFiles] },
+    {
+      runs: [
+        ["project", "hooks", "disable", "codex", "--project", "workspace"],
+        ["sync", "--project", "workspace", "--apply"],
+      ],
+      emptied: ["projectCodex"] as const,
+    },
+  ])("$runs takes out the one copy left of a handler two hooks wrote", ({ runs, emptied }) =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const settings = yield* deliverTwin(world);
+        // Someone deletes one of the two equal handlers in each file.
+        for (const file of Object.values(settings)) yield* write(file, JSON.stringify(both));
+        for (const args of runs) expectSuccess(yield* hostTack(world, args));
+        const gone = emptied.map((name) => settings[name]);
+        for (const file of Object.values(settings))
+          expect(yield* readJson(file), file).toEqual(gone.includes(file) ? theirs : both);
+        expect(yield* recordedFiles(world)).toEqual(
+          Object.values(settings)
+            .filter((file) => gone.includes(file) === false)
+            .flatMap((file) => [file, file])
+            .toSorted(),
+        );
+      }),
+    ),
+  );
+
+  hookIt.effect("project refresh, then its retry, take out the one copy two hooks wrote", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* runGit(world.primaryRoot, ["worktree", "add", "--detach", world.worktreeRoot]);
+        const refresh = ["project", "refresh", "--project", "workspace", "--apply"];
+        expectSuccess(yield* hostTack(world, refresh));
+        const settings = yield* deliverTwin(world);
+        const { projectClaude, projectCodex } = yield* settingsFiles(world, world.worktreeRoot);
+        yield* write(projectCodex, JSON.stringify(both));
+        yield* write(projectClaude, "{ broken");
+        yield* fs.remove(path.join(world.primaryRoot, ".git", "worktrees"), { recursive: true });
+        expectPartial(yield* hostTack(world, refresh));
+        expect(yield* readJson(projectCodex)).toEqual(theirs);
+
+        yield* write(projectClaude, JSON.stringify(both));
+        expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", "--all", "--apply"]));
+        expect(yield* readJson(projectClaude)).toEqual(theirs);
+        expect(yield* recordedFiles(world)).toEqual(
+          Object.values(settings)
+            .flatMap((file) => [file, file])
             .toSorted(),
         );
       }),

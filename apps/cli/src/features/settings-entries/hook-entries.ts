@@ -181,7 +181,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
         target: unit.target,
         selected,
         records: fileRecords.filter((record) => inScope(record.resource)),
-        ownedEntries: fileRecords.flatMap((record) => record.entries),
+        fileRecords,
         observation,
         ...(unit.events === undefined ? {} : { events: unit.events }),
         ...(unit.handlers === undefined ? {} : { handlers: unit.handlers }),
@@ -218,7 +218,7 @@ export const planHookEntryRemoval = (
         target,
         selected: [],
         records: fileRecords.filter(taken),
-        ownedEntries: fileRecords.flatMap((record) => record.entries),
+        fileRecords,
         observation,
         force: false,
       });
@@ -304,7 +304,11 @@ const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan
         issue: observation.issue,
       } satisfies SettingsFileApplication;
     const document = observation._tag === "document" ? observation.document : {};
-    const after = documentAfter(document, plan.actions);
+    const after = documentAfter(
+      document,
+      plan.actions,
+      recordsOfFile(writer.current().data.settingsEntries ?? [], plan.settingsPath),
+    );
     const unchanged =
       observation._tag === "absent"
         ? Object.keys(after).length === 0
