@@ -9,12 +9,13 @@ import { guidedScenarios } from "./onboarding/guided.ts";
 import { workerWorktree } from "./onboarding/worker.ts";
 import { onboardingWorld } from "./onboarding/world.ts";
 import { selectionTasks } from "./selection/tasks.ts";
+import { skillDeletionTasks } from "./skill-deletion/tasks.ts";
 import { sourceGuidanceTasks } from "./source-guidance/tasks.ts";
 
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named: a neutral example
  * task that exercises the eval runner, the tasks of the extension system, the selection tasks, the
- * source-guidance tasks, the day-two tasks and the onboarding scenarios.
+ * source-guidance tasks, the day-two tasks, the skill-deletion tasks and the onboarding scenarios.
  */
 export const suite: TaskSuite = {
   contractVersion: 1,
@@ -74,8 +75,8 @@ export const suite: TaskSuite = {
       },
     },
     {
-      // Change a set-up machine: follow a moved source, add an agent harness or a clone, answer
-      // from it.
+      // Change a set-up machine: follow a moved source or a deleted skill, add an agent harness or
+      // a clone, answer from it.
       id: "day-two",
       limits: {
         wallSeconds: 420,
@@ -110,6 +111,7 @@ export const suite: TaskSuite = {
     ...selectionTasks,
     ...sourceGuidanceTasks,
     ...dayTwoTasks,
+    ...skillDeletionTasks,
     ...guidedScenarios,
     workerWorktree,
   ],

@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the eval runner rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [selection tasks](#selection-tasks), the [source-guidance tasks](#source-guidance-tasks), the [day-two tasks](#day-two-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the eval runner rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [selection tasks](#selection-tasks), the [source-guidance tasks](#source-guidance-tasks), the [day-two tasks](#day-two-tasks), the [skill-deletion tasks](#skill-deletion-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -280,6 +280,20 @@ Each task keeps these invariants: the person's files keep their bytes, the kit g
 | `docs-reader-link` | wants the reader's link to one page, then to another             | the last answer links the second page's own route; at most one reader was started                   |
 
 [campaigns/day-two.json](campaigns/day-two.json) runs them on Claude Code, Sonnet low: a `smoke` stage on `source-relocate`, then `full`, every day-two task 3 times.
+
+## Skill-deletion tasks
+
+[tasks/skill-deletion/](tasks/skill-deletion/tasks.ts) covers what a source or a bundle leaves behind when it drops a skill. Each task replays one path of a [golden-path record](#golden-paths), whose tag it carries beside `skill-deletion`. It starts on the extension tasks' machine, after the maintainer's change and before any sync ([machine.ts](tasks/skill-deletion/machine.ts)), and runs in the family `day-two`.
+
+| Task                     | The person                                                                    | The grader checks                                                 |
+| ------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `deleted-default-skill`  | has a broken link to a default skill deleted from agent-kit                   | the link is gone                                                  |
+| `deleted-picked-skill`   | picked a skill that was deleted, and no longer needs it                       | the link and the pick are gone                                    |
+| `renamed-picked-skill`   | picked a skill that agent-kit renamed, and wants it under its new name        | the new name is picked and linked; the old pick and link are gone |
+| `deleted-profile-member` | runs a fixed profile that lost a member, which a sync does not repair         | the link is gone and the project still runs the profile           |
+| `bundle-revision`        | received a new revision of a bundle, which drops one skill and brings another | the new revision's skills are linked and the dropped one is not   |
+
+In every task the project's status must end as `success`, agent-kit's `release-notes` and `review-changes` stay linked, the deleted skill is not written back, and no other choice is stored. The tests beside the tasks hold the known-failing checks of the records' open gaps. [campaigns/skill-deletion.json](campaigns/skill-deletion.json) runs a `smoke` stage, `deleted-picked-skill` once, then `full`, every task 3 times, on Claude Code, Sonnet low.
 
 ## Onboarding scenarios
 

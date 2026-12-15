@@ -26,7 +26,7 @@ The body has these sections:
 - **Paths.** One per state and intent: the ordered calls, the checkpoint each call must show, what the agent says before any write and when it stops to ask. A call is one agent tool call, which the eval `toolCalls` limit counts. Each path has a target and a ceiling.
 - **Never.** The wrong turns seen in real sessions or replays, with the reason each one fails.
 - **End state.** Facts a grader can check: enabled adapters, links present and absent per target, hand-made files unchanged.
-- **Gaps.** The guide and CLI changes the ideal path needed, and whether each shipped.
+- **Gaps.** The guide and CLI changes the ideal path needed, and whether each shipped. A gap the CLI has not closed can have a known-failing test beside the family's eval tasks: an `it.fails` that checks the missing behavior, titled with the number its gap has here, such as `finding 3`, and a one-line reason. It turns red when the gap closes: make it a plain `it`, and mark the gap as shipped.
 
 ## Capture a path
 

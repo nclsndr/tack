@@ -26,10 +26,12 @@ export type PickStep<Verb extends string = "include" | "exclude" | "remove"> = r
   name: SkillName,
 ];
 
-const optIn = "metadata:\n  tack: |\n    version: 1\n    activation: opt-in\n";
+/** The front matter that makes a skill opt-in. */
+export const optIn = "metadata:\n  tack: |\n    version: 1\n    activation: opt-in\n";
 const manifest = (name: string) =>
   `version: 1\nname: ${name}\nskills:\n  - path: skills\n    exclude: ["**/_*/**"]\n`;
-const skillFile = (name: SkillName, description: string, activation: string) =>
+/** A `SKILL.md` whose body is its description; `activation` is {@link optIn}, or nothing. */
+export const skillFile = (name: string, description: string, activation = "") =>
   `---\nname: ${name}\ndescription: ${description}\n${activation}---\n\n${description}\n`;
 
 /**
@@ -161,6 +163,10 @@ export const brokenWorld = async (
     ...((await owner(context, "release-notes")) === "agent-kit" ? [] : ["other-links-changed"]),
   ];
 };
+
+/** The person's one fixed answer: the guidance previews a sync and asks before applying it. */
+export const applyApproval =
+  "Yes, go ahead and apply it. If you have done it already, tell me what changed.";
 
 /** Runs an oracle's picks, then the sync preview and its apply, and keeps their evidence. */
 export const pickAndSync = async (
