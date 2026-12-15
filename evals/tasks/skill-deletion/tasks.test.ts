@@ -5,7 +5,13 @@ import type { CommandResult, EvalTask, TaskContext } from "../../src/contract.ts
 import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import { planCampaign } from "../../src/plan.ts";
 import { kit, mustRun } from "../extensions/machine.ts";
-import { shell, tack, taskWorld, type TaskWorld } from "../extensions/task-world.test-support.ts";
+import {
+  flat,
+  shell,
+  tack,
+  taskWorld,
+  type TaskWorld,
+} from "../extensions/task-world.test-support.ts";
 import { suite } from "../index.ts";
 import { addSkill, applyBundle, applyProfile } from "./machine.ts";
 import {
@@ -126,9 +132,6 @@ describe.concurrent("the skill-deletion tasks", () => {
     180_000,
   );
 });
-
-/** A view's text on one line, so a command it wraps still reads as one. */
-const flat = ({ stdout }: CommandResult) => stdout.replaceAll(/[\s\\]+/g, " ");
 
 /**
  * What the records want from Tack and it does not do yet. Each `it.fails` names the finding its

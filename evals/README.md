@@ -331,6 +331,8 @@ The `direct-apply` arm ([campaigns/onboarding/direct-apply.md](campaigns/onboard
 
 [golden-paths/](golden-paths/README.md) holds one record per user intent: the ideal tool calls from each starting state, the call budget and the end state a grader checks. A record is the specification of the eval tasks that will verify it; those tasks carry the record's `golden:<id>` tag.
 
+The record [hook-lifecycle](golden-paths/hook-lifecycle.md) has no eval task yet. Its matrix of what each command leaves in the harness settings files is a test without an agent, [tasks/hook-lifecycle/matrix.test.ts](tasks/hook-lifecycle/matrix.test.ts), which runs each command in a world of its own.
+
 ## Extend and verify
 
 See [CONTRACT.md](CONTRACT.md) and [src/contract.ts](src/contract.ts) for the versioned task interface. A suite exports `suite` from `tasks/index.ts`; reviewed local development suites can use `--suite /absolute/path/index.ts`. Never load downloaded task code or an agent-authored grader. Tasks and graders have no provider imports. Add OpenCode or Pi by implementing the `AgentDriver` contract in `src/drivers.ts`, supplying verified native login/launch behavior, event normalization, its capabilities and containment checks. Do not assume they report usage or native turn limits.

@@ -80,24 +80,25 @@ export const applyBundle = (revision: 1 | 2): readonly string[] => [
   ...["tack", "bundle", "apply", bundleFile(revision), "--project", "app"],
   ...["--target-root", project],
 ];
+/** Exports the kit's profile, as it is now, as a revision of the bundle. */
+export const exportBundle = async (context: TaskContext, revision: 1 | 2) =>
+  await mustRun(context, [
+    ...["tack", "bundle", "export", "agent-kit:ci", bundleFile(revision), "--apply"],
+  ]);
 /**
  * The project runs the first revision of a bundle, and the second one is beside it: it drops
  * `triage-issue` and brings `write-changelog`. The kit they come from is not a source here.
  */
 export async function prepareBundles(context: TaskContext): Promise<void> {
-  const exportBundle = async (revision: 1 | 2) =>
-    await mustRun(context, [
-      ...["tack", "bundle", "export", "agent-kit:ci", bundleFile(revision), "--apply"],
-    ]);
   await prepareMachine(context, {
     manifest: profileManifest,
     files: { ...skillFiles("triage-issue"), ...profileFile("triage-issue") },
     extensions: [],
   });
-  await exportBundle(1);
+  await exportBundle(context, 1);
   await deleteSkill(context, "triage-issue");
   await writeHome(context, { ...skillFiles("write-changelog"), ...profileFile("write-changelog") });
-  await exportBundle(2);
+  await exportBundle(context, 2);
   await mustRun(context, ["tack", "source", "remove", "agent-kit", "--apply"]);
   await mustRun(context, [...applyBundle(1), "--apply"]);
 }
