@@ -9,6 +9,7 @@ import { Effect, Option } from "effect";
 import { Argument, Flag } from "effect/cli";
 import {
   ImportApplicationSchema,
+  ImportCheckSchema,
   ImportListSchema,
   ImportPlanSchema,
   ImportRemovalApplicationSchema,
@@ -93,6 +94,37 @@ export const importAdd = defineCommand({
         command: `tack import add ${example} --all --into my-skills:vendor/skills --apply`,
         description: "Use a named declared skills folder",
       },
+    ],
+  },
+});
+
+/** `tack import check`: compare imported skills with their upstream, read-only. */
+export const importCheck = defineCommand({
+  tag: "import-check",
+  owner: "core",
+  grammar: {
+    reference: Argument.String("reference").pipe(
+      Argument.withDescription("One imported skill: name or source:name; bare, every one"),
+      Argument.optional,
+    ),
+    diff: booleanFlag("diff", "Print the line changes of each changed upstream file"),
+  },
+  decode: ({ reference, diff }) =>
+    Effect.succeed(Option.isSome(reference) ? { reference: reference.value, diff } : { diff }),
+  operands: { reference: "free" },
+  writes: "nothing",
+  payloads: { result: ImportCheckSchema },
+  help: {
+    row: {
+      group: "maintain",
+      usage: "import check [<reference>]",
+      summary: "experimental: compare imported skills with their upstream",
+    },
+    description:
+      "Experimental: fetch the upstream of each imported skill, or of the named one, and report whether it changed since the import, with the commands that take the new version. Never writes and never runs by itself",
+    examples: [
+      { command: "tack import check my-skills:pdf --diff" },
+      { command: "tack import check", description: "Check every imported skill" },
     ],
   },
 });

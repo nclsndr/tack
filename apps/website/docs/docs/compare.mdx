@@ -73,12 +73,12 @@ tool's docs did not say, not that the tool cannot.
 
 ### Third-party skills, CI and platforms
 
-| Tool         | Third-party skills                                                                             | A fixed set for CI                                                                    | Account and telemetry                                             | Platforms                            |
-| ------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
-| Tack         | `tack import add` copies them with their revision and a SHA-256 for each file; no update check | A profile bundle, applied without the source and without fetching                     | No account, no telemetry                                          | macOS and Linux; Windows is untested |
-| `skills` CLI | A lockfile with the commit; `check` and `update`                                               | A frozen lockfile, by default in CI                                                   | Anonymous usage data by default, off with an environment variable | Not documented                       |
-| APM          | `apm.lock.yaml`, with the commit and a SHA-256 for each file                                   | `install --frozen`, a GitHub Action, and bundles from `apm pack` that install offline | No account, no telemetry                                          | macOS, Linux and Windows             |
-| dotagents    | `agents.lock` records the commit; pin with `ref`                                               | Not documented                                                                        | Not documented                                                    | Not documented                       |
+| Tool         | Third-party skills                                                                                                                                    | A fixed set for CI                                                                    | Account and telemetry                                             | Platforms                            |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
+| Tack         | `tack import add` copies them with their revision and a SHA-256 for each file; `tack import check` (experimental) reports upstream changes on request | A profile bundle, applied without the source and without fetching                     | No account, no telemetry                                          | macOS and Linux; Windows is untested |
+| `skills` CLI | A lockfile with the commit; `check` and `update`                                                                                                      | A frozen lockfile, by default in CI                                                   | Anonymous usage data by default, off with an environment variable | Not documented                       |
+| APM          | `apm.lock.yaml`, with the commit and a SHA-256 for each file                                                                                          | `install --frozen`, a GitHub Action, and bundles from `apm pack` that install offline | No account, no telemetry                                          | macOS, Linux and Windows             |
+| dotagents    | `agents.lock` records the commit; pin with `ref`                                                                                                      | Not documented                                                                        | Not documented                                                    | Not documented                       |
 
 Of the tools in these tables, Tack is the one that previews by default, and the one that links docs and
 runs scripts beside the skills.
@@ -89,7 +89,8 @@ runs scripts beside the skills.
   write them. Tack does not yet.
 - **You work on Windows.** Tack's links are untested there. APM documents Windows.
 - **You want third-party skills updated from a lockfile.** The `skills` CLI and APM track
-  updates. Tack keeps your own copy and does not check where it came from for a newer one.
+  updates. Tack keeps your own copy; `tack import check`, experimental, reports a newer upstream when you
+  ask, and you take it with `import remove` and `import add`.
 - **You want one install command after a clone.** APM and dotagents install from the project's
   manifest. With Tack, a teammate registers the team's sources and the project, or lets their agent
   follow the repository's `AGENTS.md`, as [Onboard a team](./guides/team-onboarding) shows.

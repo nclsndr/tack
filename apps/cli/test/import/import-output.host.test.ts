@@ -47,6 +47,7 @@ describe("discovery", () => {
       "import",
       "import add",
       "import remove",
+      "import check",
     ]);
     const byName = Object.fromEntries(commands.map((entry) => [entry.command, entry]));
     const flags = (name: string) => byName[name]?.flags.map((flag) => flag.name) ?? [];
