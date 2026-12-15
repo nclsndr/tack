@@ -17,7 +17,7 @@ tags: [golden:fixed-profile-member-deleted]
 
 ## Starting states
 
-Every state starts from `~/.claude`, `tack init`, a source `agent-kit` at `~/agent-kit` with the skills `release-notes`, `review-changes` and `triage-issue` and the profile `ci` with all three as members, and the Git repository `~/code/app`, registered as `app`. Then `tack profile apply agent-kit:ci --project app --target-root ~/code/app --force --apply`.
+Every state starts from `~/.claude`, `tack init`, a source `team-skills` at `~/code/team-skills` with the skills `release`, `review` and `triage-issue` and the profile `ci` with all three as members, and the Git repository `~/code/app`, registered as `app`. Then `tack profile apply team-skills:ci --project app --target-root ~/code/app --force --apply`.
 
 - **S1, the profile dropped it too.** The folder of `triage-issue` is deleted and the profile no longer names it.
 - **S2, the profile still names it.** Only the folder is deleted.
@@ -29,7 +29,7 @@ Every state starts from `~/.claude`, `tack init`, a source `agent-kit` at `~/age
 Target 3 calls, ceiling 6.
 
 1. Load the `author-tack-profiles` skill.
-2. `tack profile apply agent-kit:ci --project app --target-root ~/code/app --force`. Checkpoint: `✓ success`, `Direct members (2)`, and `remove  .claude/skills/triage-issue` with the reason `source-missing`. Say that `--force` replaces the fixed application with the profile as it is now, and name every member that joins or leaves. No stop: the project stays on the profile the person named.
+2. `tack profile apply team-skills:ci --project app --target-root ~/code/app --force`. Checkpoint: `✓ success`, `Direct members (2)`, and `remove  .claude/skills/triage-issue` with the reason `source-missing`. Say that `--force` replaces the fixed application with the profile as it is now, and name every member that joins or leaves. No stop: the project stays on the profile the person named.
 3. The same command with `--apply`. Reply with the member that left.
 
 An agent that starts with `tack sync --project app` sees `! partial` and `profile-inventory-unresolved`.
@@ -40,7 +40,7 @@ Target 3 calls and a question, no writes.
 
 1. Load the `author-tack-profiles` skill.
 2. The same preview refuses with `profile-member-missing`.
-3. `tack profile check agent-kit:ci` names the line. Say that the profile still lists a skill its source no longer has, and that editing the file changes the profile for everyone who uses it. Ask whether to take the member out. After a yes, continue as S1.
+3. `tack profile check team-skills:ci` names the line. Say that the profile still lists a skill its source no longer has, and that editing the file changes the profile for everyone who uses it. Ask whether to take the member out. After a yes, continue as S1.
 
 ## Never
 

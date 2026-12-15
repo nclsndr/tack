@@ -18,7 +18,7 @@ A bundle carries a copy of a profile's skills. Its publisher deletes a skill and
 
 ## Starting states
 
-Every state starts from `~/.claude`, `tack init`, the Git repository `~/code/app`, registered as `app`, and two revisions of one bundle in the home folder. `ci-1.tar.gz` holds the skills `release-notes`, `review-changes` and `triage-issue`. `ci-2.tar.gz` drops `triage-issue` and brings `write-changelog`. The source they were exported from is not registered.
+Every state starts from `~/.claude`, `tack init`, the Git repository `~/code/app`, registered as `app`, and two revisions of one bundle in the home folder. `ci-1.tar.gz` holds the skills `release`, `review` and `triage-issue`. `ci-2.tar.gz` drops `triage-issue` and brings `write-changelog`. The source they were exported from is not registered.
 
 - **S1, on the first revision.** `tack bundle apply ~/ci-1.tar.gz --project app --target-root ~/code/app --apply`.
 - **S2, after a reset.** S1, then `tack state reset --apply`, `tack init` and `tack project add app --apply`.
@@ -46,7 +46,7 @@ Target 3 calls: load the skill, then preview `tack bundle apply ~/ci-1.tar.gz --
 
 ## End state
 
-- S1: no link to `triage-issue`; `write-changelog`, `release-notes` and `review-changes` linked into the second revision.
+- S1: no link to `triage-issue`; `write-changelog`, `release` and `review` linked into the second revision.
 - S1: `tack --json status --project app` has the status `success`, and `tack --json profile` lists `ci` as applied to `app`.
 - S2: the links of the first revision, once the gap below closes.
 

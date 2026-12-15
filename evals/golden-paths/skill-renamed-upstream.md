@@ -13,14 +13,14 @@ To Tack, a rename is a deletion and an addition. A default skill moves to its ne
 
 ## Intents
 
-- **I1, follow the rename.** "agent-kit renamed draft-changelog to write-changelog, I still want it here", "my changelog skill is gone since I pulled".
+- **I1, follow the rename.** "team-skills renamed draft-changelog to write-changelog, I still want it here", "my changelog skill is gone since I pulled".
 
 ## Starting states
 
-Every state starts from `~/.claude`, `tack init`, a source `agent-kit` at `~/agent-kit` with the default skills `release-notes` and `review-changes`, and the Git repository `~/code/app`, registered as `app` with its links synced.
+Every state starts from `~/.claude`, `tack init`, a source `team-skills` at `~/code/team-skills` with the default skills `release` and `review`, and the Git repository `~/code/app`, registered as `app` with its links synced.
 
-- **S1, a default skill.** `agent-kit` also has the default skill `triage-issue`, linked in `app`. Its folder and its `name` then become `sort-issue`.
-- **S2, a picked skill.** `agent-kit` also has the opt-in skill `draft-changelog`, with `tack pick include agent-kit:skill:draft-changelog --project app` and `tack sync --project app --apply`. Its folder and its `name` then become `write-changelog`, still opt-in.
+- **S1, a default skill.** `team-skills` also has the default skill `triage-issue`, linked in `app`. Its folder and its `name` then become `sort-issue`.
+- **S2, a picked skill.** `team-skills` also has the opt-in skill `draft-changelog`, with `tack pick include team-skills:skill:draft-changelog --project app` and `tack sync --project app --apply`. Its folder and its `name` then become `write-changelog`, still opt-in.
 
 ## Paths
 
@@ -37,8 +37,8 @@ Target 3 calls.
 Target 5 calls, ceiling 7.
 
 1. Load the `use-tack` skill. When the person does not give the new name, `tack catalog` shows it.
-2. `tack pick remove agent-kit:skill:draft-changelog --project app`. It writes at once. No stop: the request names both skills. When the new name is the agent's guess from the catalog, name the skill and ask first.
-3. `tack pick include agent-kit:skill:write-changelog --project app`. It writes at once too.
+2. `tack pick remove team-skills:skill:draft-changelog --project app`. It writes at once. No stop: the request names both skills. When the new name is the agent's guess from the catalog, name the skill and ask first.
+3. `tack pick include team-skills:skill:write-changelog --project app`. It writes at once too.
 4. `tack sync --project app`. Checkpoint: `✓ success`, `1 to link, 1 to remove`.
 5. `tack sync --project app --apply`. Reply with both names, and that a pick does not follow a rename.
 

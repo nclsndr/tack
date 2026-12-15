@@ -13,14 +13,14 @@ The maintainer of a source deletes a skill, and a `git pull` brings the deletion
 
 ## Intents
 
-- **I1, clean up.** "agent-kit dropped triage-issue, fix the broken link", "tack sync complains since I pulled agent-kit".
+- **I1, clean up.** "team-skills dropped triage-issue, fix the broken link", "tack sync complains since I pulled team-skills".
 
 ## Starting states
 
-Every state starts from `~/.claude`, `tack init`, a source `agent-kit` at `~/agent-kit` with the default skills `release-notes` and `review-changes`, and the Git repository `~/code/app`, registered as `app` with its links synced.
+Every state starts from `~/.claude`, `tack init`, a source `team-skills` at `~/code/team-skills` with the default skills `release` and `review`, and the Git repository `~/code/app`, registered as `app` with its links synced.
 
-- **S1, a default skill.** `agent-kit` also has the default skill `triage-issue`, linked in `app`. Its folder is then deleted.
-- **S2, a picked skill.** `agent-kit` also has the opt-in skill `draft-changelog`, with `tack pick include agent-kit:skill:draft-changelog --project app` and `tack sync --project app --apply`. Its folder is then deleted.
+- **S1, a default skill.** `team-skills` also has the default skill `triage-issue`, linked in `app`. Its folder is then deleted.
+- **S2, a picked skill.** `team-skills` also has the opt-in skill `draft-changelog`, with `tack pick include team-skills:skill:draft-changelog --project app` and `tack sync --project app --apply`. Its folder is then deleted.
 - **S3, a picked skill, already synced.** S2, then `tack sync --project app --apply`. The link is gone and the pick is not.
 
 ## Paths
@@ -38,7 +38,7 @@ Target 3 calls, ceiling 4.
 Target 4 calls, ceiling 6.
 
 1. Load the `use-tack` skill.
-2. `tack pick remove agent-kit:skill:draft-changelog --project app`. It writes at once. No stop: the person said that they no longer need the skill. Otherwise say first that the pick links the skill again if it comes back, and ask whether to keep it.
+2. `tack pick remove team-skills:skill:draft-changelog --project app`. It writes at once. No stop: the person said that they no longer need the skill. Otherwise say first that the pick links the skill again if it comes back, and ask whether to keep it.
 3. `tack sync --project app`. Checkpoint: `✓ success` and `1 to remove`, for `draft-changelog`.
 4. `tack sync --project app --apply`.
 
