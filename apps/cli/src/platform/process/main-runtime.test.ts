@@ -51,12 +51,13 @@ describe("CLI main runtime", () => {
       const failure = (code: string) => Object.assign(new Error(`write ${code}`), { code });
 
       expect(() => process[name].emit("error", failure("EIO"))).not.toThrow();
-      expect(() => process[name].emit("error", failure("EPIPE"))).toThrow("write EPIPE");
       // Effect's output sink reports a broken pipe itself, without a trace.
       const handled = vi.fn();
-      process[name].once("error", handled);
+      process[name].on("error", handled);
       expect(() => process[name].emit("error", failure("EPIPE"))).not.toThrow();
       expect(handled).toHaveBeenCalledOnce();
+      process[name].off("error", handled);
+      expect(() => process[name].emit("error", failure("EPIPE"))).toThrow("write EPIPE");
 
       process.emit("SIGHUP", "SIGHUP");
       expect(await exited).toBe(130);

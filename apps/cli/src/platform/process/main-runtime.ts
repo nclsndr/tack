@@ -8,14 +8,16 @@ export const interruptSignals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
 /**
  * Drops what `output` cannot write to a terminal that has closed (`EIO`): unhandled, that error
- * would end the process before the finalizers the hang-up started have run. Any other error ends
- * the process as before, unless another listener handles it.
+ * would end the process before the finalizers the hang-up started have run. Any other error that no
+ * one else handles goes back to the stream, where it ends the process as if this never listened.
  * @returns Takes the listener off again.
  */
 const dropClosedTerminalOutput = (output: NodeJS.WriteStream) => {
   const onError = (error: Error) => {
     if ("code" in error && error.code === "EIO") return;
-    if (output.listenerCount("error") === 1) throw error;
+    if (output.listenerCount("error") > 1) return;
+    output.off("error", onError);
+    output.emit("error", error);
   };
   output.on("error", onError);
   return () => output.off("error", onError);
