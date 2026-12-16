@@ -601,7 +601,7 @@ const engine = RpcServer.layer(ReaderEngineRpcs).pipe(
 
 const main = Effect.runFork(Layer.launch(engine));
 const stop = () => main.interruptUnsafe();
-// The listeners stay: a second signal, Ctrl-C's and then the parent's, must not cut the cleanup short.
+// The listeners stay: a second Ctrl-C must not cut the cleanup short. The parent ends a slow stop.
 stopSignals.forEach((signal) => process.on(signal, stop));
 process.once("disconnect", stop);
 main.addObserver((exit) => {
