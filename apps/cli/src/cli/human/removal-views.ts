@@ -553,7 +553,8 @@ export const sourceRemoveView = removalView<"source-remove">(
         dependantRows(plan, style),
         keptHookEntryLines(
           plan.hookEntriesKept,
-          `The next \`${syncEverywhere}\` removes them${removal === undefined ? ", once the source is removed" : ""}.`,
+          // A sync leaves a handler that another picked hook shares.
+          `The next \`${syncEverywhere}\` removes those that no other picked hook needs${removal === undefined ? ", once the source is removed" : ""}.`,
           style,
         ),
       ],

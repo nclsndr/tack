@@ -1075,7 +1075,7 @@ describe("source remove", () => {
     const plan = sourcePlan([], { hookEntriesKept: [keptHooks("/home/me/.claude/settings.json")] });
     const preview = render(registrationEnvelope("source remove", plan));
     expect(flat(preview)).toContain(
-      "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes them, once the source is removed.",
+      "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes those that no other picked hook needs, once the source is removed.",
     );
     expect(hintsIn(preview)).toEqual(["tack source remove brain --apply"]);
     const applied = Schema.decodeUnknownSync(SourceRemovalResultSchema)({
@@ -1086,7 +1086,7 @@ describe("source remove", () => {
     });
     const output = render(registrationEnvelope("source remove", plan, applied));
     expect(flat(output)).toContain(
-      "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes them.",
+      "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes those that no other picked hook needs.",
     );
     expect(hintsIn(output)).toEqual(["tack sync --all --apply"]);
   });

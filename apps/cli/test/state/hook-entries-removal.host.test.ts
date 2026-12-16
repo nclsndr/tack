@@ -636,7 +636,7 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
     {
       args: ["source", "remove", "team"],
       named: [...userFiles, ...projectFiles],
-      until: "The next `tack sync --all --apply` removes them",
+      until: "The next `tack sync --all --apply` removes those that no other picked hook needs",
     },
     {
       args: ["project", "remove", "workspace"],
