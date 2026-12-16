@@ -20,7 +20,7 @@ import {
 } from "../../domain/resources/kinds.ts";
 import { resourceReferenceParts } from "../../domain/references/resource-reference.ts";
 import { SourceLabelSchema } from "../../domain/sources/source-schema.ts";
-import { parseExactJson, rawNumbersIn } from "../../domain/identity/exact-json.ts";
+import { isNegativeZero, parseExactJson, rawNumbersIn } from "../../domain/identity/exact-json.ts";
 import { unkeptHookPart } from "../../domain/settings-entries/settings-document.ts";
 
 /** Whether a reference's source part is a label, never a registration ID. */
@@ -480,14 +480,15 @@ export const parseHookDocument = Effect.fnUntraced(function* (encoded: string) {
     catch: () => hookFileError({ message: "It is not valid JSON." }),
   });
   // The catalog and the state hold plain numbers, so one that JavaScript rounds would reach the
-  // harness with another value than its author wrote.
-  const raw = rawNumbersIn(parsed).at(0);
+  // harness with another value than its author wrote. A -0 reaches it as 0, the same value.
+  const raw = rawNumbersIn(parsed).find(({ text }) => isNegativeZero(text) === false);
   if (raw !== undefined)
     return yield* candidateError(
       "hook-file-invalid",
       `Tack cannot keep the number ${raw.text} at ${raw.path} without changing its value. Use a number JavaScript can hold.`,
     );
-  const file = yield* decodeHookFile(parsed).pipe(Effect.mapError(hookFileError));
+  // Every number left is one a plain parse holds.
+  const file = yield* decodeHookFile(JSON.parse(encoded)).pipe(Effect.mapError(hookFileError));
   // A group the harness would rewrite would no longer be the one Tack wrote, so it is refused here.
   const unkept = unkeptHookPart(file.hooks);
   if (unkept !== undefined)

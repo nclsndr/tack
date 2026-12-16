@@ -55,6 +55,9 @@ export const parseExactJson = (text: string): Schema.Json =>
 /** Whether a parsed value is a number {@link parseExactJson} kept as its text: no object to read. */
 export const isRawNumber = (value: unknown): value is RawNumber => JSON.isRawJSON(value);
 
+/** Whether a number's text is `-0`, which JavaScript holds and only `JSON.stringify` writes as `0`. */
+export const isNegativeZero = (text: string) => decimalValueOf(text) === "-";
+
 /** A key as a step of a key path: `.timeout`, or `["a.b"]` for a key that would read as two. */
 const pathStep = (key: string) => (/^[\w$-]+$/u.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`);
 
