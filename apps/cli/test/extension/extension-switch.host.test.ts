@@ -533,6 +533,25 @@ it("names the guidance links switching docs off leaves in a project, beside the 
   expect((await run(["extension", "disable", "docs"])).applied).not.toHaveProperty("guidanceLeft");
 });
 
+it("names no guidance links left in a project whose sync could not link them past its own folders", async () => {
+  const { run, app } = await mountedWorld(
+    "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",
+  );
+  await run(["extension", "disable", "docs"]);
+  await run(["sync", "--project", "app", "--apply"]);
+  // A folder of the user's own in each skills folder of the project, where the guidance would go.
+  const folders = [".agents", ".claude", ".cursor"].map((adapter) =>
+    join(app, adapter, "skills", "source-guidance-tk"),
+  );
+  for (const folder of folders) mkdirSync(folder, { recursive: true });
+  await run(["extension", "enable", "docs"]);
+  await run(["sync", "--project", "app", "--apply"], 1);
+  const disabled = await run(["extension", "disable", "docs"]);
+  expect(disabled.applied).toMatchObject({ changed: ["docs"] });
+  expect(disabled.applied).not.toHaveProperty("guidanceLeft");
+  for (const folder of folders) expect(readdirSync(folder)).toEqual([]);
+});
+
 it("removes the guidance skill a docs-only source dropped on a sync of that source, and keeps its mount", async () => {
   const { run, app, home, root, source, mount } = await mountedWorld(
     "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",

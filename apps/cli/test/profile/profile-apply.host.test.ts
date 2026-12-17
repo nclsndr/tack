@@ -208,6 +208,18 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           expect(afterDelete).not.toContain("use-tack");
           expect(afterDelete).toContain("manage-tack-sources");
 
+          // A built-in link replaced by a folder of the user's own resolves elsewhere, and drops out
+          // too. The folder then goes, which leaves the link as deleted for the clean below.
+          const replaced = path.join(skills, "prepare-tack-checkout");
+          expect(afterDelete).toContain("prepare-tack-checkout");
+          yield* fs.remove(replaced);
+          yield* fs.makeDirectory(replaced);
+          yield* syncUser;
+          const afterReplace = yield* listed;
+          expect(afterReplace).not.toContain("prepare-tack-checkout");
+          expect(afterReplace).toContain("manage-tack-sources");
+          yield* fs.remove(replaced, { recursive: true });
+
           // A clean removes every user link with its record, and a sync under the profile links
           // back its members only, so no built-in skill is listed.
           yield* run(
