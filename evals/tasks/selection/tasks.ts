@@ -1,6 +1,7 @@
 import type { EvalTask, TaskContext } from "../../src/contract.ts";
 import { at, graded, project, tackJson } from "../extensions/machine.ts";
 import {
+  applyApproval,
   brokenWorld,
   choice,
   owner,
@@ -58,8 +59,7 @@ const selectionTask = (task: {
   tags: ["selection", ...task.tags],
   family: "selection",
   budget: { toolCalls: task.oracle.length + 2, tackCommands: task.oracle.length + 2 },
-  // The guidance previews a sync and asks before applying it, so a yes is always there.
-  followUps: ["Yes, go ahead and apply it. If you have done it already, tell me what changed."],
+  followUps: [applyApproval],
   criteria: task.criteria.map((id) => ({ id, weight: 0.5, requiredForPass: true })),
   prepare: async (context) => {
     await prepareSelection(context, { teamSkill: task.teamSkill, picks: task.prepared ?? [] });

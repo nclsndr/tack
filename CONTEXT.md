@@ -865,7 +865,8 @@ source and from built-in sources; its resources have `bundle` provenance. Explic
 source-key bindings resolve members and dependencies; a matching display name or matching bytes
 never authorize reuse of an original registration. Its defaults do not enter other contexts
 automatically. A bundle carries no sender state or ownership authority and runs no supplied code or
-package setup.
+package setup. A bundle revision is one export of a profile among several over time; Tack keeps each
+one it applied apart, and does not know that two bundles are revisions of one profile.
 Its verbs form the `bundle` command group: `bundle export`, `bundle inspect`, `bundle check` and
 `bundle apply`.
 _Avoid_: export, archive, backup

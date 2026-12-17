@@ -1,4 +1,4 @@
-import type { CommandEvidence, EvalTask, TaskContext } from "../../src/contract.ts";
+import type { CommandEvidence, CommandResult, EvalTask, TaskContext } from "../../src/contract.ts";
 import { scoreGrade } from "../../src/plan.ts";
 import { localContext } from "../task-context.test-support.ts";
 
@@ -38,3 +38,6 @@ export const shell = async (context: TaskContext, script: string) =>
 /** Runs Tack in the project, as an agent's wrong turn. */
 export const tack = async (context: TaskContext, ...args: readonly string[]) =>
   await context.exec({ argv: ["tack", ...args], cwd: "/world/home/code/app" });
+/** A view's text on one line, so a command it wraps still reads as one. */
+export const flat = ({ stdout }: Pick<CommandResult, "stdout">) =>
+  stdout.replaceAll(/[\s\\]+/g, " ");

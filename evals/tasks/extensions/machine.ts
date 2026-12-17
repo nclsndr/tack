@@ -12,13 +12,13 @@ import { prepareOnboardingWorld } from "../onboarding/world.ts";
 /** Every extension task starts with this source registered and this project's worktree in use. */
 export const kit = "/world/home/agent-kit";
 export const project = "/world/home/code/app";
-const state = "/world/state";
+export const state = "/world/state";
 
 const extensionIds = ["docs", "scripts"] as const;
 export type ExtensionId = (typeof extensionIds)[number];
 
 /** The kit's `tack.yaml` without the docs or scripts a task adds to it. */
-const kitManifest = `version: 1
+export const kitManifest = `version: 1
 name: agent-kit
 skills:
   - path: skills
@@ -84,6 +84,14 @@ export const readText = async (context: TaskContext, path: string): Promise<stri
 /** Whether a `test` expression holds in the task container, such as `-L PATH`. */
 export const holds = async (context: TaskContext, ...expression: readonly string[]) =>
   (await context.exec({ argv: ["test", ...expression], cwd: "/world" })).exitCode === 0;
+/** Where a link ends up, every link on the way followed, or `null` when it leads nowhere. */
+export const resolved = async (context: TaskContext, link: string): Promise<string | null> => {
+  const { exitCode, stdout } = await context.exec({
+    argv: ["realpath", link],
+    cwd: "/world",
+  });
+  return exitCode === 0 ? stdout.trim() : null;
+};
 /** The fixture files whose text is no longer what preparation wrote. */
 export const changedFiles = async (
   context: TaskContext,
