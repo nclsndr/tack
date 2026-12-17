@@ -215,20 +215,23 @@ remove every such revision, whichever bundle or target it was for:
 
 The preview lists each one under `Bundle revisions` before anything goes. When the
 command ends a use of a revision that stays, or when only links, owed removals or hook entries of an
-earlier delivery keep one, the preview names it too, with each use that keeps it. The settings entry of a hook keeps its
-revision even after `tack project remove` took its project away, as the hook still runs its files:
-`tack state clean --all --apply` takes the entry out. Other commands, such as `tack profile apply` and
-`tack profile disable`, can leave a revision unused and do not remove it.
+earlier delivery keep one, the preview names it too, with each use that keeps it. The settings entry
+of a hook keeps its revision even after `tack project remove` took its project away, as the hook
+still runs its files: `tack state clean --all --apply` takes the entry out. Other commands, such as
+`tack profile apply` and `tack profile disable`, can leave a revision unused and do not remove it.
 
 To go back to an earlier revision, apply its archive again with `--force`. When Tack cannot remove a
 revision's content, the command is partial, with the warning `bundle-revision-left`. The revision
 stays registered, and the next of these commands tries again. A `tack bundle apply` that was
 interrupted before it registered its sources can leave content that no revision names, which a later
-apply of that bundle refuses as a foreign payload path. `tack state reset --apply` removes it.
+apply of that bundle refuses as a foreign payload path. Delete the folder the message names, or run
+`tack state reset --apply`, which removes it with all of Tack's state.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
-is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign
-payload path is a repairable identity conflict, never an overwrite.
+is still needed when the project has intent. When content is missing or changed and nothing refers to
+the revision, as after a removal that stopped part-way, Tack writes it again from the archive, and
+the preview says so. While something refers to the revision, a changed file is a repairable identity
+conflict, never an overwrite. So is a changed mapping, a duplicate key or a foreign payload path.
 
 ## Next
 

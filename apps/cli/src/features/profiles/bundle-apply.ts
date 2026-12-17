@@ -23,7 +23,7 @@ import {
   type SyncApplication,
   type SyncPlan,
 } from "../reconciliation/sync-command.ts";
-import { removeBundleRevisions } from "../removal/bundle-revisions.ts";
+import { removeBundleRevisions, removePayloadFolder } from "../removal/bundle-revisions.ts";
 import type { PreviewOrApplied } from "../../domain/plan-and-apply.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import {
@@ -131,6 +131,17 @@ const prepareBundleApply = Effect.fnUntraced(function* (
   const plan: BundleApplyPlan = {
     ...applied,
     ...(bundleRevisions === undefined ? {} : { bundleRevisions }),
+    ...(retention.payload === "rewrite"
+      ? {
+          delivery: {
+            ...applied.delivery,
+            notes: [
+              ...applied.delivery.notes,
+              `The files of this bundle revision at ${retention.directory} are damaged and nothing refers to them: Tack removes that folder and writes it again from the archive.`,
+            ],
+          },
+        }
+      : {}),
     kind: BundleApplyPlanSchema.fields.kind.literal,
     bundle: archive.manifest,
     sources: retention.registrations.map((source) => ({
@@ -166,9 +177,10 @@ export const runBundleApply = Effect.fn("profiles.runBundleApply")(function* (
             (prepared) => prepared.retention !== undefined && isApplicablePlan(prepared.plan),
           );
           if (retention === undefined || isApplicablePlan(plan) === false) return { plan };
-          if (retention.reuse === false) {
+          if (retention.payload !== "reuse") {
             const fs = yield* FileSystem.FileSystem;
             const path = yield* Path.Path;
+            if (retention.payload === "rewrite") yield* removePayloadFolder(retention.directory);
             yield* fs.makeDirectory(path.dirname(retention.directory), { recursive: true });
             yield* writeBundlePayload(
               retention.directory,

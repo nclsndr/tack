@@ -17,8 +17,11 @@ export const registeredProfileOwner = (
         profileName: undefined,
         finding: {
           code: "profile-source-linkage",
-          message:
-            "Use an unambiguous registered SOURCE:PROFILE. Register missing sources or give clashing sources distinct portable names; this operation never fetches them.",
+          message: `Use an unambiguous registered SOURCE:PROFILE. Register missing sources or give clashing sources distinct portable names; this operation never fetches them.${
+            reference.startsWith("bundle-") === true
+              ? " Tack removes a bundle revision and its `bundle-` label once nothing refers to it: to use it again, apply its archive with `tack bundle apply FILE --force`."
+              : ""
+          }`,
         },
       }
     : { owner, profileName };

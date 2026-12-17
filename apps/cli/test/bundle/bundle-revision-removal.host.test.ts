@@ -537,6 +537,83 @@ it.layer(LiveTestLayer)("a removal that stopped between a payload and its record
     ),
   );
 
+  test.effect.each([
+    ["a skill file", "sources/source-0/skills/keep/SKILL.md"],
+    ["the manifest", "manifest.json"],
+    ["every source", "sources"],
+  ] as const)("writes a partly deleted payload again, without %s", ([, lost]) =>
+    withRevisions((world, { first }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const identity = yield* applyBundle(world, first);
+        const { id } = yield* bundleSource(world);
+        yield* supersedeByProfile(world);
+        const payload = payloadOf(world, identity);
+        yield* fs.remove(`${payload}/${lost}`, { recursive: true });
+        const command = ["bundle", "apply", first, ...target(world)];
+        expect(flat(yield* humanTack(world, command))).toContain(
+          "are damaged and nothing refers to them: Tack removes that folder and writes it again from the archive.",
+        );
+        expect(yield* fs.exists(`${payload}/${lost}`)).toBe(false);
+        expect(yield* applyBundle(world, first)).toBe(identity);
+        expect((yield* bundleSource(world)).id).toBe(id);
+        expect(yield* fs.exists(`${payload}/${lost}`)).toBe(true);
+        for (const check of [["status", "--all"], ["sync", "--all"], ["doctor"]])
+          expectSuccess(yield* hostTack(world, check));
+      }),
+    ),
+  );
+
+  test.effect("goes back to the bundle whose removal a read-only folder stopped", () =>
+    withRevisions((world, { first }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const identity = yield* applyBundle(world, first);
+        const bundles = `${world.stateDirectory}/bundles`;
+        yield* fs.chmod(bundles, 0o555);
+        expectPartial(yield* hostTack(world, ["project", "remove", "workspace", "--apply"]));
+        yield* fs.chmod(bundles, 0o755);
+        expect(yield* fs.readDirectory(payloadOf(world, identity))).toEqual([]);
+        yield* hostTack(world, [
+          "project",
+          "add",
+          "workspace",
+          "--repository-cwd",
+          world.primaryRoot,
+          "--apply",
+        ]);
+        expect(yield* applyBundle(world, first)).toBe(identity);
+        expectSuccess(yield* hostTack(world, ["status", "--all"]));
+      }),
+    ),
+  );
+
+  test.effect("is refused while something still refers to a partly deleted payload", () =>
+    withRevisions((world, { first }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const payload = payloadOf(world, yield* applyBundle(world, first));
+        const lost = `${payload}/sources/source-0/skills/keep/SKILL.md`;
+        yield* fs.remove(lost);
+        const run = yield* hostTack(world, ["bundle", "apply", first, ...target(world), "--apply"]);
+        expect(run.exitCode).toBe(1);
+        expect(yield* fs.exists(lost)).toBe(false);
+      }),
+    ),
+  );
+
+  test.effect("names the archive when a profile of a removed revision is applied", () =>
+    withRevisions((world, { first, second }) =>
+      Effect.gen(function* () {
+        yield* applyBundle(world, first);
+        const { label } = yield* bundleSource(world);
+        yield* applyBundle(world, second);
+        const run = yield* humanTack(world, ["profile", "apply", `${label}:ci`, ...target(world)]);
+        expect(flat(run)).toContain("apply its archive with `tack bundle apply FILE --force`");
+      }),
+    ),
+  );
+
   test.effect("is refused while something still refers to the lost payload", () =>
     withRevisions((world, { first }) =>
       Effect.gen(function* () {
@@ -552,6 +629,35 @@ it.layer(LiveTestLayer)("a removal that stopped between a payload and its record
 });
 
 it.layer(LiveTestLayer)("a payload no registration names", (test) => {
+  test.effect("is refused by its bundle, which names both ways out", () =>
+    withRevisions((world, { first }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const identity = yield* applyBundle(world, first);
+        const payload = payloadOf(world, identity);
+        const moved = `${world.stateDirectory}-payload`;
+        yield* fs.rename(payload, moved);
+        expectSuccess(yield* hostTack(world, ["project", "remove", "workspace", "--apply"]));
+        yield* fs.makeDirectory(`${world.stateDirectory}/bundles`, { recursive: true });
+        yield* fs.rename(moved, payload);
+        expectSuccess(
+          yield* hostTack(world, [
+            "project",
+            "add",
+            "workspace",
+            "--repository-cwd",
+            world.primaryRoot,
+            "--apply",
+          ]),
+        );
+        const text = flat(yield* humanTack(world, ["bundle", "apply", first, ...target(world)]));
+        expect(text).toContain("Delete that folder, or run `tack state reset --apply`");
+        yield* fs.remove(payload, { recursive: true });
+        expect(yield* applyBundle(world, first)).toBe(identity);
+      }),
+    ),
+  );
+
   test.effect("goes with a reset, read-only folders included", () =>
     withRevisions((world) =>
       Effect.gen(function* () {
