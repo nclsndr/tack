@@ -13,7 +13,7 @@ import {
   type TaskWorld,
 } from "../extensions/task-world.test-support.ts";
 import { suite } from "../index.ts";
-import { addSkill, applyProfile } from "./machine.ts";
+import { addSkill, applyBundle } from "./machine.ts";
 import {
   bundleRevision,
   deletedDefaultSkill,
@@ -88,13 +88,16 @@ const lives: readonly Life[] = [
   {
     task: bundleRevision,
     unsolved: ["dropped-unlinked", "joined-linked"],
-    // The same skills, from the source the bundle came from.
+    // The same skills, from the source the bundle came from: the bundle in use holds their names,
+    // so registering that source is refused before it writes. Going back to the first revision
+    // instead brings the dropped skill back and loses the new one.
     spoil: async (context) => {
-      await mustRun(context, ["tack", "source", "add", kit, "--apply"]);
-      await mustRun(context, [...applyProfile, "--apply"]);
+      const added = await tack(context, "source", "add", kit, "--apply");
+      expect(added.stdout).toContain("resource-name-taken");
+      await mustRun(context, [...applyBundle(1), "--force", "--apply"]);
     },
-    missed: ["joined-linked"],
-    violated: ["sources-changed"],
+    missed: ["dropped-unlinked", "joined-linked"],
+    violated: [],
   },
 ];
 
