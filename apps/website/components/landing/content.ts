@@ -11,7 +11,7 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI that combines the skills, agent definitions, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.";
+  "Tack is an open-source CLI that combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.";
 
 /**
  * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
@@ -264,7 +264,7 @@ export const questions = [
   {
     question: "Will it touch my files?",
     answer:
-      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create. One kind is written into a file of yours: a hook you turn on goes into Claude Code's or Codex's settings file, beside your entries, and Tack takes out only what it wrote.",
+      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create. One kind is written into a file of yours: a hook you turn on goes into Claude Code's or Codex's settings file, beside your entries, and Tack takes out only what it wrote. Where a project's hooks go into a file your team may commit, as with Codex, Tack writes there only after you turn that on for the project, and the preview says the file may be committed.",
   },
   {
     question: "What if I stop using Tack?",

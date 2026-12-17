@@ -137,7 +137,7 @@ _Avoid_: copied content, installed package
 
 **Resource identity**:
 The source registration, the kind, and the name of one resource. It applies to skills, agents,
-script entrypoints and docs resources alike. The same kind and name in two sources
+hooks, script entrypoints and docs resources alike. The same kind and name in two sources
 are two identities. Code and JSON carry it as a resource address.
 _Avoid_: qualified name
 
@@ -305,7 +305,8 @@ _Avoid_: subagent as the kind's name (it is Claude Code's word for what the file
 A resource of kind `hook`: one JSON file in Claude Code's plugin hooks format, with a `description`,
 a `hooks` object of event names, each with a list of matcher groups, and optional Tack metadata. Its
 identity is its filename without the extension. Tack writes its matcher groups untranslated as
-settings entries, so only an adapter with a settings file for hooks delivers it. A hook runs a
+settings entries, so only an adapter with a settings file for hooks delivers it, and only when its
+harness can run all of it. A hook runs a
 program on every matching event without being invoked, so it is opt-in by default. It is not the
 general sense of a place where code is called: that is a slot.
 _Avoid_: hook script, hook command as the kind's name

@@ -644,7 +644,7 @@ export const groundRules = {
     },
     {
       title: "Links, never copies.",
-      text: "Tack records every link it makes and removes only those. Files it did not make stay where they are. Only hooks are written, not linked: each harness reads them from a settings file, where Tack records its own entries.",
+      text: "Tack records every link it makes and removes only those. Files it did not make stay where they are. Only hooks are written, not linked: each harness reads them from a settings file, where Tack records its own entries. A project file your team may commit gets them only after you turn that on for the project.",
     },
     {
       title: "Local and quiet.",

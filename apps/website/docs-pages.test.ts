@@ -11,7 +11,7 @@ import {
   regeneratePage,
 } from "./components/command-reference.ts";
 import { groundRules, lenses, sharedAgents } from "./components/features-page/content.ts";
-import { getStarted, questions } from "./components/landing/content.ts";
+import { definingSentence, getStarted, questions } from "./components/landing/content.ts";
 import { makeDemoSession, shellWords } from "./demo/demo-shell.ts";
 import config from "./rspress.config.ts";
 
@@ -259,7 +259,7 @@ describe("features reference", () => {
 });
 
 describe("docs overview", () => {
-  it("lists exactly the kinds `tack catalog --kind` takes in what Tack manages", () => {
+  it("lists exactly the kinds `tack catalog --kind` takes in what Tack manages and what Tack is", () => {
     const choices = /^\| `--kind <choice>` .*One of (.+)\. \|$/mu.exec(
       pageText("/docs/reference/commands/selection").replaceAll(/ +\|$/gmu, " |"),
     )?.[1];
@@ -271,6 +271,9 @@ describe("docs overview", () => {
       .map((name) => (name === "docs" ? name : name.replace(/s$/u, "")));
     expect(kinds?.length).toBeGreaterThan(0);
     expect(listed.toSorted()).toEqual(kinds?.toSorted());
+    // The sentence that says what Tack is names each of them too.
+    const named = /combines the (.+) in the folders/u.exec(definingSentence)?.[1];
+    for (const kind of kinds ?? []) expect(named).toContain(kind);
   });
 });
 

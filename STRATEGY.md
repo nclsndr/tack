@@ -2,14 +2,15 @@
 
 ## Vision
 
-<!-- vision: author-approved 2026-11-22 -->
+<!-- vision: author-approved 2026-12-17 -->
 
 `tack` exists so that the resources and tools that make agents useful are written once and reach every agent harness that runs them, such as Claude Code, Codex or Cursor.
 It is a synchronization engine: it keeps the resources declared in sources in step with the places each harness reads them, for the user and for every project and worktree.
-Resources are what agents read, today skills and agents.
+Resources are what agents read or run on, today skills, agents and hooks.
 Tools are what agents use, today docs to read and search, and scripts to run.
 The list of kinds follows how agents work: a kind joins when agents need it, and a kind leaves when agents stop using it.
-Tack delivers both the same way to every harness it supports, with no harness preferred.
+Tack delivers both the same way to every harness it supports.
+Where harnesses share a format, Tack uses the most widely read one as written and delivers it only where a harness can run it exactly; it never translates.
 It scales in two directions.
 Across machines, because a source is a plain folder, usually under version control, and a profile bundle carries a fixed set to a fresh machine, container or CI runner.
 Across people, because a team keeps one source repository, and each teammate links it into the harness they use.
@@ -25,6 +26,7 @@ Where a harness reads a resource only from a shared configuration file, such as 
 Tack removes only what it recorded writing, and only when that record agrees with what it finds.
 Tack never edits, moves or deletes a source directory or a worktree.
 Tack does not write into project files it did not create, such as AGENTS.md or .gitignore: `tack guide` gives the text, and the operator or their agent writes it.
+Where a harness reads a resource only from a project file a team may commit, Tack writes its own entries there only when the operator turns it on for that project, and its preview says the file may be committed.
 A copy happens only when the operator asks for it by name, as with an import or a profile bundle, and the copy then belongs to the operator.
 
 ### Agents are the first operators
