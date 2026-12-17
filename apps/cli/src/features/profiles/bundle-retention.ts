@@ -4,10 +4,12 @@ import { SecureRandom } from "effect/crypto";
 import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import {
+  bundlesFolder,
   bundleSourceLabel,
   bundleRegistrations,
 } from "../../domain/bundles/bundle-registration.ts";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
+import { bundleRevisionUses } from "../../domain/state/bundle-use.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { bundleIntegrityIssue } from "../sources/bundle-integrity.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
@@ -22,7 +24,7 @@ export const planBundleRetention = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const stateRoot = yield* fs.realPath(yield* resolveStateDirectory(options));
-  const directory = path.join(stateRoot, "bundles", manifest.identity);
+  const directory = path.join(stateRoot, bundlesFolder, manifest.identity);
   const prior = state.data.sources.filter(
     (source) => source.bundle?.identity === manifest.identity,
   );
@@ -47,7 +49,12 @@ export const planBundleRetention = Effect.fnUntraced(function* (
     return yield* fail(
       `Bundle ${manifest.identity} has duplicate/missing source mappings. Repair its retained registrations.`,
     );
-  if (prior.length > 0) {
+  // A removal that stopped after it deleted the payload leaves registrations that nothing refers to.
+  // The bundle is written again under them; a payload something refers to is never replaced.
+  const reuse =
+    prior.length > 0 &&
+    (occupied === true || bundleRevisionUses(state, manifest.identity).length > 0);
+  if (reuse === true) {
     const rootEntries = (yield* fs.readDirectory(directory)).sort();
     const keys = (yield* fs.readDirectory(path.join(directory, "sources"))).sort();
     if (
@@ -81,7 +88,7 @@ export const planBundleRetention = Effect.fnUntraced(function* (
         `Payload source ${registration.bundle?.sourceKey} is occupied by unrelated registration ${conflicting.id}.`,
       );
   }
-  for (const registration of prior) {
+  for (const registration of reuse === true ? prior : []) {
     const issue = yield* bundleIntegrityIssue(registration, state.data.sources);
     if (issue !== undefined) return yield* fail(issue);
   }
@@ -93,7 +100,7 @@ export const planBundleRetention = Effect.fnUntraced(function* (
   return {
     directory,
     registrations,
-    reuse: prior.length > 0,
+    reuse,
     reference: `${bundleSourceLabel(owner.bundle)}:${manifest.profile.name}`,
   };
 });

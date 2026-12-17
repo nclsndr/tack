@@ -140,7 +140,9 @@ export type PreparedBatchExtension = {
   /** Ledger changes the settle records beside those the actions concluded. */
   readonly changes: (ledger: LinkLedger) => ReadonlyArray<LinkChange>;
   /** Finishes the settled state and writes it, in place of the engine's own settle checkpoint. */
-  readonly settle: (settled: State) => Effect.Effect<void, StatePersistenceError>;
+  readonly settle: (
+    settled: State,
+  ) => Effect.Effect<void, StatePersistenceError, FileSystem.FileSystem | Path.Path>;
 };
 
 /** Settles a batch whose caller extends it: decides every entry, then hands the state over. */

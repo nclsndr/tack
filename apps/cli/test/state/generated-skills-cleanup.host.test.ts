@@ -4,6 +4,7 @@ import { SelectedRemovalPlanSchema } from "../../src/features/removal/selected-r
 import { expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
+  flat,
   generatedSkillFolder,
   hostTack,
   humanTack,
@@ -12,7 +13,6 @@ import {
 } from "#test/support/tack-world.ts";
 
 const cleanPlanOf = Schema.decodeUnknownSync(SelectedRemovalPlanSchema);
-const flat = (text: string) => text.replaceAll(/\s+/gu, " ");
 
 it.layer(LiveTestLayer)("the generated skills a cleanup removes", (cleanupIt) => {
   cleanupIt.effect(
@@ -47,7 +47,7 @@ it.layer(LiveTestLayer)("the generated skills a cleanup removes", (cleanupIt) =>
         expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
         expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
         expect(flat(yield* humanTack(fixture, ["state", "reset"]))).toContain(
-          "Scope every managed link, hook entry and retained cleanup obligation, and the generated skills folder",
+          "Scope every managed link, hook entry and retained cleanup obligation, and the generated skills and bundle payload folders",
         );
         expectSuccess(yield* hostTack(fixture, ["state", "reset", "--apply"]));
         expect(yield* fs.exists(path.join(fixture.stateDirectory, "generated"))).toBe(false);

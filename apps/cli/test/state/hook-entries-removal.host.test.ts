@@ -7,7 +7,13 @@ import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/enve
 import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, hookText, write } from "#test/support/source-tree.ts";
-import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
+import {
+  addHookSource,
+  flat,
+  hostTack,
+  humanTack,
+  withTackWorld,
+} from "#test/support/tack-world.ts";
 import type { TackWorld } from "#test/support/tack-world.ts";
 
 /** The matcher group the world's `review-batches` hook writes. */
@@ -17,8 +23,6 @@ const theirGroup = { hooks: [{ type: "command", command: "say done" }] };
 /** A settings file that holds the operator's hook alone, and one that holds Tack's beside it. */
 const theirs = { hooks: { Stop: [theirGroup] } };
 const both = { hooks: { Stop: [theirGroup], UserPromptSubmit: [reviewGroup] } };
-
-const flat = (text: string) => text.replaceAll(/\s+/gu, " ");
 
 /** The settings files Tack writes the hook to: Claude Code's and Codex's, for the user and a root. */
 const settingsFiles = Effect.fnUntraced(function* (world: TackWorld, root = world.primaryRoot) {

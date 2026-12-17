@@ -58,6 +58,9 @@ export const humanTack = (fixture: TackWorld, arguments_: ReadonlyArray<string>)
     state: fixture.stateDirectory,
   }).pipe(Effect.map(({ stdout }) => stdout));
 
+/** A text view on one line, so an assertion does not depend on where the view wraps. */
+export const flat = (text: string) => text.replaceAll(/\s+/gu, " ");
+
 /**
  * Registers a `team` source beside the world's own, declaring the folder `agents` that holds
  * `reviewer.md`, with any files given added or put in its place, and returns its folder.

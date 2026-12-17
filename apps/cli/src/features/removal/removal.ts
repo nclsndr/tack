@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { StateOptions } from "../../services/state-store.ts";
 import type { PreviewOrApplied } from "../../domain/plan-and-apply.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
-import { applyRemovalWithWriter } from "./removal-apply.ts";
+import { applyRemovalWithWriter, planWithBundleRevisions } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import type {
   RemovalPlan,
@@ -22,7 +22,8 @@ export const runManagedRemoval = Effect.fnUntraced(function* (
 ) {
   const execution: RemovalExecution = yield* previewOrApply(stateOptions, {
     apply,
-    plan: ({ state }) => planRemoval(state, request),
+    plan: ({ state }) =>
+      planRemoval(state, request).pipe(Effect.map((plan) => planWithBundleRevisions(state, plan))),
     applyPlan: (writer, plan) => applyRemovalWithWriter(writer, plan),
   });
   return execution;

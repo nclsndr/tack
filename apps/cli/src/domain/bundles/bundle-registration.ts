@@ -4,6 +4,9 @@ import { BundleError } from "./bundle-error.ts";
 import { bundleDigest } from "./bundle-codec.ts";
 import type { SourceRegistration } from "../sources/source-schema.ts";
 
+/** The folder in the state directory that holds the payload of each bundle revision, by its digest. */
+export const bundlesFolder = "bundles";
+
 /** A stable, distinct local reference for one verified artifact projection. */
 export const bundleSourceLabel = (
   bundle: Pick<NonNullable<SourceRegistration["bundle"]>, "identity" | "sourceKey">,

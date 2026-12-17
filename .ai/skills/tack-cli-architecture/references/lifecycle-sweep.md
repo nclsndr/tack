@@ -18,7 +18,7 @@ For every row, answer one question: **after this command, what that Tack wrote s
 | `tack extension disable`, then `tack extension enable` | What stays while the extension is off, and which commands still remove it. |
 | `tack profile enable`, then `tack profile disable` | What the next sync removes. |
 | `tack profile apply` and `tack bundle apply`, with `--force` too | What the replaced intent had delivered. |
-| The end of a fixed profile application | It ends by `tack project remove`, `tack source remove` or `tack state reset`: the bundle's payloads and registered sources count too. |
+| The end of a fixed profile application | It ends by `tack project remove`, `tack source remove` or `tack state reset`: the bundle's payloads and registered sources count too. A new record that refers to a source is a use in `domain/state/bundle-use.ts`, or the revision it needs is removed. |
 
 Then read `tack --help` and add a row for each other `(now)`, `(plan)` or `(conditional)` command that touches the new records, such as `tack project hooks disable`, `tack project rename`, `tack project refresh` or `tack source relocate`.
 

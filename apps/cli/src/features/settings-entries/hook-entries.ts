@@ -289,6 +289,18 @@ const writeSettings = Effect.fnUntraced(function* (settingsPath: string, text: s
   yield* writeFileStaged(real, text, mode);
 });
 
+/** The state with the entry records that applying the actions of `plans` leaves. */
+export const withHookEntryRecords = (
+  state: State,
+  plans: ReadonlyArray<SettingsFilePlan>,
+): State => ({
+  ...state,
+  data: {
+    ...state.data,
+    settingsEntries: plans.reduce(recordsAfter, state.data.settingsEntries ?? []),
+  },
+});
+
 /**
  * Applies one settings file's plan: reads the file again, makes every removal then every
  * addition, writes it once, then records what it now owns. The file is written before the record,
@@ -317,16 +329,7 @@ const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan
         : deepStrictEqual(document, after);
     if (unchanged === false) yield* writeSettings(plan.settingsPath, settingsText(after, text));
     yield* writer.checkpoint((state) =>
-      Effect.succeed({
-        state: {
-          ...state,
-          data: {
-            ...state.data,
-            settingsEntries: recordsAfter(state.data.settingsEntries ?? [], plan),
-          },
-        },
-        value: undefined,
-      }),
+      Effect.succeed({ state: withHookEntryRecords(state, [plan]), value: undefined }),
     );
     return { _tag: "applied", settingsPath: plan.settingsPath } satisfies SettingsFileApplication;
   }).pipe(

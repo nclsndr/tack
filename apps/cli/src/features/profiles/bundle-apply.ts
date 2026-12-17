@@ -1,6 +1,5 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { BundleManifestSchema } from "../../domain/bundles/bundle-schema.ts";
-import type { SyncPlan } from "../reconciliation/sync-command.ts";
 import { readBundleArchive } from "./bundle-read.ts";
 import { bundleFileFailure } from "./bundle-file-failure.ts";
 import {
@@ -14,11 +13,26 @@ import {
   isApplicablePlan,
   planProfileApply,
   profileApplyPlanFields,
+  ProfileDeliveryApplicationSchema,
   recoverAfterPreflight,
-  type ProfileApplyExecution,
   type ProfileApplyPlan,
 } from "./profile-apply.ts";
-import { applySyncPlan } from "../reconciliation/sync-command.ts";
+import {
+  applySyncPlan,
+  withoutSyncedRecords,
+  type SyncApplication,
+  type SyncPlan,
+} from "../reconciliation/sync-command.ts";
+import { removeBundleRevisions } from "../removal/bundle-revisions.ts";
+import type { PreviewOrApplied } from "../../domain/plan-and-apply.ts";
+import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
+import {
+  BundleRevisionOutcomesSchema,
+  BundleRevisionPlanSchema,
+} from "../../domain/state/bundle-revision-schema.ts";
+import { planBundleRevisions } from "../../domain/state/bundle-use.ts";
+import type { ProfileApplication } from "../../domain/state/profile-application-schema.ts";
+import type { State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 
@@ -38,11 +52,22 @@ export const BundleApplyPlanSchema = Schema.Struct({
   sources: Schema.Array(
     Schema.Struct({ sourceKey: Schema.String, registrationId: Schema.String, path: Schema.String }),
   ),
+  /** What the apply does with the other bundle revisions; absent when it has nothing to say of one. */
+  bundleRevisions: Schema.optionalKey(BundleRevisionPlanSchema),
 });
+
+/** The delivery a `bundle apply` made, and what became of each revision its plan removes. */
+export const BundleApplicationSchema = ProfileDeliveryApplicationSchema.mapFields((fields) => ({
+  ...fields,
+  bundleRevisions: Schema.optionalKey(BundleRevisionOutcomesSchema),
+}));
 
 /** A `bundle apply` plan, with the sync plan its delivery applies like `profile apply`. */
 export type BundleApplyPlan = typeof BundleApplyPlanSchema.Type & { readonly sync?: SyncPlan };
-export type BundleApplyResult = ProfileApplyExecution<BundleApplyPlan>;
+export type BundleApplyResult = PreviewOrApplied<
+  BundleApplyPlan,
+  SyncApplication & Pick<typeof BundleApplicationSchema.Type, "bundleRevisions">
+>;
 const refusal = (file: string, findings: ProfileApplyPlan["findings"]): BundleApplyPlan => ({
   kind: BundleApplyPlanSchema.fields.kind.literal,
   reference: file,
@@ -56,6 +81,13 @@ const refusal = (file: string, findings: ProfileApplyPlan["findings"]): BundleAp
   refused: true,
   sources: [],
 });
+
+/** The state once a bundle's sources are registered and its profile is the fixed application. */
+const withRetainedApplication = (
+  state: State,
+  registrations: ReadonlyArray<SourceRegistration>,
+  application: ProfileApplication,
+) => withProfileApplication(withBundleSources(state, registrations), application);
 
 const prepareBundleApply = Effect.fnUntraced(function* (
   options: StateOptions,
@@ -86,8 +118,19 @@ const prepareBundleApply = Effect.fnUntraced(function* (
     verified.snapshot,
     verified.verifiedProfile,
   );
+  const bundleRevisions = isApplicablePlan(applied)
+    ? planBundleRevisions(
+        snapshot.state,
+        withoutSyncedRecords(
+          withRetainedApplication(snapshot.state, retention.registrations, applied.application),
+          applied.sync,
+        ),
+        archive.manifest.identity,
+      )
+    : undefined;
   const plan: BundleApplyPlan = {
     ...applied,
+    ...(bundleRevisions === undefined ? {} : { bundleRevisions }),
     kind: BundleApplyPlanSchema.fields.kind.literal,
     bundle: archive.manifest,
     sources: retention.registrations.map((source) => ({
@@ -99,7 +142,10 @@ const prepareBundleApply = Effect.fnUntraced(function* (
   return { plan, retention: { ...retention, archive } };
 });
 
-/** Validates complete boundary and artifact before retaining/registering projections or replacing intent. */
+/**
+ * Validates complete boundary and artifact before retaining/registering projections or replacing
+ * intent, then delivers it and removes each earlier bundle revision nothing refers to any more.
+ */
 export const runBundleApply = Effect.fn("profiles.runBundleApply")(function* (
   options: StateOptions,
   request: BundleApplyRequest,
@@ -132,14 +178,25 @@ export const runBundleApply = Effect.fn("profiles.runBundleApply")(function* (
           }
           yield* writer.checkpoint((state) =>
             Effect.succeed({
-              state: withProfileApplication(
-                withBundleSources(state, retention.registrations),
-                plan.application,
-              ),
+              state: withRetainedApplication(state, retention.registrations, plan.application),
               value: undefined,
             }),
           );
-          return { plan, applied: yield* applySyncPlan(writer, plan.sync) };
+          const delivered = yield* applySyncPlan(writer, plan.sync);
+          // The earlier revisions go last: until the links moved, they pointed into one.
+          const { outcomes, state: kept } = yield* removeBundleRevisions(
+            writer.stateDirectory,
+            writer.current(),
+            plan.bundleRevisions,
+          );
+          yield* writer.checkpoint(() => Effect.succeed({ state: kept, value: undefined }));
+          return {
+            plan,
+            applied: {
+              ...delivered,
+              ...(outcomes.length === 0 ? {} : { bundleRevisions: outcomes }),
+            },
+          };
         }),
       );
     }),

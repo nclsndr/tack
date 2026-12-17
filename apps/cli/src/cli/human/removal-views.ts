@@ -24,6 +24,12 @@ import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { commandLine } from "../envelope/command-line.ts";
+import {
+  bundleRevisionsSection,
+  bundleRevisionsSummary,
+  removedSources,
+  withBundleLabels,
+} from "./bundle-revisions.ts";
 import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { hookEntriesSection, hookRemovalSummary, settingsEntryCounts } from "./hook-entries.ts";
@@ -117,19 +123,27 @@ const cleanupSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =
   ...(applied === undefined ? removalPreviewSummary(plan) : removalAppliedSummary(applied)),
   ...cleanupDocsSummary(plan, applied),
   ...hookRemovalSummary(plan.settingsEntries ?? [], applied?.settingsEntries),
+  ...bundleRevisionsSummary(bundleRevisionsOf(plan, applied)),
 ];
+
+/** The bundle revisions of one cleanup; an application that removed none reports none. */
+const bundleRevisionsOf = (plan: RemovalPlan, applied: RemovalResult | undefined) => ({
+  plan: plan.bundleRevisions,
+  applied: applied === undefined ? undefined : (applied.bundleRevisions ?? []),
+});
 
 /**
  * The count per adapter and target, the action rows (capped unless `details`), docs rows, hook
- * entries per settings file and retained obligations of one cleanup.
+ * entries per settings file, bundle revisions and retained obligations of one cleanup.
  */
 const cleanupBlocks = (
   plan: RemovalPlan,
   applied: RemovalResult | undefined,
-  style: Style,
+  base: Style,
   showTarget: boolean,
   details: boolean,
 ): ReadonlyArray<ReadonlyArray<string>> => {
+  const style = withBundleLabels(base, removedSources(plan.bundleRevisions));
   const actions = removalRows(plan, applied, style, showTarget, details);
   const docs = cleanupDocsRows(plan, applied, style);
   const pending = splitOwedRemovals(applied?.pendingRemovals ?? []);
@@ -138,6 +152,7 @@ const cleanupBlocks = (
     actions.length === 0 ? [] : [style.bold("Actions"), ...actions],
     docs.length === 0 ? [] : [style.bold("Docs links"), ...docs],
     ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
+    bundleRevisionsSection(bundleRevisionsOf(plan, applied), style),
     applied === undefined || applied.pendingRemovals.length === 0
       ? []
       : [style.bold("Pending cleanup"), ...pendingRows(pending.harness, pending.mounts, style)],
@@ -198,12 +213,7 @@ const selectedRemovalView = (command: SelectedCommand) =>
     // A settings file that stays as it was keeps its records, and the state that holds them.
     const entriesLeft =
       settingsEntryCounts(plan.settingsEntries ?? [], applied?.settingsEntries).attention > 0;
-    const stateDeleted =
-      applied !== undefined &&
-      command === "state-reset" &&
-      entriesLeft === false &&
-      applied.pendingRemovals.length === 0 &&
-      applied.actions.every((outcome) => outcome._tag === "applied");
+    const stateDeleted = applied?.stateDeleted === true;
     return frameView(envelope, style, {
       scope:
         selection?.selector._tag === "bare"
@@ -253,9 +263,9 @@ const selectedRemovalView = (command: SelectedCommand) =>
               ...blockedStatusHints([plan]),
             ]
           : command === "state-reset"
-            ? entriesLeft || applied.actions.some((outcome) => outcome._tag !== "applied")
-              ? [commandLine("state-reset", "--apply")]
-              : []
+            ? stateDeleted
+              ? []
+              : [commandLine("state-reset", "--apply")]
             : [
                 ...retryHints([applied]),
                 // A link a clean leaves is owed; its hook entries are only the clean's to take out.

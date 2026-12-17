@@ -17,7 +17,7 @@ import { profileApplicationFor } from "../../domain/profiles/profile-application
 import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
-import { applyRemovalWithWriter } from "./removal-apply.ts";
+import { applyRemovalWithWriter, planWithBundleRevisions } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import {
@@ -63,10 +63,13 @@ export type ProjectRemovalPlan = typeof ProjectRemovalPlanSchema.Type;
 const planFromState = Effect.fnUntraced(function* (state: State, projectName: string) {
   const project = state.data.projects.find((candidate) => candidate.name === projectName);
   if (project === undefined) return yield* new RemovalProjectNotFoundError({ projectName });
-  const removal = yield* planRemoval(state, {
-    cause: "project-removal",
-    scope: { _tag: "project", projectName },
-  });
+  const removal = planWithBundleRevisions(
+    state,
+    yield* planRemoval(state, {
+      cause: "project-removal",
+      scope: { _tag: "project", projectName },
+    }),
+  );
   const application = profileApplicationFor(state, { _tag: "project", projectName });
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
@@ -111,7 +114,8 @@ const applyPlan = Effect.fnUntraced(function* (
 
 /**
  * Plans or applies the removal of one whole registered project: every link and docs mount Tack
- * made in its roots, then the project with its picks, docs settings, profile layers and fixed profile application.
+ * made in its roots, then the project with its picks, docs settings, profile layers and fixed profile application,
+ * then each bundle revision nothing refers to any more.
  * A link that cannot be removed safely keeps the project in removal until a later apply or
  * `state clean --pending` settles it. The worktrees are never touched.
  */

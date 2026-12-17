@@ -27,6 +27,10 @@ import {
   SettingsFilePlanSchema,
 } from "../settings-entries/plan-schema.ts";
 import { isSortedUnique, sortedUnique } from "../identity/ordering.ts";
+import {
+  BundleRevisionOutcomesSchema,
+  BundleRevisionPlanSchema,
+} from "../state/bundle-revision-schema.ts";
 
 const SelectedRemovalTargetsSchema = Schema.Array(ManagedLinkTargetSchema).check(
   sortedUnique((target) => managedLinkTargetIdentity(target), {
@@ -112,6 +116,11 @@ const RemovalPlanFieldsSchema = Schema.Struct({
    * plans hooks no longer selected; absent when the scope holds none.
    */
   settingsEntries: Schema.optionalKey(Schema.Array(SettingsFilePlanSchema)),
+  /**
+   * What the removal does with the bundle revisions; absent when it has nothing to say of one, and
+   * from a removal that leaves them all.
+   */
+  bundleRevisions: Schema.optionalKey(BundleRevisionPlanSchema),
   expectedPendingRemovals: ReportedPendingRemovalCollectionSchema,
   expectedProject: Schema.optionalKey(ReportedProjectRecordSchema),
   expectedProjects: Schema.optionalKey(
@@ -169,7 +178,11 @@ export const RemovalResultSchema = Schema.Struct({
   mountActions: Schema.optionalKey(Schema.Array(MountOutcomeSchema)),
   /** What applying did to each settings file with an entry to take out or a record to forget. */
   settingsEntries: Schema.optionalKey(Schema.Array(SettingsFileApplicationSchema)),
+  /** What became of each bundle revision the plan removes. */
+  bundleRevisions: Schema.optionalKey(BundleRevisionOutcomesSchema),
   finalizedProject: Schema.Boolean,
+  /** Present when nothing was left to keep, so the state document went too. */
+  stateDeleted: Schema.optionalKey(Schema.Literal(true)),
   kind: Schema.Literal("managed-removal-application"),
   /** The removals still owed, harness links and mounts alike. */
   pendingRemovals: OwedRemovalsSchema,
