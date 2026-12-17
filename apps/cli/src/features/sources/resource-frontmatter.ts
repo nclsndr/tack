@@ -20,6 +20,7 @@ import {
 } from "../../domain/resources/kinds.ts";
 import { resourceReferenceParts } from "../../domain/references/resource-reference.ts";
 import { SourceLabelSchema } from "../../domain/sources/source-schema.ts";
+import { isNegativeZero, parseExactJson, rawNumbersIn } from "../../domain/identity/exact-json.ts";
 import { unkeptHookPart } from "../../domain/settings-entries/settings-document.ts";
 
 /** Whether a reference's source part is a label, never a registration ID. */
@@ -459,9 +460,14 @@ const HookFileSchema = Schema.Struct({
   metadata: Schema.optionalKey(Schema.Unknown),
 });
 
-const decodeHookFile = Schema.decodeUnknownEffect(Schema.fromJsonString(HookFileSchema), {
-  onExcessProperty: "error",
-});
+const decodeHookFile = Schema.decodeUnknownEffect(HookFileSchema, { onExcessProperty: "error" });
+
+/** The error of a file that is no hook file, with what is wrong in it. */
+const hookFileError = ({ message }: { readonly message: string }) =>
+  candidateError(
+    "hook-file-invalid",
+    `A hook file is a JSON object with a non-empty description and a hooks object of event names, each with a list of matcher groups, and no other key but metadata. ${message}`,
+  );
 
 /**
  * Parses a hook: a JSON object with a non-empty `description` and a `hooks` object whose every
@@ -469,14 +475,20 @@ const decodeHookFile = Schema.decodeUnknownEffect(Schema.fromJsonString(HookFile
  * pass through unvalidated: they belong to the harness. A hook without metadata is opt-in.
  */
 export const parseHookDocument = Effect.fnUntraced(function* (encoded: string) {
-  const file = yield* decodeHookFile(encoded).pipe(
-    Effect.mapError((error) =>
-      candidateError(
-        "hook-file-invalid",
-        `A hook file is a JSON object with a non-empty description and a hooks object of event names, each with a list of matcher groups, and no other key but metadata. ${error.message}`,
-      ),
-    ),
-  );
+  const parsed = yield* Effect.try({
+    try: () => parseExactJson(encoded),
+    catch: () => hookFileError({ message: "It is not valid JSON." }),
+  });
+  // The catalog and the state hold plain numbers, so one that JavaScript rounds would reach the
+  // harness with another value than its author wrote. A -0 reaches it as 0, the same value.
+  const raw = rawNumbersIn(parsed).find(({ text }) => isNegativeZero(text) === false);
+  if (raw !== undefined)
+    return yield* candidateError(
+      "hook-file-invalid",
+      `Tack cannot keep the number ${raw.text} at ${raw.path} without changing its value. Use a number JavaScript can hold.`,
+    );
+  // Every number left is one a plain parse holds.
+  const file = yield* decodeHookFile(JSON.parse(encoded)).pipe(Effect.mapError(hookFileError));
   // A group the harness would rewrite would no longer be the one Tack wrote, so it is refused here.
   const unkept = unkeptHookPart(file.hooks);
   if (unkept !== undefined)

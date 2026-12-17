@@ -1,6 +1,7 @@
 import { Result, Schema } from "effect";
 import { payloadSchemasOf, payloadSlots } from "../../src/cli/commands/declarations.ts";
 import { commandTagOf } from "../../src/cli/commands/model.ts";
+import { parseExactJson } from "../../src/domain/identity/exact-json.ts";
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && Array.isArray(value) === false;
@@ -27,10 +28,13 @@ export const undeclaredPayloads = (envelope: unknown): ReadonlyArray<string> => 
   });
 };
 
-/** {@link undeclaredPayloads} of what a `--json` run printed; other output has none. */
+/**
+ * {@link undeclaredPayloads} of what a `--json` run printed; other output has none. It reads exact
+ * numbers, as a payload may hold one such as `1e400`, which `JSON.parse` turns into infinity.
+ */
 export const undeclaredPayloadsOfOutput = (stdout: string): ReadonlyArray<string> => {
   try {
-    return undeclaredPayloads(JSON.parse(stdout));
+    return undeclaredPayloads(parseExactJson(stdout));
   } catch {
     return [];
   }

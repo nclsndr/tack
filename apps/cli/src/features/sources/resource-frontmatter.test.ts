@@ -330,6 +330,36 @@ it.effect.each([
   }),
 );
 
+// Tack would round these numbers on their way to the settings file, so it refuses the hook.
+const hookFileWithNumber = (number: string) =>
+  hookFile({
+    hooks: {
+      Stop: [{ hooks: [{ type: "mcp_tool", server: "s", tool: "t", input: { id: "ID" } }] }],
+    },
+  }).replace('"ID"', number);
+
+it.effect.each(["9007199254740993", "0.1234567890123456789", "1e400", "1e-400", "-1e-400"])(
+  "refuses a hook whose number %s Tack cannot keep as it is",
+  (number) =>
+    Effect.gen(function* () {
+      const encoded = hookFileWithNumber(number);
+      expect(yield* Effect.flip(parseHookDocument(encoded))).toMatchObject({
+        code: "hook-file-invalid",
+        message: `Tack cannot keep the number ${number} at .hooks.Stop[0].hooks[0].input.id without changing its value. Use a number JavaScript can hold.`,
+      });
+    }),
+);
+
+// JavaScript holds -0; only writing it drops the sign, and the value stays zero.
+it.effect.each(["-0", "-0.0", "-0e5"])("reads a hook whose number is %s", (number) =>
+  Effect.gen(function* () {
+    const { hooks } = yield* parseHookDocument(hookFileWithNumber(number));
+    expect(hooks).toEqual({
+      Stop: [{ hooks: [{ type: "mcp_tool", server: "s", tool: "t", input: { id: -0 } }] }],
+    });
+  }),
+);
+
 it.effect("keeps every key Claude Code's schema keeps for each handler type", () =>
   Effect.gen(function* () {
     const hooks = {

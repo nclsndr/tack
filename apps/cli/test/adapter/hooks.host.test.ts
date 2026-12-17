@@ -222,6 +222,96 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
       ),
   );
 
+  // JavaScript holds none of these numbers exactly, so a plain parse and write rounds each one.
+  hookIt.effect.each([
+    "12345678901234567890",
+    "9007199254740993",
+    "0.1234567890123456789",
+    "1.2345678901234567890e5",
+    "1e400",
+  ])("keeps the operator's number %s in every settings file, and in its own edited handler", (id) =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const pick = (operation: string, ...target: ReadonlyArray<string>) =>
+          hostTack(world, ["pick", operation, "team:hook:review-batches", ...target]);
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]));
+        expectSuccess(
+          yield* hostTack(world, ["project", "hooks", "enable", "codex", "--project", "workspace"]),
+        );
+        const textOf = (hooks: object) =>
+          `${JSON.stringify({ account: { id: "ID" }, hooks }, null, 2).replace('"ID"', id)}\n`;
+        const before = textOf({ Stop: [theirGroup] });
+        const files = [
+          path.join(world.homeDirectory, ".claude", "settings.json"),
+          path.join(world.homeDirectory, ".codex", "hooks.json"),
+          path.join(world.primaryRoot, ".claude", "settings.local.json"),
+          path.join(world.primaryRoot, ".codex", "hooks.json"),
+        ];
+        for (const file of files) yield* write(file, before);
+        expectSuccess(yield* pick("include", "--user"));
+        expectSuccess(yield* pick("include", "--project", "workspace"));
+        expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));
+        const both = { Stop: [theirGroup], UserPromptSubmit: [reviewGroup] };
+        for (const file of files) expect(yield* fs.readFileString(file), file).toBe(textOf(both));
+        // Nothing is left to write.
+        expect(expectSuccess(yield* hostTack(world, ["sync", "--all"])).diagnostics).toEqual([]);
+
+        // --force names the copy someone edited with its own number, and takes it out.
+        const [settings = ""] = files;
+        const edited = { hooks: [{ type: "command", command: "tack-review", timeout: "ID" }] };
+        yield* write(settings, textOf({ ...both, UserPromptSubmit: [edited] }).replace('"ID"', id));
+        const preview = yield* hostTack(world, ["sync", "--user", "--force"]);
+        expect(preview.stdout).toContain(`"timeout":${id}`);
+        expectSuccess(yield* hostTack(world, ["sync", "--user", "--force", "--apply"]));
+        expect(yield* fs.readFileString(settings)).toBe(textOf(both));
+
+        expectSuccess(yield* pick("exclude", "--user"));
+        expectSuccess(yield* pick("exclude", "--project", "workspace"));
+        expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));
+        for (const file of files) expect(yield* fs.readFileString(file), file).toBe(before);
+      }),
+    ),
+  );
+
+  hookIt.effect("reads past a handler whose type or command is a number, and keeps it", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addHookSource(world);
+        expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
+        expectSuccess(
+          yield* hostTack(world, ["pick", "include", "team:hook:review-batches", "--user"]),
+        );
+        expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+        // Tack's own handler is gone, so each command compares it with the ones in its place.
+        const settings = path.join(world.homeDirectory, ".claude", "settings.json");
+        const numbers =
+          '{"type":"command","command":1e400},{"type":12345678901234567890,"command":"x"}';
+        yield* write(settings, `{"hooks":{"UserPromptSubmit":[{"hooks":[${numbers}]}]}}`);
+        for (const command of ["sync", "status"])
+          expect(
+            expectPartial(yield* hostTack(world, [command, "--user"])).diagnostics,
+          ).toMatchObject([{ code: "settings-entry-drift" }]);
+        const doctor = decodeEnvelope((yield* hostTack(world, ["doctor"])).stdout);
+        expect(doctor.diagnostics).not.toContainEqual(
+          expect.objectContaining({ code: "internal-error" }),
+        );
+        const force = ["sync", "--user", "--force"];
+        expect(flat(yield* humanTack(world, force))).toContain(
+          "writes beside `1e400` under UserPromptSubmit",
+        );
+        expectSuccess(yield* hostTack(world, [...force, "--apply"]));
+        expect((yield* fs.readFileString(settings)).replaceAll(/\s+/gu, "")).toBe(
+          `{"hooks":{"UserPromptSubmit":[{"hooks":[${numbers}]},${JSON.stringify(reviewGroup)}]}}`,
+        );
+      }),
+    ),
+  );
+
   hookIt.effect(
     "never replaces with --force a handler Tack never wrote, in the place of one someone deleted",
     () =>

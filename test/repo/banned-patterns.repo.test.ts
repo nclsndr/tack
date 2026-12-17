@@ -320,6 +320,15 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     allowed: {},
     useInstead: "Use `isPlainObject` of `apps/cli/src/domain/identity/portable.ts`.",
   },
+  {
+    writes: "a settings file read with numbers JavaScript rounds (`JSON.parse`, `fromJsonString`)",
+    pattern: /\b(?:JSON\.parse|fromJsonString|UnknownFromJsonString|parseJson)\b/g,
+    files: ["apps/cli/src/{domain,features}/settings-entries/**/*.ts"],
+    allowed: {},
+    useInstead:
+      "Use `parseExactJson` of `apps/cli/src/domain/identity/exact-json.ts`: Tack writes the file " +
+      "back, and a rounded number changes the operator's value.",
+  },
 ];
 
 /** The line of each site where a row's pattern appears, by repository-relative file. */

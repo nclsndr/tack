@@ -4,6 +4,7 @@
  * function it replaces.
  */
 import { Effect, Path } from "effect";
+import { isRawNumber } from "./exact-json.ts";
 
 /**
  * POSIX path operations as plain functions: Effect's port of Node's `path.posix`, which is what
@@ -19,9 +20,9 @@ export const posixPath: Path.Path = Effect.runSync(
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null;
 
-/** Whether a value is a plain JSON object: an object that is not an array. */
+/** Whether a value is a plain JSON object: no array, and no number kept as its text. */
 export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  isRecord(value) && Array.isArray(value) === false;
+  isRecord(value) && Array.isArray(value) === false && isRawNumber(value) === false;
 
 /**
  * Node's `util.isDeepStrictEqual` for the plain data Tack compares (primitives, arrays and plain
