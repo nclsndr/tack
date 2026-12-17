@@ -217,6 +217,9 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
       withFixture((fixture) =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
+          const builtInsBeside = (entrypoint: string) =>
+            path.join(path.dirname(entrypoint), "builtins");
+          const builtBuiltIns = builtInsBeside(builtEntrypoint);
           expectSuccess(yield* runTack(sourceEntrypoint, fixture, ["state", "init"]));
 
           const sourceCatalog = yield* runTack(sourceEntrypoint, fixture, ["catalog"]);
@@ -225,10 +228,7 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
           expectSuccess(sourceCatalog);
           expectSuccess(builtCatalog);
           expect(builtCatalog.stdout).toBe(
-            sourceCatalog.stdout.replaceAll(
-              path.resolve("apps/cli/src/builtins"),
-              path.resolve("apps/cli/dist/builtins"),
-            ),
+            sourceCatalog.stdout.replaceAll(builtInsBeside(sourceEntrypoint), builtBuiltIns),
           );
           const fs = yield* FileSystem.FileSystem;
           const installed = path.join(
@@ -238,19 +238,16 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
           const installedEntrypoint = path.join(installed, "main.js");
           yield* fs.makeDirectory(installed);
           yield* fs.copyFile(builtEntrypoint, installedEntrypoint);
-          yield* fs.copy(path.resolve("apps/cli/dist/builtins"), path.join(installed, "builtins"));
+          yield* fs.copy(builtBuiltIns, path.join(installed, "builtins"));
           // Reader dependencies remain external; this test verifies bundled resource relocation.
           yield* fs.symlink(
-            path.resolve("apps/cli/node_modules"),
+            path.join(repositoryRoot, "apps/cli/node_modules"),
             path.join(installed, "node_modules"),
           );
           const installedCatalog = yield* runTack(installedEntrypoint, fixture, ["catalog"]);
           expectSuccess(installedCatalog);
           expect(installedCatalog.stdout).toBe(
-            builtCatalog.stdout.replaceAll(
-              path.resolve("apps/cli/dist/builtins"),
-              path.join(installed, "builtins"),
-            ),
+            builtCatalog.stdout.replaceAll(builtBuiltIns, path.join(installed, "builtins")),
           );
           expectSuccess(
             yield* runTack(installedEntrypoint, fixture, ["adapter", "enable", "codex", "--apply"]),

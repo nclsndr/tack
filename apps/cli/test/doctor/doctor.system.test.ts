@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { sourceEntrypoint } from "#test/support/paths.ts";
 import { runProcess } from "#test/support/process.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
@@ -19,8 +20,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "tack-doctor-empty-" });
       const home = path.join(root, "home");
       yield* fileSystem.makeDirectory(home, { recursive: true });
-      const entrypoint = path.join(path.resolve("."), "apps", "cli", "src", "main.ts");
-      const result = yield* runProcess("bun", [entrypoint, "--json", "doctor"], {
+      const result = yield* runProcess("bun", [sourceEntrypoint, "--json", "doctor"], {
         cwd: root,
         environment: { HOME: home, TACK_STATE_DIR: undefined },
       });

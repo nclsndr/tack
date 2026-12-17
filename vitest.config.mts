@@ -17,9 +17,11 @@ export default defineConfig({
       "scripts/**/*.test.ts",
       "test/**/*.test.ts",
     ],
-    globalSetup: ["./test/setup/build-cli.ts"],
-    // Drops inherited GIT_* variables in every worker, so no test runs Git against this clone.
-    setupFiles: ["./test/setup/git-isolation.ts"],
+    // Builds the CLI, then fails the run if its tests leave a new path in this repository.
+    globalSetup: ["./test/setup/build-cli.ts", "./test/setup/repository-writes.ts"],
+    // Drops inherited GIT_* variables in every worker and starts it outside the repository, so no
+    // test runs Git or Tack against this clone.
+    setupFiles: ["./test/setup/git-isolation.ts", "./test/setup/outside-repository.ts"],
     // No test reads or fills the built-ins folder the caller's shell configures.
     env: { TACK_BUILTINS_DIR: "" },
     testTimeout: 20_000,

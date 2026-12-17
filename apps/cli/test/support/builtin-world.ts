@@ -30,8 +30,7 @@ export const builtinSkills = [
 /**
  * A throwaway home and state with the Claude Code, Codex and Cursor adapters enabled and no source
  * registered. `base` decides where the fixture lives and therefore how its source path sorts
- * against the built-in source; `.tack-builtin-test-` under `apps/cli` sorts before
- * `apps/cli/src/builtins`.
+ * against the built-in source; it is a temporary folder, never one of this repository.
  */
 export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
   const root = realpathSync(mkdtempSync(join(base, ".tack-builtin-test-")));
