@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { CommandResult, TaskContext } from "../../src/contract.ts";
+import { describe, expect, it } from "vitest";
+import type { TaskContext } from "../../src/contract.ts";
 import { kit, kitManifest, mustRun, project, readText, writeHome } from "../extensions/machine.ts";
 import { flat } from "../extensions/task-world.test-support.ts";
 import { skillFile } from "../selection/machine.ts";
@@ -42,7 +42,9 @@ const hookOf = (file: SettingsFile) =>
 const hookMember = "hook:project-note";
 
 const syncAll = ["tack", "sync", "--all", "--apply"] as const;
+const cleanAll = ["tack", "state", "clean", "--all", "--apply"] as const;
 const inProject = ["--project", "app"] as const;
+const cleanProject = ["tack", "state", "clean", ...inProject, "--apply"] as const;
 
 /** How the project gets its hook: picks, also for the user, a fixed application of a profile or of a bundle. */
 const selections = {
@@ -162,16 +164,6 @@ const rows: readonly Row[] = [
     says: removed,
   },
   {
-    after: "state reset, once the picks are removed and synced",
-    selection: "picks",
-    before: async (context) => {
-      await removePicks(context);
-      await mustRun(context, syncAll);
-    },
-    command: ["tack", "state", "reset", "--apply"],
-    kept: [],
-  },
-  {
     after: "a partial sync, once the source deleted a picked hook",
     selection: "picks",
     before: deleteHook,
@@ -187,6 +179,35 @@ const rows: readonly Row[] = [
       await mustRun(context, ["tack", "project", "hooks", "disable", "codex", ...inProject]),
     command: syncAll,
     kept: [...userFiles, "claude project"],
+    says: removed,
+  },
+  {
+    after: "state clean of one project",
+    selection: "picks",
+    command: cleanProject,
+    kept: userFiles,
+    says: removed,
+  },
+  {
+    after: "state clean of one project, then sync",
+    selection: "picks",
+    before: async (context) => await mustRun(context, cleanProject),
+    command: syncAll,
+    kept: allFiles,
+    says: "wrote project-note",
+  },
+  {
+    after: "state clean of every target",
+    selection: "picks",
+    command: cleanAll,
+    kept: [],
+    says: removed,
+  },
+  {
+    after: "state reset",
+    selection: "picks",
+    command: ["tack", "state", "reset", "--apply"],
+    kept: [],
     says: removed,
   },
   { after: "upgrade", selection: "picks", command: ["tack", "upgrade"], kept: allFiles },
@@ -219,6 +240,14 @@ const rows: readonly Row[] = [
     before: async (context) => await mustRun(context, removeProject),
     command: ["tack", "project", "add", "app", "--apply"],
     kept: userFiles,
+    says: removed,
+  },
+  {
+    after: "project remove, then state clean of every target",
+    selection: "picks",
+    before: async (context) => await mustRun(context, removeProject),
+    command: cleanAll,
+    kept: [],
     says: removed,
   },
   {
@@ -313,44 +342,4 @@ describe.concurrent("the hooks left in the settings files", () => {
     },
     180_000,
   );
-});
-
-/**
- * The rows that fail today: both commands remove links only, and say nothing of the hook entries.
- * The follow-up is "hook entries removed by state clean and state reset". Once it ships, each
- * `it.fails` and the test beside it, which pins what happens today, turn red: move the row to the
- * table above.
- */
-const failing: readonly Pick<Row, "after" | "command" | "kept">[] = [
-  {
-    after: "state clean of one project",
-    command: ["tack", "state", "clean", ...inProject, "--apply"],
-    kept: userFiles,
-  },
-  {
-    after: "state clean of every target",
-    command: ["tack", "state", "clean", "--all", "--apply"],
-    kept: [],
-  },
-  { after: "state reset", command: ["tack", "state", "reset", "--apply"], kept: [] },
-];
-describe.each(failing)("the hooks left in the settings files after $after", ({ command, kept }) => {
-  let world: Awaited<ReturnType<typeof hookWorld>>;
-  let result: CommandResult;
-  let files: Readonly<Record<string, unknown>>;
-  beforeAll(async () => {
-    world = await hookWorld("picks");
-    result = await world.context.exec({ argv: command, cwd: project });
-    files = await observed(world.context);
-  }, 180_000);
-  afterAll(async () => await world.close());
-
-  it("leaves every file as it was and lists no hook entry", () => {
-    expect(result).toMatchObject({ exitCode: 0 });
-    expect(flat(result)).not.toContain("Hook entries");
-    expect(files).toEqual(expected(allFiles));
-  });
-  it.fails("follow-up, hook entries removed by state clean and state reset", () => {
-    expect(files).toEqual(expected(kept));
-  });
 });
