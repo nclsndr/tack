@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import {
   parseAgentDocument,
   parseHookDocument,
@@ -11,21 +11,39 @@ import {
   type DeclarationRecord,
 } from "../../domain/sources/declaration-facts.ts";
 import {
+  addressDuplicateCodes,
   catalogEntryPath,
+  entryRootPath,
+  GuidedSourceNameSchema,
+  isEntryOfKind,
+  resourceNameTakenCode,
+  resourceNameTakenMessage,
+  ResourceNameTakenSchema,
+  type NamedResource,
+  type ResourceNameTaken,
+  sourceDeclarations,
+  sourceResourceNames,
   type Catalog,
   type CatalogEntry,
+  type ResolvedCatalog,
   type CatalogQuarantine,
+  type GuidedSourceName,
 } from "../../domain/sources/catalog-schema.ts";
 import { publicSourceInspection } from "./source.ts";
 import {
+  sourceTargetOf,
   type DeclaredSourceInspection,
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
 import { compareCodeUnits } from "@tackup/definitions";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
+import { nameHolders, takenGeneratedNames } from "../../domain/generated/generated-skill.ts";
 import {
-  projectSourcesSkillName,
-  reservedSkillNames,
-} from "../../domain/generated/sources-skill.ts";
+  guidanceShortenedWarnings,
+  guidanceSkillOf,
+} from "../../domain/generated/guidance-skill.ts";
+import { agentDescriptionWarnings } from "../../domain/sources/source-guidance.ts";
+import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
 
 export type { Catalog } from "../../domain/sources/catalog-schema.ts";
 
@@ -196,6 +214,60 @@ const parseCandidate = Effect.fnUntraced(function* (candidate: ResourceCandidate
 const entryOrder = (left: CatalogEntry, right: CatalogEntry) =>
   compareCodeUnits(left.sourcePath, right.sourcePath) ||
   compareCodeUnits(catalogEntryPath(left), catalogEntryPath(right));
+
+/**
+ * The skills among `skills` of the sources `checks` picks out of `sources` that take the name of a
+ * skill Tack generates for `sources`, each named by its source's label.
+ */
+const generatedNameTakers = <Source extends SourceInspection | DeclaredSourceInspection>(
+  sources: ReadonlyArray<Source>,
+  skills: ReadonlyArray<CatalogEntry>,
+  checks: (source: Source) => boolean,
+) =>
+  takenGeneratedNames(
+    sources,
+    sources.flatMap((source) =>
+      checks(source)
+        ? skills
+            .filter((entry) => entry.sourceRegistrationId === source.registration.id)
+            .map((entry): NamedResource => ({
+              kind: "skill",
+              name: entry.address.name,
+              source: sourceTargetOf(source),
+              sourcePath: entry.sourcePath,
+              sourceRegistrationId: entry.sourceRegistrationId,
+              // No origin: the fix names only this skill, and no built-in skill takes a generated name.
+              path: entry.directoryPath,
+            }))
+        : [],
+    ),
+  );
+
+/**
+ * Splits parsed entries into those the catalog keeps and the skills that take the name of a skill
+ * Tack generates for `inspections`, each with its taken name, named by its source's label. A
+ * bundle-provided source's skills stay: whether one takes a generated name depends on whether
+ * something uses its revision, which {@link withUnusedBundleSources} decides.
+ */
+const withoutTakenGeneratedNames = (
+  parsed: ReadonlyArray<CatalogEntry>,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+) => {
+  const skills = parsed.filter((entry) => isEntryOfKind(entry, "skill"));
+  const found = generatedNameTakers(
+    inspections,
+    skills,
+    (inspection) => inspection.origin !== "bundle",
+  );
+  const uses = found.flatMap((taken) =>
+    skills
+      .filter((entry) => entry.directoryPath === taken.resource.path)
+      .map((entry) => ({ entry, taken })),
+  );
+  const takers = new Set<CatalogEntry>(uses.map(({ entry }) => entry));
+  return { entries: parsed.filter((entry) => takers.has(entry) === false), uses };
+};
+
 const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
   compareCodeUnits(
     `${left.sourcePath}\0${left.directoryPath}\0${left.code}`,
@@ -203,32 +275,14 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
   );
 
 /**
- * Quarantines a source skill named like a skill Tack generates: its link would take the place of
- * the generated one in every harness's skills folder.
+ * Resolves the unified resource catalog for one validated source-inspection snapshot. A skill that
+ * takes the name of a skill Tack generates for `inspections` is held in `takenGeneratedNames` and
+ * among its declaration's problems, never as an entry.
  */
-const reserveGeneratedNames = (
-  candidate: ResourceCandidate,
-  parsed: CatalogEntry | CatalogQuarantine,
-): CatalogEntry | CatalogQuarantine =>
-  "code" in parsed ||
-  parsed.address.kind !== "skill" ||
-  reservedSkillNames.includes(parsed.address.name) === false
-    ? parsed
-    : catalogQuarantine(
-        candidate.source,
-        parsed.directoryPath,
-        "skill-name-reserved",
-        `Tack reserves the skill name ${parsed.address.name} for the skill it generates for ${parsed.address.name === projectSourcesSkillName ? "each project" : "the user"}. Rename this skill.`,
-        parsed.address,
-        undefined,
-        "skill",
-      );
-
-/** Resolves the unified resource catalog for one validated source-inspection snapshot. */
 export const resolveCatalog = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
-): Effect.fn.Return<Catalog, never, FileSystem.FileSystem | Path.Path> {
-  const entries: Array<CatalogEntry> = [];
+): Effect.fn.Return<ResolvedCatalog, never, FileSystem.FileSystem | Path.Path> {
+  const parsedEntries: Array<CatalogEntry> = [];
   const quarantined: Array<CatalogQuarantine> = [];
   /** The declaration that put each entry in, so counts and problems reach the right row. */
   const declarationOf = new Map<CatalogEntry, DeclarationRecord>();
@@ -246,14 +300,14 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     docs.entries.forEach((entry, index) => {
       const added =
         inspection.origin === undefined ? entry : { ...entry, origin: inspection.origin };
-      entries.push(added);
+      parsedEntries.push(added);
       const record = docs.owners[index];
       if (record !== undefined) declarationOf.set(added, record);
     });
     quarantined.push(...docs.quarantined);
     quarantined.push(...discovery.quarantined);
     for (const candidate of discovery.candidates) {
-      const parsed = reserveGeneratedNames(candidate, yield* parseCandidate(candidate));
+      const parsed = yield* parseCandidate(candidate);
       if ("code" in parsed) {
         quarantined.push(parsed);
         candidate.record.problems.push({
@@ -264,12 +318,19 @@ export const resolveCatalog = Effect.fnUntraced(function* (
       } else {
         const added: CatalogEntry =
           inspection.origin === undefined ? parsed : { ...parsed, origin: inspection.origin };
-        entries.push(added);
+        parsedEntries.push(added);
         declarationOf.set(added, candidate.record);
       }
     }
     recordsOf.set(inspection.registration.id, [...discovery.records, ...docs.records]);
   }
+  const { entries, uses } = withoutTakenGeneratedNames(parsedEntries, inspections);
+  for (const { entry, taken } of uses)
+    declarationOf.get(entry)?.problems.push({
+      code: resourceNameTakenCode,
+      message: resourceNameTakenMessage(taken),
+      candidatePath: entry.directoryPath,
+    });
   const groups = entries.reduce((grouped, entry) => {
     const key = JSON.stringify([
       entry.sourceRegistrationId,
@@ -285,7 +346,7 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     const quarantine = catalogQuarantine(
       { canonicalPath: entry.sourcePath, id: entry.sourceRegistrationId },
       entry.directoryPath,
-      entry.address.kind === "skill" ? "skill-address-duplicate" : "resource-address-duplicate",
+      entry.address.kind === "skill" ? addressDuplicateCodes.skill : addressDuplicateCodes.other,
       "More than one valid resource has the same exact address.",
       entry.address,
       catalogEntryPath(entry),
@@ -303,25 +364,285 @@ export const resolveCatalog = Effect.fnUntraced(function* (
     if (record !== undefined && duplicates.has(entry) === false)
       contributed.set(record, (contributed.get(record) ?? 0) + 1);
   }
-  return {
+  const kept = {
     entries: entries.filter((entry) => duplicates.has(entry) === false).sort(entryOrder),
-    quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
-    unhealthySources,
     declarations: Object.fromEntries(
       [...recordsOf].map(([id, records]): [string, ReadonlyArray<DeclarationFacts>] => [
         id,
         records.map((record) => declarationFacts(record, contributed.get(record) ?? 0)),
       ]),
     ),
-    sources: [...inspections]
-      .sort(
-        (left, right) =>
-          compareCodeUnits(left.origin ?? "registered", right.origin ?? "registered") ||
-          compareCodeUnits(left.registration.id, right.registration.id),
-      )
-      .map((inspection) => publicSourceInspection(inspection)),
   };
+  return withUnusedBundleSources(
+    {
+      entries: kept.entries,
+      quarantined: [...quarantined, ...duplicateQuarantines].sort(quarantineOrder),
+      sources: [...inspections]
+        .sort(
+          (left, right) =>
+            compareCodeUnits(left.origin ?? "registered", right.origin ?? "registered") ||
+            compareCodeUnits(left.registration.id, right.registration.id),
+        )
+        .map((inspection) => withResourceWarnings(publicSourceInspection(inspection), kept)),
+      ...(uses.length === 0 ? {} : { takenGeneratedNames: uses.map(({ taken }) => taken) }),
+      unhealthySources,
+      declarations: kept.declarations,
+    },
+    inspections,
+  );
 });
+
+/**
+ * `catalog` with the bundle-provided sources that `inspections` marks as `unusedBundle`, which hold
+ * no name, and the name clashes and taken generated names of its sources that leaves. The catalog
+ * resolved from the sources marks them so, and a snapshot whose state uses other bundle revisions
+ * than the one it reuses the catalog of marks them again from its inspections, without resolving
+ * the catalog again: both derive what a bundle's skills hold from the same marks.
+ */
+export const withUnusedBundleSources = (
+  catalog: ResolvedCatalog,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+): ResolvedCatalog => {
+  const unused = inspections.flatMap(({ unusedBundle, registration }) =>
+    unusedBundle === true ? [registration.id] : [],
+  );
+  const {
+    unusedBundleSources: _unused,
+    nameClashes: _clashes,
+    takenGeneratedNames: taken = [],
+    ...rest
+  } = catalog;
+  const marked = { ...rest, ...(unused.length === 0 ? {} : { unusedBundleSources: unused }) };
+  // A built-in source holds its names first: the fix of a clash with it names the other side.
+  const clashes = nameClashes(marked, (id) =>
+    marked.sources.some(
+      ({ origin, registration }) => registration.id === id && origin !== "builtin",
+    ),
+  );
+  const isBundle = (id: string) =>
+    marked.sources.some(
+      ({ origin, registration }) => registration.id === id && origin === "bundle",
+    );
+  // A bundle's skill that takes a generated name stays in the catalog, and takes it only while
+  // something uses its revision.
+  const generated = [
+    ...taken.filter(({ resource }) => isBundle(resource.sourceRegistrationId) === false),
+    ...generatedNameTakers(
+      marked.sources,
+      marked.entries.filter((entry) => isEntryOfKind(entry, "skill")),
+      ({ origin, registration }) =>
+        origin === "bundle" && unused.includes(registration.id) === false,
+    ),
+  ];
+  return {
+    ...marked,
+    ...(clashes.length === 0 ? {} : { nameClashes: clashes }),
+    ...(generated.length === 0 ? {} : { takenGeneratedNames: generated }),
+  };
+};
+
+/**
+ * A healthy source with the warnings only its resources in the catalog tell, after those of its
+ * declaration: what its guidance skill's description shortens, read from the skill names it holds
+ * as the guidance skill is rendered from them, and each agent whose description passes the limit
+ * of a skill's, which stays in the catalog and linked.
+ */
+const withResourceWarnings = (
+  source: SourceInspection,
+  catalog: Pick<Catalog, "entries" | "declarations">,
+): SourceInspection => {
+  if (source.status === "unhealthy") return source;
+  const { id } = source.registration;
+  const guided = guidanceSkillOf(source);
+  const warnings = [
+    ...(source.warnings ?? []),
+    ...(guided === undefined
+      ? []
+      : guidanceShortenedWarnings({
+          label: guided.label,
+          guidance: guided.guidance,
+          ...(source.description === undefined ? {} : { description: source.description }),
+          skills: sourceResourceNames(catalog, id).skills,
+        })),
+    ...catalog.entries.flatMap((entry) =>
+      isEntryOfKind(entry, "agent") && entry.sourceRegistrationId === id
+        ? agentDescriptionWarnings({
+            name: entry.address.name,
+            path: entry.filePath,
+            description: entry.description,
+          })
+        : [],
+    ),
+  ];
+  return warnings.length === 0 ? source : { ...source, warnings };
+};
+
+/**
+ * A skill or agent that a command would add, or that the state holds, while another holds its
+ * name: names are unique across Tack's sources and the skills it generates. A skill that takes a
+ * generated skill's name stops every command that links, since its link and the generated skill's
+ * would take the same place in every harness folder; a command that adds a resource whose name
+ * another resource holds writes nothing.
+ */
+export class ResourceNameTakenError extends Schema.TaggedError<ResourceNameTakenError>()(
+  "ResourceNameTakenError",
+  {
+    code: Schema.Literal(resourceNameTakenCode),
+    /** Each reported as its own error, with its own message. */
+    uses: Schema.NonEmptyArray(ResourceNameTakenSchema),
+    /** The source being added and its guidance skill's name, which a skill may take. */
+    guided: Schema.optionalKey(GuidedSourceNameSchema),
+  },
+) {}
+
+/** Fails with {@link ResourceNameTakenError} for `uses`, unless there is none. */
+const refuseUses = (uses: ReadonlyArray<ResourceNameTaken>, guided?: GuidedSourceName) => {
+  const [first, ...rest] = uses;
+  return first === undefined
+    ? Effect.void
+    : Effect.fail(
+        new ResourceNameTakenError({
+          code: resourceNameTakenCode,
+          uses: [first, ...rest],
+          ...(guided === undefined ? {} : { guided }),
+        }),
+      );
+};
+
+/**
+ * Fails with {@link ResourceNameTakenError} when `catalog` holds a skill that takes the name of a
+ * skill Tack generates, before a command plans or writes any link; a catalog without one passes.
+ * `guided` is the source being added, when it gets a guidance skill, so a registered skill that
+ * takes its name names it.
+ */
+export const refuseTakenGeneratedNames = (
+  catalog: Pick<Catalog, "takenGeneratedNames">,
+  guided?: GuidedSourceName,
+) => refuseUses(catalog.takenGeneratedNames ?? [], guided);
+
+/** Whether a skill or agent shares its address with another of its source, which quarantines both. */
+const isDuplicate = (quarantine: CatalogQuarantine) =>
+  quarantine.code === addressDuplicateCodes.skill ||
+  quarantine.code === addressDuplicateCodes.other;
+
+/** What the name rules read of a catalog. */
+type NamingCatalog = Pick<Catalog, "entries" | "quarantined" | "sources" | "unusedBundleSources">;
+
+/**
+ * Every skill and agent of `catalog` that holds its name, by its name, its source's label, folder
+ * and origin, and its path: each entry, and each one a duplicate of its address in its own source
+ * quarantines, in the catalog's order. A bundle-provided source that nothing uses holds no name, so
+ * none of its resources is among them.
+ */
+export const namedResourcesOf = (catalog: NamingCatalog): ReadonlyArray<NamedResource> => {
+  const unused = new Set(catalog.unusedBundleSources);
+  const named = (
+    kind: NamedResource["kind"] | undefined,
+    name: string,
+    source: { readonly sourceRegistrationId: string; readonly sourcePath: string },
+    path: string,
+  ): ReadonlyArray<NamedResource> => {
+    if (kind === undefined || unused.has(source.sourceRegistrationId)) return [];
+    const origin = catalog.sources?.find(
+      ({ registration }) => registration.id === source.sourceRegistrationId,
+    )?.origin;
+    return [
+      {
+        kind,
+        name,
+        source: sourceQualifier(catalog, source.sourceRegistrationId),
+        sourcePath: source.sourcePath,
+        sourceRegistrationId: source.sourceRegistrationId,
+        path,
+        ...(origin === undefined ? {} : { origin }),
+      },
+    ];
+  };
+  const kindOf = (kind: string) => (kind === "skill" || kind === "agent" ? kind : undefined);
+  return [
+    ...catalog.entries.flatMap((entry) =>
+      named(kindOf(entry.address.kind), entry.address.name, entry, entryRootPath(entry)),
+    ),
+    ...catalog.quarantined.flatMap((quarantine) =>
+      quarantine.address === undefined || isDuplicate(quarantine) === false
+        ? []
+        : named(
+            kindOf(quarantine.address.kind),
+            quarantine.address.name,
+            quarantine,
+            // A duplicate's quarantine holds the skill's folder, and the file of another kind.
+            quarantine.address.kind === "skill"
+              ? quarantine.directoryPath
+              : // Coverage skip: a duplicate's quarantine always holds its file.
+                /* v8 ignore next -- @preserve */
+                (quarantine.filePath ?? quarantine.directoryPath),
+          ),
+    ),
+  ];
+};
+
+/**
+ * Each skill and agent of the sources `isAdded` picks out of `catalog` whose name another skill or
+ * agent of its kind holds: the first of that name, the sources present before the added ones, that
+ * `mayHold` lets hold it against that resource. By default any does: one of another source, the
+ * built-in ones included, or another of its own source. The names of the skills Tack generates are
+ * left to {@link refuseTakenGeneratedNames}.
+ */
+const takenResourceNames = (
+  catalog: NamingCatalog,
+  isAdded: (sourceRegistrationId: string) => boolean,
+  mayHold: (resource: NamedResource, other: NamedResource) => boolean = () => true,
+): ReadonlyArray<ResourceNameTaken> => {
+  const resources = namedResourcesOf(catalog);
+  const added = resources.filter(({ sourceRegistrationId }) => isAdded(sourceRegistrationId));
+  // The sources present hold their names before the added ones.
+  const byName = Map.groupBy(
+    [...resources.filter((resource) => added.includes(resource) === false), ...added],
+    kindAndNameKey,
+  );
+  const generated = nameHolders([]);
+  return added.flatMap((resource) => {
+    const key = kindAndNameKey(resource);
+    // A resource holds its own name, whatever its source: a folder two nested sources share too.
+    const holder = byName
+      .get(key)
+      ?.find((other) => other.path === resource.path || mayHold(resource, other));
+    return holder === undefined || holder.path === resource.path || generated.has(key)
+      ? []
+      : [{ resource, holder: { _tag: "resource", resource: holder } as const }];
+  });
+};
+
+/**
+ * Each name clash of the sources `isChecked` picks out of `catalog`: a skill or agent whose name a
+ * resource of another source holds, by {@link takenResourceNames}, which a later pull or edit
+ * brought and every command that reads the sources reports as an error. Two of one name in one
+ * source are the duplicates their quarantine reports. Two sources that bundles provide share names
+ * as revisions of one bundle do, kept side by side for recovery, so they never clash with each
+ * other: the holder of a bundle's resource is the first resource of its name that no bundle
+ * provides, wherever the sources of bundles come in the catalog. A bundle's source that nothing
+ * uses neither holds a name nor clashes, by {@link namedResourcesOf}.
+ */
+export const nameClashes = (
+  catalog: NamingCatalog,
+  isChecked: (sourceRegistrationId: string) => boolean,
+) =>
+  takenResourceNames(
+    catalog,
+    isChecked,
+    (resource, other) =>
+      other.sourceRegistrationId !== resource.sourceRegistrationId &&
+      (resource.origin !== "bundle" || other.origin !== "bundle"),
+  );
+
+/**
+ * Fails with {@link ResourceNameTakenError} when a skill or agent of the sources `isAdded` picks
+ * out of `catalog` takes a name another holds, before a command writes anything.
+ */
+export const refuseTakenNames = (
+  catalog: NamingCatalog,
+  isAdded: (sourceRegistrationId: string) => boolean,
+) => refuseUses(takenResourceNames(catalog, isAdded));
 
 /**
  * Adds what each source's declarations contribute to the catalog's source inspections. It reads
@@ -330,6 +651,6 @@ export const resolveCatalog = Effect.fnUntraced(function* (
 export const inspectSourcesWithDeclarations = (catalog: Catalog) =>
   (catalog.sources ?? []).map((source): SourceDeclarationsView =>
     source.status === "healthy"
-      ? { ...source, declarations: catalog.declarations?.[source.registration.id] ?? [] }
+      ? { ...source, declarations: sourceDeclarations(catalog, source.registration.id) }
       : source,
   );

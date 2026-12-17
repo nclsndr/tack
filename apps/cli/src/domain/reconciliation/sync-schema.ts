@@ -8,7 +8,7 @@ import {
 } from "../links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "./reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "./reconciliation-schema.ts";
-import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
+import { GeneratedSkillReportSchema } from "../generated/generated-skill-schema.ts";
 import {
   SettingsFileApplicationSchema,
   SettingsFilePlanSchema,
@@ -44,10 +44,10 @@ export const SyncPlanSchema = Schema.Struct({
   /** The mounts of the synced projects whose removal is owed; absent when none is. */
   pendingRemovals: Schema.optionalKey(OwedRemovalsSchema),
   /**
-   * The sources skill of each synced namespace that links a source, and whether its copy is
+   * Each guidance skill of the synced namespaces, and whether its copy is
    * current; applying writes each one that is not, before it links it. Absent when there is none.
    */
-  sourcesSkills: Schema.optionalKey(Schema.Array(SourcesSkillReportSchema)),
+  generatedSkills: Schema.optionalKey(Schema.Array(GeneratedSkillReportSchema)),
   /**
    * The hook entries of each harness settings file with an action or a conflict; absent when there
    * is none. Applying writes each file once and records the entries Tack owns there.

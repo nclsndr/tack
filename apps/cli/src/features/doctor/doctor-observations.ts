@@ -1,3 +1,4 @@
+import { renamedSourcesCheck, resourceNameTakenCode } from "../../domain/sources/catalog-schema.ts";
 import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
 import { compareCodeUnits, plural, selectorFlags, skippedCheck, sorted } from "@tackup/definitions";
@@ -9,15 +10,10 @@ import { projectHooksText } from "../../domain/status/project-hooks.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
-import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
-import {
-  nameClashWarning,
-  type NameClash,
-  setupWarningCodes,
-  type SetupWarning,
-} from "../../domain/hints/setup-warnings.ts";
-import { catalogSelectableEntries, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import { catalogLabelClashes } from "../../domain/sources/catalog-report.ts";
+import { setupWarningCodes, type SetupWarning } from "../../domain/hints/setup-warnings.ts";
+import { declaresNothing } from "../../domain/sources/source-inspection.ts";
+import { sourceLengthWarnings } from "../../domain/sources/source-guidance.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
@@ -26,7 +22,6 @@ type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
 const setupCheckOk = {
   "resource-shadowed":
     "No harness reaches two different resources of one name from the user's folder and a project's.",
-  "resource-name-clash": "No two registered sources hold a resource of one kind and name.",
   "projects-unmatched":
     "Every resource that lists projects in its metadata names a registered project.",
   "root-source-unregistered":
@@ -67,39 +62,21 @@ export const setupChecks = (
     };
   });
 
-/**
- * One `resource-name-clash` warning naming each kind and name that resources of several
- * registered sources share. The built-in and generated sources take reserved names, and a bundle's sources
- * are never picked, so all three are left out.
- */
-export const nameClashWarnings = (catalog: Catalog): ReadonlyArray<SetupWarning> => {
-  const groups = catalogSelectableEntries(catalog)
-    .filter(
-      ({ origin, sourceRegistrationId }) =>
-        origin === undefined && sourceRegistrationId !== generatedSkillRegistrationId,
-    )
-    .reduce((byName, { address }) => {
-      const key = kindAndNameKey(address);
-      const addresses = [...(byName.get(key)?.addresses ?? []), address];
-      return byName.set(key, { kind: address.kind, name: address.name, addresses });
-    }, new Map<string, NameClash>());
-  const [first, ...rest] = [...groups]
-    .toSorted(([left], [right]) => compareCodeUnits(left, right))
-    .flatMap(([, clash]) =>
-      new Set(clash.addresses.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
-        ? [clash]
-        : [],
-    );
-  return first === undefined
-    ? []
-    : [nameClashWarning([first, ...rest], (address) => pickReferenceFor(catalog, address))];
-};
+/** A namespace or a link target: the user's, or one project's. */
+type Place =
+  | { readonly _tag: "user" }
+  | { readonly _tag: "project" | "project-root"; readonly projectName: string };
 
-const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>
-  destination.target._tag === "user" ? ["--user"] : ["--project", destination.target.projectName];
+/** The flags that select a place in a command line. */
+const selectorOf = (place: Place): ReadonlyArray<string> =>
+  place._tag === "user" ? ["--user"] : ["--project", place.projectName];
 
-const targetNameOf = (destination: StatusDestination) =>
-  destination.target._tag === "user" ? "user" : destination.target.projectName;
+/** A place as a check's subject: `user` or the project's name. */
+const placeNameOf = (place: Place) => (place._tag === "user" ? "user" : place.projectName);
+
+const targetSelectorOf = (destination: StatusDestination) => selectorOf(destination.target);
+
+const targetNameOf = (destination: StatusDestination) => placeNameOf(destination.target);
 
 /** The enabled adapters, and any destination an adapter could not be observed at. */
 export const adaptersCheck = (status: StatusReport, next: NextCommand): DoctorCheck => {
@@ -129,10 +106,39 @@ export const adaptersCheck = (status: StatusReport, next: NextCommand): DoctorCh
       };
 };
 
+/** What one length warning concerns, in a few words: its field, or the agent, and what happened. */
+const lengthWarningText = ({ code, details }: ReturnType<typeof sourceLengthWarnings>[number]) =>
+  "agent" in details
+    ? `agent ${details.agent} description too long`
+    : `${details.field} ${code === "source-guidance-shortened" ? "shortened" : "too long"}`;
+
+/**
+ * The length warnings of `sources` in one sentence, as the quarantine is summarized: their count,
+ * then each source's folder with what each warning concerns, which `tack source check` details; or
+ * nothing.
+ */
+const lengthSummary = (
+  warnings: ReturnType<typeof sourceLengthWarnings>,
+): ReadonlyArray<string> => {
+  const bySource = Map.groupBy(warnings, ({ details }) => details.sourcePath);
+  const perSource = [...bySource]
+    .toSorted(([left], [right]) => compareCodeUnits(left, right))
+    .map(
+      ([sourcePath, ofSource]) => `${sourcePath} (${ofSource.map(lengthWarningText).join(", ")})`,
+    );
+  return warnings.length === 0
+    ? []
+    : [
+        `${plural(warnings.length, "length warning")} in ${plural(bySource.size, "source")}, which tack source check details: ${perSource.join("; ")}.`,
+      ];
+};
+
 /**
  * Registered source health, and candidates the catalog quarantined. Only the sources the operator
  * registered count: a healthy built-in source ships with Tack and is no registration of theirs,
- * while a broken one still fails the check.
+ * while a broken one still fails the check. Guidance or an agent description past a limit leaves
+ * its source healthy, with all its links: a warning to its author, which the check adds to whatever
+ * else it finds.
  *
  * @param builtIns - The registration IDs of the built-in sources.
  */
@@ -145,19 +151,49 @@ export const sourcesCheck = (
     (source) => source.status === "unhealthy" || builtIns.has(source.registration.id) === false,
   );
   const unhealthy = sources.filter((source) => source.status === "unhealthy");
-  const quarantined = status.catalog.issues.filter((issue) => issue.subject._tag === "resource");
+  const resourceIssues = status.catalog.issues.filter((issue) => issue.subject._tag === "resource");
+  // A skill that takes a generated name stops every link, so it fails the check like an unhealthy
+  // source.
+  const takenNames = resourceIssues.filter((issue) => issue.code === resourceNameTakenCode);
+  const quarantined = resourceIssues.filter((issue) => issue.code !== resourceNameTakenCode);
+  // So does a label several sources declare, said once for them all.
+  const clashes = catalogLabelClashes(status.catalog.issues);
   const undeclared = unhealthy.flatMap((source) =>
     source.status === "unhealthy" && source.issue.code === "declaration-resources-undeclared"
       ? [source.issue.message]
       : [],
   );
-  if (unhealthy.length > 0)
+  const lengthWarnings = sourceLengthWarnings(sources);
+  const lengthNote = lengthSummary(lengthWarnings);
+  const lengthPaths = lengthWarnings.map(({ details }) => details.sourcePath);
+  if (unhealthy.length > 0 || takenNames.length > 0 || clashes.length > 0)
     return {
       id: "sources",
       outcome: "failed",
-      message: `${plural(unhealthy.length, "registered source")} of ${sources.length} unhealthy; inspect them, then relocate or remove what moved.${undeclared.length === 0 ? "" : ` ${undeclared.join(" ")}`}`,
-      subjects: sorted(unhealthy.map(({ registration }) => registration.canonicalPath)),
-      next: next(["tack", "source"]),
+      message: [
+        ...(unhealthy.length === 0
+          ? []
+          : [
+              `${plural(unhealthy.length, "registered source")} of ${sources.length} unhealthy; inspect them, then relocate or remove what moved.`,
+              ...undeclared,
+            ]),
+        ...takenNames.map((issue) => issue.message),
+        ...clashes.map(({ message }) => message),
+        ...lengthNote,
+      ].join(" "),
+      subjects: sorted(
+        new Set([
+          ...unhealthy.map(({ registration }) => registration.canonicalPath),
+          ...takenNames.map((issue) => issue.subject.sourcePath),
+          ...clashes.flatMap(({ sharers }) => sharers.map(({ sourcePath }) => sourcePath)),
+          ...lengthPaths,
+        ]),
+      ),
+      next: next(
+        unhealthy.length === 0 && takenNames.length > 0
+          ? renamedSourcesCheck(takenNames.map((issue) => issue.subject.sourcePath))
+          : ["tack", "source"],
+      ),
     };
   if (quarantined.length > 0) {
     const bySource = Map.groupBy(quarantined, (issue) => issue.subject.sourcePath);
@@ -174,20 +210,33 @@ export const sourcesCheck = (
     return {
       id: "sources",
       outcome: "warning",
-      message: `${plural(quarantined.length, "catalog candidate")} quarantined in ${plural(bySource.size, "source")}: ${perSource.join("; ")}.`,
-      subjects: sorted(bySource.keys()),
+      message: [
+        `${plural(quarantined.length, "catalog candidate")} quarantined in ${plural(bySource.size, "source")}: ${perSource.join("; ")}.`,
+        ...lengthNote,
+      ].join(" "),
+      subjects: sorted(new Set([...bySource.keys(), ...lengthPaths])),
       next: next(["tack", "catalog"]),
     };
   }
-  const declaringNothing = sources.flatMap((source) =>
-    source.status === "healthy" && (source.warnings ?? []).length > 0 ? [source] : [],
-  );
-  if (declaringNothing.length > 0)
+  const declaringNothing = sources.filter(declaresNothing);
+  if (declaringNothing.length > 0 || lengthWarnings.length > 0)
     return {
       id: "sources",
       outcome: "warning",
-      message: `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
-      subjects: sorted(declaringNothing.map(({ registration }) => registration.canonicalPath)),
+      message: [
+        ...(declaringNothing.length === 0
+          ? []
+          : [
+              `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
+            ]),
+        ...lengthNote,
+      ].join(" "),
+      subjects: sorted(
+        new Set([
+          ...declaringNothing.map(({ registration }) => registration.canonicalPath),
+          ...lengthPaths,
+        ]),
+      ),
     };
   return sources.length === 0
     ? {
@@ -350,11 +399,13 @@ const handMadeMessage = (handMade: ReadonlyArray<StatusDestination>) => {
 };
 
 /**
- * Managed-link drift, foreign entries and pending removals across every target fail the check. A
+ * Managed-link drift, foreign entries, pending removals and a skill Tack generates that is stale or
+ * missing, as `status` reports with `generated-skill-stale`, across every target fail the check. A
  * hand-made entry that was in the way before Tack linked anything only warns: Tack keeps it and
  * links everything else, and the operator decides whether to keep it or move it.
  */
 export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck => {
+  const stale = (status.generatedSkills ?? []).filter(({ state }) => state !== "current");
   const unhealthy = status.destinations.filter(
     (destination) =>
       destination._tag !== "matching" &&
@@ -383,6 +434,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     unhealthy.length === 0 &&
     pending.length === 0 &&
     broken.length === 0 &&
+    stale.length === 0 &&
     handMade.length === 0
   )
     return {
@@ -392,7 +444,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     };
   const handMadeSubjects = handMade.map(targetNameOf);
   const keep = handMade[0] === undefined ? undefined : keepHandMade(status, handMade[0]);
-  if (unhealthy.length === 0 && pending.length === 0 && broken.length === 0)
+  if (unhealthy.length === 0 && pending.length === 0 && broken.length === 0 && stale.length === 0)
     return {
       id: "links",
       outcome: "warning",
@@ -417,24 +469,26 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       : [
           `${plural(broken.length, "kept mount")} of an extension that is off ${broken.length === 1 ? "is" : "are"} gone or changed`,
         ]),
+    ...(stale.length === 0
+      ? []
+      : [
+          `${plural(stale.length, "generated skill")} ${stale.length === 1 ? "is" : "are"} stale or missing: ${stale.map(({ name }) => name).join(", ")}`,
+        ]),
     ...(handMade.length === 0
       ? []
       : [`${handMade.length} hand-made ${handMade.length === 1 ? "entry" : "entries"} kept`]),
   ];
+  const outdated = stale[0]?.namespace;
   const repair =
     fixable !== undefined
       ? ["tack", "sync", ...targetSelectorOf(fixable)]
-      : settle !== undefined
-        ? [
-            "tack",
-            "state",
-            "clean",
-            "--pending",
-            ...(settle._tag === "user" ? ["--user"] : ["--project", settle.projectName]),
-          ]
-        : lost !== undefined
-          ? ["tack", "extension", "enable", lost.owner]
-          : keep;
+      : outdated !== undefined
+        ? ["tack", "sync", ...selectorOf(outdated)]
+        : settle !== undefined
+          ? ["tack", "state", "clean", "--pending", ...selectorOf(settle)]
+          : lost !== undefined
+            ? ["tack", "extension", "enable", lost.owner]
+            : keep;
   return {
     id: "links",
     outcome: "failed",
@@ -442,8 +496,9 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     subjects: sorted([
       ...unhealthy.map(targetNameOf),
       ...handMadeSubjects,
-      ...pending.map((target) => (target._tag === "user" ? "user" : target.projectName)),
+      ...pending.map(placeNameOf),
       ...broken.map(({ projectName }) => projectName),
+      ...stale.map(({ namespace }) => placeNameOf(namespace)),
     ]),
     ...(repair === undefined ? {} : { next: next(repair) }),
   };

@@ -261,10 +261,11 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
       }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
-  test.effect("refuses a seed whose sources cannot get distinct portable names", () =>
+  test.effect("refuses a seed whose source has no portable name", () =>
     Effect.gen(function* () {
       const { fs, path, root, source, destinations } = yield* workspace();
       const options = stateOptionsAt(path.join(root, "state"), root);
+      const ids: Array<string> = [];
       for (const directory of ["one", "two"]) {
         yield* fs.makeDirectory(path.join(root, directory));
         yield* fs.writeFileString(
@@ -275,11 +276,16 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
           path.join(root, directory, "audit.md"),
           "---\nname: audit\ndescription: Audit\n---\nAudit",
         );
-        yield* registerSource(options, { sourcePath: path.join(root, directory) });
+        ids.push(
+          (yield* registerSource(options, { sourcePath: path.join(root, directory) })).registration
+            .id,
+        );
       }
+      // Two shares one's label, so neither has it, and its agent has no portable name.
+      const two = ids[1] ?? "";
       const style = makeStyle({ color: false, width: 140, homeDirectory: root });
       const audit = (yield* loadExplorer(options, style, undefined)).entries.find(
-        (entry) => entry.title === "audit",
+        (entry) => entry.title === "audit" && entry.address?.sourceRegistrationId === two,
       )?.address;
       if (audit === undefined) throw new Error("Missing audit fixture.");
       const refused = yield* (yield* destinations(root)).open(initial, {

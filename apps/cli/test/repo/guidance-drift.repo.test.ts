@@ -154,6 +154,35 @@ it("fails on a reintroduced owner mention and passes on the documented exception
   ).toHaveLength(1);
 });
 
+it("keeps every guide, skill and page free of the retired sources map skills", () => {
+  // Tack generates one guidance skill per source and `tack-user-resources`, never a map of every
+  // source. `manage-tack-sources` is a built-in skill, not a map; an _Avoid_ line names the old term.
+  const retired =
+    /(?<!manage-)\btack-(?:user-)?sources\b|\bsources skills?\b|\bsourcesSkills\b|\bsources-skill-stale\b|\bSources skills\b/i;
+  const pages = [
+    ...guidance,
+    "evals/README.md",
+    ...markdownUnder(join(repository, "apps/website/docs/docs"), ".mdx").map((path) =>
+      relative(repository, path),
+    ),
+    ...["features-page/content.ts", "features-page/figures.tsx", "landing/content.ts"].map(
+      (file) => `apps/website/components/${file}`,
+    ),
+  ];
+  const hits = [...new Set(pages)].flatMap((file) =>
+    readFileSync(join(repository, file), "utf8")
+      .split("\n")
+      .flatMap((line, index) =>
+        line.startsWith("_Avoid_") || retired.test(line) === false
+          ? []
+          : [`${file}:${index + 1}: ${line.trim()}`],
+      ),
+  );
+  expect(hits).toEqual([]);
+  expect(retired.test("Read `tack-sources` first.")).toBe(true);
+  expect(retired.test("Use the `manage-tack-sources` skill.")).toBe(false);
+});
+
 it("keeps source guidance free of personal and team resource groupings", () => {
   const retired =
     /\b(?:personal|team)[ -](?:resources?|sources?|skills?|docs)\b|\b(?:team-skills|team-docs)\b|one for the team|one for the person/i;

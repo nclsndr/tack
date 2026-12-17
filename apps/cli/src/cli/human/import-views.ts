@@ -219,17 +219,6 @@ const reachLines = (reach: ImportReach, source: string, showName: boolean, style
       `${fixed.project} · not delivered: profile ${fixed.profile} fixes its skills. Add ${reach.name} to that profile, then run \`${argvLine(fixed.deliver)}\``,
     ]),
     ["User", `${reach.user.receives ? "yes" : "no"} · ${reach.user.reason}`],
-    [
-      "Clashes",
-      reach.collisions.length === 0
-        ? "none"
-        : reach.collisions
-            .map(
-              (clash) =>
-                `${clash.namespace}: ${clash.with} has the same name, so sync delivers neither`,
-            )
-            .join("; "),
-    ],
     ...(reach.undeclaredDependencies.length === 0
       ? []
       : [

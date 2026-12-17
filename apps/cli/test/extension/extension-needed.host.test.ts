@@ -25,7 +25,7 @@ const fixture = Effect.gen(function* () {
   yield* fileSystem.makeDirectory(path.join(root, "anchor"), { recursive: true });
   yield* write(
     path.join(team, "tack.yaml"),
-    "version: 1\nname: team\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: notes\n",
+    "version: 1\nname: team\nguidance:\n  - when: Always.\n    body: Branch first.\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: notes\n",
   );
   yield* write(path.join(team, "notes", "guide.md"), "# Guide\n");
   yield* write(path.join(team, "skills", "review", "SKILL.md"), skillText("review"));
@@ -265,6 +265,8 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       yield* tack(["init"]);
       yield* tack(["source", "add", team, "--apply"]);
       yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
+      yield* tack(["pick", "include", "team:skill:review", "--user"]);
+      yield* tack(["sync", "--user", "--apply"]);
       const docsWord = /\b(docs|mounts?)\b/i;
       // `extension` names the extensions on purpose, and `catalog` lists its kinds from the kind table.
       const words = commandSpecs
@@ -274,11 +276,20 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       for (const command of words)
         expect(yield* text([...command, "--help"]), command.join(" ")).not.toMatch(docsWord);
       expect(yield* text(["guide", "agent-instructions"])).not.toMatch(docsWord);
-      expect(
-        yield* fileSystem.readFileString(
-          path.join(root, "state/generated/projects/app/tack-sources/SKILL.md"),
-        ),
-      ).not.toMatch(docsWord);
+      // Every skill Tack generates, the guidance skill of a source with docs included.
+      const generated = path.join(root, "state", "generated");
+      const skills = (yield* fileSystem.readDirectory(generated, { recursive: true })).filter(
+        (file) => path.basename(file) === "SKILL.md",
+      );
+      expect(skills.map((file) => path.dirname(file)).sort()).toEqual([
+        path.join("projects", "app", "team-guidance-tk"),
+        path.join("user", "tack-user-resources"),
+        path.join("user", "team-guidance-tk"),
+      ]);
+      for (const file of skills)
+        expect(yield* fileSystem.readFileString(path.join(generated, file)), file).not.toMatch(
+          docsWord,
+        );
       expect(yield* tack(["sync", "--no-docs"])).toMatchObject({
         command: "sync",
         diagnostics: [{ code: "extension-disabled" }],

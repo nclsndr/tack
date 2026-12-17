@@ -6,6 +6,8 @@ import type {
 } from "../../domain/status/status-schema.ts";
 import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
 import { layerOverrides } from "../../domain/choices/selection.ts";
+import { declaresNothing } from "../../domain/sources/source-inspection.ts";
+import { labelClashCode } from "../../domain/sources/source-schema.ts";
 import {
   resourceAddressIdentity,
   type SelectableAddress,
@@ -34,6 +36,7 @@ import {
   plural,
   profileText,
   sections,
+  sourceErrorCounts,
   withoutPayload,
 } from "./view.ts";
 
@@ -354,22 +357,34 @@ const overviewLines = (
   report: StatusPayload,
   style: Style,
   details: boolean,
+  labelClashes: number,
 ): ReadonlyArray<string> => {
   const projectHooks = details ? projectHooksText(report) : undefined;
   const unhealthySources = report.sources.filter(({ status }) => status === "unhealthy").length;
-  const declaringNothing = report.sources.filter(
-    (source) => source.status === "healthy" && (source.warnings ?? []).length > 0,
-  ).length;
+  const declaringNothing = report.sources.filter(declaresNothing).length;
+  const { quarantined, takenGeneratedNames, nameClashes, unavailable } = report.catalog;
+  // A label clash and a taken name are errors, whatever the sources' health.
+  const errors = [
+    ...(unhealthySources === 0
+      ? []
+      : [`${unhealthySources} of ${report.sources.length} sources unhealthy`]),
+    ...sourceErrorCounts(labelClashes, takenGeneratedNames + nameClashes),
+  ];
   const sourceCell =
-    unhealthySources === 0
+    errors.length === 0
       ? cell(
           `${plural(report.sources.length, "source")}, all healthy${
             declaringNothing === 0 ? "" : `; ${declaringNothing} declare no resources`
           }`,
           declaringNothing === 0 ? undefined : style.yellow,
         )
-      : cell(`${unhealthySources} of ${report.sources.length} sources unhealthy`, style.red);
-  const { quarantined, unavailable } = report.catalog;
+      : cell(
+          (unhealthySources === 0
+            ? [plural(report.sources.length, "source"), ...errors]
+            : errors
+          ).join(", "),
+          style.red,
+        );
   const projects = report.projects.map((project) => {
     const unhealthy = project.roots.filter(({ health }) => health !== "healthy").length;
     return `${project.name} (${plural(project.roots.length, "root")}${unhealthy === 0 ? "" : `, ${unhealthy} unhealthy`})`;
@@ -543,13 +558,16 @@ const handMadeSteps = (report: StatusPayload, style: Style): ReadonlyArray<strin
 const nextSteps = (report: StatusPayload, style: Style): ReadonlyArray<string> => {
   // The selector flags that reproduce this status request.
   const flags = selectorFlags(report.selection.selector);
-  const undelivered = report.destinations.some(
-    ({ _tag }) =>
-      _tag === "expected-absent" ||
-      _tag === "evidence-absent" ||
-      _tag === "evidence-changed" ||
-      _tag === "drift",
-  );
+  // A skill that takes a generated name stops every sync: the check its error names is the step.
+  const undelivered =
+    report.catalog.takenGeneratedNames === 0 &&
+    report.destinations.some(
+      ({ _tag }) =>
+        _tag === "expected-absent" ||
+        _tag === "evidence-absent" ||
+        _tag === "evidence-changed" ||
+        _tag === "drift",
+    );
   return [
     ...new Set([
       ...collisionSteps(report, style),
@@ -574,7 +592,13 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
       sections(
         headerLines(envelope, scopeText(report.scope), style),
         destinationLines(report, style, details),
-        overviewLines(report, style, details),
+        // A label clash is one error, whose diagnostic names every source that shares it.
+        overviewLines(
+          report,
+          style,
+          details,
+          envelope.diagnostics.filter(({ code }) => code === labelClashCode).length,
+        ),
         ...report.namespaces
           .filter(
             (namespace) =>

@@ -2,7 +2,6 @@ import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch } from "@tackup/definitions";
 import { outcomeBuildersOf } from "./outcomes.ts";
 import { appliedAs, resultAs } from "./outcomes.test-support.ts";
-import { sourceList } from "../commands/sources.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { Cause, Exit } from "effect";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
@@ -10,12 +9,7 @@ import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { SelectionEcho } from "../../features/projects/project.ts";
 import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { errorRegistry, outcomeForError, type HostFailure } from "./errors.ts";
-import {
-  sourcesOutcome,
-  syncOutcome,
-  withOutsidePendingDiagnostic,
-  withUnregisteredWorktree,
-} from "./outcomes.ts";
+import { syncOutcome, withOutsidePendingDiagnostic, withUnregisteredWorktree } from "./outcomes.ts";
 import { envelopeFromExit } from "./public-outcome.ts";
 import { hostFailureOf } from "#test/support/extension-failures.ts";
 
@@ -141,28 +135,6 @@ describe("payloads of a declared slot", () => {
 });
 
 describe("source and docs outcomes", () => {
-  it("reports each source label issue with its registration", () => {
-    const outcome = sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
-      {
-        status: "healthy",
-        registration: { id: registrationId, canonicalPath: "/sources/tools" },
-        labelIssues: [{ code: "source-label-reserved", message: "The label tack is reserved." }],
-        declarations: [],
-      },
-    ]);
-    expect(outcome).toMatchObject({
-      classification: "partial",
-      diagnostics: [
-        {
-          code: "source-label-reserved",
-          details: { sourceRegistrationId: registrationId },
-          message: "The label tack is reserved.",
-          severity: "warning",
-        },
-      ],
-    });
-  });
-
   it("names the next setup step when docs search has nothing to search", () => {
     expect(
       docsSearchOutcome(outcomeBuildersOf(docsSearch.payloads), {
@@ -303,7 +275,7 @@ describe("hook entries of a sync", () => {
   const plan = {
     mounts: [],
     pendingRemovals: [],
-    sourcesSkills: [],
+    generatedSkills: [],
     settingsEntries: [filePlan],
   };
   const sync = (issue: "cannot-write" | "event-not-a-list") =>

@@ -1,4 +1,8 @@
-import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
+import {
+  PortableNameSchema,
+  SourceRegistrationIdSchema,
+  portableNameMaxLength,
+} from "@tackup/definitions";
 import { orList } from "../word-lists.ts";
 import { BundleDigestSchema, BundleFileSchema } from "./bundle-facts.ts";
 import { Predicate, Schema, SchemaIssue } from "effect";
@@ -25,7 +29,7 @@ export const suggestedSourceName = (folderName: string): string | undefined => {
   const name = folderName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 64)
+    .slice(0, portableNameMaxLength)
     .replace(/^-+|-+$/g, "");
   return Schema.is(SourceLabelSchema)(name) ? name : undefined;
 };
@@ -55,7 +59,8 @@ const nonBlank = (message: string) =>
 
 /**
  * One piece of a source's guidance for agents: `when` it applies, as one trigger line, and its
- * `body`. Tack inlines each entry in the sources skill it generates for each project.
+ * `body`. Tack inlines each entry in the guidance skill it generates for the source; one past its
+ * limit is a warning, never a reason to refuse the source.
  */
 export const GuidanceEntrySchema = Schema.Struct({
   when: nonBlank("A guidance when must not be empty: say when the guidance applies."),
@@ -286,23 +291,106 @@ export const declarationIssues = (
         return { field, message: `${field}: ${message}` };
       });
 
-/** A heads-up about a healthy source, which never changes its health or an exit code. */
-export const SourceWarningSchema = Schema.Struct({
+/**
+ * A heads-up about a source's guidance, at the declaration field it concerns: past a limit,
+ * shortened in its guidance skill, or without one.
+ */
+export const SourceGuidanceWarningSchema = Schema.Struct({
   code: Schema.Literals([
-    "source-declares-no-resources",
-    "source-description-long",
+    "source-guidance-name-long",
     "source-guidance-long",
+    "source-guidance-shortened",
   ]),
-  /** The declaration field the warning concerns, when it concerns one. */
-  field: Schema.optionalKey(Schema.String),
+  field: Schema.String,
   message: Schema.String,
 });
 
-/** A source label that cannot be used, without affecting source health. */
-export const SourceLabelIssueSchema = Schema.Struct({
-  code: Schema.Literals(["source-label-reserved", "source-label-clash"]),
+/**
+ * A heads-up about an agent of a source whose description passes the characters of a skill
+ * description: the agent stays in the catalog and linked, and its description is quoted whole.
+ */
+export const AgentDescriptionWarningSchema = Schema.Struct({
+  code: Schema.Literal("agent-description-long"),
+  /** The agent's name. */
+  agent: Schema.String,
+  /** The agent's file, whose frontmatter holds the description. */
+  path: Schema.String,
+  field: Schema.Literal("description"),
   message: Schema.String,
 });
+
+/**
+ * A heads-up about text a source's authors wrote past a limit: its guidance, or an agent's
+ * description. Every command that reads the sources and reports their health says it.
+ */
+export const SourceLengthWarningSchema = Schema.Union([
+  SourceGuidanceWarningSchema,
+  AgentDescriptionWarningSchema,
+]);
+
+/**
+ * Whether `code` is the code of a {@link SourceLengthWarningSchema} warning, whose diagnostic's
+ * message names the source and the field, or the agent and its file, that its details hold.
+ */
+export const isSourceLengthCode = Schema.is(
+  Schema.Union([
+    SourceGuidanceWarningSchema.fields.code,
+    AgentDescriptionWarningSchema.fields.code,
+  ]),
+);
+
+/** A heads-up about a healthy source, which never changes its health or an exit code. */
+export const SourceWarningSchema = Schema.Union([
+  Schema.Struct({ code: Schema.Literal("source-declares-no-resources"), message: Schema.String }),
+  SourceGuidanceWarningSchema,
+  AgentDescriptionWarningSchema,
+]);
+
+/**
+ * The code of the label issue, an error: another source declares the same label, so neither has
+ * it.
+ */
+export const labelClashCode = "source-label-clash" as const;
+
+/** A source label that cannot be used, without affecting source health. */
+export const SourceLabelIssueSchema = Schema.Struct({
+  code: Schema.Literal(labelClashCode),
+  /** The label the source declares, which another source declares too. */
+  label: Schema.String,
+  message: Schema.String,
+});
+
+/** One label several sources declare: the message every one of them reports, and each of them. */
+type LabelClash<Sharer> = {
+  readonly label: string;
+  readonly message: string;
+  readonly sharers: ReadonlyArray<Sharer>;
+};
+
+/**
+ * Each label clash once, by its label, from the report of every source that declares it: each
+ * carries the same message, which names them all, so every view and diagnostic says it once with
+ * each sharer, in the order of `reports`.
+ */
+export const labelClashes = <Sharer>(
+  reports: ReadonlyArray<{
+    readonly label: string;
+    readonly message: string;
+    readonly sharer: Sharer;
+  }>,
+): ReadonlyArray<LabelClash<Sharer>> => [
+  ...reports
+    .reduce(
+      (clashes, { label, message, sharer }) =>
+        clashes.set(label, {
+          label,
+          message,
+          sharers: [...(clashes.get(label)?.sharers ?? []), sharer],
+        }),
+      new Map<string, LabelClash<Sharer>>(),
+    )
+    .values(),
+];
 
 /** A machine-local stable identity assigned to one source registration. */
 const sourceValidationErrorCodes = [

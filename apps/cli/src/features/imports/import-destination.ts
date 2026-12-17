@@ -1,4 +1,4 @@
-import { builtinSourceNames, compareCodeUnits } from "@tackup/definitions";
+import { compareCodeUnits } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path } from "effect";
 import { declaredPathSyntaxIssue } from "../sources/declared-path.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
@@ -8,7 +8,10 @@ import {
   patternSelector,
   type DeclaredSkillsFolder,
 } from "../sources/resource-declarations.ts";
-import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import {
+  usableLabelOf,
+  type DeclaredSourceInspection,
+} from "../../domain/sources/source-inspection.ts";
 import { sourceFolderPath } from "../../domain/sources/source-schema.ts";
 import { ImportError, importFailure } from "./import-error.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
@@ -18,9 +21,7 @@ export type HealthyInspection = Extract<DeclaredSourceInspection, { readonly sta
 
 /** The label an operator types for a source: its label, or its registration ID without one. */
 export const sourceDisplayName = (inspection: DeclaredSourceInspection): string =>
-  inspection.label === undefined || inspection.labelOrigin === "clashing"
-    ? inspection.registration.id
-    : inspection.label;
+  usableLabelOf(inspection) ?? inspection.registration.id;
 
 /** The folder an import writes into, and the declaration that covers it. */
 export type ImportDestination = {
@@ -104,28 +105,17 @@ export const resolveDestinationSource = Effect.fnUntraced(function* (
   sourceText: string,
 ): Effect.fn.Return<HealthyInspection, ImportError, FileSystem.FileSystem | Path.Path> {
   const named = inspections.filter(
-    (inspection) =>
-      inspection.registration.id === sourceText ||
-      (inspection.label === sourceText && inspection.origin !== "builtin"),
+    (inspection) => inspection.registration.id === sourceText || inspection.label === sourceText,
   );
   // A path, or a one-word label that no source carries and that names a registered folder.
   const matches =
     named.length > 0
       ? named
       : Option.toArray(yield* resolveSourceReference(inspections, sourceText).pipe(Effect.option));
-  if (
-    builtinSourceNames.includes(sourceText) ||
-    matches.some((match) => match.origin === "builtin")
-  )
+  if (matches.some((match) => match.origin === "builtin"))
     return yield* importFailure(
       "import-destination-invalid",
       "The built-in source is not a destination. Import into a source you own.",
-    );
-  if (matches.length > 1)
-    return yield* importFailure(
-      "import-destination-invalid",
-      `The source label ${sourceText} belongs to several registrations. Use one registration ID: ${matches.map((match) => match.registration.id).join(", ")}.`,
-      { candidates: matches.map((match) => match.registration.id) },
     );
   const [only] = matches;
   if (only === undefined)

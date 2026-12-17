@@ -6,8 +6,9 @@ import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { entryRootPath, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import { entryRootPath, type ResolvedCatalog } from "../../domain/sources/catalog-schema.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { refuseTakenBundleNames } from "../snapshot/bundle-names.ts";
 import { readRegisteredProfile } from "./profile-reference.ts";
 import { writeBundlePayload } from "./bundle-retention.ts";
 
@@ -59,6 +60,7 @@ export const inspectBundleProjection = Effect.fnUntraced(function* (
     canonicalPath: path.join(directory, "sources", source.bundle?.sourceKey ?? ""),
   }));
   const snapshot = yield* makeCommandSnapshot(withBundleSources(state, temporary));
+  yield* refuseTakenBundleNames(snapshot, new Set(registrations.map(({ id }) => id)));
   const owner = registrations.find(
     (source) => source.bundle?.sourceKey === manifest.profile.sourceKey,
   );
@@ -163,9 +165,9 @@ export const inspectBundleProjection = Effect.fnUntraced(function* (
       registrations.find((candidate) => candidate.id === source.registration.id) ??
       source.registration,
   }));
-  const finalCatalog: Catalog = {
+  const finalCatalog: ResolvedCatalog = {
     ...catalog,
-    sources: (catalog.sources ?? []).map((source) => ({
+    sources: catalog.sources.map((source) => ({
       ...source,
       registration:
         registrations.find((candidate) => candidate.id === source.registration.id) ??

@@ -9,6 +9,7 @@ import { runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import { syncOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
+import { withLengthWarnings, withSourceErrors } from "../envelope/source-errors.ts";
 import { sync as syncSpec } from "../commands/sync.ts";
 import { renderSync } from "../human/sync.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
@@ -72,8 +73,18 @@ export const afterSync = (stateOptions: StateOptions, applied: boolean) =>
 const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, apply: boolean) =>
   Effect.gen(function* () {
     const outcome = yield* syncOf(stateOptions, request, apply);
-    // A sync changes no switch and no source, so the snapshot it leaves serves the needs.
-    return withExtensionNeeds(outcome, yield* readExtensionNeeds(stateOptions));
+    // A sync changes no switch and no source, so the snapshot it leaves serves the needs, and the
+    // label clashes it reports as the read-only commands do: an error that makes it partial. Two
+    // sources that share a resource name are the collision its plan reports, when it has one.
+    const { takenGeneratedNames, sources } = yield* (yield* readInvocationSnapshot(stateOptions))
+      .catalog;
+    return withSourceErrors(
+      withLengthWarnings(
+        withExtensionNeeds(outcome, yield* readExtensionNeeds(stateOptions)),
+        sources,
+      ),
+      { takenGeneratedNames, sources },
+    );
   });
 
 const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, apply: boolean) =>

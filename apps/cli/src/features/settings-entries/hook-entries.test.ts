@@ -26,6 +26,7 @@ const countingWriter = (settingsEntries: ReadonlyArray<SettingsEntryRecord> = []
       }),
     deleteState: () => Effect.void,
     stateExists: () => true,
+    stateDirectory: "/home/ada/.tack",
   };
   return { writer, checkpoints };
 };

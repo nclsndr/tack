@@ -1,4 +1,3 @@
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
 import { agentText, skillText } from "#test/support/source-tree.ts";
 import { packBundle, buildBundleManifest } from "../../src/domain/bundles/bundle-codec.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
@@ -6,13 +5,27 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
+import { bundleFixture } from "#test/support/bundle-fixture.ts";
+import { bundleSourceLabel } from "../../src/domain/bundles/bundle-registration.ts";
 import { initializeState, readState } from "../../src/services/state-store.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { runBundleExport, inspectBundle } from "../../src/features/profiles/bundle-export.ts";
 import { runBundleApply } from "../../src/features/profiles/bundle-apply.ts";
 import { runSyncCommand } from "../../src/features/reconciliation/sync-command.ts";
-import { readInvocationSnapshot } from "../../src/features/snapshot/command-snapshot.ts";
+import {
+  makeCommandSnapshot,
+  readInvocationSnapshot,
+} from "../../src/features/snapshot/command-snapshot.ts";
 import { collectProfileInput } from "../../src/features/profiles/profile-copy.ts";
+import { addSource } from "../../src/features/registration/source-add.ts";
+import { checkSource } from "../../src/features/sources/source-check.ts";
+import { runProfileApply } from "../../src/features/profiles/profile-apply.ts";
+import { requireEnableableLayer } from "../../src/features/profiles/profile-layer.ts";
+import { makeExplorerEditor } from "../../src/cli/explorer/editor.ts";
+import type { RouteServices } from "../../src/cli/envelope/route-services.ts";
+import { makeStyle } from "../../src/cli/human/style.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
@@ -145,6 +158,11 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       const { fs, path, root, options, request, run } = yield* profileFixture;
       const file = path.join(root, "identity.tar.gz");
       yield* runBundleExport(options, { reference: "tools:ci", output: file, apply: true });
+      // The source it came from would hold its names.
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: { ...state.data, sources: [] },
+      }));
       const { manifest } = yield* inspectBundle(file);
       const payload = path.join(options.stateDirectory, "bundles", manifest.identity);
       yield* fs.makeDirectory(payload, { recursive: true });
@@ -183,7 +201,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
     }),
   );
   test.effect(
-    "keeps newer originals distinct and maps cross-source required dependencies entirely to bundled bytes",
+    "refuses a bundle whose names its registered originals hold, then maps cross-source required dependencies entirely to bundled bytes",
     () =>
       Effect.gen(function* () {
         const { fs, path, root, options, request, run, write, sourceId } = yield* profileFixture;
@@ -192,7 +210,8 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           "team/skills/lint/SKILL.md",
           skillText("lint", { description: "Exported lint", body: "Frozen lint" }),
         );
-        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        const teamId = (yield* registerSource(options, { sourcePath: path.join(root, "team") }))
+          .registration.id;
         yield* write(
           "source/tack.yaml",
           "version: 1\nname: tools\ndepends-on: [team]\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
@@ -216,7 +235,6 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           apply: true,
         });
         expect(exported.exported, JSON.stringify(exported.plan.findings)).toBe(true);
-        const originals = (yield* readState(options)).data.sources;
         yield* write(
           "source/skills/review/SKILL.md",
           skillText("review", { description: "Newer review", body: "NEWER" }),
@@ -225,11 +243,33 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           "team/skills/lint/SKILL.md",
           skillText("lint", { description: "Newer lint", body: "NEWER" }),
         );
+        // Each name is unique across the state: the originals hold the bundle's names.
+        const before = yield* readState(options);
+        for (const apply of [false, true]) {
+          const refused = yield* run(runBundleApply(options, { ...request, file, apply }));
+          expect(refused.plan.refused).toBe(true);
+          expect(refused.plan.findings).toEqual([
+            {
+              code: "profile-bundle-name-taken",
+              message: expect.stringMatching(
+                new RegExp(
+                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill lint of the bundle source bundle-[0-9a-z]+ has the name of the skill lint of the source team at ${path.join(root, "team", "skills", "lint")}\\. The skill review of the bundle source bundle-[0-9a-z]+ has the name of the skill review of the source tools at ${path.join(root, "source", "skills", "review")}\\. Remove the source at ${path.join(root, "team")} \\(registration ${teamId}\\) and the source at ${path.join(root, "source")} \\(registration ${sourceId}\\) with \`tack source remove <registration ID>\`, then run this command again\\.$`,
+                  "u",
+                ),
+              ),
+            },
+          ]);
+          expect(yield* readState(options)).toEqual(before);
+        }
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: { ...state.data, sources: [] },
+        }));
         const result = yield* run(runBundleApply(options, { ...request, file }));
         expect(result.plan.refused, JSON.stringify(result.plan.findings)).toBe(false);
-        expect(
-          (yield* readState(options)).data.sources.filter((source) => source.bundle === undefined),
-        ).toEqual(originals);
+        // Applied again, the bundle's sources hold their own names.
+        const again = yield* run(runBundleApply(options, { ...request, file, force: true }));
+        expect(again.plan.refused, JSON.stringify(again.plan.findings)).toBe(false);
         const review = yield* fs.realPath(
           path.join(request.targetRoots[0], ".agents/skills/review"),
         );
@@ -254,6 +294,293 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
             path.join(request.targetRoots[0], ".agents/skills/lint/SKILL.md"),
           ),
         ).toContain("Frozen lint");
+      }),
+  );
+  test.effect(
+    "refuses a bundle whose label a registered source declares, or whose skill a generated skill's name holds, and names the fix of each",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file, archive, exportAgain } =
+          yield* bundleFixture;
+        const label = bundleSourceLabel({
+          identity: archive.manifest.identity,
+          sourceKey: archive.manifest.profile.sourceKey,
+        });
+        // A source registered under the bundle's label holds it: removing it frees it.
+        yield* write("holder/tack.yaml", `version: 1\nname: ${label}\nskills: [{path: skills}]\n`);
+        yield* write("holder/skills/audit/SKILL.md", skillText("audit"));
+        const holder = path.join(root, "holder");
+        const holderId = (yield* registerSource(options, { sourcePath: holder })).registration.id;
+        const before = yield* readState(options);
+        const labelled = yield* run(runBundleApply(options, { ...request, file }));
+        expect(labelled.plan.findings).toEqual([
+          {
+            code: "profile-bundle-name-taken",
+            message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state. The label ${label} of a bundle source is declared by the source at ${holder} (registration ${holderId}). Remove the source at ${holder} (registration ${holderId}) with \`tack source remove <registration ID>\`, then run this command again.`,
+          },
+        ]);
+        expect(yield* readState(options)).toEqual(before);
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: { ...state.data, sources: [] },
+        }));
+
+        // A bundled skill named as the guidance skill of a source registered later stays taken.
+        yield* write("source/skills/team-guidance-tk/SKILL.md", skillText("team-guidance-tk"));
+        yield* write(
+          "source/ci.yaml",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:team-guidance-tk]\n",
+        );
+        const guided = path.join(root, "guided.tar.gz");
+        yield* exportAgain(guided);
+        yield* write(
+          "team/tack.yaml",
+          "version: 1\nname: team\nguidance: [{when: Before an edit., body: Ask first.}]\nskills: [{path: skills}]\n",
+        );
+        yield* write("team/skills/lint/SKILL.md", skillText("lint"));
+        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        const generated = yield* run(runBundleApply(options, { ...request, file: guided }));
+        expect(generated.plan.findings).toEqual([
+          {
+            code: "profile-bundle-name-taken",
+            message: expect.stringMatching(
+              new RegExp(
+                "^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill team-guidance-tk of the bundle source bundle-[0-9a-z]+ has the name of the skill Tack generates for the guidance of the source team\\. A name a built-in source or a skill Tack generates holds stays taken: export the bundle again from a source that renames it\\.$",
+                "u",
+              ),
+            ),
+          },
+        ]);
+      }),
+  );
+  test.effect(
+    "lets a source take a name that only a superseded bundle revision holds, keeps it taken while the revision is in use, and refuses every path that would use it again",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, home, options, request, run, write, file, exportAgain, archive } =
+          yield* bundleFixture;
+        // The first revision holds review and its dependency style; the third drops style.
+        expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
+          false,
+        );
+        yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
+        yield* write("other/skills/style/SKILL.md", skillText("style"));
+        const other = path.join(root, "other");
+        const add = run(addSource(options, { sourcePath: other, apply: true, config: undefined }));
+        const before = yield* readState(options);
+        expect(yield* Effect.flip(add)).toMatchObject({ code: "resource-name-taken" });
+        expect(yield* readState(options)).toEqual(before);
+
+        yield* write(
+          "source/skills/review/SKILL.md",
+          skillText("review", { description: "Review" }),
+        );
+        const third = path.join(root, "third.tar.gz");
+        yield* exportAgain(third);
+        const superseded = yield* run(
+          runBundleApply(options, { ...request, file: third, force: true }),
+        );
+        expect(superseded.plan.refused, JSON.stringify(superseded.plan.findings)).toBe(false);
+        // Nothing uses the first revision now, so it holds no name, and it stays retained.
+        const added = yield* add;
+        expect(added._tag).toBe("registered");
+        const snapshot = yield* readInvocationSnapshot(options);
+        expect((yield* snapshot.catalog).nameClashes).toBeUndefined();
+        expect((yield* snapshot.catalog).unusedBundleSources).toHaveLength(1);
+
+        // Each path that would put the first revision back into use refuses as bundle apply does,
+        // before it writes anything.
+        const kept = yield* readState(options);
+        const revision = kept.data.sources.find(
+          ({ bundle }) => bundle?.identity === archive.manifest.identity,
+        )?.bundle;
+        expect(revision).toBeDefined();
+        const label = bundleSourceLabel(revision!);
+        const applied = yield* run(
+          runProfileApply(options, { ...request, reference: `${label}:ci`, force: true }),
+        );
+        expect(applied.plan.refused).toBe(true);
+        expect(applied.plan.findings).toEqual([
+          expect.objectContaining({
+            code: "profile-bundle-name-taken",
+            message: expect.stringContaining("style"),
+          }),
+        ]);
+        const user = { _tag: "user" } as const;
+        expect(
+          yield* Effect.flip(
+            requireEnableableLayer(snapshot, { reference: `${label}:ci`, namespace: user }),
+          ),
+        ).toMatchObject({ code: "profile-bundle-name-taken" });
+        const style = {
+          kind: "skill",
+          name: "style",
+          sourceRegistrationId:
+            kept.data.sources.find(({ bundle }) => bundle === revision)?.id ?? "",
+        } as const;
+        const pick = (decision: "include" | "exclude") =>
+          run(
+            runHost({
+              args: [
+                "--json",
+                "--state-dir",
+                options.stateDirectory,
+                "pick",
+                decision,
+                `${label}:skill:style`,
+                "--user",
+              ],
+              env: { HOME: home },
+            }),
+          ).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+        expect(yield* pick("include")).toMatchObject({
+          status: "failure",
+          diagnostics: [{ code: "profile-bundle-name-taken" }],
+        });
+        // The explorer refuses the whole batch before its first write, the exclude of review too.
+        const editor = makeExplorerEditor({
+          stateOptions: options,
+          namespace: user,
+          style: makeStyle({ color: false, width: 120, homeDirectory: home }),
+          cwd: root,
+          context: yield* run(Effect.context<RouteServices>()),
+        });
+        const review = { ...style, name: "review" };
+        const batch = yield* editor.apply([
+          { kind: "choice", address: review, decision: "exclude" },
+          { kind: "choice", address: style, decision: "include" },
+        ]);
+        expect(batch.lines).toEqual([
+          expect.stringMatching(/^stopped The bundle's sources take names .*style/u),
+        ]);
+        expect(yield* readState(options)).toEqual(kept);
+        // An exclude puts nothing into use.
+        expect(yield* pick("exclude")).toMatchObject({ status: "success" });
+      }),
+  );
+  test.effect(
+    "lets a guided source take a generated name that only a superseded bundle revision's skill holds, on both snapshot paths",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, exportAgain } = yield* bundleFixture;
+        // A revision with a skill named like the guidance skill of a source labelled blue.
+        yield* write("source/skills/blue-guidance-tk/SKILL.md", skillText("blue-guidance-tk"));
+        yield* write(
+          "source/ci.yaml",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, tools:skill:blue-guidance-tk]\n",
+        );
+        const withBlue = path.join(root, "with-blue.tar.gz");
+        yield* exportAgain(withBlue);
+        expect(
+          (yield* run(runBundleApply(options, { ...request, file: withBlue }))).plan.refused,
+        ).toBe(false);
+        yield* write(
+          "blue/tack.yaml",
+          "version: 1\nname: blue\nguidance:\n  - when: Painting.\n    body: Use blue.\nskills: [{path: skills}]\n",
+        );
+        yield* write("blue/skills/paint/SKILL.md", skillText("paint"));
+        const add = run(
+          addSource(options, {
+            sourcePath: path.join(root, "blue"),
+            apply: true,
+            config: undefined,
+          }),
+        );
+        // The revision in use holds the name.
+        expect(yield* Effect.flip(add)).toMatchObject({ code: "resource-name-taken" });
+
+        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:review]\n");
+        const plain = path.join(root, "plain.tar.gz");
+        yield* exportAgain(plain);
+        expect(
+          (yield* run(runBundleApply(options, { ...request, file: plain, force: true }))).plan
+            .refused,
+        ).toBe(false);
+        expect((yield* add)._tag).toBe("registered");
+        const unused = yield* readInvocationSnapshot(options);
+        expect((yield* unused.catalog).takenGeneratedNames).toBeUndefined();
+
+        // The same state with the revision in use, read fresh and re-marked from the unused one.
+        const unusedIds = (yield* unused.catalog).unusedBundleSources ?? [];
+        const revision = unused.state.data.sources.find(({ id }) => unusedIds.includes(id));
+        expect(revision).toBeDefined();
+        const using = {
+          ...unused.state,
+          data: {
+            ...unused.state.data,
+            userChoices: [
+              {
+                address: {
+                  kind: "skill",
+                  name: "review",
+                  sourceRegistrationId: revision?.id ?? "",
+                },
+                decision: "include",
+              },
+            ],
+          },
+        } as const;
+        const taken = (catalog: { readonly takenGeneratedNames?: ReadonlyArray<unknown> }) =>
+          catalog.takenGeneratedNames ?? [];
+        const remarked = yield* makeCommandSnapshot(using, unused);
+        const fresh = yield* makeCommandSnapshot(using);
+        expect(taken(yield* remarked.catalog)).toEqual([
+          expect.objectContaining({
+            resource: expect.objectContaining({ name: "blue-guidance-tk" }),
+          }),
+        ]);
+        expect(taken(yield* remarked.catalog)).toEqual(taken(yield* fresh.catalog));
+        expect(taken(yield* (yield* makeCommandSnapshot(unused.state, fresh)).catalog)).toEqual([]);
+
+        // Applying that revision again counts it as used, and refuses.
+        const again = yield* run(
+          runBundleApply(options, { ...request, file: withBlue, force: true }),
+        );
+        expect(again.plan.findings).toEqual([
+          expect.objectContaining({ code: "profile-bundle-name-taken" }),
+        ]);
+      }),
+  );
+  test.effect(
+    "settles a name clash with a bundle revision once another revision supersedes it",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file, exportAgain } =
+          yield* bundleFixture;
+        expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
+          false,
+        );
+        yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
+        yield* write("other/skills/audit/SKILL.md", skillText("audit"));
+        const other = path.join(root, "other");
+        yield* run(addSource(options, { sourcePath: other, apply: true, config: undefined }));
+        // A later edit gives the registered source the name the applied revision holds.
+        yield* write("other/skills/style/SKILL.md", skillText("style"));
+        const clashesOf = Effect.gen(function* () {
+          const snapshot = yield* readInvocationSnapshot(options);
+          const checked = yield* checkSource(other, yield* snapshot.sourceInspections);
+          return {
+            catalog: (yield* snapshot.catalog).nameClashes ?? [],
+            check: checked.findings.filter(({ code }) => code === "resource-name-taken"),
+          };
+        });
+        const clashing = yield* clashesOf;
+        expect(clashing.catalog.map(({ resource }) => resource.path)).toEqual([
+          path.join(other, "skills", "style"),
+        ]);
+        expect(clashing.check).toHaveLength(1);
+
+        yield* write(
+          "source/skills/review/SKILL.md",
+          skillText("review", { description: "Review" }),
+        );
+        const third = path.join(root, "third.tar.gz");
+        yield* exportAgain(third);
+        const superseded = yield* run(
+          runBundleApply(options, { ...request, file: third, force: true }),
+        );
+        expect(superseded.plan.refused, JSON.stringify(superseded.plan.findings)).toBe(false);
+        expect(yield* clashesOf).toEqual({ catalog: [], check: [] });
       }),
   );
   test.effect("requires inspectable script/docs support and never executes supplied modules", () =>
@@ -387,7 +714,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         );
         expect(
           (yield* fs.readDirectory(path.join(request.targetRoots[0], ".agents/skills"))).sort(),
-        ).toEqual(["review", "style", projectSourcesSkillName]);
+        ).toEqual(["review", "style"]);
       }),
   );
 });

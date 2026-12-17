@@ -77,7 +77,7 @@ skills:
   - path: .
 ```
 
-In `audit-tools`, provide `skills/lint/SKILL.md`:
+In `audit-tools`, provide `skills/audit-lint/SKILL.md`, never a second `lint`: a skill name is unique across the sources (see [Resolve name clashes](#resolve-name-clashes)):
 
 ```yaml
 version: 1
@@ -86,7 +86,7 @@ skills:
   - path: skills
 ```
 
-Each `lint/SKILL.md` needs `name: lint` and a non-empty description. In `quality-tools/skills/delivery/review/SKILL.md`, write:
+Each `SKILL.md` needs a `name` equal to its folder name, such as `name: lint`, and a non-empty description. In `quality-tools/skills/delivery/review/SKILL.md`, write:
 
 ```markdown
 ---
@@ -110,7 +110,9 @@ Read references/checklist.md before reviewing the change.
 
 ## Resolve name clashes
 
-Both dependency sources provide a skill called `lint`. They are healthy resources with distinct identities, and the edge `base-skills:skill:lint` names one of them. For an operator choice, use a qualified reference such as `tack pick include base-skills:skill:lint --project PROJECT`. Qualification chooses a candidate; including both skills still causes a delivery collision. If both are selected by default, explicitly include the desired candidate or exclude the other.
+Each skill name, and each agent name, is unique across Tack's sources, the built-in ones included. Had `audit-tools` also held `skills/lint/SKILL.md`, `tack source add`, or `tack source relocate` to a folder that held it, would refuse it with `resource-name-taken`, naming both `lint` skills and their sources, before it writes anything; `tack import add` refuses a skill named like one another source holds, and `tack extension enable` refuses an extension while a source holds the name of one of its built-in skills. Rename one, never a built-in one: its folder and its frontmatter `name`, as `audit-lint` here.
+
+A clash that arrives later, as a `git pull` that brings a second `lint` into `audit-tools`, is the same error `resource-name-taken`, naming both skills and both sources: `tack source check` of either source, `tack source`, `tack catalog`, `tack status` and `tack doctor` report it and exit 1. Both stay in the catalog, and the edge `base-skills:skill:lint` still names one of them. Rename one again, which settles it for everyone. Until then, an operator chooses with a qualified reference such as `tack pick include base-skills:skill:lint --project PROJECT`. Qualification chooses a candidate; including both skills still causes a delivery collision. If both are selected by default, explicitly include the desired candidate or exclude the other.
 
 Within `quality-tools`, adding `vendor/skills/review/SKILL.md` would instead duplicate the same kind and name in one source. Both skills would be quarantined, and `quality-tools:review` would not resolve the duplicate. Rename the new folder to `vendor-review` and its frontmatter to `name: vendor-review`, or exclude `review` from the `vendor/skills` declaration. No source label can distinguish two same-kind resources inside one source. Two sources with the same label also need distinct `name` values before that label can qualify references.
 

@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { compareCodeUnits } from "@tackup/definitions";
 import { ResourceKindSchema, type ResourceKind } from "../resources/kinds.ts";
 
 /** One problem found under a declaration, with the candidate it concerns when it has one. */
@@ -26,6 +27,40 @@ export const DeclarationFactsSchema = Schema.Struct({
   problems: Schema.Array(DeclarationProblemSchema),
 });
 export type DeclarationFacts = typeof DeclarationFactsSchema.Type;
+
+/**
+ * A source's resources in the order of its `tack.yaml`: by the place of the declaration that found
+ * each one, its `declaredPath`, among the source's `declarations`, and by name among those one
+ * declaration found. A declaration that names one resource keeps that resource at its place; the
+ * resources of a declared folder sort by name there. A resource no declaration of `declarations`
+ * found follows them all, by name.
+ */
+export const inDeclarationOrder = <
+  Entry extends {
+    readonly address: { readonly kind: ResourceKind; readonly name: string };
+    readonly declaredPath?: string;
+  },
+>(
+  entries: ReadonlyArray<Entry>,
+  declarations: ReadonlyArray<DeclarationFacts>,
+): ReadonlyArray<Entry> => {
+  // A declaration that found no resource, such as an entry that did not decode, holds no place.
+  const placeOf = (entry: Entry) => {
+    const index = declarations.findIndex(
+      (declaration) =>
+        declaration.kind === entry.address.kind &&
+        declaration.path === entry.declaredPath &&
+        declaration.resources > 0,
+    );
+    return index === -1 ? declarations.length : index;
+  };
+  return entries.toSorted(
+    (left, right) =>
+      placeOf(left) - placeOf(right) ||
+      compareCodeUnits(left.address.name, right.address.name) ||
+      compareCodeUnits(left.address.kind, right.address.kind),
+  );
+};
 
 /** A declaration while discovery runs: problems are added as candidates are found and parsed. */
 export type DeclarationRecord = Omit<DeclarationFacts, "resources" | "problems"> & {

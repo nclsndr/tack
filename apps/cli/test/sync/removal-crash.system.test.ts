@@ -11,8 +11,7 @@ import {
 } from "../../src/features/removal/removal-plan.ts";
 import { readState } from "../../src/services/state-store.ts";
 import { managedLinkDestinationPath } from "../../src/domain/adapters/adapter-layout.ts";
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
-import { spawnTack, withTackWorld } from "#test/support/tack-world.ts";
+import { spawnTack, withTackWorld, worldGuidanceSkillName } from "#test/support/tack-world.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
 /** Real SIGKILL during a removal, then journal recovery, then retry: the record rows of one destination. */
@@ -32,10 +31,10 @@ it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {
             expectSuccess(yield* spawnTack(fixture, ["sync", "--project", "workspace", "--apply"]));
             const link = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
             expect(yield* fileSystem.exists(link)).toBe(true);
-            // The project's skill and its sources skill: the kill lands on the first unlink.
+            // The project's skill and its source's guidance skill: the kill lands on the first unlink.
             const owned = stateManagedLinks(yield* readState(fixture.options));
             expect(owned.map((evidence) => evidence.address.name).sort()).toEqual([
-              projectSourcesSkillName,
+              worldGuidanceSkillName,
               "valid",
             ]);
             const onDisk = Effect.forEach(owned, (evidence) =>

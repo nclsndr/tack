@@ -99,9 +99,14 @@ Each agent decides when to load the instructions. A project sync does not instal
 Built-in skills are locked in `tack explore`, at both user and project scope, and `tack pick
 include`, `tack pick exclude` and `tack pick remove` refuse them with `builtin-skill-locked`.
 
-A registered source that provides a skill with a built-in skill's name is a name clash: both stay
-healthy, and you name the built-in one with its source's label, such as `tack:use-tack` or
-`tack-docs:use-tack-docs`. Those labels are reserved whether an extension is on or off. Source
+A registered source that comes to provide a skill with a built-in skill's name is a name clash, the
+error `resource-name-taken` that names the source's skill as the one to rename: both stay in the
+catalog, and you name the built-in one with its source's label, such as `tack:use-tack` or
+`tack-docs:use-tack-docs`. Each built-in source holds its label while it is present, as any source
+does: `tack` always, `tack-docs` and `tack-scripts` while their extension is on. `tack source add`
+and `tack source relocate` refuse a source that declares one of them (`source-name-taken`), and
+`tack extension enable`
+refuses, writing nothing, while a registered source declares its built-in source's label. Source
 registration cannot adopt the built-in source, and relocation cannot move it.
 
 ## Extensions
@@ -143,7 +148,7 @@ An off extension keeps what it made. While docs is off, `tack sync` and `tack pr
 neither create nor remove its mounts, which stay where they are, and the attachments stay in state.
 `tack status` counts those mounts and lists each under `--details` and in `keptMounts`, as `linked`,
 `absent` or `changed`; `tack doctor`'s `links` check fails for one that is absent or changed.
-`tack status` leaves out a project's `docsDestination`, the sources skill leaves out the mounted
+`tack status` leaves out a project's `docsDestination`, the guidance skills leave out the mounted
 folders, and `tack doctor` has no `docs` check; while scripts is off it has no `scripts` check.
 `tack explore` lists no docs resource, and `tack source check` runs no rule on a page, as
 [Check docs](./docs#check-docs) says. `tack profile apply` keeps a profile's docs in its inventory

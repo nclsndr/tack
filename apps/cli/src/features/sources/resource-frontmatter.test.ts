@@ -61,7 +61,12 @@ it.effect.each<AgentRefusal>([
     field: "name",
     message: expect.stringMatching(/Quote a name made of digits\.$/),
   },
-  { encoded: reviewer(""), code: "agent-frontmatter-invalid", field: "description" },
+  {
+    encoded: reviewer(""),
+    code: "agent-frontmatter-invalid",
+    field: "description",
+    message: expect.stringContaining("a non-empty description. description: "),
+  },
   {
     encoded: reviewer("description: ''"),
     code: "agent-frontmatter-invalid",
@@ -110,6 +115,18 @@ it.effect.each<AgentRefusal>([
     expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
       expected,
     );
+  }),
+);
+
+it.effect("reads an agent whose description passes the 1,024 characters of a skill's", () =>
+  Effect.gen(function* () {
+    // Its source warns about it; the catalog keeps the agent, so it stays linked.
+    const description = "x".repeat(1025);
+    const parsed = yield* parseAgentDocument({
+      fileStem: "writer",
+      encoded: `---\nname: writer\ndescription: ${description}\n---`,
+    });
+    expect(parsed.description).toBe(description);
   }),
 );
 

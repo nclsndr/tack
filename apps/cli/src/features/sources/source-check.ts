@@ -2,14 +2,31 @@ import { Effect, Path } from "effect";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { SourceCheckReport, SourceFinding } from "../../domain/sources/source-check.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { resolveCatalog } from "./catalog.ts";
+import { nameClashes, resolveCatalog } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
-import { Source } from "./source.ts";
+import { Source, stageSourceLabels } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
 import { declarationFileName } from "./declaration-file.ts";
+import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import {
+  renamableGuidedSource,
+  resourceNameTakenCode,
+  resourceNameTakenMessage,
+} from "../../domain/sources/catalog-schema.ts";
 
-/** Inspects a directory through catalog discovery without registration, state or network. */
-export const checkSource = Effect.fn("sources.checkSource")(function* (sourcePath: string) {
+/** The registration ID a checked source not registered yet takes in the catalog it is staged in. */
+const unregisteredCheckId = "00000000-0000-4000-8000-000000000000";
+
+/**
+ * Inspects a directory through catalog discovery without registration or network. `stateSources`
+ * holds the sources present, the built-in ones included: its skills must not take the names of the
+ * skills Tack generates for them, nor theirs the name of its guidance skill, nor
+ * `tack-user-resources`.
+ */
+export const checkSource = Effect.fn("sources.checkSource")(function* (
+  sourcePath: string,
+  stateSources: ReadonlyArray<DeclaredSourceInspection> = [],
+) {
   const sourceService = yield* Source;
   const path = yield* Path.Path;
   const source = yield* sourceService.validate(sourcePath).pipe(
@@ -29,7 +46,7 @@ export const checkSource = Effect.fn("sources.checkSource")(function* (sourcePat
       findings: issues.map((issue) => ({ ...issue, code: error.code, severity: "error", file })),
     } satisfies SourceCheckReport;
   }
-  const { entries, findings } = yield* inspectValidatedSource(source.value);
+  const { entries, findings } = yield* inspectValidatedSource(source.value, stateSources);
   return {
     kind: "source-check",
     sourcePath: source.value.canonicalPath,
@@ -45,22 +62,32 @@ const noResources = { skill: 0, agent: 0, hook: 0, script: 0, docs: 0 };
 
 /**
  * What a validated declaration holds, as `tack source check` reports it: each entry with what it finds,
- * and the findings of the declaration as a whole: its profile declarations and its warnings. The
- * declaration need not be on disk yet, as for one submitted to `source add --config`.
+ * and the findings of the declaration as a whole: its profile declarations, the warnings of its
+ * declaration, then those its resources in the catalog tell, each in the file it concerns: an
+ * agent's own file for its description. The declaration need not be on disk yet, as for one
+ * submitted to `source add --config`.
  */
 export const inspectValidatedSource = Effect.fnUntraced(function* (
   value: Effect.Success<ReturnType<Source["Service"]["validate"]>>,
+  stateSources: ReadonlyArray<DeclaredSourceInspection> = [],
 ) {
   const path = yield* Path.Path;
+  const inspected = yield* inspectDeclaration(value.canonicalPath, value.declaration, stateSources);
+  const declarationFile = path.join(value.canonicalPath, declarationFileName);
   return {
-    entries: yield* inspectDeclaration(value.canonicalPath, value.declaration),
+    entries: inspected.entries,
     findings: [
+      ...inspected.findings,
       ...(yield* checkProfileDeclarations(value.canonicalPath, value.declaration)),
-      ...(value.warnings ?? []).map((warning): SourceFinding => ({
-        ...warning,
-        severity: "warning",
-        file: path.join(value.canonicalPath, declarationFileName),
-      })),
+      ...[...(value.warnings ?? []), ...inspected.warnings].map(
+        ({ code, message, ...warning }): SourceFinding => ({
+          code,
+          message,
+          severity: "warning",
+          ...("field" in warning ? { field: warning.field } : {}),
+          file: "path" in warning ? warning.path : declarationFile,
+        }),
+      ),
     ],
   };
 });
@@ -69,17 +96,59 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
  * What each entry of a declaration finds through catalog discovery, in file order: the names of
  * the resources it puts in the catalog, and its problems as findings that name the entry's field.
  * A check and a declaration that `source add` proposes report entries the same way through it.
+ * The declaration is staged among `stateSources` as `source add` stages it, so `findings` holds
+ * each skill of another source that takes the name of its guidance skill, at its `name`, and
+ * `warnings` what its resources in the catalog tell.
  */
 export const inspectDeclaration = Effect.fnUntraced(function* (
   canonicalPath: string,
   declaration: SourceDeclaration,
+  stateSources: ReadonlyArray<DeclaredSourceInspection> = [],
 ) {
   const path = yield* Path.Path;
-  const registration = { id: "00000000-0000-4000-8000-000000000000", canonicalPath };
-  const catalog = yield* resolveCatalog([{ status: "healthy", registration, declaration }]);
+  // A registered source keeps its registration, so its own skills never count against it.
+  const registered = stateSources.find(
+    (source) => source.registration.canonicalPath === canonicalPath,
+  );
+  const registrationId = registered?.registration.id ?? unregisteredCheckId;
+  const { inspections, staged } = stageSourceLabels(stateSources, [
+    { canonicalPath, declaration, registrationId },
+  ]);
+  const [guided] = staged.flatMap((one) => (one.guided === undefined ? [] : [one.guided]));
+  const catalog = yield* resolveCatalog(inspections);
   const declarationFile = path.join(canonicalPath, declarationFileName);
-  const rows = catalog.declarations?.[registration.id] ?? [];
-  return rows.map((row, position) => {
+  const generatedNames = (catalog.takenGeneratedNames ?? []).flatMap(
+    (taken): ReadonlyArray<SourceFinding> => {
+      const renamable = renamableGuidedSource(taken, guided);
+      return renamable === undefined
+        ? []
+        : [
+            {
+              code: resourceNameTakenCode,
+              message: resourceNameTakenMessage(taken, { renamable }),
+              severity: "error",
+              field: "name",
+              file: declarationFile,
+              candidatePath: taken.resource.path,
+            },
+          ];
+    },
+  );
+  // A source not registered yet takes no name another source holds, as `source add` refuses it,
+  // and a registered one has none another source holds since a later pull or edit. Two of one
+  // name in the source itself are reported as the duplicates they are.
+  const resourceNames = nameClashes(catalog, (id) => id === registrationId).map(
+    (taken): SourceFinding => ({
+      code: resourceNameTakenCode,
+      message: resourceNameTakenMessage(taken),
+      severity: "error",
+      file: declarationFile,
+      candidatePath: taken.resource.path,
+    }),
+  );
+  const findings = [...generatedNames, ...resourceNames];
+  const rows = catalog.declarations?.[registrationId] ?? [];
+  const entries = rows.map((row, position) => {
     const key = resourceKinds[row.kind].declarationKey;
     const index = rows.slice(0, position).filter(({ kind }) => kind === row.kind).length;
     const field = Array.isArray(declaration[key]) ? `${key}[${index}]` : key;
@@ -90,6 +159,7 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
       resources: catalog.entries
         .filter(
           (entry) =>
+            entry.sourceRegistrationId === registrationId &&
             entry.address.kind === row.kind &&
             entry.declaredPath === row.path &&
             (row.name === undefined || entry.address.name === row.name),
@@ -111,4 +181,9 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
       ],
     };
   });
+  // The staged source holds no warning of its declaration, which the caller has: only those of
+  // its resources in the catalog.
+  const warnings =
+    catalog.sources.find(({ registration }) => registration.id === registrationId)?.warnings ?? [];
+  return { entries, findings, warnings };
 });

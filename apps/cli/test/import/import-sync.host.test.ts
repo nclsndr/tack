@@ -85,77 +85,50 @@ const syncRows = async (world: SystemWorld, name: string) => {
 };
 
 describe("parity with source add", () => {
-  /** A world where `other` delivers pdf to demo, and the destination also gets a pdf. */
-  const scenario = async (how: "import" | "register") => {
+  it("refuses to import a name another source holds, as source add refuses a source that holds it, writing nothing", async () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [pdfCommit] });
-    await addSource(world, "other", { pdf: skillText("pdf") });
+    const other = await addSource(world, "other", { pdf: skillText("pdf") });
     await addProject(world, "demo");
     expect((await world.json(["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
     expect((await world.json(["sync", "--all", "--apply"])).exitCode).toBe(0);
     const link = join(world.root, "projects", "demo", ".agents", "skills", "pdf");
     expect(await readlink(link)).toContain("other/skills/pdf");
-    if (how === "import") {
-      const applied = await world.json([...importPdf, "--apply"]);
-      expect(applied.envelope.classification).toBe("success");
-      // An import delivers nothing; this is the sync of its destination that registering runs.
-      const delivered = await world.json([
-        "sync",
-        "--all",
-        "--source",
-        "personal-brain",
-        "--apply",
+    const before = await readFile(join(world.brain, "tack.yaml"), "utf8");
+
+    const taken = `the skill pdf of the source other at ${join(other, "skills", "pdf")}`;
+    for (const apply of [[], ["--apply"]]) {
+      const refused = await world.json([...importPdf, ...apply]);
+      expect(refused.exitCode).toBe(2);
+      expect(refused.envelope.diagnostics).toMatchObject([
+        {
+          code: "import-candidate-not-importable",
+          message: expect.stringContaining(`The skill pdf to import has the name of ${taken}.`),
+        },
       ]);
-      expect(delivered.envelope.classification).toBe("partial");
-    } else {
-      // The equivalent: a second source that holds a skill of the same name. Registering it
-      // delivers it, and the collision it makes is partial.
-      await addSource(world, "brain2", { pdf: skillText("pdf") }, "partial");
     }
-    return world;
-  };
+    expect(await readFile(join(world.brain, "tack.yaml"), "utf8")).toBe(before);
 
-  it("plans the same rows after an import as after registering an equal source, and pick exclude resolves it", async () => {
-    const imported = await scenario("import");
-    const registered = await scenario("register");
-    const importedRows = await syncRows(imported, "pdf");
-    const registeredRows = await syncRows(registered, "pdf");
-    expect(importedRows).toEqual(registeredRows);
-    const demo = importedRows.find((row) => row.target === "demo");
-    // A collision row and no link: the delivery already removed the existing one.
-    expect(demo).toMatchObject({
-      collisions: ["pdf"],
-      actions: [],
-      summary: { collision: 1, create: 0, remove: 0 },
-    });
-
-    const excluded = await imported.json([
-      "pick",
-      "exclude",
-      "personal-brain:skill:pdf",
-      "--project",
-      "demo",
-    ]);
-    expect(excluded.envelope.classification).toBe("success");
-    const excludedEqual = await registered.json([
-      "pick",
-      "exclude",
-      "brain2:skill:pdf",
-      "--project",
-      "demo",
-    ]);
-    expect(excludedEqual.envelope.classification).toBe("success");
-    const resolved = await syncRows(imported, "pdf");
-    expect(resolved).toEqual(await syncRows(registered, "pdf"));
-    // The other source's pdf is linked again.
-    expect(resolved.find((row) => row.target === "demo")).toMatchObject({
-      collisions: [],
-      actions: [["link-create", ""]],
-    });
+    // The equivalent: registering a second source that holds a skill of the same name.
+    const twin = join(world.root, "brain2");
+    await mkdir(join(twin, "skills", "pdf"), { recursive: true });
+    await writeFile(
+      join(twin, "tack.yaml"),
+      "version: 1\nname: brain2\nskills:\n  - path: skills\n",
+    );
+    await writeFile(join(twin, "skills", "pdf", "SKILL.md"), skillText("pdf"));
+    for (const apply of [[], ["--apply"]]) {
+      const refused = await world.json(["source", "add", twin, ...apply]);
+      expect(refused.exitCode).toBe(2);
+      expect(refused.envelope.diagnostics).toMatchObject([
+        { code: "resource-name-taken", message: expect.stringContaining(`name of ${taken}.`) },
+      ]);
+    }
+    expect(await readlink(link)).toContain("other/skills/pdf");
   }, 120_000);
 });
 
 describe("reach equals sync", () => {
-  it("lists the projects, user decision, and collisions that sync plans after apply", async () => {
+  it("lists the projects and user decision that sync plans after apply", async () => {
     const world = await makeSystemWorld({
       inProcess: true,
       commits: [
@@ -170,21 +143,6 @@ describe("reach equals sync", () => {
     });
     for (const name of ["alpha", "beta", "gamma"]) await addProject(world, name);
     expect((await world.json(["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
-    // Another source already delivers a pdf to the projects that select it by default.
-    await addSource(world, "other", { pdf: skillText("pdf") });
-    // beta keeps the other source's pdf out, so the imported one does not collide there.
-    const otherPdf = (
-      (await world.json(["catalog"])).envelope.result as {
-        readonly resources: ReadonlyArray<{
-          address: { name: string };
-          sourceRegistrationId: string;
-        }>;
-      }
-    ).resources.find((resource) => resource.address.name === "pdf")?.sourceRegistrationId;
-    expect(
-      (await world.json(["pick", "exclude", `${otherPdf}:skill:pdf`, "--project", "beta"]))
-        .exitCode,
-    ).toBe(0);
     expect((await world.json(["sync", "--all", "--apply"])).exitCode).toBe(0);
 
     const preview = await world.json(importPdf);
@@ -194,21 +152,18 @@ describe("reach equals sync", () => {
         readonly reach: ReadonlyArray<{
           readonly projects: ReadonlyArray<{ project: string; receives: boolean; reason?: string }>;
           readonly user: { receives: boolean };
-          readonly collisions: ReadonlyArray<{ namespace: string; with: string }>;
         }>;
       }
     ).reach;
     const received = (project: string) =>
       reach?.projects.find((entry) => entry.project === project);
-    // alpha receives it, and collides with other:pdf; beta receives it because it excludes
-    // other:pdf; gamma is outside the skill's own project list; the user namespace takes it by
-    // upstream metadata. A pick always names its source, so none is ever ambiguous.
+    // alpha and beta receive it; gamma is outside the skill's own project list; the user
+    // namespace takes it by upstream metadata.
     expect(received("alpha")).toMatchObject({ receives: true });
     expect(received("beta")).toMatchObject({ receives: true });
     expect(received("gamma")).toMatchObject({ receives: false });
     expect(received("gamma")?.reason).toContain("metadata.tack.projects");
     expect(reach?.user.receives).toBe(true);
-    expect(reach?.collisions).toEqual([{ namespace: "project alpha", with: "other:pdf" }]);
 
     expect((await world.json([...importPdf, "--apply"])).envelope.classification).toBe("success");
     const run = await world.json(["sync", "--all"]);
@@ -228,17 +183,16 @@ describe("reach equals sync", () => {
       ) ||
         JSON.stringify(entry.collisions).includes(brain) ||
         (entry.linkedForUser ?? []).some((address) => address.sourceRegistrationId === brain));
-    // What sync plans for each namespace agrees with the preview's reach.
-    expect(involvesBrain(unit("alpha"))).toBe(true);
-    expect(unit("alpha")?.collisions.map((collision) => collision.name)).toEqual(["pdf"]);
-    // beta receives it through the user's link, so its own unit does not link it.
-    expect(involvesBrain(unit("beta"))).toBe(true);
-    expect(unit("beta")?.linkedForUser).toHaveLength(1);
-    expect(unit("beta")?.collisions).toEqual([]);
+    // What sync plans for each namespace agrees with the preview's reach: alpha and beta receive
+    // it through the user's link, so their own units do not link it.
+    for (const project of ["alpha", "beta"]) {
+      expect(involvesBrain(unit(project)), project).toBe(true);
+      expect(unit(project)?.linkedForUser, project).toHaveLength(1);
+    }
     expect(involvesBrain(unit("gamma"))).toBe(false);
-    expect(unit("gamma")?.collisions).toEqual([]);
     expect(involvesBrain(unit("user"))).toBe(true);
-    expect(unit("user")?.collisions).toEqual([]);
+    for (const target of ["alpha", "beta", "gamma", "user"])
+      expect(unit(target)?.collisions, target).toEqual([]);
   }, 180_000);
 });
 

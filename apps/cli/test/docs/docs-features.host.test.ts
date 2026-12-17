@@ -918,9 +918,9 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
       ),
   );
   test.effect(
-    "refuses to attach, and mounts neither of, two docs resources whose labels and names match",
+    "mounts the docs of neither of two sources with one label, and refuses to attach either's",
     () =>
-      withDocsWorld(({ options, sourceId, sourceLabel, root, roots }) =>
+      withDocsWorld(({ options, sourceId, sourceLabel, root }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -928,8 +928,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           const first = { sourceRegistrationId: sourceId, name: "handbook" };
           yield* attachDocs(options, demo, docsRequest(first));
           yield* syncDocsReport(options, { projectName: "demo", apply: true });
-          const mounted = path.join(roots[0] ?? "", ".tack/docs", sourceLabel, "handbook");
-          // A second checkout of the same source declares the same label and docs name.
+          // A second checkout of the same source declares the same label.
           const copy = path.join(root, "copy");
           yield* fs.makeDirectory(path.join(copy, "notes"), { recursive: true });
           yield* fs.writeFileString(
@@ -941,17 +940,14 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
               .registration.id,
             name: "handbook",
           };
-          const clash = {
-            code: "docs-mount-path-clash",
-            details: { path: `.tack/docs/${sourceLabel}/handbook` },
-          };
+          // Neither has a label, so the docs of neither have a mount path.
           expect(yield* Effect.flip(attachDocs(options, demo, docsRequest(second)))).toMatchObject({
-            ...clash,
-            details: { ...clash.details, resource: second, others: [first] },
+            code: "docs-source-unlabeled",
+            details: { resource: second },
           });
           expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([first]);
 
-          // A clash that reaches the state another way mounts neither, and keeps the old mount.
+          // Attached another way, the second mounts nothing either.
           yield* mutateStateFixture(options, (state) => ({
             ...state,
             data: {
@@ -963,14 +959,11 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             },
           }));
           const plan = (yield* syncDocs(options, { projectName: "demo", apply: false })).plan;
-          expect(plan.issues.map((issue) => issue.code)).toEqual([clash.code, clash.code]);
-          expect(plan.actions.every((action) => action.action === "keep")).toBe(true);
-          expect(yield* fs.exists(mounted)).toBe(true);
-          expect(
-            yield* Effect.flip(
-              resolveDocsTarget(options, { cwd: roots[0] ?? "", resource: docsRequest(first) }),
-            ),
-          ).toMatchObject(clash);
+          expect(plan.issues.map((issue) => issue.code)).toEqual([
+            "docs-source-unlabeled",
+            "docs-source-unlabeled",
+          ]);
+          expect(plan.actions.filter((action) => action.action === "create")).toEqual([]);
         }),
       ),
   );
@@ -990,42 +983,6 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           ).toMatchObject({ code: "docs-mount-unavailable" });
         }),
       ),
-  );
-  test.effect("refuses to attach docs of a source whose label is reserved", () =>
-    withDocsWorld(({ options, root }) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const reserved = path.join(root, "reserved");
-        yield* fs.makeDirectory(path.join(reserved, "notes"), { recursive: true });
-        yield* fs.writeFileString(
-          path.join(reserved, "tack.yaml"),
-          "version: 1\nname: tack\ndocs:\n  - name: notes\n    path: notes\n",
-        );
-        const resource = {
-          sourceRegistrationId: (yield* registerSource(options, { sourcePath: reserved }))
-            .registration.id,
-          name: "notes",
-        };
-        expect(
-          yield* Effect.flip(attachDocs(options, { projectName: "demo" }, docsRequest(resource))),
-        ).toMatchObject({ code: "docs-source-unlabeled", details: { resource } });
-        // Attached another way, a sync plans no mount for it and says why.
-        yield* mutateStateFixture(options, (state) => ({
-          ...state,
-          data: {
-            ...state.data,
-            projects: state.data.projects.map((project) => ({
-              ...project,
-              extensions: { ...project.extensions, docs: { attachments: [resource] } },
-            })),
-          },
-        }));
-        const plan = (yield* syncDocs(options, { projectName: "demo", apply: false })).plan;
-        expect(plan.issues.map((issue) => issue.code)).toEqual(["docs-source-unlabeled"]);
-        expect(plan.actions).toEqual([]);
-      }),
-    ),
   );
   test.effect(
     "reports malformed docs lists and rejects foreign symlinks and non-directory targets",

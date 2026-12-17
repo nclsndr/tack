@@ -405,7 +405,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
   );
 
   test.effect(
-    "names a layer by its registration when its label is shared or its source is gone",
+    "names a layer by its registration when another source declares its label or its source is gone",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
@@ -416,13 +416,15 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         const { registration } = yield* registerSource(f.options, { sourcePath: twin });
         yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
         yield* f.json("profile", "enable", "twin:ci", "--project", "ci");
+        // The twin takes the label tools, which the first source declares: neither has it.
         yield* f.write("twin/tack.yaml", named("tools"));
 
-        const ambiguous = yield* f.json("profile", "disable", "tools:ci", "--project", "ci");
-        expect(ambiguous.diagnostics[0]).toMatchObject({
-          code: "profile-layer-ambiguous",
+        const unlabeled = yield* f.json("profile", "disable", "twin:ci", "--project", "ci");
+        expect(unlabeled.diagnostics[0]).toMatchObject({
+          code: "profile-layer-not-found",
           message: expect.stringContaining(`${registration.id}:ci`),
         });
+        expect(unlabeled.diagnostics[0]?.message).toContain(`${f.sourceId}:ci`);
         const missing = yield* f.json("profile", "disable", "tools:gone", "--project", "ci");
         expect(missing.diagnostics[0]).toMatchObject({
           code: "profile-layer-not-found",

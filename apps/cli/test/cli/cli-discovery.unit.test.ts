@@ -380,11 +380,12 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     expect(Object.keys(plan.payloads)).toEqual(["sync-plan", "sync-application"]);
     expect(JSON.stringify(plan.payloads["sync-plan"])).toContain('"selection"');
     expect(JSON.stringify(full.payloads["skill-status"])).toContain('"$defs"');
-    // The full schema is 190,570 bytes, with the hook entries of the sync plan and of status, the
-    // hooks a removal leaves and the import check result, and status 43,100, with its hook
-    // entries; each budget leaves about 3% headroom.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(196_300);
-    expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(44_400);
+    // The full schema is 192,255 bytes, with the hook entries of the sync plan and of status, the
+    // hooks a removal leaves, the project hooks, the import check result and the generated skills,
+    // and status 45,124, with its hook entries, project hooks and generated skills; each budget
+    // leaves about 3% headroom.
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(198_000);
+    expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(46_500);
   }),
 );
 

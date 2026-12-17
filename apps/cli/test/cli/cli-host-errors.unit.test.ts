@@ -46,6 +46,7 @@ import {
   RemovalRootNotFoundError,
 } from "../../src/domain/reconciliation/removal-schema.ts";
 import {
+  SourceNameTakenError,
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
   SourceStorageError,
@@ -54,6 +55,20 @@ import {
 import { SourceRemovalError } from "../../src/features/removal/source-removal.ts";
 import { SourceReferenceError } from "../../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../../src/features/sources/source-scaffold.ts";
+import { ResourceNameTakenError } from "../../src/features/sources/catalog.ts";
+
+/** The skill `review` of the source `source`, in its folder under `/Users/ada`. */
+const namedReview = (source: string) => ({
+  kind: "skill" as const,
+  name: "review",
+  source,
+  sourcePath: `/Users/ada/${source}`,
+  sourceRegistrationId:
+    source === "kit"
+      ? "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f"
+      : "2d6367a2-6fb0-435b-bf0b-c561c6ce0cf8",
+  path: `/Users/ada/${source}/skills/review`,
+});
 import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { GitCommandError, GitOutputParseError } from "../../src/services/git.ts";
 import { ImportFetchError } from "../../src/services/import-remote.ts";
@@ -83,6 +98,19 @@ const notRegistered = (projectName: string) =>
 const storageFailure = "Tack could not safely access persisted data.";
 
 /** One case per registered tag: the specific code, the feature's message and its safe fields. */
+/** A skill of the source vendor-kit named `name`, which Tack generates for `generatedFor`. */
+const generatedNameTaken = (name: string, generatedFor: string) => ({
+  resource: {
+    kind: "skill" as const,
+    name,
+    source: "vendor-kit",
+    sourcePath: "/Users/ada/src/vendor-kit",
+    sourceRegistrationId: "7d1c3b0e-4f5a-4c2b-9e8d-1a2b3c4d5e6f",
+    path: `/Users/ada/src/vendor-kit/skills/${name}`,
+  },
+  holder: { _tag: "generated" as const, generatedFor },
+});
+
 const cases: ReadonlyArray<Case> = [
   {
     error: new BundleError({ code: "profile-bundle-invalid", message: "Repair the artifact." }),
@@ -211,6 +239,17 @@ const cases: ReadonlyArray<Case> = [
       ["npm", "install", "--global", "@tackup/docs@0.1.0"],
       ["tack", "extension", "enable", "docs"],
     ],
+  },
+  {
+    error: new SourceNameTakenError({
+      code: "source-name-taken",
+      message: "The label tack-docs is declared by two sources.",
+      next: [["tack", "extension", "enable", "docs"]],
+    }),
+    classification: "invalid-configuration",
+    code: "source-name-taken",
+    message: "The label tack-docs is declared by two sources.",
+    next: [["tack", "extension", "enable", "docs"]],
   },
   {
     error: new AdapterDisablementRequiredError({
@@ -565,6 +604,40 @@ const cases: ReadonlyArray<Case> = [
     details: { canonicalRoot: "/repo", projectName: "demo" },
   },
   {
+    error: new ResourceNameTakenError({
+      code: "resource-name-taken",
+      uses: [
+        {
+          resource: namedReview("kit"),
+          holder: { _tag: "resource", resource: namedReview("tools") },
+        },
+      ],
+    }),
+    classification: "invalid-configuration",
+    code: "resource-name-taken",
+    message:
+      "The skill review of the source kit at /Users/ada/kit/skills/review has the name of the skill review of the source tools at /Users/ada/tools/skills/review. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename one of them.",
+    details: {
+      subject: namedReview("kit"),
+      holder: { _tag: "resource", resource: namedReview("tools") },
+    },
+  },
+  {
+    error: new ResourceNameTakenError({
+      code: "resource-name-taken",
+      uses: [generatedNameTaken("tack-guidance-tk", "the guidance of the source tack")],
+    }),
+    classification: "invalid-configuration",
+    code: "resource-name-taken",
+    message:
+      "The skill tack-guidance-tk of the source vendor-kit at /Users/ada/src/vendor-kit/skills/tack-guidance-tk has the name of the skill Tack generates for the guidance of the source tack. Each skill or agent name is unique across Tack's sources and the skills Tack generates. Rename that skill: its folder and the name in its SKILL.md.",
+    details: {
+      subject: generatedNameTaken("tack-guidance-tk", "the guidance of the source tack").resource,
+      holder: { _tag: "generated", generatedFor: "the guidance of the source tack" },
+    },
+    next: [["tack", "source", "check", "/Users/ada/src/vendor-kit"]],
+  },
+  {
     error: new SourceAddRequestError({
       code: "declaration-config-required",
       message: "/brain has no tack.yaml. Write its tack.yaml as JSON.",
@@ -591,23 +664,11 @@ const cases: ReadonlyArray<Case> = [
     error: new SourceReferenceError({
       code: "source-not-found",
       message: "No registered source has the label or registration ID gone.",
-      candidates: [],
     }),
     classification: "invalid-configuration",
     code: "source-not-found",
     message: "No registered source has the label or registration ID gone.",
     next: [["tack", "source"]],
-  },
-  {
-    error: new SourceReferenceError({
-      code: "source-label-ambiguous",
-      message: "Source label twin belongs to several registrations. Use one registration ID.",
-      candidates: ["id-1", "id-2"],
-    }),
-    classification: "domain",
-    code: "source-label-ambiguous",
-    message: "Source label twin belongs to several registrations. Use one registration ID.",
-    details: { candidates: ["id-1", "id-2"] },
   },
   {
     error: new SourceRemovalError({
@@ -755,6 +816,23 @@ const cases: ReadonlyArray<Case> = [
 ];
 
 describe("CLI error registry", () => {
+  it("reports one error per skill that takes a generated skill's name, and checks each source once", () => {
+    const outcome = outcomeForError(
+      new ResourceNameTakenError({
+        code: "resource-name-taken",
+        uses: [
+          generatedNameTaken("tack-user-resources", "the skills and agents linked for the user"),
+          generatedNameTaken("tack-guidance-tk", "the guidance of the source tack"),
+        ],
+      }),
+    );
+    expect(outcome.diagnostics.map(({ code, severity }) => `${severity}:${code}`)).toEqual([
+      "error:resource-name-taken",
+      "error:resource-name-taken",
+    ]);
+    expect(outcome.next).toEqual([["tack", "source", "check", "/Users/ada/src/vendor-kit"]]);
+  });
+
   it("covers every registered failure tag with a pinned case", () => {
     expect(new Set(cases.map((entry) => hostFailureOf(entry.error)._tag))).toEqual(
       new Set(Object.keys(errorRegistry)),

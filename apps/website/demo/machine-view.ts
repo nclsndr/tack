@@ -65,7 +65,7 @@ const isDocsMount = (volume: MemoryVolume, path: string) =>
 
 /**
  * Every link in the tree, with the real entry it reaches. A dangling link is left out, and so is a
- * link into Tack's own state, such as the generated `tack-sources` skill: the tree hides that
+ * link into Tack's own state, such as a generated guidance skill: the tree hides that
  * state, so the link reaches nothing it shows.
  */
 export const linkEdges = (node: TreeNode): ReadonlyArray<LinkEdge> => {

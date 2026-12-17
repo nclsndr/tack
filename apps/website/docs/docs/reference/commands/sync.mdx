@@ -85,7 +85,9 @@ does. [Targets](../commands#targets) describes which targets a sync covers.
 
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter and the kept
 folders its agent harness reads; sync refuses an adapter that is not enabled and names
-`tack adapter enable`, which previews enabling it and linking it on every target.
+`tack adapter enable`, which previews enabling it and linking it on every target. The
+[generated skills](../selection#generated-skills) are shared by every adapter, so a limited sync
+writes them as a full sync does, from every enabled adapter, and limits only their links.
 
 A disabled adapter's folder that another enabled adapter's agent harness reads keeps its links, and
 sync keeps it in step with your picks. Its unit is headed `codex → app · up to date · kept, read by
@@ -101,10 +103,14 @@ adapters a selected agent or hook does not reach, such as
 `Agents reach claude only: Tack does not link agents for codex.`, and
 `tack status` lists it as undelivered there with `capability-unsupported`.
 
-Sync also writes the [sources skill](../selection#the-sources-skill) of each namespace, and reports
+Sync also writes the [generated skills](../selection#generated-skills) of each namespace, each
+stale or missing one counted as a planned change, and reports
 each owed removal as a `pending-removal` partial diagnostic. While the docs extension is off it
 neither creates nor removes docs mounts, and warns with `extension-needed` when a registered source
-declares docs.
+declares docs. A label several sources declare is one `source-label-clash` error, which names each
+of them, as `tack status` reports it: the preview and `--apply` still plan and link
+the rest, and the run is partial (exit 1). A skill or agent name two sources come to share is no
+error of sync: when both are selected for one destination, its plan reports the collision.
 
 ### Hook entries
 
@@ -128,15 +134,16 @@ the result carry `settingsEntries`, as [Automation](../automation#diagnostics) d
 ### One source
 
 `--source SOURCE` limits a sync to one source, named by its label, its registration ID or its
-folder, as [Name a source](../commands#name-a-source) says. It plans that source's links, hook entries and docs mounts, and
-the sources skill of each namespace that lists the source or still holds one of its links. Every
-other link, hook entry, mount and sources skill stays as it is, even with a change pending. Each decision is
+folder, as [Name a source](../commands#name-a-source) says. It plans that source's links, hook
+entries and docs mounts, and the generated skills of each namespace that has one written from the
+source or still holds one of its links. Every other link, hook entry, mount and generated skill
+stays as it is, even with a change pending. Each decision is
 still made from the whole selection: a name the source shares with another source's selected
 resource is a collision, so the existing link of that name is removed. The plan reports only the
 warnings that concern the source: a quarantined resource or an unhealthy registration of another
 source is left out, and `no-adapters-enabled` appears only when the source has a selected resource.
-A source no registration matches fails with `source-not-found`, and a label two registrations share
-with `source-label-ambiguous`.
+A source no registration matches fails with `source-not-found`. A label several sources declare
+names none of them.
 
 `tack source add --apply` runs this sync, over every project and the user target, for the source it
 registers. Its preview shows the same plan.
@@ -207,8 +214,10 @@ successful `tack sync --apply` every destination reports `matching`. Status cove
 and links sync acts on: a missing or unhealthy project root is reported on its project
 (`root-missing`, `root-unhealthy`) and lists no destinations, and the built-in skill links of a user
 target with a fixed profile, which sync leaves as they are, are not listed. Status also lists each
-[sources skill](../selection#the-sources-skill) under `sourcesSkills`, and one that is `stale` or
-`missing` makes it partial with `sources-skill-stale`: run `tack sync` to rewrite it.
+[guidance skill](../selection#guidance-skills) and the
+[user's resources skill](../selection#the-users-resources-skill) under `generatedSkills`, and one
+that is `stale` or `missing` makes it partial with `generated-skill-stale`, whose message names the
+skill: run `tack sync` to rewrite it.
 
 The `Listed` line gives each enabled adapter the number of distinct skills, and agents when it links
 any, that its harness lists to the model in the scope, and the characters their descriptions add up
@@ -256,9 +265,12 @@ tack --json doctor
 never prompts, fetches or repairs, and changes no file. It runs one check per area: `release`,
 `state`, `adapters`, `sources`, `imports`, `profiles`, `profile-definitions`,
 `unregistered-dependency-source`, `projects`, `project-hooks`, `links`, `settings-entries`, `docs`,
-`scripts` and `extensions`, and one per [setup warning](#setup-warnings) it reports: `resource-shadowed`, `resource-name-clash`,
-`projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The `docs` and `scripts`
-checks run only while their extension is on.
+`scripts` and `extensions`, and one per [setup warning](#setup-warnings) it reports:
+`resource-shadowed`, `projects-unmatched`, `root-source-unregistered` and `link-not-ignored`. The
+`docs` and `scripts` checks run only while their extension is on. The `sources` check fails on a skill or agent name two
+sources share, which a later pull or edit brought (`resource-name-taken`), naming both and the one
+to rename. It adds to whatever else it finds one sentence on guidance past its limits: the number of
+warnings and each source's folder with the field of each, which `tack source check` details.
 
 - **`extensions`** fails when an enabled extension needs a package that is not installed beside
   Tack, or is at another version, and names the install command. It is a warning when an extension
@@ -317,7 +329,6 @@ settles it, and in JSON its `details` hold the `subject` and that command as the
 | Code                       | Reported by                                                   | When                                                                                                                                                                 | Fix it names                                                                 |
 | -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `resource-shadowed`        | `tack sync`, `tack status`, `tack project add`, `tack doctor` | Two different resources of one kind and name reach one harness, one through its user folder and one through a project's folder, such as your `review` and the team's | `tack pick exclude SOURCE:KIND:NAME --project NAME` for the project's one    |
-| `resource-name-clash`      | `tack doctor`                                                 | Two registered sources hold a resource of one kind and name                                                                                                          | `tack catalog`, which prints each one's reference                            |
 | `projects-unmatched`       | `tack sync`, `tack status`, `tack project add`, `tack doctor` | A resource's `projects` metadata names no registered project, so no project selects it by default                                                                    | `tack project add NAME`, or correcting the name                              |
 | `root-source-unregistered` | `tack project add`, `tack doctor`                             | A project's root holds a `tack.yaml` that no registered source reads, and no registered source declares its name                                                     | `tack source add PATH` with the main clone the warning names                 |
 | `link-not-ignored`         | `tack status`, `tack doctor`                                  | Git neither ignores nor tracks some of the paths Tack keeps in a project: its links, its docs mounts and the mounts it keeps                                         | `tack status --project NAME --details`, which prints every `.gitignore` line |
@@ -332,8 +343,7 @@ is `tack pick exclude SOURCE:KIND:NAME --user` for your own one instead. In JSON
 of `projects-unmatched` adds `--repository-cwd PATH`, so each works from any folder. A sync of one
 source (`--source`) reports
 only the warnings about that source's resources, and a sync or status of the user alone reports no
-`projects-unmatched`. `resource-name-clash` is one warning that names every clash, and leaves out
-the built-in sources and those a [bundle](./bundle) brings.
+`projects-unmatched`.
 
 `link-not-ignored` asks Git about the lines `tack status --details` prints, with
 `git check-ignore --no-index` and `git ls-files`. A path Git tracks is left out: committing the

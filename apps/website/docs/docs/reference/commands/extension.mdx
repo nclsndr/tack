@@ -81,15 +81,29 @@ The docs reader is the package `@tackup/docs`, which installs apart from Tack. U
 `extension-package-version-mismatch` when it is at another version, and names the install command,
 as [Extensions](../setup#extensions) lists.
 
+While an extension is off, its built-in source's label, such as `tack-docs`, and the name of its
+guidance skill, such as `tack-docs-guidance-tk`, are free. `tack extension enable` refuses, writing
+nothing, while a registered source declares that label (`source-name-taken`, which names each such
+source), a registered source's skill has that name (`resource-name-taken`, naming the generated
+skill), or a registered
+source's skill has the name of one of the extension's built-in skills, such as `use-tack-docs`
+(`resource-name-taken`, [Name clashes](../selection#name-clashes)): rename it, or remove the source
+with `tack source remove`, then switch the extension on again.
+
 A link it cannot make is listed under `failures` with the warning `extension-skill-not-linked`, and
 the run is partial (exit 1), with the extension on: run the command again to retry. A
 [fixed profile](../profiles) of the user never holds an extension's skills, so the switch links them
 whatever the profile holds; a link the profile made is left, and reported with
 `extension-skill-not-linked`.
 
-A switch also rewrites the sources skills it would otherwise leave stale, of each project, unless
-another pending change outdated them already. When a project still needs a sync, such as to make its
-mounts, `projects` names it and `next` the sync.
+A switch also rewrites the generated skills it would otherwise leave stale, of each project, unless
+another pending change outdated them already. It writes and links the
+[guidance skill](../selection#guidance-skills) of the extension's built-in source for the user, such
+as `tack-docs-guidance-tk`, under a fixed user profile too, and `disable` removes that link. When a project still needs a sync, such as to make its
+mounts, `projects` names it and `next` the sync. A project that reached a source only through a docs
+mount no longer needs its guidance skill once docs is off, but keeps its links until that sync:
+`disable` lists them in `guidanceLeft`, by project with the skill names and the number of links, and
+the text view under `Linked until the project's sync`, beside the mounts it keeps.
 
 ## tack extension disable
 
@@ -123,8 +137,8 @@ tack extension disable docs
 removed links under `unlinked` and the mounts it keeps under `kept`. Several IDs switch together or
 not at all. A link it cannot remove is listed under `failures` with the warning
 `extension-skill-not-unlinked`, and the run is partial (exit 1), which leaves the extension on: run
-the command again to retry. The switch also rewrites the sources skills of each project and of the
-user. An off extension keeps what it made, as [Extensions](../setup#extensions) says.
+the command again to retry. The switch also rewrites the generated skills of each project and of
+the user. An off extension keeps what it made, as [Extensions](../setup#extensions) says.
 
 ## Next
 

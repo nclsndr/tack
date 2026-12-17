@@ -16,9 +16,18 @@ import {
   type CatalogEntry,
   type CatalogEntryOf,
   type CatalogQuarantine,
+  NameHolderSchema,
+  resourceNameTakenCode,
+  resourceNameTakenMessage,
+  type ResourceNameTaken,
 } from "./catalog-schema.ts";
 import { sourceLabelFacts, sourceOrigin } from "./source-inspection.ts";
-import { SourceIssueSchema, SourceRegistrationSchema } from "./source-schema.ts";
+import {
+  labelClashCode,
+  labelClashes,
+  SourceIssueSchema,
+  SourceRegistrationSchema,
+} from "./source-schema.ts";
 
 /** Public source facts repeated once per source, including sources with no resources. */
 const CatalogSourceSchema = Schema.Struct({
@@ -165,6 +174,8 @@ const CatalogIssueSubjectSchema = Schema.Union([
     candidateKind: Schema.optionalKey(ResourceKindSchema),
     candidatePath: CanonicalPathSchema,
     field: Schema.optionalKey(Schema.String),
+    /** Of a `resource-name-taken` issue: what holds the name, a generated skill or a resource. */
+    holder: Schema.optionalKey(NameHolderSchema),
     sourcePath: CanonicalPathSchema,
     sourceRegistrationId: SourceRegistrationIdSchema,
   }),
@@ -172,6 +183,8 @@ const CatalogIssueSubjectSchema = Schema.Union([
     origin: provenanceFields.origin,
     sourcePath: CanonicalPathSchema,
     sourceRegistrationId: SourceRegistrationIdSchema,
+    /** Of a `source-label-clash` issue: the label the source shares with another. */
+    label: Schema.optionalKey(Schema.String),
   }),
 ]);
 
@@ -350,6 +363,32 @@ export const quarantineIssue = (quarantine: CatalogQuarantine): CatalogIssue => 
   },
 });
 
+/**
+ * Projects one skill or agent whose name another holds onto its public issue, with its holder. It
+ * is no quarantine: while a skill takes a generated skill's name, every command that links refuses
+ * to run; two sources that share a name both stay in the catalog.
+ */
+const takenNameIssue = (taken: ResourceNameTaken): CatalogIssue => {
+  const { resource, holder } = taken;
+  return {
+    code: resourceNameTakenCode,
+    message: resourceNameTakenMessage(taken),
+    subject: {
+      _tag: "resource",
+      address: {
+        kind: resource.kind,
+        name: resource.name,
+        sourceRegistrationId: resource.sourceRegistrationId,
+      },
+      candidateKind: resource.kind,
+      candidatePath: resource.path,
+      holder,
+      sourcePath: resource.sourcePath,
+      sourceRegistrationId: resource.sourceRegistrationId,
+    },
+  };
+};
+
 /** Projects one unhealthy source onto its public issue. */
 const unhealthySourceIssue = (source: Catalog["unhealthySources"][number]): CatalogIssue => ({
   code: source.issue.code,
@@ -371,6 +410,19 @@ const issueConcerns = (issue: CatalogIssue, kind: NonNullable<CatalogReport["sco
   issue.subject.candidateKind === undefined ||
   issue.subject.candidateKind === kind;
 
+/**
+ * The label clashes among `issues`, each once by {@link labelClashes}, with the subject of the
+ * issue of every source that declares its label.
+ */
+export const catalogLabelClashes = (issues: ReadonlyArray<CatalogIssue>) =>
+  labelClashes(
+    issues.flatMap(({ code, message, subject }) =>
+      code === labelClashCode && subject._tag === "source" && subject.label !== undefined
+        ? [{ label: subject.label, message, sharer: subject }]
+        : [],
+    ),
+  );
+
 /** Projects a resolved catalog onto its concise public report, or its detailed one on request. */
 export const catalogReport = (
   catalog: Catalog,
@@ -388,10 +440,12 @@ export const catalogReport = (
           origin: source.origin ?? "registered",
           sourcePath: source.registration.canonicalPath,
           sourceRegistrationId: source.registration.id,
+          label: issue.label,
         },
       })),
     ),
     ...catalog.quarantined.map(quarantineIssue),
+    ...[...(catalog.takenGeneratedNames ?? []), ...(catalog.nameClashes ?? [])].map(takenNameIssue),
   ].filter((issue) => scope === undefined || issueConcerns(issue, scope));
   return {
     kind: "catalog",

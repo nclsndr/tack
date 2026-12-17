@@ -43,6 +43,7 @@ import { profileReference } from "../sources/declared-profile.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { readProfileLayer, resolveProfileLayer } from "../sources/profile-layers.ts";
 import { registeredProfileOwner } from "./profile-reference.ts";
+import { refuseRevisionsBackIntoUse } from "../snapshot/bundle-names.ts";
 
 /**
  * What a layer does to one of its members: it `added` or `removed` it, `kept` it because something
@@ -310,6 +311,15 @@ export const requireEnableableLayer = Effect.fnUntraced(function* (
   const [first, ...rest] = layer.issues;
   if (first !== undefined)
     return yield* refuseWith([["tack", "profile", "check", reference]], first, ...rest);
+  // The layer, or a member of it, can put an earlier bundle revision back into use.
+  yield* refuseRevisionsBackIntoUse(
+    snapshot,
+    withProfileLayers(snapshot.state, namespace, [
+      ...profileLayersOf(snapshot.state, namespace),
+      { sourceRegistrationId: layer.sourceRegistrationId, profileName: layer.profileName },
+    ]),
+    layer.members,
+  );
   return { builtins, layer: { ...layer, namespace } };
 });
 
@@ -397,21 +407,11 @@ export const disableProfileLayer = Effect.fn("profiles.disableProfileLayer")(fun
   const catalog = yield* snapshot.catalog;
   const layers = yield* snapshot.profileLayers;
   const stored = profileLayersOf(state, namespace);
-  const [match, ...more] =
+  // A label names one source, so a reference names one enabled profile at most.
+  const [match] =
     expected === undefined
       ? layersNamed(sources, stored, reference)
       : stored.filter((layer) => profileLayerIdentity(layer) === profileLayerIdentity(expected));
-  if (more.length > 0)
-    return yield* refuse({
-      code: "profile-layer-ambiguous",
-      message: `${reference} names several enabled profiles. Use one of ${layersNamed(
-        sources,
-        stored,
-        reference,
-      )
-        .map((layer) => layerName(sources, layer))
-        .join(", ")}.`,
-    });
   if (match === undefined && expected !== undefined) {
     const { layer } = yield* readProfileLayer(sources, catalog, expected);
     return layerChange(

@@ -8,6 +8,8 @@ const CheckFindingSchema = Schema.Struct({
   severity: Schema.Literals(["error", "warning"]),
   file: Schema.String,
   line: Schema.Number,
+  /** The declaration field the finding concerns, when it concerns one, such as `guidance[1].when`. */
+  field: Schema.optionalKey(Schema.String),
   message: Schema.String,
   remedy: Schema.optionalKey(Schema.String),
   /** The commands the remedy names, which the check's `next` lists. */
@@ -36,7 +38,11 @@ export const CheckReportSchema = Schema.Struct({
 });
 export type CheckReport = typeof CheckReportSchema.Type;
 
-/** Folds overlapping inputs once and derives every count from the resulting report. */
+/**
+ * Folds overlapping inputs once and derives every count from the resulting report. Two findings
+ * are one only when they agree in field too: equal entries of a flow-style list share a line and a
+ * message, and each is its own finding.
+ */
 export const makeCheckReport = (
   items: ReadonlyArray<CheckItem>,
   findings: ReadonlyArray<CheckFinding>,
@@ -48,6 +54,7 @@ export const makeCheckReport = (
         JSON.stringify([
           finding.file,
           finding.line,
+          finding.field,
           finding.code,
           finding.severity,
           finding.message,

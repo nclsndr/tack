@@ -431,9 +431,10 @@ describe("sync view", () => {
 
   it("names each sources skill a sync writes, and leaves out a current one", () => {
     const resources = humanFixture("reconcile-apply").plan;
-    const skill = (state: string, projectName: string) => ({
+    const skill = (state: string, projectName: string, name = "team-guidance-tk") => ({
       namespace: { _tag: "project", projectName },
-      path: `/state/generated/projects/${projectName}/tack-sources/SKILL.md`,
+      name,
+      path: `/state/generated/projects/${projectName}/${name}/SKILL.md`,
       inputs: "0123456789abcdef",
       state,
     });
@@ -441,11 +442,16 @@ describe("sync view", () => {
       kind: "sync-plan",
       resources,
       mounts: [],
-      sourcesSkills: [skill("stale", "shop"), skill("current", "blog"), skill("missing", "wiki")],
+      generatedSkills: [
+        skill("stale", "shop"),
+        skill("stale", "shop", "handbook-guidance-tk"),
+        skill("current", "blog"),
+        skill("missing", "wiki"),
+      ],
     };
     const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
     expect(preview).toContain(
-      "Sources skills write tack-sources · project shop · stale write tack-sources · project wiki · missing",
+      "Generated skills write team-guidance-tk · project shop · stale write handbook-guidance-tk · project shop · stale write team-guidance-tk · project wiki · missing",
     );
     expect(preview).not.toContain("project blog");
     const applied = flat(
@@ -463,8 +469,42 @@ describe("sync view", () => {
       ) ?? "",
     );
     expect(applied).toContain(
-      "Sources skills wrote tack-sources · project shop wrote tack-sources · project wiki",
+      "Generated skills wrote team-guidance-tk · project shop wrote handbook-guidance-tk · project shop wrote team-guidance-tk · project wiki",
     );
+  });
+
+  it("counts each generated skill a sync rewrites as a change in the statement, and no current one", () => {
+    // A plan whose links are all up to date, so only the stale generated skill is work.
+    const skill = (state: string) => ({
+      namespace: { _tag: "user" },
+      name: `${state}-guidance-tk`,
+      path: `/state/generated/user/${state}-guidance-tk/SKILL.md`,
+      inputs: "0123456789abcdef",
+      state,
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      generatedSkills: [skill("stale"), skill("current")],
+    };
+    const rendered = (applied?: unknown) =>
+      flat(
+        renderDedicated(
+          envelopeOf({ command: "sync", plan, ...(applied === undefined ? {} : { applied }) }),
+          plainStyle,
+        ) ?? "",
+      );
+    const preview = rendered();
+    expect(preview).toContain("Nothing was written. 1 change planned.");
+    expect(preview).not.toContain("No change is planned.");
+    expect(
+      rendered({
+        kind: "sync-application",
+        resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+        mounts: [],
+      }),
+    ).toContain("No link changed; 1 other change applied.");
   });
 
   it("names each hook a sync writes into a settings file, and counts it in the statement", () => {

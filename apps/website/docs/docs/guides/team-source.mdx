@@ -167,8 +167,10 @@ had included or excluded the skill, `tack pick` still lists the old name: pick t
 
 ## When the new skill shares a name
 
-A new skill can have the same name as one you already get from another source, such as your own
-personal source. When both are on by default in a project, the `tack sync --all` preview links
+A skill name is unique across your sources: `tack source add` and `tack import add` refuse a skill
+named like one another source holds, with `resource-name-taken`. A pull can still bring a new skill
+with the same name as one you already get from another source, such as your own personal source.
+Renaming one settles it. Until then, when both are on by default in a project, the `tack sync --all` preview links
 neither: it shows a `collision` for the name, exits with code `1`, and names a
 `tack pick exclude SOURCE:KIND:NAME --project app` for each one. Run the one for the skill you do
 not want, then sync. When your copy sits in your user folders instead, Tack links the team's into

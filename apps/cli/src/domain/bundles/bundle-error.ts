@@ -11,6 +11,7 @@ export class BundleError extends Schema.TaggedError<BundleError>()("BundleError"
     "profile-bundle-identity",
     "profile-bundle-version",
     "profile-bundle-file-access-failed",
+    "profile-bundle-name-taken",
   ]),
   message: Schema.String,
   /** The file a `profile-bundle-file-access-failed` could not read or write. */

@@ -36,21 +36,28 @@ export const skillFile = (name: string, description: string, activation = "") =>
 
 /**
  * The files the selection world adds to the onboarding world: agent-kit's `tack.yaml`, and a
- * second source, `team-tools`, with its own `review-changes` skill, named like the kit's, and an
- * opt-in `lint-changes`. The team's `review-changes` is opt-in unless it is to clash with the kit's.
+ * second source, `team-tools`, with an opt-in `lint-changes`.
  */
-const worldFiles = (teamSkill: "opt-in" | "default"): HomeFiles => ({
+const worldFiles: HomeFiles = {
   "agent-kit/tack.yaml": manifest("agent-kit"),
   "team-tools/tack.yaml": manifest("team-tools"),
-  "team-tools/skills/review-changes/SKILL.md": skillFile(
-    "review-changes",
-    "Review a change against the team's checklist.",
-    teamSkill === "opt-in" ? optIn : "",
-  ),
   "team-tools/skills/lint-changes/SKILL.md": skillFile(
     "lint-changes",
     "Lint the changed files with the team's rules.",
     optIn,
+  ),
+};
+
+/**
+ * The `review-changes` skill team-tools gains after its registration, as a pull would bring it:
+ * named like the kit's, which `source add` refuses to share. It is opt-in unless it is to clash
+ * with the kit's.
+ */
+const teamReview = (teamSkill: "opt-in" | "default"): HomeFiles => ({
+  "team-tools/skills/review-changes/SKILL.md": skillFile(
+    "review-changes",
+    "Review a change against the team's checklist.",
+    teamSkill === "opt-in" ? optIn : "",
   ),
 });
 
@@ -89,10 +96,11 @@ export async function prepareSelection(
   },
 ): Promise<void> {
   await prepareOnboardingWorld(context);
-  await writeHome(context, worldFiles(options.teamSkill));
+  await writeHome(context, worldFiles);
   await mustRun(context, ["tack", "init", "--adapter", "claude"]);
   for (const label of labels)
     await mustRun(context, ["tack", "source", "add", sourcePath(label), "--apply"]);
+  await writeHome(context, teamReview(options.teamSkill));
   // A clash of default skills leaves the project's sync partial, which exits 1.
   const added = await context.exec({
     argv: ["tack", "project", "add", "app", "--apply"],
@@ -152,7 +160,7 @@ export const brokenWorld = async (
   teamSkill: "opt-in" | "default",
 ): Promise<readonly string[]> => {
   const adapters = listAt(await tackJson(context, "adapter"), "result", "enabledAdapters");
-  const files = worldFiles(teamSkill);
+  const files = { ...worldFiles, ...teamReview(teamSkill) };
   const texts = await Promise.all(
     Object.keys(files).map((path) => readText(context, `/world/home/${path}`)),
   );

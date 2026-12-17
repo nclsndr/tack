@@ -1,16 +1,13 @@
-import {
-  generatedSkillRegistrationId,
-  projectSourcesSkillName,
-} from "../../src/domain/generated/sources-skill.ts";
 import { saveProfile } from "../../src/features/profiles/profile-save.ts";
-import { relocateSource } from "../../src/features/sources/source.ts";
+import { registerSource, relocateSource } from "../../src/features/sources/source.ts";
+import { resourceNameTakenMessage } from "../../src/domain/sources/catalog-schema.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, PlatformError } from "effect";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { bundleFixture } from "#test/support/bundle-fixture.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { runBundleApply } from "../../src/features/profiles/bundle-apply.ts";
-import { runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 import { readState } from "../../src/services/state-store.ts";
 import { runSyncCommand } from "../../src/features/reconciliation/sync-command.ts";
 import { enableProfileLayer } from "../../src/features/profiles/profile-layer.ts";
@@ -19,17 +16,38 @@ import { collectProfileInput } from "../../src/features/profiles/profile-copy.ts
 import { readInvocationSnapshot } from "../../src/features/snapshot/command-snapshot.ts";
 
 it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
+  test.effect(
+    "leaves a name a registered source later shares with a bundle's source to the registered one to rename",
+    () =>
+      Effect.gen(function* () {
+        const { path, root, options, request, run, write, file } = yield* bundleFixture;
+        expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
+          false,
+        );
+        yield* write("team/tack.yaml", "version: 1\nname: team\nskills: [{path: skills}]\n");
+        yield* write("team/skills/lint/SKILL.md", skillText("lint"));
+        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        // A later edit gives it the name of the bundle's review.
+        yield* write("team/skills/review/SKILL.md", skillText("review"));
+        const catalog = yield* (yield* readInvocationSnapshot(options)).catalog;
+        expect((catalog.nameClashes ?? []).map((taken) => resourceNameTakenMessage(taken))).toEqual(
+          [
+            expect.stringMatching(
+              new RegExp(
+                `Rename the skill review of the source team at ${path.join(root, "team", "skills", "review")}: its folder and the name in its SKILL\\.md\\.$`,
+                "u",
+              ),
+            ),
+          ],
+        );
+      }),
+  );
   test.effect("retains empty application intent and still requires replacement authorization", () =>
     Effect.gen(function* () {
-      const { fs, path, root, options, request, run, write } = yield* bundleFixture;
+      const { fs, path, root, options, request, run, write, exportAgain } = yield* bundleFixture;
       yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: []\n");
       const file = path.join(root, "empty.tar.gz");
-      const exported = yield* runBundleExport(options, {
-        reference: "tools:ci",
-        output: file,
-        apply: true,
-      });
-      expect(exported.exported, JSON.stringify(exported.plan.findings)).toBe(true);
+      yield* exportAgain(file);
       const first = yield* run(runBundleApply(options, { ...request, file }));
       expect(first.plan.refused).toBe(false);
       const state = yield* readState(options);
@@ -167,8 +185,8 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
           result.applied?.resources?.units
             .flatMap((unit) => unit.actions)
             .filter((action) => action["_tag"] === "failed"),
-          // The two members and the project's sources skill.
-        ).toHaveLength(3);
+          // The two members.
+        ).toHaveLength(2);
         const state = yield* readState(options);
         expect(state.data.links).toEqual([]);
         expect(state.data.sources.filter((source) => source.bundle !== undefined)).toHaveLength(1);
@@ -190,7 +208,6 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
           "review",
           "style",
-          projectSourcesSkillName,
         ]);
         expect((yield* readState(options)).data.sources).toEqual(state.data.sources);
       }),
@@ -212,10 +229,10 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
             0,
           ),
         ).toBeGreaterThan(0);
-        // Only the sources skill, which no foreign entry occupies, is linked.
+        // A foreign entry occupies each member, and no source of the bundle declares guidance.
         expect(
           (yield* readState(options)).data.links.map((link) => link.resource.sourceRegistrationId),
-        ).toEqual([generatedSkillRegistrationId]);
+        ).toEqual([]);
         const forced = yield* run(runBundleApply(options, { ...request, file, force: true }));
         expect(forced.plan.refused).toBe(false);
         for (const name of ["review", "style"])
@@ -228,7 +245,7 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
     "keeps revisions distinct and leaves earlier payloads retained for ownership and recovery",
     () =>
       Effect.gen(function* () {
-        const { fs, path, root, options, request, run, file } = yield* bundleFixture;
+        const { fs, path, root, options, request, run, file, exportAgain } = yield* bundleFixture;
         yield* run(runBundleApply(options, { ...request, file }));
         const oldState = yield* readState(options);
         const oldProjection = oldState.data.sources.find((source) => source.bundle !== undefined);
@@ -236,10 +253,8 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         const skill = path.join(root, "source/skills/review/SKILL.md");
         yield* fs.writeFileString(skill, (yield* fs.readFileString(skill)) + "\nRevision two\n");
         const second = path.join(root, "revision-two.tar.gz");
-        expect(
-          (yield* runBundleExport(options, { reference: "tools:ci", output: second, apply: true }))
-            .exported,
-        ).toBe(true);
+        yield* exportAgain(second);
+        // The earlier revision, kept for recovery, holds no name against the newer one.
         const newer = yield* run(
           runBundleApply(options, { ...request, file: second, force: true }),
         );
@@ -303,7 +318,6 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         expect(
           after.members.some((member) => ids.includes(member.address.sourceRegistrationId)),
         ).toBe(true);
-        expect(after.members.map((member) => member.address.name)).toContain("notes");
       }),
   );
 });

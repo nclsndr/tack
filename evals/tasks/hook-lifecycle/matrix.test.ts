@@ -216,7 +216,7 @@ const rows: readonly Row[] = [
     selection: "picks",
     command: ["tack", "source", "remove", "agent-kit", "--apply"],
     kept: allFiles,
-    says: "The next `tack sync --all --apply` removes them.",
+    says: "The next `tack sync --all --apply` removes those that no other picked hook needs.",
   },
   {
     after: "source remove, then sync",

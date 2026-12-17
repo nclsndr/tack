@@ -221,8 +221,7 @@ tack profile disable tools:toolbox --user
 `tack profile disable SOURCE:PROFILE --project PROJECT`, or `--user`, turns the layer off at once;
 the next `tack sync` removes the links only it brought. Disable takes the registration ID in place of
 the label when the source is gone or does not read, or the folder name that `tack status` shows for
-it. It reports `profile-layer-not-found` for a reference nothing declares or enables, and
-`profile-layer-ambiguous` for one that names several enabled profiles. It refuses in a fixed project
+it. It reports `profile-layer-not-found` for a reference nothing declares or enables. It refuses in a fixed project
 and for a fixed user (`profile-fixed-context`).
 
 ## tack profile save
@@ -270,7 +269,8 @@ saves only the profile. An existing profile needs `--edit`. In `tack explore`, c
 the destination chooser, adjust the members, choose the source and name, then review the change.
 
 Built-in skills are always delivered and locked, so saved selections leave them out and say so in
-the preview. Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack
+the preview. A profile holds no [generated skill](../selection#generated-skills) either: an exclude
+of one, such as `generated:skill:team-guidance-tk`, is not saved and blocks no save. Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack
 could also copy a profile's members, their required dependencies and its docs into picks and
 attachments. Those stay yours; after you enable the profile, remove each one that it should own with
 `tack pick remove` or `tack docs detach`.

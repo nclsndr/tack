@@ -9,6 +9,7 @@ import { runGit } from "./git.ts";
 import { tackProcess } from "./tack-process.ts";
 import { agentText, declare, hookText, seedSource, skillText } from "./source-tree.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
+import { registerSource } from "../../src/features/sources/source.ts";
 
 export type TackWorld = {
   readonly entrypoint: string;
@@ -76,6 +77,17 @@ export const addAgentSource = Effect.fnUntraced(function* (
 });
 
 /**
+ * Registers the source folder `folder` in the world's state alone, as it stands once a later edit,
+ * such as a pull, gives a registered source a skill or agent whose name another source holds:
+ * `source add` refuses such a source, so a test of a clash that appears after registration
+ * registers it this way. Nothing is delivered; a sync links it. Returns the registration ID.
+ */
+export const registerClashingSource = (fixture: TackWorld, folder: string) =>
+  registerSource(fixture.options, { sourcePath: folder }).pipe(
+    Effect.map(({ registration }) => registration.id),
+  );
+
+/**
  * Turns on Claude Code, Codex and Cursor, the last of which documents no same-name rule, and
  * registers two sources beside the world's own: `ada`, a personal source whose `review` skill
  * and `reviewer` agent are linked for the user only, and `team`, whose skill and agent of the same
@@ -101,7 +113,9 @@ export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWor
     "agents/reviewer.md": agentText("reviewer"),
   });
   expectSuccess(yield* hostTack(fixture, ["source", "add", ada, "--apply"]));
-  expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+  // Its skill and agent take the names of ada's, which `source add` refuses; a sync delivers it.
+  const id = yield* registerClashingSource(fixture, team);
+  expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--source", id, "--apply"]));
 });
 
 /**
@@ -172,6 +186,31 @@ const copyGitTemplate = Effect.fnUntraced(function* (root: string) {
   );
 });
 
+/** The guidance skill Tack generates for the world's source, wherever a namespace links it. */
+export const worldGuidanceSkillName = "source-guidance-tk";
+
+/**
+ * The folder in the world's state of the skill `name` Tack generates for the project `projectName`,
+ * or for the user when it is absent.
+ */
+export const generatedSkillFolder = (fixture: TackWorld, name: string, projectName?: string) =>
+  projectName === undefined
+    ? `${fixture.stateDirectory}/generated/user/${name}`
+    : `${fixture.stateDirectory}/generated/projects/${projectName}/${name}`;
+
+/**
+ * The guidance skill of a `team` source whose guidance asks to ask the team first, as each
+ * namespace that links a resource of it gets it.
+ */
+export const teamGuidanceSkillName = "team-guidance-tk";
+
+/** The lines of a `team` declaration's guidance, which gives it {@link teamGuidanceSkillName}. */
+export const teamGuidance = [
+  "guidance:",
+  "  - when: Before you edit a resource of this source.",
+  "    body: Ask the team.",
+] as const;
+
 /**
  * Creates one isolated real-Git repository and initialized Tack project fixture. The repository
  * is a copy of a template and the Tack setup runs in process, so no child process starts.
@@ -193,7 +232,15 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
     yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
     yield* fileSystem.makeDirectory(sourceDirectory, { recursive: true });
     yield* seedSource(sourceDirectory, {
-      "tack.yaml": declare("source", "skills:", "  - path: skills"),
+      // Its guidance gives each namespace that links it the generated skill `source-guidance-tk`.
+      "tack.yaml": declare(
+        "source",
+        "guidance:",
+        "  - when: Before you edit any skill of this source.",
+        "    body: Branch first.",
+        "skills:",
+        "  - path: skills",
+      ),
       "skills/valid/SKILL.md": skillText("valid", { description: "Valid skill", body: "" }),
     });
 

@@ -23,11 +23,40 @@ it("publishes a payload that decodes with its own schema", () => {
   }
 });
 
-it("counts the catalog instead of copying it", () => {
-  const report = fixture("trouble");
+it("counts the catalog instead of copying it, each kind of taken name apart from the quarantined", () => {
+  const trouble = fixture("trouble");
+  // A taken name is reported as an issue of that resource, with its holder, as catalog does: a
+  // skill Tack generates, or a resource of another source.
+  const [first] = trouble.catalog.issues.flatMap(({ subject }) =>
+    subject._tag === "resource" ? [subject] : [],
+  );
+  if (first === undefined) throw new Error("The fixture has no resource issue.");
+  const other = {
+    kind: "skill" as const,
+    name: "lint",
+    source: "team",
+    sourcePath: "/Users/ada/src/team",
+    sourceRegistrationId: first.sourceRegistrationId,
+    path: "/Users/ada/src/team/skills/lint",
+  };
+  const taken = [
+    { _tag: "generated" as const, generatedFor: "the guidance of the source tack" },
+    { _tag: "resource" as const, resource: other },
+    { _tag: "resource" as const, resource: other },
+  ].map((holder) => ({
+    code: "resource-name-taken",
+    message: "Taken.",
+    subject: { ...first, holder },
+  }));
+  const report = {
+    ...trouble,
+    catalog: { ...trouble.catalog, issues: [...trouble.catalog.issues, ...taken] },
+  };
   const payload = statusPayload(report);
   expect(payload.catalog).toEqual({
-    quarantined: report.catalog.issues.filter(({ subject }) => subject._tag === "resource").length,
+    quarantined: trouble.catalog.issues.filter(({ subject }) => subject._tag === "resource").length,
+    takenGeneratedNames: 1,
+    nameClashes: 2,
     resources: report.catalog.resources.length,
     unavailable: report.catalog.issues.filter(({ subject }) => subject._tag !== "resource").length,
   });

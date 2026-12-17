@@ -192,6 +192,8 @@ export const sourceRelocateView = mutationView<"source-relocate">((applied, styl
     confirmation: applied.relocated
       ? `Relocated source ${id} to ${path}.`
       : `Source ${id} already points at ${path}; nothing changed.`,
+    // The links into the old folder, and a guidance skill under an old label, stay until a sync.
+    ...(applied.relocated ? { hints: [commandLine("sync", "--all")] } : {}),
   };
 });
 

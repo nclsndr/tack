@@ -7,6 +7,7 @@ import type {
   MountPlan,
 } from "../../domain/links/mount-schema.ts";
 import type { SourceRemovalPlan } from "../../features/removal/source-removal.ts";
+import { userResourcesSkillName } from "../../domain/generated/user-resources-skill.ts";
 import type {
   DroppedDocsAttachment,
   DroppedPick,
@@ -179,6 +180,17 @@ const selectionArgs = (selection: (typeof SelectedRemovalPlanSchema.Type)["selec
   return selection.containingRoot === undefined ? [] : ["--cwd", selection.containingRoot.root];
 };
 
+/** How many folders of the skills Tack generated a clean removes with their last link. */
+const generatedFolderLines = (folders: ReadonlyArray<string>, style: Style) =>
+  folders.length === 0
+    ? []
+    : paragraph(
+        folders.length === 1
+          ? "1 generated skill folder goes with its last link."
+          : `${plural(folders.length, "generated skill folder")} go with their last link.`,
+        { width: style.width, paint: style.dim },
+      );
+
 const selectedRemovalView = (command: SelectedCommand) =>
   removalView<SelectedCommand>(({ plan, applied }, envelope, style, details) => {
     const selection = plan.selection;
@@ -219,6 +231,7 @@ const selectedRemovalView = (command: SelectedCommand) =>
           : []),
         ...cleanupBlocks(plan, applied, style, spansTargets([plan]), details),
         applied === undefined ? finalizeLines(plan, style) : [],
+        applied === undefined ? generatedFolderLines(plan.generatedFolders ?? [], style) : [],
       ],
       hints: uniqueHints(
         applied === undefined
@@ -508,12 +521,23 @@ const dependantRows = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<str
 
 /** The sync of every target, which removes the hook entries of a removed source. */
 const syncEverywhere = commandLine("sync", "--all", "--apply");
+const syncUser = commandLine("sync", "--user", "--apply");
+
+/** The excludes of a guidance skill whose source Tack cannot tell, which the removal keeps. */
+const excludesKeptLines = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<string> =>
+  (plan.excludesKept ?? []).flatMap(({ address, namespace }) =>
+    paragraph(
+      `The exclude of ${address.name} in ${namespaceText(namespace, "prose")} stays: Tack cannot tell whether it is this source's guidance skill.`,
+      { width: style.width, paint: style.dim },
+    ),
+  );
 
 /** `tack source remove`: the removal planned or done. */
 export const sourceRemoveView = removalView<"source-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const name = plan.source.label ?? plan.source.id;
+    const listed = plan.listedForUser === true;
     return frameView(envelope, style, {
       scope: `source ${name}`,
       body: [
@@ -557,6 +581,13 @@ export const sourceRemoveView = removalView<"source-remove">(
           `The next \`${syncEverywhere}\` removes those that no other picked hook needs${removal === undefined ? ", once the source is removed" : ""}.`,
           style,
         ),
+        excludesKeptLines(plan, style),
+        listed
+          ? paragraph(
+              `The skill ${userResourcesSkillName} still lists this source until the next \`${syncUser}\` rewrites it.`,
+              { width: style.width, paint: style.dim },
+            )
+          : [],
       ],
       hints: uniqueHints(
         removal === undefined
@@ -564,6 +595,7 @@ export const sourceRemoveView = removalView<"source-remove">(
           : [
               ...retryHints([removal]),
               ...(plan.hookEntriesKept === undefined ? [] : [syncEverywhere]),
+              ...(listed ? [syncUser] : []),
               // What the dropped profiles brought from other sources leaves at the next sync.
               ...uniqueHints(
                 plan.profileLayers.map((layer) =>

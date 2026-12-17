@@ -7,7 +7,7 @@ import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
 import { enableAdapters } from "../reconciliation/adapter.test-support.ts";
 import { runStatus } from "./status.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 
 /**
  * A home whose `.claude/skills` is an alias of `.agents/skills`, and a source in the folder `My Notes`,

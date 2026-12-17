@@ -4,11 +4,11 @@ import {
   listChoices,
   listProfileLayers,
   removeChoices,
-  setChoices,
 } from "../../features/choices/choice.ts";
 import {
   checkPick,
   pickableCatalog,
+  recordPicks,
   resolvePick,
   storedPickFor,
 } from "../../features/choices/pick.ts";
@@ -75,7 +75,7 @@ const setPicks = (
       if (failure !== undefined) return outcomeForReferenceErrors([failure, ...more]);
       return choiceSetOutcome(
         outcome,
-        yield* setChoices(writer, distinct(choices, choiceIdentity)),
+        yield* recordPicks(writer, snapshot, distinct(choices, choiceIdentity)),
         (address) => catalogAddressCandidates(pickable, address),
       );
     }),

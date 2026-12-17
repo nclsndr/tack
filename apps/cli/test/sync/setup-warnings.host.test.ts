@@ -3,7 +3,12 @@ import { Effect, Path } from "effect";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
-import { addShadowingSources, hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import {
+  addShadowingSources,
+  hostTack,
+  registerClashingSource,
+  withTackWorld,
+} from "#test/support/tack-world.ts";
 
 const setupCodes = new Set(["resource-shadowed", "projects-unmatched"]);
 
@@ -99,8 +104,9 @@ it.layer(LiveTestLayer)("the setup warnings of a sync", (syncIt) => {
               tack: ["activation: opt-in", "user-activation: default"],
             }),
           });
+          yield* registerClashingSource(fixture, bob);
           expect(
-            expectPartial(yield* hostTack(fixture, ["source", "add", bob, "--apply"])).diagnostics,
+            expectPartial(yield* hostTack(fixture, ["sync", "--user", "--apply"])).diagnostics,
           ).toContainEqual(expect.objectContaining({ code: "selection-collision" }));
           const project = expectSuccess(
             yield* hostTack(fixture, ["sync", "--project", "workspace"]),
@@ -128,7 +134,7 @@ it.layer(LiveTestLayer)("the setup warnings of a sync", (syncIt) => {
           "tack.yaml": declare("carol", "skills: [{path: skills}]"),
           "skills/review/SKILL.md": skillText("review"),
         });
-        yield* hostTack(fixture, ["source", "add", carol, "--apply"]);
+        yield* registerClashingSource(fixture, carol);
         const project = expectPartial(yield* hostTack(fixture, ["sync", "--project", "workspace"]));
         expect(
           project.diagnostics

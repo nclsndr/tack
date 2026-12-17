@@ -50,20 +50,20 @@ docs:
     path: knowledge
 ```
 
-| Key              | Meaning                                                                                                                                                                                                                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`           | Required. The source label: up to 64 characters of lowercase letters, digits and single hyphens, never shaped like a registration ID. Operators and other sources write it as `quality-tools:review`. `tack`, `tack-docs` and `tack-scripts` are reserved for the built-in sources; generated `bundle-` labels are reserved for profile bundles. |
-| `description`    | One sentence, about 200 characters, that says what the source holds. The generated sources skill shows it to agents. See [Description and guidance](#description-and-guidance).                                                                                                                                                                  |
-| `guidance`       | A list of `{ when, body }` entries: when each applies, and what agents do then, to read, use or edit the source. The generated sources skill inlines them. See [Description and guidance](#description-and-guidance).                                                                                                                            |
-| `maintainers`    | A list of descriptive contacts. Tack shows it in `tack source` and `tack catalog` and never interprets it: it does not affect identity, selection, delivery, dependencies or editing.                                                                                                                                                            |
-| `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                     |
-| `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                        |
-| `agents`         | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is an agent. See [Agents](#agents).                                                                                                                                                                                         |
-| `hooks`          | Entries with a `path` to a folder or one `.json` file, and optional patterns. Every `.json` file below a declared folder is a hook. See [Hooks](#hooks).                                                                                                                                                                                         |
-| `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [tack script](./commands/script).                                                                                                                                                                                                                                     |
-| `profiles`       | `{ name, path }` declarations of profiles. See [Profile and bundle files](./profiles).                                                                                                                                                                                                                                                           |
-| `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profile and bundle files](./profiles#bundle-support).                                                                                                                                                                                      |
-| `docs`           | Entries with a `name`, a `path` to a folder and optional `reader` settings. Names are unique within the source. See [Docs resources and the reader](./docs).                                                                                                                                                                                     |
+| Key              | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | Required. The source label: up to 64 characters of lowercase letters, digits and single hyphens, never shaped like a registration ID. Operators and other sources write it as `quality-tools:review`. The built-in sources hold their labels as any source does: `tack` always, `tack-docs` and `tack-scripts` while their extension is on. A name beginning `bundle-` follows the same rules as others. `tack source add` refuses a name a source present holds (`source-name-taken`), and `tack extension enable` refuses while a registered source holds its built-in source's label. When a `tack.yaml` edit gives two sources one name, none of them keeps the label: each has none, an error `source-label-clash` that `source`, `status`, `sync`, `doctor`, `catalog` and `source check` report with exit 1, and none gets a guidance skill. |
+| `description`    | A very short sentence that says what the source holds, at most 160 characters. The source's guidance skill and `tack source --json` show it to agents. See [Description and guidance](#description-and-guidance).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `guidance`       | A list of `{ when, body }` entries: when each applies, and what agents do then, to read, use or edit the source. The source's generated guidance skill inlines them. See [Description and guidance](#description-and-guidance).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `maintainers`    | A list of descriptive contacts. Tack shows it in `tack source` and `tack catalog` and never interprets it: it does not affect identity, selection, delivery, dependencies or editing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `agents`         | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is an agent. See [Agents](#agents).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `hooks`          | Entries with a `path` to a folder or one `.json` file, and optional patterns. Every `.json` file below a declared folder is a hook. See [Hooks](#hooks).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [tack script](./commands/script).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `profiles`       | `{ name, path }` declarations of profiles. See [Profile and bundle files](./profiles).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profile and bundle files](./profiles#bundle-support).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `docs`           | Entries with a `name`, a `path` to a folder and optional `reader` settings. Names are unique within the source. See [Docs resources and the reader](./docs).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Each resource key is an optional list, and an empty list such as `skills: []` is valid. An unknown
 top-level key makes the source unhealthy; a bad entry is quarantined alone and the rest of the
@@ -83,15 +83,19 @@ run history use the registration ID.
 ## Description and guidance
 
 Two optional keys tell agents what a source holds and how to read, use and edit it. They take effect
-at the next `tack sync`, which writes them into the `tack-sources` skill of every project that links
-the source, and into `tack-user-sources` when the source is linked for the user
-([The sources skill](./selection#the-sources-skill)). [Tell agents how to use a source](../guides/source-guidance)
-shows what an agent reads.
+at the next `tack sync`. A source with `guidance` gets its own `<label>-guidance-tk` skill in every
+project that links it, and for the user when it is linked for the user
+([Guidance skills](./selection#guidance-skills)). Its description names the source's skills, says
+to load it before an edit of the source, then carries each `when` line and, last, the source's
+description. Its body holds the source's description, maintainers, skills and agents, and guidance.
+A source without guidance gets no generated skill: agents read its description with
+`tack source --json`.
+[Tell agents how to use a source](../guides/source-guidance) shows what an agent reads.
 
 ```yaml
 version: 1
 name: team-handbook
-description: The team handbook - deploy, incident and review skills, and the runbooks.
+description: The team's deploy and review skills, and its runbooks.
 guidance:
   - when: Before you read or use any runbook.
     body: Runbooks assume the staging cluster.
@@ -108,18 +112,44 @@ docs:
     path: runbooks
 ```
 
-`description` is one sentence that names what the source holds, such as its skills or runbooks: an
-agent chooses the source by it. `guidance` is a list of entries, in the order agents read them. Each
-entry's `when` is one trigger line that says when it applies, and its `body` says what to do, in
-Markdown addressed to agents. Guidance can say how to read the source, such as which parts are a
-team's and which are personal, as well as how to change it.
+`description` is a very short sentence that names what the source holds, such as its skills or
+runbooks: an agent chooses the source by it. The guidance skill's description puts it last: one
+sentence per part, the source's skill names within 300 characters then `and N more`, the moment to
+load it before an edit of the source, each `when` line, then the description. Within the limits
+below it keeps to the 1,024 characters of a skill description, so Tack cuts nothing you wrote.
+
+`guidance` is a list of entries, in the order agents read them. Each entry's `when` is one trigger
+line that says when it applies, and its `body` says what to do, in Markdown addressed to agents.
+Guidance can say how to read the source, such as which parts are a team's and which are personal,
+as well as how to change it.
 
 An empty `description`, an empty `guidance` list, or an entry whose `when` or `body` is empty or
 missing makes the source unhealthy with `declaration-schema-invalid`, at the entry's field, such as
-`guidance[1].body`. `tack source check` warns with `source-description-long` for a description over 200
-characters, and with `source-guidance-long` when a source's bodies pass 2,048 bytes together,
-naming the size of each entry: the skill then keeps every `when` and points to the `tack.yaml` for
-the bodies. A Tack release older than these keys refuses a source that uses them with
+`guidance[1].body`. Text past a limit is a warning, `source-guidance-long`, at its field, with its
+size and the limit:
+
+| Field                   | Limit                                                                    |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `description`           | 160 characters                                                           |
+| each `guidance[N].when` | 120 characters                                                           |
+| every `when` together   | 360 characters, at `guidance`, with the `; ` that joins each to the next |
+| each `guidance[N].body` | 1,024 bytes of UTF-8                                                     |
+| every `body` together   | 2,048 bytes, at `guidance`                                               |
+
+The `when` lines count as the guidance skill's description says them: each without a final period,
+joined by `; `, so many short lines fill the limit sooner than their characters alone, and every
+`tack.yaml` within the limits gets a description within 1,024 characters.
+
+`tack source check`, `tack source add`, `tack source relocate`, `tack status`, `tack doctor` and
+the `tack sync` preview report each warning, and none changes an exit code: `tack source add`
+registers the source, with or without `--config`. A source past a limit stays healthy, whether it
+passed it before or after registration or an upgrade: it keeps all its links and its guidance
+skill, which inlines every body in full. Only when the text, beside the skill names the source
+has, would push the guidance skill's description past 1,024 characters does the description first
+leave out the source's `description`, then cut the `when` lines at the
+end with `…`, never inside a character, and the warning `source-guidance-shortened` says which. `tack source check` warns with `source-guidance-name-long` when the source's name with
+`-guidance-tk` would pass the 64 characters of a skill name, as a name over 52 characters makes it:
+the source then gets no guidance skill, and agents never see its guidance, so shorten the name. A Tack release older than these keys refuses a source that uses them with
 `declaration-schema-invalid`.
 
 ## The source folder as one entry
@@ -267,6 +297,13 @@ quarantined:
 | `agent-frontmatter-invalid` | The frontmatter is not valid YAML or not a mapping, lacks `name`, or has an empty `description`. |
 | `agent-name-mismatch`       | The frontmatter `name` differs from the file name.                                               |
 | `agent-metadata-invalid`    | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).  |
+
+A `description` over the 1,024 characters a skill's takes is no quarantine but the warning
+`agent-description-long`, which names the agent, its file and its size: `tack source check`,
+`tack source add`, `tack source relocate`, `tack source`, `tack status`, `tack doctor` and
+`tack sync` report it, and none changes an exit code. The agent stays in the catalog and linked, and the
+[user's resources skill](./selection#the-users-resources-skill) quotes its description whole, in
+its body. Shorten it to the moment to use the agent: a harness reads every agent's description.
 
 Tack links the file as written, and translates nothing. Only the Claude Code adapter has folders
 for agents: `.claude/agents/NAME.md` in a project and `~/.claude/agents/NAME.md` for you. Every other

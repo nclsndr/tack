@@ -17,6 +17,7 @@ const memoryWriter = (initial: State) => {
       }),
     deleteState: () => Effect.void,
     stateExists: () => true,
+    stateDirectory: "/home/ada/.tack",
   };
   return { writer, current: () => current };
 };

@@ -120,6 +120,7 @@ const extensionChangeView =
       failures = [],
       kept = [],
       projects = [],
+      guidanceLeft = [],
     } = change;
     const { its } = subjectOf(extensions);
     const isOff = extensions.every((id) => enabledExtensions.includes(id) === false);
@@ -154,6 +155,18 @@ const extensionChangeView =
               style.bold("Kept"),
               ...kept.flatMap((path) =>
                 paragraph(style.path(path), { width: style.width, indent: 2 }),
+              ),
+            ],
+        // The guidance links a project keeps until the sync the hints name.
+        guidanceLeft.length === 0
+          ? undefined
+          : [
+              style.bold("Linked until the project's sync"),
+              ...guidanceLeft.flatMap(({ project, skills, links }) =>
+                paragraph(`${project}: ${skills.join(", ")} (${plural(links, "link")})`, {
+                  width: style.width,
+                  indent: 2,
+                }),
               ),
             ],
       ],

@@ -250,7 +250,14 @@ const run = Effect.fnUntraced(function* (
       ? analysis.candidates.map((candidate) => ({ candidate }))
       : yield* Effect.forEach(analysis.candidates, (candidate) =>
           candidate.verdict.importable
-            ? destinationVerdict({ destination, catalog, records, origin, candidate }).pipe(
+            ? destinationVerdict({
+                destination,
+                sources: inspections,
+                catalog,
+                records,
+                origin,
+                candidate,
+              }).pipe(
                 Effect.map((verdict): Judged =>
                   verdict === undefined
                     ? { candidate }

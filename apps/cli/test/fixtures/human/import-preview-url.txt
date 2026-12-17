@@ -25,7 +25,6 @@ Delivery at the next sync
   Projects  atlas, demo, tack · 3 of 4 registered projects
   Not       blog · pick exclude
   User      no · user activation is opt-in
-  Clashes   none
 
 Next
   tack import add 'github:anthropics/skills/skills#main' --skill pdf --into \

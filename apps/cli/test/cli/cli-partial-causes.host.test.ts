@@ -1,4 +1,3 @@
-import { projectSourcesSkillName } from "../../src/domain/generated/sources-skill.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { skillText } from "#test/support/source-tree.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -10,6 +9,7 @@ import { type PublicEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { registerSource } from "../../src/features/sources/source.ts";
 import type { AdapterId } from "../../src/domain/adapters/adapter-schema.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
@@ -99,7 +99,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
         path.join(twin, "skills", "valid", "SKILL.md"),
         skillText("valid", { tack: ["activation: default"], body: "" }),
       );
-      yield* tack(["source", "add", twin, "--apply"]);
+      // Its valid takes the name of the source's, which `source add` refuses, as a later edit would.
+      yield* registerSource(stateOptionsAt(path.join(root, "state"), root), { sourcePath: twin });
       yield* enable(["claude"]);
 
       const status = yield* tack(["status", "--project", "workspace"]);
@@ -221,16 +222,11 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
         const preview = yield* tack(sync);
 
         expect(codes(preview)).toContain(code);
-        // The project then links nothing of a healthy source, so its sources skill goes too.
         expect(preview.plan).toMatchObject({
           resources: {
             units: [
               {
                 actions: [
-                  {
-                    _tag: "link-remove",
-                    evidence: { address: { name: projectSourcesSkillName } },
-                  },
                   { _tag: "link-remove", evidence: { address: { name: "valid" } }, reason },
                 ],
               },

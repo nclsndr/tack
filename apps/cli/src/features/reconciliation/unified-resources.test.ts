@@ -23,7 +23,7 @@ import { runProjectRefreshCommand } from "../refresh/project-refresh.ts";
 import { ManagedLinkEvidenceSchema } from "../../domain/links/managed-link-schema.ts";
 import { applyReconciliationPlan, syncResources } from "#test/support/reconciliation.ts";
 import { Git } from "../../services/git.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";
 
 /** The links an action creates for a resource of a source, not for the sources skill. */

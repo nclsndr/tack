@@ -39,6 +39,7 @@ import {
 } from "../../domain/profiles/profile-schema.ts";
 import { readDeclarationText } from "../sources/declaration-file.ts";
 import { sourceFileFailure } from "../sources/source.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 
 /** Explicit copy composition: user, one named project, or both; never every project. */
 const ProfileCopyInputSchema = Schema.Struct({
@@ -155,13 +156,15 @@ export const collectProfileInput = Effect.fnUntraced(function* (
       continue;
     }
     const selected = resolveContextSelection(snapshot.state, catalog, layers, namespace);
-    if (
-      selected.selection.unresolvedChoices.length > 0 ||
-      resolutionIsUnresolved(selected.resolution)
-    )
+    // A profile holds catalog resources: a pick of a skill Tack generates is not one, so it is
+    // neither missing nor saved.
+    const unresolvedChoices = selected.selection.unresolvedChoices.filter(
+      ({ address }) => address.sourceRegistrationId !== generatedSkillRegistrationId,
+    );
+    if (unresolvedChoices.length > 0 || resolutionIsUnresolved(selected.resolution))
       findings.push({
         code: "profile-copy-input-unresolved",
-        message: `${origin} has missing or blocked identities: ${unresolvedIdentities(selected.selection.unresolvedChoices, selected.resolution).join(", ")}. Restore their sources/members or repair picks before saving; nothing is silently omitted.`,
+        message: `${origin} has missing or blocked identities: ${unresolvedIdentities(unresolvedChoices, selected.resolution).join(", ")}. Restore their sources/members or repair picks before saving; nothing is silently omitted.`,
       });
     findings.push(
       ...layersIn(layers, namespace).flatMap(({ issues, profileName, reference }) =>

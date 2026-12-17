@@ -1,6 +1,8 @@
+import { Schema } from "effect";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { DeclarationFacts } from "../../domain/sources/declaration-facts.ts";
-import { sourceTargetOf } from "../../domain/sources/source-inspection.ts";
+import { sourceTargetOf, usableLabelOf } from "../../domain/sources/source-inspection.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import {
   sourceLoadsNothing,
@@ -10,7 +12,9 @@ import {
 import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
 import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
-import { headingLines, issueLines, needAttention, plural } from "./view.ts";
+import { headingLines, issueLines, needAttention, plural, sourceErrorCounts } from "./view.ts";
+import { resourceNameTakenCode } from "../../domain/sources/catalog-schema.ts";
+import { labelClashCode } from "../../domain/sources/source-schema.ts";
 import { type Entry, entryLines, facts, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
@@ -62,18 +66,68 @@ const importsText = (imports: SourceImportFacts) =>
     ...(imports.stagingLeftOver ? ["interrupted write left over"] : []),
   ].join(" · ");
 
+/** What a `resource-name-taken` error's details say of the resource that takes the name. */
+const isTakenDetails = Schema.is(
+  Schema.Struct({ subject: Schema.Struct({ sourceRegistrationId: Schema.String }) }),
+);
+
+/**
+ * What they say of the resource that holds it, when a registered source's resource holds it: one
+ * with no `origin`, as a built-in or bundle-provided holder carries its origin.
+ */
+const isHeldByRegisteredDetails = Schema.is(
+  Schema.Struct({
+    holder: Schema.Struct({
+      resource: Schema.Struct({
+        sourceRegistrationId: Schema.String,
+        origin: Schema.optionalKey(Schema.Undefined),
+      }),
+    }),
+  }),
+);
+
+/**
+ * The registration ID of each registered source whose skill or agent shares a name, by the errors
+ * the command reports: the source whose resource takes the name and, when a registered source's
+ * resource holds it, that one too, as renaming either settles it. A built-in or bundle-provided
+ * holder is left out, as it is never the one to rename. None of them is healthy while they share it.
+ */
+const nameClashSources = (diagnostics: PublicEnvelope["diagnostics"]): ReadonlySet<string> =>
+  new Set(
+    diagnostics.flatMap(({ code, details }) =>
+      code === resourceNameTakenCode && isTakenDetails(details)
+        ? [
+            details.subject.sourceRegistrationId,
+            ...(isHeldByRegisteredDetails(details)
+              ? [details.holder.resource.sourceRegistrationId]
+              : []),
+          ]
+        : [],
+    ),
+  );
+
 /**
  * One source, led by its label and its folder on one line, so a copied or matched row holds both:
  * `✓ tools  /sources/team-tools`. A source without a usable label leads with its folder.
  */
-const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
+const sourceEntry = (source: SourceListEntry, style: Style, sharesName: boolean): SourceRow => {
   const { registration } = source;
   const issue = source.status === "unhealthy" ? source.issue : undefined;
+  // A label clash and a taken name are errors, which the view lists once among the command's
+  // problems.
   const status =
-    source.status === "unhealthy" ? "unhealthy" : sourceLoadsNothing(source) ? "broken" : undefined;
+    source.status === "unhealthy"
+      ? "unhealthy"
+      : sourceLoadsNothing(source)
+        ? "broken"
+        : source.labelOrigin === "clashing"
+          ? "label clash"
+          : sharesName
+            ? "name taken"
+            : undefined;
   // A source without a usable label leads with its folder alone; its ID follows below.
-  const name =
-    source.label === undefined || source.labelOrigin === "clashing" ? "" : ` ${source.label}`;
+  const label = usableLabelOf(source);
+  const name = label === undefined ? "" : ` ${label}`;
   return {
     mark:
       status === undefined
@@ -99,7 +153,7 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
         style,
       ),
       ...(source.origin === "builtin" ? [`    ${style.dim("built-in")}`] : []),
-      ...(source.labelIssues ?? []).flatMap((labelIssue) => issueLines(labelIssue, 4, style)),
+      // A label clash is an error, which the view lists among the command's problems.
       ...(source.warnings ?? []).flatMap((warning) => issueLines(warning, 4, style)),
       ...(source.status === "unhealthy" || source.declarations.length === 0
         ? []
@@ -146,10 +200,22 @@ const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
 };
 
 /** `tack source`: every registered source and its health. */
-export const sourceInspectView = resultView<"source-list">(({ sources }, _envelope, style) => {
+export const sourceInspectView = resultView<"source-list">(({ sources }, envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
   const broken = sources.filter(sourceLoadsNothing);
-  const healthy = sources.length - unhealthy - broken.length;
+  const clashing = nameClashSources(envelope.diagnostics);
+  const healthy = sources.filter(
+    (source) =>
+      source.status === "healthy" &&
+      sourceLoadsNothing(source) === false &&
+      source.labelOrigin !== "clashing" &&
+      clashing.has(source.registration.id) === false,
+  ).length;
+  // A label clash and a taken name are errors that health alone hides.
+  const errors = sourceErrorCounts(
+    envelope.diagnostics.filter(({ code }) => code === labelClashCode).length,
+    envelope.diagnostics.filter(({ code }) => code === resourceNameTakenCode).length,
+  );
   return {
     scope: plural(sources.length, "source"),
     body: [
@@ -158,17 +224,20 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, _envelo
         : [
             ...headingLines(
               "Sources",
-              healthy === sources.length
+              healthy === sources.length && errors.length === 0
                 ? "all healthy"
                 : [
                     `${healthy} healthy`,
                     ...(broken.length === 0 ? [] : [`${broken.length} broken`]),
                     ...(unhealthy === 0 ? [] : [`${unhealthy} unhealthy`]),
+                    ...errors,
                   ].join(" · "),
               style,
             ),
             ...sourceRows(
-              sources.map((source) => sourceEntry(source, style)),
+              sources.map((source) =>
+                sourceEntry(source, style, clashing.has(source.registration.id)),
+              ),
               style,
             ),
           ],

@@ -155,6 +155,8 @@ export type StateCheckpointWriter = {
   ) => Effect.Effect<A, E | StatePersistenceError, R>;
   readonly deleteState: () => Effect.Effect<void, StatePersistenceError>;
   readonly stateExists: () => boolean;
+  /** The state directory the writer holds the lock of. */
+  readonly stateDirectory: string;
 };
 
 /** The `state init` payload: the state directory and whether it already held a state. */

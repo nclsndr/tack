@@ -1,5 +1,5 @@
 import { ExtensionIdSchema } from "@tackup/definitions";
-import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
+import { GeneratedSkillReportSchema } from "../generated/generated-skill-schema.ts";
 import { ResolvedProfileLayerSchema } from "../choices/profile-layer.ts";
 import { ProfileDeliverySchema } from "../profiles/profile-delivery.ts";
 import { ProfileApplicationSchema } from "../state/profile-application-schema.ts";
@@ -44,6 +44,7 @@ import { sourceLabelFacts } from "../sources/source-inspection.ts";
 import {
   SelectableAddressSchema,
   resourceAddressIdentity,
+  resourceNameTakenCode,
   type CatalogEntryOf,
 } from "../sources/catalog-schema.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
@@ -359,10 +360,10 @@ export const StatusReportSchema = Schema.Struct({
   unsyncedHookEntries: Schema.optionalKey(Schema.Array(UnsyncedHookEntriesSchema)),
   sources: Schema.Array(StatusSourceSchema),
   /**
-   * The sources skill of each reported namespace that links a source, and whether its copy is the
+   * Each guidance skill of the reported namespaces, and whether its copy is the
    * one a sync would write now; absent when there is none.
    */
-  sourcesSkills: Schema.optionalKey(Schema.Array(SourcesSkillReportSchema)),
+  generatedSkills: Schema.optionalKey(Schema.Array(GeneratedSkillReportSchema)),
   stateDirectory: CanonicalPathSchema,
   /**
    * The excludes of the reported projects that hide nothing, because the user namespace links their
@@ -451,6 +452,16 @@ const StatusCatalogCountsSchema = Schema.Struct({
   resources: Schema.Number,
   /** Declared candidates Tack could not use. `tack catalog` lists each with its cause. */
   quarantined: Schema.Number,
+  /**
+   * Source skills that take the name of a skill Tack generates: each is an error, and no command
+   * links anything until it is renamed. They are no quarantined candidates.
+   */
+  takenGeneratedNames: Schema.Number,
+  /**
+   * Skills and agents whose name a resource of another source holds since a later pull or edit:
+   * each is an error until one of them is renamed. Both stay in the catalog.
+   */
+  nameClashes: Schema.Number,
   /** Sources that supplied no resources. `tack catalog` names them. */
   unavailable: Schema.Number,
 }).annotate({
@@ -558,15 +569,19 @@ const payloadDestination = (destination: StatusDestination): StatusPayloadDestin
 
 /** Projects the complete status report onto the payload `status --json` publishes. */
 export const statusPayload = (report: StatusReport): StatusPayload => {
-  const quarantined = report.catalog.issues.filter(
-    ({ subject }) => subject._tag === "resource",
-  ).length;
+  const ofResources = report.catalog.issues.flatMap(({ code, subject }) =>
+    subject._tag === "resource" ? [{ code, subject }] : [],
+  );
+  const taken = ofResources.filter(({ code }) => code === resourceNameTakenCode);
+  const nameClashes = taken.filter(({ subject }) => subject.holder?._tag === "resource").length;
   return {
     ...report,
     catalog: {
-      quarantined,
+      quarantined: ofResources.length - taken.length,
+      takenGeneratedNames: taken.length - nameClashes,
+      nameClashes,
       resources: report.catalog.resources.length,
-      unavailable: report.catalog.issues.length - quarantined,
+      unavailable: report.catalog.issues.length - ofResources.length,
     },
     destinations: report.destinations.map(payloadDestination),
   };

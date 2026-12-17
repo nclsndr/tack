@@ -80,8 +80,8 @@ const lives: readonly Life[] = [
     task: authorGuidance,
     unsolved: ["declared", "description-shown", "guidance-shown", "fits"],
     spoil: async (context) => {
-      const long = `description: The skills of the app team ${"for every release and deploy ".repeat(8)}`;
-      await shell(context, `sed -i.bak 's/^description: .*/${long}/' code/playbook/tack.yaml`);
+      const two = "description: The skills of the app team. They cover every release and deploy.";
+      await shell(context, `sed -i.bak 's/^description: .*/${two}/' code/playbook/tack.yaml`);
       await tack(context, "sync", "--project", "app", "--apply");
       await shell(context, "rm code/app/.claude/skills/release-checklist");
       await shell(context, "echo '# mine' >> agent-kit/tack.yaml");

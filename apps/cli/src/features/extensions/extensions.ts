@@ -71,6 +71,16 @@ export const ExtensionListPayloadSchema = Schema.Struct({
 });
 type ExtensionListPayload = typeof ExtensionListPayloadSchema.Type;
 
+/** The links one project keeps of the guidance skills a switch left it, until its next sync. */
+const GuidanceLinksLeftSchema = Schema.Struct({
+  project: Schema.String,
+  /** The guidance skills, by name, sorted. */
+  skills: Schema.Array(Schema.String),
+  /** How many links of them the project holds, one per adapter folder and root. */
+  links: Schema.Number,
+});
+export type GuidanceLinksLeft = typeof GuidanceLinksLeftSchema.Type;
+
 /** The `extension enable` and `extension disable` payload: the switches after the command. */
 export const ExtensionChangeSchema = Schema.Struct({
   kind: Schema.Literal("extension-change"),
@@ -91,6 +101,12 @@ export const ExtensionChangeSchema = Schema.Struct({
   kept: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The projects a sync has yet to bring in line with the switches, sorted. */
   projects: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * The guidance skills a project no longer needs once the extensions are off, such as that of a
+   * source it reached only through a docs mount, whose links stay until that project's sync, by
+   * project, sorted.
+   */
+  guidanceLeft: Schema.optionalKey(Schema.Array(GuidanceLinksLeftSchema)),
 });
 export type ExtensionChange = typeof ExtensionChangeSchema.Type;
 

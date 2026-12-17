@@ -175,6 +175,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
     () =>
       Effect.gen(function* () {
         const { options, fs, path, root } = yield* withWorkspace();
+        const ids: Array<string> = [];
         for (const source of ["one", "two"]) {
           const directory = path.join(root, source);
           yield* fs.makeDirectory(directory);
@@ -186,8 +187,10 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
             path.join(directory, "audit.md"),
             "---\nname: audit\ndescription: Audit\n---\nAudit",
           );
-          yield* registerSource(options, { sourcePath: directory });
+          ids.push((yield* registerSource(options, { sourcePath: directory })).registration.id);
         }
+        // Two shares one's label, so neither has it, and its agent has no portable name.
+        const two = ids[1] ?? "";
         const sourcePath = path.join(root, "source");
         const style = makeStyle({ color: false, width: 120, homeDirectory: root });
         const destinations = yield* makeExplorerDestinations({
@@ -204,7 +207,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         });
         if (opened.editor === undefined) throw new Error("Expected profile editor.");
         const external = opened.state.entries.find(
-          (entry) => entry.address?.name === "audit",
+          (entry) => entry.address?.name === "audit" && entry.address.sourceRegistrationId === two,
         )?.address;
         if (external === undefined) throw new Error("Expected audit fixture.");
         const pending = [{ kind: "member", address: external, included: true }] as const;
@@ -601,7 +604,8 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
       const frames = yield* framesOf(confirmed.displayed);
       expect(frames).toContain("saved   include skill source:review");
       expect(frames).toContain("saved   attach docs handbook");
-      expect(frames).toContain("skills  3 applied, 0 failed");
+      // The skills folder and the review link: the source declares no guidance, so no guidance skill.
+      expect(frames).toContain("skills  2 applied, 0 failed");
       expect(frames).toContain("docs    1 applied, 0 not applied");
       const state = yield* readState(options);
       expect(state.data.projects[0]?.choices).toMatchObject([

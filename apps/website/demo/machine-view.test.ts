@@ -55,7 +55,6 @@ describe("machine view", () => {
       "      release.md -> ../../../../team-docs/agents/release.md",
       "      commit -> ../../../../skills/commit",
       "      review -> ../../../../skills/review",
-      "      tack-sources -> ../../../../.tack/generated/projects/app/tack-sources",
       "        handbook -> ../../../../../team-docs/handbook",
     ]);
     expect(home.kind === "directory" ? home.children.map((child) => child.name) : []).toEqual([

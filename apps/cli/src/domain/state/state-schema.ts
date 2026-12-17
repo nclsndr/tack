@@ -17,6 +17,7 @@ import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import { stateFormat } from "./state-format.ts";
 import { SettingsEntryRecordsSchema } from "../settings-entries/record-schema.ts";
 import { sortedUnique } from "../identity/ordering.ts";
+import { GuidanceOwnersSchema } from "../generated/guidance-skill.ts";
 
 // Project intent has the same nesting as the persisted document.
 
@@ -161,6 +162,12 @@ const StateDataSchema = Schema.Struct({
    * that predates them.
    */
   settingsEntries: Schema.optionalKey(SettingsEntryRecordsSchema),
+  /**
+   * The source of each guidance skill a sync planned, kept while a link record or a pick names the
+   * skill; absent while there is none, so a state without it stays readable by a Tack that
+   * predates it. A record written before it names no source.
+   */
+  guidanceOwners: Schema.optionalKey(GuidanceOwnersSchema),
   journal: Schema.optionalKey(JournalSchema),
   projects: ProjectRegistrationsSchema,
   sources: SourceRegistrationsSchema,

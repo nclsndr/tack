@@ -127,7 +127,13 @@ copied.
 One candidate needs no flag; otherwise pass `--skill NAME`, repeatable, or `--all`. A candidate is
 importable when the destination's catalog would load it: a valid name and metadata, a name the
 destination does not already have in any declared skills folder, and a path its declaration selects.
-The preview lists each verdict with its reason.
+A name of a skill Tack generates, `tack-user-resources` or the `LABEL-guidance-tk` of a source
+present with guidance, the destination's own included, is never importable: its verdict is
+`resource-name-taken`, which names the generated skill
+([Generated skill names](../selection#generated-skill-names)). Nor is the name of a skill of
+another source present, a built-in one included: its verdict is `resource-name-taken` too, which
+names that skill and its source ([Name clashes](../selection#name-clashes)). The preview lists each
+verdict with its reason.
 
 ### Destination
 
@@ -157,9 +163,8 @@ A source with an `imports` section is unhealthy for releases that predate import
 ### Reach
 
 The preview says where the skill will be delivered at the next sync, from the destination's normal
-activation: the projects that receive it and those that do not and why, the user namespace, a
-same-name skill from another source (both load, and sync plans a `collision` exactly as for two
-registered sources), old picks that would select nothing, and dependencies on sources the
+activation: the projects that receive it and those that do not and why, the user namespace, old
+picks that would select nothing, and dependencies on sources the
 destination does not declare. A skill without Tack metadata reaches every registered project. A
 project a fixed profile holds is listed apart as not delivered (`fixedProfileProjects` in JSON), with
 the profile and the `tack profile apply` command, with `--force`, that delivers the skill once the

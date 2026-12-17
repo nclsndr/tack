@@ -24,7 +24,7 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
         expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
         // Git refuses the question as a whole, as for a path beyond a folder link, and then
-        // answers `valid` alone, ignoring nothing, and refuses `tack-sources` again.
+        // answers `valid` alone, ignoring nothing, and refuses `source-guidance-tk` again.
         const git = {
           ...fakeGit(`${fixture.primaryRoot}/.git`, [{ path: fixture.primaryRoot }]),
           ignoredOrTracked: (cwd: string, paths: ReadonlyArray<string>) =>
@@ -83,7 +83,16 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         Effect.gen(function* () {
           yield* addShadowingSources(fixture);
           expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
-          const warnings = yield* statusWarnings(fixture);
+          // The skill and agent the two sources share are errors; the warnings stand beside them.
+          const status = decodeEnvelope(
+            (yield* hostTack(fixture, ["status", "--project", "workspace"])).stdout,
+          );
+          expect(
+            status.diagnostics
+              .filter(({ severity }) => severity === "error")
+              .map(({ code }) => code),
+          ).toEqual(["resource-name-taken", "resource-name-taken"]);
+          const warnings = status.diagnostics.filter(({ severity }) => severity === "warning");
           expect(warnings.map(({ code }) => code)).toEqual([
             "link-not-ignored",
             "projects-unmatched",
@@ -112,12 +121,12 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
         const linesOf = Effect.map(statusWarnings(fixture), ([unignored]) => unignored?.details);
         expect(yield* linesOf).toMatchObject({
-          subject: { lines: ["/.claude/skills/tack-sources", "/.claude/skills/valid"] },
+          subject: { lines: ["/.claude/skills/source-guidance-tk", "/.claude/skills/valid"] },
         });
         yield* runGit(fixture.primaryRoot, ["add", ".claude/skills/valid"]);
         yield* runGit(fixture.primaryRoot, ["commit", "-q", "-m", "Commit a link"]);
         expect(yield* linesOf).toMatchObject({
-          subject: { lines: ["/.claude/skills/tack-sources"] },
+          subject: { lines: ["/.claude/skills/source-guidance-tk"] },
         });
       }),
     ),

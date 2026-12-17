@@ -12,7 +12,7 @@ import {
   type ReferenceIndex,
 } from "./resource-reference.ts";
 import { pickReferenceFor, sourceQualifier } from "../../domain/references/resource-reference.ts";
-import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/generated-skill.ts";
 
 const team = "11111111-1111-4111-8111-111111111111";
 const me = "22222222-2222-4222-8222-222222222222";
@@ -68,10 +68,10 @@ it("keeps a qualifier for a resource the catalog no longer holds, and for an unl
 it("names a skill Tack generates by its name, which no catalog holds", () => {
   const generated = {
     kind: "skill",
-    name: "tack-sources",
+    name: "tack-guidance-tk",
     sourceRegistrationId: generatedSkillRegistrationId,
   };
-  expect(referenceFor(index, generated)).toBe("tack-sources");
+  expect(referenceFor(index, generated)).toBe("tack-guidance-tk");
   expect(sourceQualifier(index, generatedSkillRegistrationId)).toBe("generated");
 });
 
@@ -199,16 +199,6 @@ it("reports a source part that names no registered source", () => {
   });
 });
 
-it("refuses a pick reference whose source label several registrations share", () => {
-  const shared = { ...selectable, sources: [source(team, "me"), source(me, "me")] };
-  const error = Effect.runSync(Effect.flip(resolvePickReference(shared, "me:skill:review")));
-  expect(error).toMatchObject({
-    code: "source-label-ambiguous",
-    message: "Source label me belongs to several registrations. Use one registration ID.",
-    candidates: [team, me],
-  });
-});
-
 const healthy = (id: string, label: string, labelOrigin = "declared") => ({
   ...source(id, label, labelOrigin),
   status: "healthy" as const,
@@ -259,14 +249,36 @@ it.each([
 it("reads back the pick reference of a skill Tack generates, unless a source takes the label", () => {
   const generated = {
     kind: "skill" as const,
-    name: "tack-sources",
+    name: "tack-guidance-tk",
     sourceRegistrationId: generatedSkillRegistrationId,
   };
   const reference = pickReferenceFor(index, generated);
-  expect(reference).toBe("generated:skill:tack-sources");
+  expect(reference).toBe("generated:skill:tack-guidance-tk");
   expect(Effect.runSync(readPickReference(index, [], reference))).toEqual(generated);
   const labelled = { sources: [source(team, "generated")] };
   expect(Effect.runSync(sourceIdOf(labelled, "generated"))).toBe(team);
+});
+
+it("resolves the reference of a generated skill beside a source labelled generated, and that source's own", () => {
+  const second = { kind: "skill" as const, name: "second", sourceRegistrationId: team };
+  const generatedOf = (name: string) => ({
+    kind: "skill" as const,
+    name,
+    sourceRegistrationId: generatedSkillRegistrationId,
+  });
+  const labelled = {
+    entries: [
+      { address: second },
+      { address: generatedOf("alpha-guidance-tk") },
+      { address: generatedOf("tack-user-resources") },
+    ],
+    sources: [source(team, "generated")],
+  };
+  for (const name of ["alpha-guidance-tk", "tack-user-resources"])
+    expect(Effect.runSync(resolvePickReference(labelled, `generated:skill:${name}`))).toEqual(
+      generatedOf(name),
+    );
+  expect(Effect.runSync(resolvePickReference(labelled, "generated:skill:second"))).toEqual(second);
 });
 
 it("names an unhealthy source by its folder only when no other source takes that name", () => {
@@ -325,18 +337,6 @@ it("keeps the chosen target in every command a failed script reference suggests"
   ).toMatchObject({
     message:
       "deploy matches several resources. Use tack script run team:deploy or tack script run me:deploy.",
-  });
-});
-
-it("refuses a script source label that several registrations share", () => {
-  const shared = { ...scripts, sources: [source(team, "team"), source(me, "team")] };
-  const error = Effect.runSync(
-    Effect.flip(resolveResourceReference(shared, "team:deploy", ["script"], "tack script run")),
-  );
-  expect(error).toMatchObject({
-    code: "source-label-ambiguous",
-    message: "Source label team belongs to several registrations. Use one registration ID.",
-    candidates: [team, me],
   });
 });
 

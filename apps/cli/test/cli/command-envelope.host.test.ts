@@ -24,6 +24,7 @@ import { runGit } from "#test/support/git.ts";
 import { type TackRun } from "#test/support/tack-process.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { registerSource } from "../../src/features/sources/source.ts";
 
 const resourcePlan = (result: TackRun) => {
   const plan = Schema.decodeUnknownSync(SyncPlanSchema)(decodeEnvelope(result.stdout).plan);
@@ -860,20 +861,22 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           "---\nname: valid\ndescription: Private valid skill\n---\n",
         );
 
+        expectSuccess(yield* hostTack(fixture, ["state", "init"]));
+        // No adapter is enabled yet, so the source whose skill the user selects is not delivered.
+        expectRegisteredWithoutAdapters(
+          yield* hostTack(fixture, ["source", "add", fixture.sourceDirectory, "--apply"]),
+        );
+        // Its valid takes the name of the source's, which `source add` refuses, as a later edit
+        // would; it is selected nowhere until it is picked.
+        yield* registerSource(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), {
+          sourcePath: privateSource,
+        });
         for (const args of [
-          ["state", "init"],
-          ["source", "add", fixture.sourceDirectory, "--apply"],
-          ["source", "add", privateSource, "--apply"],
           // Both candidates are included: one explicit include would win over the default twin.
           ["pick", "include", "private-source:skill:valid", "--user"],
           ["pick", "include", "source:skill:valid", "--user"],
-        ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-          const result = yield* hostTack(fixture, args);
-          // No adapter is enabled yet, so the source whose skill the user selects is not delivered;
-          // the private skill is selected nowhere until it is picked.
-          if (args[2] === fixture.sourceDirectory) expectRegisteredWithoutAdapters(result);
-          else expectSuccess(result);
-        }
+        ] satisfies ReadonlyArray<ReadonlyArray<string>>)
+          expectSuccess(yield* hostTack(fixture, args));
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
           "cursor",
         ]);

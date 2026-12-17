@@ -8,7 +8,6 @@ import { attachDocs } from "@tackup/extension-docs/docs";
 import { enableAdapters } from "./adapter.test-support.ts";
 import { registerSource } from "../sources/source.ts";
 import { runSyncCommand } from "./sync-command.ts";
-import { projectSourcesSkillName } from "../../domain/generated/sources-skill.ts";
 
 it.layer(LiveTestLayer)("combined sync", (test) => {
   test.effect("previews and applies resource links and docs mounts under one selector", () =>
@@ -203,12 +202,12 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
       yield* enableAdapters(options, ["codex"]);
 
       const whole = yield* runSyncCommand(options, everySource);
-      expect(linked(whole.plan)).toEqual(["first-skill", "second-skill", projectSourcesSkillName]);
+      expect(linked(whole.plan)).toEqual(["first-skill", "second-skill"]);
       expect(mounted(whole.plan)).toEqual(["first-docs", "second-docs"]);
       expect(causes(whole.plan)).toEqual(["catalog-quarantined"]);
 
       const preview = yield* runSyncCommand(options, request);
-      expect(linked(preview.plan)).toEqual(["first-skill", projectSourcesSkillName]);
+      expect(linked(preview.plan)).toEqual(["first-skill"]);
       expect(mounted(preview.plan)).toEqual(["first-docs"]);
       expect(causes(preview.plan)).toEqual([]);
 
@@ -243,8 +242,8 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
       );
       expect(unknown).toMatchObject({ _tag: "SourceReferenceError", code: "source-not-found" });
 
-      // Excluded and detached, the first source leaves the project's sources skill, which still holds
-      // its link: a sync of that source rewrites the sources skill, and a sync of another does not.
+      // Excluded and detached, the first source still holds a link in the project; no source declares
+      // guidance, so neither a sync of that source nor one of another plans a guidance skill.
       yield* mutateStateFixture(options, (state) => ({
         ...state,
         data: {
@@ -274,9 +273,9 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         },
       }));
       const excluded = yield* runSyncCommand(options, request);
-      expect(excluded.plan.sourcesSkills.map((report) => report.state)).toEqual(["stale"]);
+      expect(excluded.plan.generatedSkills).toEqual([]);
       expect(
-        (yield* runSyncCommand(options, { ...request, source: "idle" })).plan.sourcesSkills,
+        (yield* runSyncCommand(options, { ...request, source: "idle" })).plan.generatedSkills,
       ).toEqual([]);
     }).pipe(Effect.scoped),
   );

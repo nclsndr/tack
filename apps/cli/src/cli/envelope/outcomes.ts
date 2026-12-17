@@ -562,7 +562,7 @@ export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined
         : validCommandPlan({ ...plan.resources.plan, selection: plan.resources.selection }),
     mounts: plan.mounts.map((mounts) => validMountPlan(mounts)),
     ...pendingField(plan),
-    ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
+    ...(plan.generatedSkills.length === 0 ? {} : { generatedSkills: plan.generatedSkills }),
     ...(plan.settingsEntries.length === 0 ? {} : { settingsEntries: plan.settingsEntries }),
     ...(options === undefined ? {} : { options }),
   }) satisfies typeof SyncPlanSchema.Type;
@@ -699,8 +699,9 @@ export const catalogOutcome = (candidate: unknown): PublicOutcome => {
 };
 
 /**
- * Presents source inspection, partial when health or label issues need attention, or when a source
- * loads nothing because every declaration has a problem.
+ * Presents source inspection, partial when health issues need attention, or when a source loads
+ * nothing because every declaration has a problem. A label clash is an error, which
+ * `withSourceErrors` adds.
  */
 export const sourcesOutcome = (
   outcome: OutcomeBuilders<typeof sourceList.payloads, PublicOutcome>,
@@ -723,13 +724,6 @@ export const sourcesOutcome = (
                 },
               ]
             : [],
-        ),
-        ...sources.flatMap((source) =>
-          (source.labelIssues ?? []).map((issue) => ({
-            code: issue.code,
-            details: { sourceRegistrationId: source.registration.id },
-            message: issue.message,
-          })),
         ),
       ],
     },

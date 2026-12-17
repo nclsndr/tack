@@ -123,6 +123,27 @@ checks the config again, creates the file without overwriting, and registers the
 - A `tack.yaml` inside a registered source's declared folder would take the folder out of that
   source, so `tack source add` refuses it with `declaration-inside-source` until that source
   excludes the folder.
+- A source whose declared `name` is the label of a source present, a built-in one included, such
+  as `tack`, is refused with `source-name-taken`, classification `invalid-configuration`, which
+  names every source that declares the label, the one being added by its folder alone: choose
+  another `name`. A source registered already keeps its registration.
+- A source whose registration would leave a skill named like a skill Tack generates, of its own or
+  of a registered source, is refused with `resource-name-taken`, which names the generated skill as
+  the holder ([Generated skill names](../selection#generated-skill-names)).
+- A source with a skill or agent named like a skill or agent of the same kind in a source present,
+  a built-in one or the source itself included, is refused with `resource-name-taken`, one error
+  for each, naming both resources and their sources: rename one, never a built-in one
+  ([Name clashes](../selection#name-clashes)).
+- A source added again at the folder it is registered at is not refused for a label or a name it
+  already shares since a later edit: its check reports the clash as an error, as `tack source
+check` does.
+- A `description` or `guidance` past its limit is no refusal: the source registers with the warning
+  `source-guidance-long` at its field
+  ([Description and guidance](../tack-yaml#description-and-guidance)). Nor is an agent whose
+  `description` passes the 1,024 characters of a skill's: it registers and links, with the warning
+  `agent-description-long` ([Agents](../tack-yaml#agents)).
+- A label another source declares is refused with `source-name-taken`: the other source keeps it,
+  and nothing is added.
 - When every entry has a problem and finds no resource, the preview is partial with
   `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with that code.
 
@@ -192,12 +213,19 @@ each one is the warning `nested-source-not-read` at its `tack.yaml`, whose fix i
 names them all, such as `tack source check . personal/ada`. The search goes three folders deep,
 stops at each source it finds, and passes over links, dot and underscore names and `node_modules`.
 It also passes over a skill folder, whose `tack.yaml` is the skill's own content, and a source that
-declares the name of a built-in source, which a check by path refuses. A source vendored below
+declares the name of a built-in source, as the folders of the sources Tack ships do. A source vendored below
 yours, which someone else owns, keeps the warning: nothing turns it off. A warning changes no exit
 code, and a report whose only findings are nested sources asks for no file fix.
 
-A check whose every target is a path reads no state, so CI runs `tack source check .` without
-`tack init`. Dependency edges and profile linkage then use only the source folders passed in the
+A check whose every target is a path needs no state, so CI runs `tack source check .` without
+`tack init`. When a state exists, it reads the registered sources, read-only, only to refuse a skill
+named like a skill Tack generates for one of them, or a skill of theirs named like the checked
+source's guidance skill, and, for a checked source not registered yet, a skill or agent named like
+one of theirs (each `resource-name-taken`), and a label one of them holds (`source-label-clash`).
+Targets that share a label with each other and with registered sources have one clash, which names
+them all; a target not registered is named by its folder, with no registration ID. A state that cannot be read leaves the sources Tack ships, the built-in
+`tack` source with its label and its guidance skill's name, and the check warns with `check-state-unreadable`, whose `details.causes` holds the code
+a command that needs the state fails with, such as `state-corrupt`. Dependency edges and profile linkage then use only the source folders passed in the
 same check, plus the built-in skills: pass companion sources together. A target named by label or
 registration ID reads the registrations, read-only, and every registered source then resolves
 companions. No check fetches a source, registers anything or runs authored code.
@@ -206,11 +234,11 @@ A `tack.yaml` that does not decode reports every issue at once, each at its fiel
 unknown key names the keys its form takes.
 
 A dependency edge that names no single resource is reported at its line: `dependency-missing`,
-`dependency-quarantined`, `dependency-source-undeclared` and `dependency-ambiguous` are errors. An
-edge to a declared source missing from the check is the warning `dependency-source-unchecked`,
-which names that source, and to a source that cannot be read it is `dependency-source-unhealthy`.
-An edge is ambiguous only when two sources carry its label. A check by path sees that only when
-both folders are among its targets; a check by label sees every registered source.
+`dependency-quarantined` and `dependency-source-undeclared` are errors. An edge to a declared
+source missing from the check is the warning `dependency-source-unchecked`, which names that
+source, and to a source that cannot be read it is `dependency-source-unhealthy`. A label names one
+source: when two targets of a check, or a target and a source of the state, declare it, none of
+them keeps it, and each reports the error `source-label-clash`, which names them all.
 
 One combined report gives file:line findings. Overlapping targets are checked once. Errors exit `1`,
 warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is
@@ -253,8 +281,16 @@ tack source relocate /path/to/my-source /path/to/moved-source   # by its old fol
 
 `tack source relocate` changes the registration at once and keeps its registration ID, so the
 picks and docs attachments that name the source stay. Existing links keep their recorded source
-until the next `tack sync` replaces them, and that sync also moves the docs mounts. The built-in
-source cannot be relocated.
+until the next `tack sync` replaces them, and that sync also moves the docs mounts and replaces a
+guidance skill named after an old label; the text view ends with `Next: tack sync --all`. The built-in
+source cannot be relocated. The source at its new folder meets the rules `tack source add` applies
+before it writes anything: a label another source declares is refused with `source-name-taken`, a
+skill or agent another source holds, or a skill named like a skill Tack generates, with
+`resource-name-taken` ([Name clashes](../selection#name-clashes)). Its own skills and agents move
+with it, so they never count against it. Text past a limit at its new folder is no refusal: the
+source moves, with the warnings `source-guidance-long` at the field, `source-guidance-shortened` or
+`agent-description-long`, as `tack source add` gives them
+([Description and guidance](../tack-yaml#description-and-guidance)).
 
 ## tack source remove
 
@@ -297,6 +333,20 @@ every project and for the user, the picks and docs attachments that name the sou
 profiles it declares, the fixed profile applications it affects, and the registered sources that
 still refer to it.
 
+It also lists every link of the source's guidance skill, even when the source no longer reads as it
+did at its last sync: its folder gone, its `tack.yaml` broken, its label renamed or its guidance
+deleted. Each sync records which source each guidance skill it plans belongs to, so the command
+removes each link of a guidance skill recorded for the source, in every project, worktree and fixed
+application and for the user, and each exclude of one. A state written by an earlier Tack records
+no source: the command then removes the links of the source's own `LABEL-guidance-tk`, and of each
+recorded `LABEL-guidance-tk` that no other source could have, neither a registered one, which could
+have any while Tack cannot read it, nor a built-in one, an extension's whether it is on or off. It
+never deletes an exclude whose source it cannot tell: the preview lists it as kept
+(`excludesKept`). When `tack-user-resources` is linked for you and lists the source, it still lists
+it until the next `tack sync --user`, which the plan says with `listedForUser` and the text view
+names. Tack tells that from the source's user links and the skill as written, so it says so for a
+source whose folder is gone or whose `tack.yaml` is broken too.
+
 ```sh
 tack source remove brain             # preview
 tack source remove brain --apply
@@ -307,10 +357,12 @@ the enabled profiles. A fixed profile application of a profile the source declar
 its project returns to daily selection on its next sync. An application that only holds members of
 the source keeps them as unresolved members. A source that names the removed one in `depends-on` is
 reported, because its resources that require the removed source's resources become blocked. A link
-that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The
-built-in source and bundle-provided sources cannot be removed, and the source folder is never
-touched. The entries of the source's [hooks](../tack-yaml#hooks) stay in each harness's settings file
-until the next `tack sync --all --apply`; the preview names each file and its hooks.
+that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The skill
+folders Tack generated for the removed links go from its state directory with their last link; one
+a pending removal still points at stays. The built-in source and bundle-provided sources cannot be
+removed, and the source folder is never touched. The entries of the source's
+[hooks](../tack-yaml#hooks) stay in each harness's settings file until the next
+`tack sync --all --apply`; the preview names each file and its hooks.
 
 ## Next
 

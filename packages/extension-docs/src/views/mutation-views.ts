@@ -29,8 +29,9 @@ export const docsMutationViews = (kit: ViewKit) => {
     ],
   ];
 
-  const docsReconcileHint = (projectName: string) =>
-    commandLine("sync", "--no-adapters", "--project", projectName);
+  // A full project sync: an attached or detached folder can also change which guidance skill the
+  // project links, which a docs-only sync leaves as it is.
+  const docsReconcileHint = (projectName: string) => commandLine("sync", "--project", projectName);
 
   // The envelope returns the project's docs settings, not which resource the call named or whether
   // the settings changed, so these confirmations state only what is certain after the call.

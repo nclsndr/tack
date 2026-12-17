@@ -248,6 +248,34 @@ it.effect.each([
   }),
 );
 
+it.effect(
+  "keeps the source of each guidance skill sorted by name, writes no key for none, and refuses two for one name",
+  () =>
+    Effect.gen(function* () {
+      const owners = [
+        { name: "team-guidance-tk", sourceRegistrationId: source },
+        { name: "brain-guidance-tk", sourceRegistrationId: other },
+      ];
+      const document = yield* encodeState(withData({ guidanceOwners: owners }));
+      expect(document.data.guidanceOwners).toEqual(owners.toReversed());
+      expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(
+        withData({ guidanceOwners: owners.toReversed() }),
+      );
+      expect(JSON.stringify(yield* encodeState(withData({ guidanceOwners: [] })))).toBe(
+        JSON.stringify(yield* encodeState(emptyState())),
+      );
+      expect(
+        yield* failsDecoding({
+          ...JSON.parse(JSON.stringify(emptyState())),
+          data: {
+            ...emptyState().data,
+            guidanceOwners: [owners[0], { ...owners[0], sourceRegistrationId: other }],
+          },
+        }),
+      ).toBe(true);
+    }),
+);
+
 const invalidExtensionData: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ["an unordered switch", { enabledExtensions: ["scripts", "docs"] }],
   ["a repeated switch", { enabledExtensions: ["docs", "docs"] }],

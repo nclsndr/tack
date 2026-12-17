@@ -350,6 +350,37 @@ it("fails on foreign entries without a repair command, since Tack never moves th
   });
 });
 
+it("fails on a stale or missing generated skill, as status does, and names the sync that rewrites it", () => {
+  const generated = (namespace: StatusReport["namespaces"][number]["namespace"], name: string) => ({
+    namespace,
+    name,
+    path: `/home/operator/.tack/generated/${name}/SKILL.md`,
+    inputs: "x",
+  });
+  expect(
+    linksCheck(
+      report({
+        destinations: healthy,
+        generatedSkills: [
+          { ...generated({ _tag: "user" }, "tack-user-resources"), state: "current" },
+          {
+            ...generated({ _tag: "project", projectName: "demo" }, "a-guidance-tk"),
+            state: "stale",
+          },
+          { ...generated({ _tag: "user" }, "b-guidance-tk"), state: "missing" },
+        ],
+      }),
+      next,
+    ),
+  ).toEqual({
+    id: "links",
+    outcome: "failed",
+    message: "2 generated skills are stale or missing: a-guidance-tk, b-guidance-tk.",
+    subjects: ["demo", "user"],
+    next: ["tack", "sync", "--project", "demo"],
+  });
+});
+
 it("warns on a hand-made entry Tack never linked and names the exclude that keeps it", () => {
   const handMade = destination("hand-made", "/fx/リポジトリ/.cursor/skills/localized");
   expect(linksCheck(report({ destinations: [...healthy, handMade] }), next)).toEqual({

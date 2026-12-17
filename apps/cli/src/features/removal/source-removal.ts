@@ -1,5 +1,5 @@
-import { Effect, Schema } from "effect";
-import { NamespaceSchema } from "../../domain/choices/choice-schema.ts";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { NamespaceSchema, choiceIdentity } from "../../domain/choices/choice-schema.ts";
 import {
   DroppedDocsAttachmentSchema,
   DroppedPickSchema,
@@ -12,11 +12,14 @@ import {
   RemovalPlanSchema,
   RemovalResultSchema,
 } from "../../domain/reconciliation/removal-schema.ts";
-import { ResourceAddressSchema } from "../../domain/sources/catalog-schema.ts";
+import {
+  ResourceAddressSchema,
+  resourceAddressIdentity,
+} from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
-import { type SourceRegistration } from "../../domain/sources/source-schema.ts";
 import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
 import {
+  allChoices,
   allProfileLayers,
   profileLayersOf,
   withProfileLayers,
@@ -28,11 +31,30 @@ import { planRemoval } from "./removal-plan.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
-import { SourceRegistrationIdSchema } from "@tackup/definitions";
+import {
+  SourceRegistrationIdSchema,
+  builtinSourceNames,
+  compareCodeUnits,
+} from "@tackup/definitions";
 import {
   KeptHookEntriesSchema,
   keptHookEntries,
 } from "../../domain/settings-entries/record-schema.ts";
+import {
+  guidanceSkillName,
+  guidanceSkillNames,
+  guidanceSkillOf,
+  guidanceSkillSuffix,
+} from "../../domain/generated/guidance-skill.ts";
+import {
+  generatedSkillAddress,
+  generatedSkillRegistrationId,
+} from "../../domain/generated/generated-skill.ts";
+import {
+  namesSourceFolder,
+  userResourcesSkillName,
+} from "../../domain/generated/user-resources-skill.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** The registered source a removal names, as the operator knows it. */
 const RemovedSourceSchema = Schema.Struct({
@@ -90,6 +112,17 @@ export const SourceRemovalPlanSchema = Schema.Struct({
    * sync of every target removes them; absent when there is none.
    */
   hookEntriesKept: Schema.optionalKey(KeptHookEntriesSchema),
+  /**
+   * The excludes of a guidance skill whose source Tack cannot tell, which stay: a sync recorded no
+   * source for it, and no source present reads with it now. Absent when there is none.
+   */
+  excludesKept: Schema.optionalKey(Schema.Array(DroppedPickSchema)),
+  /**
+   * Present when the user's resources skill lists the source until the next user sync: it is
+   * linked for the user, and a skill or agent of the source is linked for the user or the skill as
+   * written names the source's folder, whether Tack can read the source or not.
+   */
+  listedForUser: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** The outcome of applying one source removal plan. */
@@ -140,14 +173,88 @@ const resolveRemovedSource = Effect.fnUntraced(function* (
 const fromSource = (id: string) => (address: { readonly sourceRegistrationId: string }) =>
   address.sourceRegistrationId === id;
 
-/** Every pick of the source's resources: the user namespace's first, then each project's. */
-const sourcePicks = (state: State, id: string): ReadonlyArray<DroppedPick> => [
+type NamedAddress = { readonly sourceRegistrationId: string; readonly name: string };
+
+/** Whether an address is one of the generated skills `skills` names. */
+const generatedOneOf = (skills: ReadonlyArray<string>) => (address: NamedAddress) =>
+  address.sourceRegistrationId === generatedSkillRegistrationId && skills.includes(address.name);
+
+/** Whether an address is one of the source's resources or one of the generated skills `skills` names. */
+const goesWith = (id: string, skills: ReadonlyArray<string>) => (address: NamedAddress) =>
+  fromSource(id)(address) || generatedOneOf(skills)(address);
+
+/** The names of the guidance skills among `addresses`, sorted and unique. */
+const namedGuidanceSkills = (addresses: ReadonlyArray<NamedAddress>) =>
+  [
+    ...new Set(
+      addresses.flatMap((address) =>
+        address.sourceRegistrationId === generatedSkillRegistrationId &&
+        address.name.endsWith(guidanceSkillSuffix)
+          ? [address.name]
+          : [],
+      ),
+    ),
+  ].sort(compareCodeUnits);
+
+/**
+ * The guidance skills that go with the removed source, by name: `links`, whose links go, and
+ * `excludes`, whose excludes go; and `unknown`, the excluded ones whose source Tack cannot tell.
+ *
+ * A link record or a pick names a guidance skill, never its source, and the source may no longer
+ * read as it did when its guidance skill was linked: its folder gone, its `tack.yaml` broken, its
+ * label renamed or its guidance deleted. So each sync records the source of each guidance skill it
+ * plans, and each recorded for the removed source goes with it, as does the one it reads with now.
+ * A name recorded before Tack kept that record has no recorded source: its links go when no other
+ * source could have it, neither a registered one, whose label is unknown while it cannot be read,
+ * nor a built-in one, an extension's whether it is on or off. Its excludes stay, since an exclude
+ * is the operator's intent; one that no source present reads with now is `unknown`.
+ */
+const guidanceOfRemoved = (
+  state: State,
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+  removed: DeclaredSourceInspection,
+) => {
+  const id = removed.registration.id;
+  const recorded = new Map(
+    (state.data.guidanceOwners ?? []).map((owner) => [owner.name, owner.sourceRegistrationId]),
+  );
+  const own = guidanceSkillOf(removed)?.name;
+  const others = inspections.filter((inspection) => inspection.registration.id !== id);
+  const builtin = builtinSourceNames.map(guidanceSkillName);
+  const heldNow = new Set([...builtin, ...guidanceSkillNames(others)]);
+  const couldHold = (name: string) =>
+    builtin.includes(name) ||
+    others.some(({ label }) => label === undefined || guidanceSkillName(label) === name);
+  const isOwn = (name: string) => {
+    const owner = recorded.get(name);
+    return owner === undefined ? name === own : owner === id;
+  };
+  const excluded = namedGuidanceSkills(
+    allChoices(state).flatMap((choice) => (choice.decision === "exclude" ? [choice.address] : [])),
+  );
+  return {
+    links: namedGuidanceSkills(state.data.links.map((record) => record.resource)).filter(
+      (name) => isOwn(name) || (recorded.has(name) === false && couldHold(name) === false),
+    ),
+    excludes: excluded.filter(isOwn),
+    unknown: excluded.filter(
+      (name) => recorded.has(name) === false && name !== own && heldNow.has(name) === false,
+    ),
+  };
+};
+
+/**
+ * Every pick that goes with the source, which `goes` picks out: of its resources, and each exclude
+ * of one of its guidance skills. The user namespace's first, then each project's.
+ */
+const sourcePicks = (
+  state: State,
+  goes: (address: DroppedPick["address"]) => boolean,
+): ReadonlyArray<DroppedPick> => [
   ...state.data.userChoices
-    .filter((choice) => fromSource(id)(choice.address))
+    .filter((choice) => goes(choice.address))
     .map((choice): DroppedPick => ({ ...choice, namespace: { _tag: "user" } })),
-  ...state.data.projects.flatMap((project) =>
-    projectPicks(project, (pick) => fromSource(id)(pick.address)),
-  ),
+  ...state.data.projects.flatMap((project) => projectPicks(project, (pick) => goes(pick.address))),
 ];
 
 const affectedApplications = (state: State, id: string) =>
@@ -195,6 +302,30 @@ const removedSource = (inspection: DeclaredSourceInspection) => ({
   ...(inspection.label === undefined ? {} : { label: inspection.label }),
 });
 
+/**
+ * Whether the user's resources skill lists the source until the next user sync: it is linked for
+ * the user, and the source has a skill or agent linked for the user or the skill as written names
+ * its folder. It is read from the records and the skill, not from the source's health: a source
+ * whose folder is gone or whose `tack.yaml` broke stays listed as it was written.
+ */
+const listedInUserResources = Effect.fnUntraced(function* (
+  state: State,
+  inspection: DeclaredSourceInspection,
+) {
+  const id = inspection.registration.id;
+  const userLinks = managedLinksOf(state.data.links).filter(({ target }) => target._tag === "user");
+  const userResources = resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName));
+  const skill = userLinks.find(({ address }) => resourceAddressIdentity(address) === userResources);
+  if (skill === undefined) return false;
+  if (userLinks.some(({ address }) => fromSource(id)(address))) return true;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fileSystem.readFileString(path.join(skill.sourceDirectoryPath, "SKILL.md")).pipe(
+    Effect.map((text) => namesSourceFolder(text, inspection.registration.canonicalPath)),
+    Effect.orElseSucceed(() => false),
+  );
+});
+
 const planFromSnapshot = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
   reference: string,
@@ -203,10 +334,17 @@ const planFromSnapshot = Effect.fnUntraced(function* (
   const inspections = yield* snapshot.sourceInspections;
   const inspection = yield* resolveRemovedSource(inspections, reference);
   const id = inspection.registration.id;
+  const guidance = guidanceOfRemoved(state, inspections, inspection);
   const removal = yield* planRemoval(state, {
     cause: "clean",
-    scope: { _tag: "source", sourceRegistrationId: id },
+    scope: {
+      _tag: "source",
+      sourceRegistrationId: id,
+      ...(guidance.links.length === 0 ? {} : { generatedSkills: guidance.links }),
+    },
   });
+  const excludesKept = sourcePicks(state, generatedOneOf(guidance.unknown));
+  const listedForUser = yield* listedInUserResources(state, inspection);
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
     (record) => record.resource.sourceRegistrationId === id,
@@ -224,7 +362,7 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     version: 1,
     source: removedSource(inspection),
     removal,
-    picks: sourcePicks(state, id),
+    picks: sourcePicks(state, goesWith(id, guidance.excludes)),
     docsAttachments: state.data.projects.flatMap((project) =>
       projectDocsAttachments(project, fromSource(id)),
     ),
@@ -233,14 +371,24 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     ...(incompleteLayers.length === 0 ? {} : { incompleteLayers }),
     dependants: dependantsOf(inspections, inspection),
     ...(hookEntriesKept.length === 0 ? {} : { hookEntriesKept }),
+    ...(excludesKept.length === 0 ? {} : { excludesKept }),
+    ...(listedForUser === true ? { listedForUser } : {}),
   } satisfies SourceRemovalPlan;
 });
 
-const withoutSourceIntent = (project: StateProject, id: string): StateProject => ({
+const withoutSourceIntent = (
+  project: StateProject,
+  id: string,
+  dropped: ReadonlySet<string>,
+): StateProject => ({
   ...project,
   ...(project.choices === undefined
     ? {}
-    : { choices: project.choices.filter((choice) => fromSource(id)(choice.address) === false) }),
+    : {
+        choices: projectPicks(project)
+          .filter((pick) => dropped.has(choiceIdentity(pick)) === false)
+          .map(({ address, decision }) => ({ address, decision })),
+      }),
   ...(project.extensions?.docs === undefined
     ? {}
     : {
@@ -257,12 +405,17 @@ const withoutSourceIntent = (project: StateProject, id: string): StateProject =>
 });
 
 /**
- * Forgets one source registration and the intent that names it: its picks in every namespace, its
- * docs attachments, and the layers and fixed applications of the profiles it declares. Link evidence
- * alone authorizes any cleanup still owed, so nothing waits for that cleanup to settle.
+ * Forgets one source registration and the intent that names it: the picks its plan drops in every
+ * namespace, its docs attachments, and the layers and fixed applications of the profiles it
+ * declares. Link evidence alone authorizes any cleanup still owed, so nothing waits for that
+ * cleanup to settle.
  */
-const withoutSource = (current: State, registration: Pick<SourceRegistration, "id">): State => {
-  const id = registration.id;
+const withoutSource = (
+  current: State,
+  plan: Pick<SourceRemovalPlan, "source" | "picks">,
+): State => {
+  const id = plan.source.id;
+  const dropped = new Set(plan.picks.map(choiceIdentity));
   const state = allProfileLayers(current)
     .filter(fromSource(id))
     .reduce(
@@ -274,16 +427,19 @@ const withoutSource = (current: State, registration: Pick<SourceRegistration, "i
         ),
       current,
     );
-  const applications = state.data.profileApplications;
+  const { profileApplications: applications, guidanceOwners, ...data } = state.data;
+  const owners = (guidanceOwners ?? []).filter((owner) => owner.sourceRegistrationId !== id);
   return {
     ...state,
     data: {
-      ...state.data,
+      ...data,
+      ...(owners.length === 0 ? {} : { guidanceOwners: owners }),
       sources: state.data.sources.filter((source) => source.id !== id),
       userChoices: state.data.userChoices.filter(
-        (choice) => fromSource(id)(choice.address) === false,
+        (choice) =>
+          dropped.has(choiceIdentity({ ...choice, namespace: { _tag: "user" } })) === false,
       ),
-      projects: state.data.projects.map((project) => withoutSourceIntent(project, id)),
+      projects: state.data.projects.map((project) => withoutSourceIntent(project, id, dropped)),
       ...(applications === undefined
         ? {}
         : {
@@ -300,7 +456,7 @@ const applyPlan = Effect.fnUntraced(function* (
   plan: SourceRemovalPlan,
 ) {
   const removal = yield* applyRemovalWithWriter(writer, plan.removal, (state) =>
-    withoutSource(state, plan.source),
+    withoutSource(state, plan),
   );
   return {
     kind: "source-removal-application",
@@ -312,8 +468,9 @@ const applyPlan = Effect.fnUntraced(function* (
 
 /**
  * Plans or applies the removal of one registered source, named by its label, registration ID or folder:
- * every link and docs mount Tack made for its resources, in every project and at user level, and
- * then its registration and the intent that names it. The source directory is never touched.
+ * every link and docs mount Tack made for its resources and every link of its guidance skill, in
+ * every project and at user level, and then its registration and the intent that names it. The
+ * source directory is never touched.
  */
 export const removeSource = Effect.fn("removal.removeSource")(function* (
   stateOptions: StateOptions,

@@ -46,12 +46,13 @@ const capture = Effect.gen(function* () {
         `version: 1\nname: ${name}\nskills:\n  - path: skills\ndocs:\n  - name: ${name}\n    path: notes\n`,
       );
       yield* write(path.join(source, "notes", "index.md"), "# Notes\n");
-      yield* write(
-        path.join(source, "skills", "review", "SKILL.md"),
-        "---\nname: review\ndescription: Review\n---\n",
-      );
       return source;
     });
+  const writeReview = (source: string) =>
+    write(
+      path.join(source, "skills", "review", "SKILL.md"),
+      "---\nname: review\ndescription: Review\n---\n",
+    );
   const handbook = yield* docsSource("handbook");
   const guide = yield* docsSource("guide");
   const broken = yield* docsSource("broken");
@@ -89,9 +90,12 @@ const capture = Effect.gen(function* () {
   yield* record("projectInspectEmpty", "project");
   yield* record("projectHooksEmpty", "project", "hooks");
   yield* record("docsListNoProject", "docs", "--project", "nope");
+  yield* writeReview(handbook);
   yield* invoke("source", "add", handbook, "--apply");
   yield* invoke("source", "add", guide, "--apply");
   yield* invoke("source", "add", broken, "--apply");
+  // A later edit gives each the skill review, a name `source add` refuses to share.
+  yield* Effect.forEach([guide, broken], writeReview);
   yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
   yield* record("projectHooksOff", "project", "hooks");
@@ -151,6 +155,25 @@ const joined = (output: string) => output.replace(/\n */g, "");
 
 /** The widest terminal the views lay out for: the temporary paths of these tests fit on one line. */
 const wide = 160;
+
+/** The sources a `resource-name-taken` error names: the one that takes the name and its holder. */
+const TakenNameDetailsSchema = Schema.Struct({
+  subject: Schema.Struct({ sourceRegistrationId: Schema.String }),
+  holder: Schema.Struct({
+    resource: Schema.StructWithRest(Schema.Struct({ sourceRegistrationId: Schema.String }), [
+      Schema.Record(Schema.String, Schema.Unknown),
+    ]),
+  }),
+});
+
+/** The folder of each source `tack source` lists. */
+const SourceFoldersSchema = Schema.Struct({
+  sources: Schema.Array(
+    Schema.Struct({
+      registration: Schema.Struct({ id: Schema.String, canonicalPath: Schema.String }),
+    }),
+  ),
+});
 
 const capturedNames = [
   "sourceInspectEmpty",
@@ -228,16 +251,58 @@ describe("source", () => {
     const output = render(envelope, wide);
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 3 sources · ! partial");
-    expect(output).toContain("2 healthy · 1 unhealthy");
+    // The skill review that a later edit gave guide too is an error the summary counts, and
+    // neither of the sources that hold it, handbook and guide, is counted or marked healthy.
+    expect(output).toContain("0 healthy · 1 unhealthy · 1 taken name");
     // Each row leads with its mark and label, then its folder on the same line.
-    expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(2);
-    const broken = lines.find((line) => line.startsWith("  ✗"));
-    expect(broken).toContain(`${captured.root}/broken`);
+    expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(0);
+    for (const folder of ["handbook", "guide", "broken"])
+      expect(
+        lines.find((line) => line.endsWith(`${captured.root}/${folder}`))?.startsWith("  ✗"),
+        folder,
+      ).toBe(true);
     expect(output).toContain("declaration-missing");
     expect(output).toMatch(/id +[0-9a-f-]{36}/);
-    expect(output).toContain("Warnings");
+    expect(output).toContain("Problems");
+    expect(output).toContain("resource-name-taken");
     expect(output).toContain("source-unhealthy");
     expect(hintsIn(output)).toEqual(["tack catalog"]);
+  });
+
+  it("marks only the source that takes a name when a built-in or bundle-provided resource holds it", () => {
+    const envelope = envelopeOf("sourceInspect");
+    const clash = Schema.decodeUnknownSync(TakenNameDetailsSchema)(
+      envelope.diagnostics.find(({ code }) => code === "resource-name-taken")?.details,
+    );
+    const { sources } = Schema.decodeUnknownSync(SourceFoldersSchema)(envelope.result);
+    const folderOf = (id: string) =>
+      sources.find(({ registration }) => registration.id === id)?.registration.canonicalPath;
+    const fromBuiltin = {
+      ...envelope,
+      diagnostics: envelope.diagnostics.map((diagnostic) => {
+        if (diagnostic.code !== "resource-name-taken") return diagnostic;
+        const details = Schema.decodeUnknownSync(TakenNameDetailsSchema)(diagnostic.details);
+        return {
+          ...diagnostic,
+          details: {
+            ...details,
+            holder: {
+              ...details.holder,
+              resource: { ...details.holder.resource, origin: "builtin" },
+            },
+          },
+        };
+      }),
+    };
+    const lines = linesOf(render(fromBuiltin, wide));
+    const rowOf = (id: string) => {
+      const folder = folderOf(id);
+      return folder === undefined ? undefined : lines.find((line) => line.endsWith(folder));
+    };
+    // With the holder taken as built in, only the source that takes the name is marked, as a
+    // built-in source is never the one to rename.
+    expect(rowOf(clash.subject.sourceRegistrationId)?.startsWith("  ✗")).toBe(true);
+    expect(rowOf(clash.holder.resource.sourceRegistrationId)?.startsWith("  ✓")).toBe(true);
   });
 
   it("marks a source whose every declaration loads nothing as broken and points to its check", () => {
@@ -301,10 +366,12 @@ describe("source", () => {
     );
     const output = render(envelope, wide);
     const lines = linesOf(output);
-    // A label the source does not declare is named below its row, with where it came from.
+    // A label the source does not declare is named below its row, with where it came from. A
+    // source in a label clash is no success: it is marked as the error it is.
     expect(lines).toContain("  ✓ tools              /srv/tools");
     expect(lines).toContain("  ✓ shared-team-tools  /srv/team-tools");
-    expect(lines).toContain("  ✓                    /srv/copy/tools");
+    expect(lines).toContain("  ✗                    /srv/copy/tools");
+    expect(output).toMatch(/status +label clash/);
     expect(output).toMatch(/label +tools \(none\)/);
     expect(output).toMatch(/label +shared-team-tools \(derived\)/);
     expect(output).toMatch(/label +tools \(clashing\)/);

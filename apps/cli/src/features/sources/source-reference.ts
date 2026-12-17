@@ -1,4 +1,4 @@
-import { parseSourceTarget, type SourceTarget, compareCodeUnits } from "@tackup/definitions";
+import { parseSourceTarget, type SourceTarget } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 
@@ -6,10 +6,8 @@ import type { DeclaredSourceInspection } from "../../domain/sources/source-inspe
 export class SourceReferenceError extends Schema.TaggedError<SourceReferenceError>()(
   "SourceReferenceError",
   {
-    code: Schema.Literals(["source-not-found", "source-label-ambiguous"]),
+    code: Schema.Literal("source-not-found"),
     message: Schema.String,
-    /** The registration IDs an ambiguous label names, for the operator to choose from. */
-    candidates: Schema.Array(Schema.String),
   },
 ) {}
 
@@ -27,32 +25,21 @@ const notFound = (spelling: string) =>
   new SourceReferenceError({
     code: "source-not-found",
     message: `No registered source is named ${spelling}: give its label, its registration ID or the path of its folder, as \`tack source\` lists them. A source that is gone has no label: use its registration ID.`,
-    candidates: [],
   });
 
-/** The one registration a registration ID or a label names, or none. */
+/**
+ * The registration a registration ID or a label names, or none. A label names one source alone: of
+ * the sources that declare it, only the first in the state carries it.
+ */
 const registeredBy = (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
   target: Exclude<SourceTarget, { readonly _tag: "path" }>,
-  spelling: string,
-): Effect.Effect<DeclaredSourceInspection | undefined, SourceReferenceError> => {
-  const matches = inspections.filter((inspection) =>
+) =>
+  inspections.find((inspection) =>
     target._tag === "registration"
       ? inspection.registration.id === target.id
       : inspection.label === target.label,
   );
-  return matches.length > 1
-    ? Effect.fail(
-        new SourceReferenceError({
-          code: "source-label-ambiguous",
-          message: `Source label ${spelling} belongs to several registrations. Use one registration ID.`,
-          candidates: matches
-            .map((inspection) => inspection.registration.id)
-            .sort(compareCodeUnits),
-        }),
-      )
-    : Effect.succeed(matches[0]);
-};
 
 /** The registrations that hold a folder: by its real path, or as written when it is gone. */
 const registeredAt = Effect.fnUntraced(function* (
@@ -92,7 +79,7 @@ export const resolveSourceFolder = Effect.fnUntraced(function* <E, R>(
   const target = parseSourceTarget(spelling);
   if (target._tag === "path") return { folder: target.path };
   if (target._tag === "reference" && target.name !== undefined) return yield* notFound(spelling);
-  const only = yield* registeredBy(yield* inspections, target, spelling);
+  const only = registeredBy(yield* inspections, target);
   if (only !== undefined) return { folder: only.registration.canonicalPath, inspection: only };
   const folder = target._tag === "reference" ? yield* folderNamed(target.label) : undefined;
   if (folder === undefined || target._tag !== "reference") return yield* notFound(spelling);
@@ -114,7 +101,7 @@ export const resolveSourceReference = Effect.fnUntraced(function* (
   const only =
     target._tag === "path"
       ? yield* registeredAt(inspections, target.path)
-      : ((yield* registeredBy(inspections, target, spelling)) ??
+      : (registeredBy(inspections, target) ??
         (target._tag === "reference" ? yield* registeredAt(inspections, target.label) : undefined));
   return only ?? (yield* notFound(spelling));
 });

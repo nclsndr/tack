@@ -95,12 +95,6 @@ const ReachProjectSchema = Schema.Struct({
   reason: Schema.optionalKey(Schema.String),
 });
 
-const ReachClashSchema = Schema.Struct({
-  namespace: Schema.String,
-  /** The address of the other skill with the same name. */
-  with: Schema.String,
-});
-
 /**
  * A project whose fixed profile holds its selection: sync delivers only the profile's retained
  * inventory there, so the imported skill does not reach it at the next sync.
@@ -121,7 +115,6 @@ const ImportReachSchema = Schema.Struct({
   /** The registered projects a fixed profile holds without the skill. */
   fixedProfileProjects: Schema.Array(ReachFixedProjectSchema),
   user: Schema.Struct({ receives: Schema.Boolean, reason: Schema.String }),
-  collisions: Schema.Array(ReachClashSchema),
   /** Dependencies on other sources that the destination does not declare in `depends-on`. */
   undeclaredDependencies: Schema.Array(Schema.String),
 });

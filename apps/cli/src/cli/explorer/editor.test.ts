@@ -736,7 +736,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       yield* editor.apply([toggle(extra, true)]);
       expect(yield* readState(options)).toEqual(unsaved);
 
-      // A source whose label clashes has no reference that names its profile.
+      // A source whose label another declares too has no reference to its profile.
       const twin = path.join(root, "twin");
       yield* write(path.join(twin, "tack.yaml"), "version: 1\nname: source\nskills: []\n");
       yield* registerSource(options, { sourcePath: twin });

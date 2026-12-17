@@ -9,7 +9,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 
 import { registerSource } from "../../features/sources/source.ts";
-import { loadsNothing } from "./declaration-facts.ts";
+import { inDeclarationOrder, loadsNothing } from "./declaration-facts.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 type Fixture = { readonly root: string; readonly options: StateOptions };
@@ -188,6 +188,90 @@ it.layer(LiveTestLayer)("declaration facts", (test) => {
         }),
     ),
   );
+
+  const orderFiles = {
+    "zeta/SKILL.md": bareSkillText("zeta"),
+    "alpha/SKILL.md": bareSkillText("alpha"),
+    "skills/review/SKILL.md": bareSkillText("review"),
+    "skills/group/deploy/SKILL.md": bareSkillText("deploy"),
+    "skills/lint/SKILL.md": bareSkillText("lint"),
+    "more/m-two/SKILL.md": bareSkillText("m-two"),
+    "more/m-one/SKILL.md": bareSkillText("m-one"),
+    "more/x-left/SKILL.md": bareSkillText("x-left"),
+    "agents/team/scout.md": agentText("scout"),
+    "agents/team/builder.md": agentText("builder"),
+    "agents/solo.md": agentText("solo"),
+  };
+
+  test.effect.each([
+    {
+      shape: "explicit skills keep the order of their declarations",
+      skills: ["  - path: zeta", "  - path: alpha"],
+      order: ["zeta", "alpha"],
+    },
+    {
+      shape: "the skills a folder or its patterns find sort by name at the folder's place",
+      skills: ["  - path: more", "    include: ['m-*']", "  - path: skills"],
+      order: ["m-one", "m-two", "deploy", "lint", "review"],
+    },
+    {
+      shape: "explicit and folder declarations mix in declaration order",
+      skills: [
+        "  - path: zeta",
+        "  - path: skills",
+        "  - path: alpha",
+        "  - path: more",
+        "    include: ['m-*']",
+      ],
+      order: ["zeta", "deploy", "lint", "review", "alpha", "m-one", "m-two"],
+    },
+    {
+      shape: "an entry that did not decode holds no place, even with the path of a later one",
+      skills: ["  - path: skills", "    bogus: true", "  - path: zeta", "  - path: skills"],
+      order: ["zeta", "deploy", "lint", "review"],
+    },
+  ])(
+    "orders a source's resources by the declaration that found each: $shape",
+    ({ skills, order }) =>
+      withSource(
+        [
+          "version: 1",
+          "name: source",
+          "skills:",
+          ...skills,
+          "agents:",
+          "  - path: agents/team",
+          "  - path: agents/solo.md",
+          "",
+        ].join("\n"),
+        orderFiles,
+        ({ root, options }) =>
+          Effect.gen(function* () {
+            const catalog = yield* resolveCatalogAt(options);
+            const entries = catalog.entries.filter((entry) => entry.sourcePath === root);
+            const id = entries[0]?.sourceRegistrationId ?? "";
+            const ordered = inDeclarationOrder(entries, catalog.declarations?.[id] ?? []);
+            expect(ordered.map(({ address }) => `${address.kind}/${address.name}`)).toEqual([
+              ...order.map((name) => `skill/${name}`),
+              "agent/builder",
+              "agent/scout",
+              "agent/solo",
+            ]);
+            // An entry no declaration names, such as one from a catalog without declarations,
+            // follows every declared one, by name.
+            expect(inDeclarationOrder(entries, []).map(({ address }) => address.name)).toEqual(
+              entries.map(({ address }) => address.name).toSorted(),
+            );
+          }),
+      ),
+  );
+});
+
+it("orders a skill and an agent of one name at one place by kind", () => {
+  const entry = (kind: "skill" | "agent") => ({ address: { kind, name: "review" } });
+  expect(
+    inDeclarationOrder([entry("skill"), entry("agent")], []).map(({ address }) => address.kind),
+  ).toEqual(["agent", "skill"]);
 });
 
 const problem = { code: "declaration-path-missing", message: "The folder is missing." };

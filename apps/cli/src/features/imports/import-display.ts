@@ -164,11 +164,18 @@ export const resolveCatalogWithImports = Effect.fn("imports.resolveCatalogWithIm
   return { inspections, catalog, display };
 });
 
-/** Lists every source with its declarations and, when it has any, its imports. */
+/**
+ * Lists every source with its declarations and, when it has any, its imports, with the skills of
+ * the same catalog that take the name of a skill Tack generates and its name clashes.
+ */
 export const listSources = Effect.fn("imports.listSources")(function* (stateOptions: StateOptions) {
   const { catalog, display } = yield* resolveCatalogWithImports(stateOptions);
-  return inspectSourcesWithDeclarations(catalog).map((source): SourceListEntry => {
-    const facts = display.bySource.get(source.registration.id);
-    return facts === undefined ? source : { ...source, imports: facts };
-  });
+  return {
+    sources: inspectSourcesWithDeclarations(catalog).map((source): SourceListEntry => {
+      const facts = display.bySource.get(source.registration.id);
+      return facts === undefined ? source : { ...source, imports: facts };
+    }),
+    takenGeneratedNames: catalog.takenGeneratedNames,
+    nameClashes: catalog.nameClashes,
+  };
 });

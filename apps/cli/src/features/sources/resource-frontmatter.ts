@@ -349,7 +349,9 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
 
 /**
  * The frontmatter an agent needs: the name and description every harness that reads it requires.
- * Every other key belongs to the harness that reads the file and passes through unvalidated.
+ * A description past the limit of a skill's is a warning of its source, never a refusal: the
+ * catalog keeps the agent. Every other key belongs to the harness that reads the file and passes
+ * through unvalidated.
  */
 const AgentFrontmatterSchema = Schema.StructWithRest(
   Schema.Struct({

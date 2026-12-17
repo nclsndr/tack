@@ -45,8 +45,15 @@ export const RemovalScopeSchema = Schema.Union([
   Schema.TaggedStruct("selected-targets", { targets: SelectedRemovalTargetsSchema }),
   Schema.TaggedStruct("retry-targets", { targets: SelectedRemovalTargetsSchema }),
   Schema.TaggedStruct("adapter", { adapter: AdapterIdSchema }),
-  /** Every link and mount that delivers a resource of one source, wherever it is. */
-  Schema.TaggedStruct("source", { sourceRegistrationId: SourceRegistrationIdSchema }),
+  /**
+   * Every link and mount that delivers a resource of one source, wherever it is, and every link of
+   * a skill Tack generated from it alone, named in `generatedSkills`: its guidance skill under each
+   * name its records hold that no other source holds now.
+   */
+  Schema.TaggedStruct("source", {
+    sourceRegistrationId: SourceRegistrationIdSchema,
+    generatedSkills: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
   Schema.TaggedStruct("maintenance", {}),
   Schema.TaggedStruct("reset", {}),
 ]);

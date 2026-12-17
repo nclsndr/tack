@@ -923,28 +923,78 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect.each([
-    ["tack-sources", "each project"],
-    ["tack-user-sources", "the user"],
-  ] as const)(
-    "quarantines a skill named %s, which Tack reserves for the skill it generates",
-    ([name, owner]) =>
+  test.effect(
+    "keeps a skill named tack-sources or tack-user-sources, which Tack no longer generates",
+    () =>
       withSource(
         declare("source", "skills: [{ path: skills }]"),
         {
-          [`skills/${name}/SKILL.md`]: bareSkillText(name),
-          "skills/review/SKILL.md": bareSkillText("review"),
+          "skills/tack-sources/SKILL.md": bareSkillText("tack-sources"),
+          "skills/tack-user-sources/SKILL.md": bareSkillText("tack-user-sources"),
         },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["skill/review"]);
-            expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
-            expect(catalog.quarantined[0]?.message).toBe(
-              `Tack reserves the skill name ${name} for the skill it generates for ${owner}. Rename this skill.`,
-            );
+            expect(resources(catalog)).toEqual(["skill/tack-sources", "skill/tack-user-sources"]);
+            expect(quarantines(catalog)).toEqual([]);
           }),
       ),
+  );
+
+  test.effect.each([
+    ["with guidance", ["guidance:", "  - when: Before any edit.", "    body: Branch first."]],
+    ["without guidance", []],
+  ] as const)(
+    "takes source-guidance-tk, the name of a source's guidance skill, only for a source %s",
+    ([, guidance]) =>
+      withSource(
+        declare("source", ...guidance, "skills: [{ path: skills }]"),
+        { "skills/source-guidance-tk/SKILL.md": bareSkillText("source-guidance-tk") },
+        (fixture) =>
+          Effect.gen(function* () {
+            const catalog = yield* catalogOf(fixture);
+            if (guidance.length === 0) {
+              expect(resources(catalog)).toEqual(["skill/source-guidance-tk"]);
+              expect(catalog.takenGeneratedNames).toBeUndefined();
+              return;
+            }
+            // A taken generated name is no quarantine: it keeps the skill out and stops every link.
+            expect(resources(catalog)).toEqual([]);
+            expect(quarantines(catalog)).toEqual([]);
+            expect(catalog.takenGeneratedNames).toMatchObject([
+              {
+                resource: {
+                  kind: "skill",
+                  name: "source-guidance-tk",
+                  source: "source",
+                  sourcePath: fixture.root,
+                  path: `${fixture.root}/skills/source-guidance-tk`,
+                },
+                holder: { _tag: "generated", generatedFor: "the guidance of the source source" },
+              },
+            ]);
+          }),
+      ),
+  );
+
+  test.effect.each([
+    { name: "tack-user-resources", taken: true },
+    // No built-in source is present here, so the names of their guidance skills are free.
+    { name: "tack-guidance-tk", taken: false },
+    { name: "tack-docs-guidance-tk", taken: false },
+  ])("takes $name from any source: $taken, with no built-in source present", ({ name, taken }) =>
+    withSource(
+      declare("source", "skills: [{ path: skills }]"),
+      { [`skills/${name}/SKILL.md`]: bareSkillText(name) },
+      (fixture) =>
+        Effect.gen(function* () {
+          const catalog = yield* catalogOf(fixture);
+          expect(resources(catalog)).toEqual(taken ? [] : [`skill/${name}`]);
+          expect(catalog.takenGeneratedNames?.map((use) => use.resource.name)).toEqual(
+            taken ? [name] : undefined,
+          );
+        }),
+    ),
   );
 
   test.effect("reports a source's description and guidance on its inspection", () =>

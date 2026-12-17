@@ -24,7 +24,7 @@ export const sourceLabelFacts = {
   label: Schema.optionalKey(Schema.String),
   description: Schema.optionalKey(Schema.String),
   guidance: Schema.optionalKey(SourceGuidanceSchema),
-  labelOrigin: Schema.optionalKey(Schema.Literals(["declared", "derived", "none", "clashing"])),
+  labelOrigin: Schema.optionalKey(Schema.Literals(["declared", "derived", "clashing"])),
   maintainers: Schema.optionalKey(Schema.Array(Schema.String)),
   dependsOn: Schema.optionalKey(Schema.Array(Schema.String)),
   labelIssues: Schema.optionalKey(Schema.Array(SourceLabelIssueSchema)),
@@ -65,6 +65,8 @@ export type SourceInspection =
  */
 export type DeclaredSourceInspection = {
   readonly origin?: "builtin" | "bundle";
+  /** Present on a bundle-provided source that nothing in Tack's state uses: it holds no name. */
+  readonly unusedBundle?: true;
 } & SourceLabelFacts &
   (
     | {
@@ -82,18 +84,27 @@ export type DeclaredSourceInspection = {
 /** A heads-up about a healthy source. */
 export type SourceWarning = typeof SourceWarningSchema.Type;
 
+/** Whether a source warns that it declares no resources, so nothing from it is cataloged. */
+export const declaresNothing = (source: {
+  readonly status: "healthy" | "unhealthy";
+  readonly warnings?: ReadonlyArray<SourceWarning>;
+}) => (source.warnings ?? []).some(({ code }) => code === "source-declares-no-resources");
+
+/** The label that names one source alone: none when it has no label or shares it with another. */
+export const usableLabelOf = (source: {
+  readonly label?: string;
+  readonly labelOrigin?: string;
+}) => (source.labelOrigin === "clashing" ? undefined : source.label);
+
 /**
  * The shortest exact target that names a registered source in a command line: its label, or the
  * path of its folder when it has no usable label, as for a clash or a source Tack cannot read.
  */
 export const sourceTargetOf = (source: {
   readonly label?: string;
-  readonly labelOrigin?: "declared" | "derived" | "none" | "clashing";
+  readonly labelOrigin?: "declared" | "derived" | "clashing";
   readonly registration: { readonly canonicalPath: string };
-}) =>
-  source.label === undefined || source.labelOrigin === "clashing"
-    ? source.registration.canonicalPath
-    : source.label;
+}) => usableLabelOf(source) ?? source.registration.canonicalPath;
 
 /** The label of each source that has one, by its registration ID, as docs mount paths read it. */
 export const sourceLabelsOf = (

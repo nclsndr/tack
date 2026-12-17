@@ -56,6 +56,6 @@ it("never calls the program Tack links into an agent in the built-in or generate
   const skills = [join(repositoryRoot, "apps/cli/src/builtins"), ...extensionBuiltIns].flatMap(
     builtInMarkdown,
   );
-  const generated = join(repositoryRoot, "apps/cli/src/domain/generated/sources-skill.ts");
+  const generated = join(repositoryRoot, "apps/cli/src/domain/generated/guidance-skill.ts");
   expect(retiredLines([...skills, generated])).toEqual([]);
 });

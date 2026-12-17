@@ -43,7 +43,6 @@ import { profileFixture } from "#test/support/profile-fixture.ts";
 import { exitCodeForEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
-import { StateStore } from "../../src/services/state-store.ts";
 import { runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 import { readBundleArchive } from "../../src/features/profiles/bundle-read.ts";
 import { packBundle, buildBundleManifest } from "../../src/domain/bundles/bundle-codec.ts";
@@ -55,17 +54,12 @@ const capture = (args: ReadonlyArray<string>) =>
   );
 
 it.layer(LiveTestLayer)("checker public results", (test) => {
-  test.effect("uses one error status for a combined report without reading state", () =>
+  test.effect("uses one error status for a combined report", () =>
     Effect.gen(function* () {
       const f = yield* profileFixture;
-      const store = yield* StateStore;
+      // A source check reads the state's sources even for a path, for the generated skills' names.
       const run = (args: ReadonlyArray<string>) =>
-        f.run(capture(args)).pipe(
-          Effect.provideService(StateStore, {
-            ...store,
-            read: () => Effect.die("stateless route read operator state"),
-          }),
-        );
+        f.run(capture(["--state-dir", f.path.join(f.home, "state"), ...args]));
       const success = yield* run(["source", "check", f.source]);
       expect(exitCodeForEnvelope(success)).toBe(0);
       expect(success.result).toMatchObject({ kind: "check-report", summary: { errors: 0 } });

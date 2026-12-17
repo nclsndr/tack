@@ -4,7 +4,13 @@ import { compareCodeUnits } from "@tackup/definitions";
 import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { seedSource, skillText } from "#test/support/source-tree.ts";
-import { hostTack, humanTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+import {
+  hostTack,
+  humanTack,
+  registerClashingSource,
+  withTackWorld,
+  type TackWorld,
+} from "#test/support/tack-world.ts";
 
 const decodeChoices = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -31,8 +37,9 @@ const twoSources = Effect.fnUntraced(function* (world: TackWorld) {
     "tack.yaml": "version: 1\nname: more\nskills: [{path: skills}]\n",
     "skills/review/SKILL.md": review("more"),
   });
-  for (const folder of [tools, more])
-    expectSuccess(yield* hostTack(world, ["source", "add", folder, "--apply"]));
+  expectSuccess(yield* hostTack(world, ["source", "add", tools, "--apply"]));
+  // Its review takes the name of tools' skill, which `source add` refuses, as a later edit would.
+  yield* registerClashingSource(world, more);
   return more;
 });
 

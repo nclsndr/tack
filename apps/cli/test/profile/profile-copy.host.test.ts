@@ -9,7 +9,9 @@ import { initialExplorerState, stepExplorer } from "../../src/cli/explorer/model
 import { makeStyle } from "../../src/cli/human/style.ts";
 import type { RouteServices } from "../../src/cli/envelope/route-services.ts";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, FileSystem, Path } from "effect";
+import { expectSuccess } from "#test/support/envelope.ts";
+import { hostTack, withTackWorld, worldGuidanceSkillName } from "#test/support/tack-world.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
@@ -546,14 +548,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         expect(yield* readState(f.options)).toEqual(before);
       }),
   );
-  for (const situation of [
-    "declared",
-    "unnamed",
-    "missing",
-    "duplicate",
-    "reserved",
-    "relocated",
-  ] as const) {
+  for (const situation of ["declared", "unnamed", "missing", "duplicate", "relocated"] as const) {
     test.effect(`save, check and apply agree on ${situation} external names`, () =>
       Effect.gen(function* () {
         const f = yield* profileFixture;
@@ -589,10 +584,9 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         const extras: string[] = [];
         if (situation === "unnamed")
           yield* f.write("team/tack.yaml", "version: 1\nagents: [{path: audit.md}]\n");
-        if (situation === "reserved")
-          yield* f.write("team/tack.yaml", "version: 1\nname: tack\nagents: [{path: audit.md}]\n");
         if (situation === "duplicate") {
           yield* f.write("duplicate/tack.yaml", "version: 1\nname: team\nagents: []\n");
+          // It declares team's label too, so neither source has it.
           yield* registerSource(f.options, { sourcePath: f.path.join(f.root, "duplicate") });
           extras.push(f.path.join(f.root, "duplicate"));
         }
@@ -627,7 +621,16 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           ...(situation === "missing" ? [] : [companion]),
           ...extras,
         ]);
-        expect(checked.summary.errors === 0, JSON.stringify(checked.findings)).toBe(allowed);
+        // A check of both folders reports each one's clash.
+        expect(
+          checked.findings.filter(({ severity }) => severity === "error").map(({ code }) => code),
+        ).toEqual(
+          situation === "duplicate"
+            ? expect.arrayContaining(["source-label-clash"])
+            : allowed
+              ? []
+              : expect.arrayContaining([expect.any(String)]),
+        );
         const apply = yield* f.run(
           runProfileApply(f.options, { ...f.request, reference: "tools:baseline", apply: false }),
         );
@@ -636,4 +639,43 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       }),
     );
   }
+
+  test.effect("saves a project that excludes a generated skill, and leaves that skill out", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        expectSuccess(
+          yield* hostTack(fixture, [
+            "pick",
+            "exclude",
+            `generated:skill:${worldGuidanceSkillName}`,
+            "--project",
+            "workspace",
+          ]),
+        );
+        expectSuccess(
+          yield* hostTack(fixture, [
+            "profile",
+            "save",
+            "source",
+            "daily",
+            "--input",
+            "project",
+            "--project",
+            "workspace",
+            "--apply",
+          ]),
+        );
+        const saved = yield* fs.readFileString(
+          path.join(fixture.sourceDirectory, "profiles", "daily.yaml"),
+        );
+        expect(Bun.YAML.parse(saved)).toEqual({
+          version: 1,
+          name: "daily",
+          members: ["source:skill:valid"],
+        });
+      }),
+    ),
+  );
 });

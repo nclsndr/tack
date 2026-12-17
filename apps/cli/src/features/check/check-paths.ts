@@ -10,6 +10,7 @@ import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { checkSource } from "../sources/source-check.ts";
+import { stageSourceLabels } from "../sources/source.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
@@ -42,6 +43,8 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
     readonly documentationDetectors?: ReadonlyArray<DocumentRule>;
     /** The registered sources, when a target named one by label or registration ID. */
     readonly registrations?: ReadonlyArray<SourceRegistration>;
+    /** The sources of the state, whose generated skills' names a checked skill must not take. */
+    readonly stateSources?: ReadonlyArray<DeclaredSourceInspection>;
   } = {},
 ) {
   const path = yield* Path.Path;
@@ -72,6 +75,18 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   const sources: ReadonlyArray<DeclaredSourceInspection> =
     snapshot === undefined ? [] : yield* snapshot.sourceInspections;
   const catalog = snapshot === undefined ? undefined : yield* snapshot.catalog;
+  // Every healthy source of the check staged among the sources of the state at once, so a label
+  // that targets share with each other and with registered sources is one clash naming them all,
+  // and a target not registered is named by its folder, without an ID.
+  const stateSources = options.stateSources ?? [];
+  const { staged: labelled } = stageSourceLabels(
+    stateSources,
+    sources.flatMap((source) =>
+      source.status === "healthy"
+        ? [{ canonicalPath: source.registration.canonicalPath, declaration: source.declaration }]
+        : [],
+    ),
+  );
   const unresolvedEdges = catalog === undefined ? [] : unresolvedDependencyEdges(catalog);
   const checks: CheckItem[] = [];
   const findings: CheckFinding[] = [];
@@ -182,9 +197,21 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       ),
     );
   });
+  // The folders checked that the state does not hold, each present beside the others: a skill or
+  // agent name two of them share is reported as one the state holds.
+  const targets = sources.filter(
+    ({ registration }) =>
+      folders.includes(registration.canonicalPath) &&
+      stateSources.every(
+        (state) => state.registration.canonicalPath !== registration.canonicalPath,
+      ),
+  );
   const observeSource = Effect.fnUntraced(function* (directory: string) {
     if (firstVisit("source", directory) === false) return;
-    const report = yield* checkSource(directory);
+    const report = yield* checkSource(directory, [
+      ...stateSources,
+      ...targets.filter(({ registration }) => registration.canonicalPath !== directory),
+    ]);
     checks.push({
       kind: "source",
       path: directory,
@@ -195,7 +222,10 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       (candidate) => candidate.registration.canonicalPath === directory,
     );
     if (inspected?.status !== "healthy" || catalog === undefined) return;
-    for (const issue of inspected.labelIssues ?? [])
+    const labelIssues = labelled
+      .filter(({ inspection }) => inspection.registration.canonicalPath === directory)
+      .flatMap(({ inspection }) => inspection.labelIssues ?? []);
+    for (const issue of labelIssues)
       readFailure(path.join(directory, declarationFileName), issue.code, issue.message);
     findings.push(
       ...(yield* dependencyEdgeFindings(

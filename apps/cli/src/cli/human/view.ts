@@ -2,6 +2,7 @@ import { Predicate } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
+import { isSourceLengthCode, labelClashCode } from "../../domain/sources/source-schema.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { dependencyBlockerSentences } from "./dependency-blockers.ts";
 import type { ReferenceAddress, Style } from "./style.ts";
@@ -49,6 +50,17 @@ export const profileText = (
 /** `1 skill`, `2 skills`. */
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
   `${count} ${count === 1 ? singular : pluralForm}`;
+
+/**
+ * `1 label clash`, `2 taken names`: the source errors a healthy source can carry, each counted when
+ * there is one, so a summary never calls such sources healthy. A label clash is one error however
+ * many sources share the label; a taken name is a skill or agent whose name a generated skill or a
+ * resource of another source holds.
+ */
+export const sourceErrorCounts = (labelClashes: number, takenNames: number) => [
+  ...(labelClashes === 0 ? [] : [plural(labelClashes, "label clash", "label clashes")]),
+  ...(takenNames === 0 ? [] : [plural(takenNames, "taken name")]),
+];
 
 /** `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder. */
 export const keptByText = (keptBy: ReadonlyArray<string>) => `kept, read by ${keptBy.join(", ")}`;
@@ -288,7 +300,13 @@ export const diagnosticLines = (
       }
       const mark = severityMark(diagnostic.severity, style);
       const message = messageLines(diagnostic.message, style.width - 4, style);
-      const subject = subjectText(diagnostic, style);
+      // A label clash's message names each source of the label by its folder and registration, and
+      // a warning about text past a limit its source and field, which their details repeat for
+      // automation.
+      const subject =
+        diagnostic.code === labelClashCode || isSourceLengthCode(diagnostic.code)
+          ? undefined
+          : subjectText(diagnostic, style);
       const detail = `${severityWord(diagnostic.severity)} ${diagnostic.code}${subject === undefined ? "" : ` · ${subject}`}`;
       const blockers =
         diagnostic.code === "dependency-blocked" && Predicate.isObject(diagnostic.details)

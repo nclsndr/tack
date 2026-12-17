@@ -91,7 +91,6 @@ const reach: ImportReach = {
   ],
   fixedProfileProjects: [],
   user: { receives: false, reason: "user activation is opt-in" },
-  collisions: [],
   undeclaredDependencies: [],
 };
 
@@ -308,7 +307,6 @@ const cases: ReadonlyArray<readonly [string, PublicEnvelope]> = [
           name: "creator",
           fixedProfileProjects: [fixedCi],
           user: { receives: true, reason: "selected by default" },
-          collisions: [{ namespace: "project demo", with: "acme:creator" }],
           undeclaredDependencies: ["acme:helper"],
         },
         { ...reach, projects: [] },
