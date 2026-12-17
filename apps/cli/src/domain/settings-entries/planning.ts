@@ -12,10 +12,9 @@ import { settingsEntryRecordIdentity, type SettingsEntryRecord } from "./record-
 import { sortAndDedupeStrings } from "../identity/ordering.ts";
 import { deepStrictEqual, isPlainObject } from "../identity/portable.ts";
 import {
-  countHandler,
   editedHandlers,
   handlersOf,
-  samePlacedHandler,
+  holdsBeyond,
   withEntries,
   withoutHandlers,
   type HookEntry,
@@ -45,8 +44,8 @@ export type SettingsFileInput = {
   readonly selected: ReadonlyArray<SelectedHook>;
   /** Tack's records of this file, of the sources this sync covers. */
   readonly records: ReadonlyArray<SettingsEntryRecord>;
-  /** Every entry Tack's records of this file hold, of any source: groups the file holds for them. */
-  readonly ownedEntries: ReadonlyArray<HookEntry>;
+  /** Every record Tack has of this file, of any source: the file holds groups for each. */
+  readonly fileRecords: ReadonlyArray<SettingsEntryRecord>;
   /** The hook events the harness runs, or every event when undefined. */
   readonly events?: ReadonlyArray<string>;
   /**
@@ -113,16 +112,9 @@ export const adapterRunsHook = (adapter: AdapterId, hook: Pick<SelectedHook, "en
   );
 };
 
-/**
- * Whether the file holds the handler beyond the copies Tack's records account for: one that
- * someone else wrote.
- */
-const holdsUnowned = (
-  document: SettingsDocument,
-  owned: ReadonlyArray<PlacedHandler>,
-  placed: PlacedHandler,
-) =>
-  countHandler(document, placed) > owned.filter((each) => samePlacedHandler(each, placed)).length;
+/** The handlers Tack's records say it wrote. */
+const recordedHandlers = (records: ReadonlyArray<SettingsEntryRecord>) =>
+  records.flatMap((record) => handlersOf(record.entries));
 
 type Decision = {
   readonly action?: SettingsEntryAction;
@@ -138,8 +130,9 @@ const decideUnrecorded = (
   document: SettingsDocument,
   input: SettingsFileInput,
 ): Decision => {
-  const owned = handlersOf(input.ownedEntries);
-  const unowned = handlersOf(hook.entries).map((placed) => holdsUnowned(document, owned, placed));
+  const owned = recordedHandlers(input.fileRecords);
+  // A copy beyond those Tack's records account for is one that someone else wrote.
+  const unowned = handlersOf(hook.entries).map((placed) => holdsBeyond(document, owned, placed));
   if (unowned.every((held) => held === false))
     return { action: { _tag: "entry-add", resource: hook.resource, entries: hook.entries } };
   return input.force === true && unowned.every((held) => held === true)
@@ -148,24 +141,26 @@ const decideUnrecorded = (
 };
 
 /**
- * What one selected hook needs: nothing, its groups written, replaced, adopted, or a conflict. A
- * recorded handler the file no longer holds is drift; `--force` writes the hook's groups again in
- * place of each edited copy it can tell apart, and beside the others.
+ * What a selected hook Tack has a record of needs: nothing, its groups replaced, or a conflict. A
+ * recorded handler the file no longer holds is drift, and one copy is enough for every hook that
+ * wants it; `--force` writes the hook's groups again in place of each edited copy it can tell apart,
+ * and beside the others. None of the `owned` handlers is an edited copy.
  */
-const decideSelected = (
+const decideRecorded = (
   hook: SelectedHook,
-  record: SettingsEntryRecord | undefined,
+  record: SettingsEntryRecord,
   document: SettingsDocument,
-  input: SettingsFileInput,
+  owned: ReadonlyArray<PlacedHandler>,
+  force: boolean,
 ): Decision => {
-  if (record === undefined) return decideUnrecorded(hook, document, input);
   const { missing, replaces, ambiguous, beside } = editedHandlers(
     document,
     record.entries,
-    handlersOf(input.ownedEntries),
+    owned,
+    [],
   );
   if (missing.length > 0)
-    return input.force === true
+    return force === true
       ? {
           action: {
             _tag: "entry-replace",
@@ -193,25 +188,50 @@ const decideSelected = (
 
 /**
  * What a record of a hook no longer selected needs: the handlers the file still holds as recorded
- * removed, a changed one left as the operator's, or only its record forgotten when none is left. It
- * is forgotten as `changed` when the file holds an edited copy of one, which keeps running, or as
- * `absent` when nothing of it is left.
+ * removed, a changed one left as the operator's, or only its record forgotten when none is left. A
+ * copy that a hook that stays claims is that hook's, never this one's. The record is forgotten as
+ * `changed` when the file holds an edited copy of one, which keeps running, or as `absent` when
+ * nothing of it is left.
  */
 const decideDeselected = (
   record: SettingsEntryRecord,
   document: SettingsDocument,
-  input: SettingsFileInput,
+  owned: ReadonlyArray<PlacedHandler>,
+  claimed: ReadonlyArray<PlacedHandler>,
 ): SettingsEntryAction => {
-  const { missing, replaces } = editedHandlers(
-    document,
-    record.entries,
-    handlersOf(input.ownedEntries),
-  );
+  const { missing, replaces } = editedHandlers(document, record.entries, owned, claimed);
   if (missing.length < handlersOf(record.entries).length)
     return { _tag: "entry-remove", record, left: replaces };
   return replaces.length === 0
     ? { _tag: "entry-retire", record, reason: "absent", left: [] }
     : { _tag: "entry-retire", record, reason: "changed", left: replaces };
+};
+
+/** The handlers of the hooks that a file's actions adopt. */
+const adoptedHandlers = (actions: ReadonlyArray<SettingsEntryAction>) =>
+  actions.flatMap((action) => (action._tag === "entry-adopt" ? handlersOf(action.entries) : []));
+
+/** The actions among decisions. */
+const actionsOf = (decisions: ReadonlyArray<Decision>) =>
+  decisions.flatMap(({ action }) => (action === undefined ? [] : [action]));
+
+/**
+ * The handlers the file holds for hooks that a file's actions leave there: those of each record no
+ * action concerns, and of each hook an action adopts. A removal never takes a copy they account for.
+ */
+const claimedHandlers = (
+  records: ReadonlyArray<SettingsEntryRecord>,
+  actions: ReadonlyArray<SettingsEntryAction>,
+): ReadonlyArray<PlacedHandler> => {
+  const concerned = new Set(
+    actions.map((action) => resourceAddressIdentity(actionResource(action))),
+  );
+  return [
+    ...recordedHandlers(
+      records.filter(({ resource }) => concerned.has(resourceAddressIdentity(resource)) === false),
+    ),
+    ...adoptedHandlers(actions),
+  ];
 };
 
 /**
@@ -244,17 +264,47 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
   );
   const selected = new Set(runnable.map((hook) => resourceAddressIdentity(hook.resource)));
-  const decisions = [
-    ...runnable.map((hook) =>
-      decideSelected(hook, recordOf.get(resourceAddressIdentity(hook.resource)), document, input),
+  const hooks = runnable.map((hook) => {
+    const record = recordOf.get(resourceAddressIdentity(hook.resource));
+    return record === undefined
+      ? { decision: decideUnrecorded(hook, document, input) }
+      : { hook, record };
+  });
+  // A handler that is exactly one of a hook adopted here is that hook's, never another's edited copy.
+  const owned = [
+    ...recordedHandlers(input.fileRecords),
+    ...adoptedHandlers(
+      actionsOf(hooks.flatMap((each) => ("decision" in each ? [each.decision] : []))),
     ),
-    ...input.records
-      .filter((record) => selected.has(resourceAddressIdentity(record.resource)) === false)
-      .map((record): Decision => ({ action: decideDeselected(record, document, input) })),
   ];
+  const decisions = hooks.map((each) =>
+    "decision" in each
+      ? each.decision
+      : decideRecorded(each.hook, each.record, document, owned, input.force),
+  );
+  const selectedActions = actionsOf(decisions);
+  const deselected = new Map(
+    [...recordOf].filter(([identity]) => selected.has(identity) === false),
+  );
+  // An edited copy that this plan replaces for a selected hook goes, so no leaving hook leaves it.
+  const replaced = selectedActions.flatMap((action) =>
+    action._tag === "entry-replace" ? action.replaces : [],
+  );
+  // Each deselected record gets an action below, so applying the plan finds these same claims.
+  const claimed = claimedHandlers(
+    input.fileRecords.filter(
+      ({ resource }) => deselected.has(resourceAddressIdentity(resource)) === false,
+    ),
+    selectedActions,
+  );
   return {
     ...base,
-    actions: decisions.flatMap(({ action }) => (action === undefined ? [] : [action])),
+    actions: [
+      ...selectedActions,
+      ...[...deselected.values()].map((record) =>
+        decideDeselected(record, document, [...owned, ...replaced], claimed),
+      ),
+    ],
     conflicts: decisions.flatMap(({ conflict }) => (conflict === undefined ? [] : [conflict])),
     skipped,
   };
@@ -291,12 +341,19 @@ const removedBy = (action: SettingsEntryAction): ReadonlyArray<PlacedHandler> =>
 const addedBy = (action: SettingsEntryAction): ReadonlyArray<HookEntry> =>
   action._tag === "entry-add" || action._tag === "entry-replace" ? action.entries : [];
 
-/** The document after a file's actions: every removal first, then every addition. */
+/**
+ * The document after a file's actions: every removal first, then every addition. A removal leaves
+ * the copies that the hooks of the file's other `records` claim.
+ */
 export const documentAfter = (
   document: SettingsDocument,
   actions: ReadonlyArray<SettingsEntryAction>,
+  records: ReadonlyArray<SettingsEntryRecord>,
 ): SettingsDocument =>
-  withEntries(withoutHandlers(document, actions.flatMap(removedBy)), actions.flatMap(addedBy));
+  withEntries(
+    withoutHandlers(document, actions.flatMap(removedBy), claimedHandlers(records, actions)),
+    actions.flatMap(addedBy),
+  );
 
 /** The record an action leaves for its hook in its file, or none. */
 const recordAfter = (

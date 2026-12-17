@@ -20,7 +20,7 @@ const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
 
 /** The document without the entries' handlers, as a removal of a hook takes them out. */
 const withoutEntries = (document: SettingsDocument, entries: ReadonlyArray<HookEntry>) =>
-  withoutHandlers(document, handlersOf(entries));
+  withoutHandlers(document, handlersOf(entries), []);
 
 const review = { hooks: [{ type: "command", command: "tack docs review pending", timeout: 10 }] };
 const lint = { matcher: "Edit", hooks: [{ type: "command", command: "lint" }] };
@@ -61,6 +61,23 @@ describe("hook entries", () => {
     });
     expect(handlersOf([{ event: "Stop", group: {} }])).toEqual([]);
   });
+
+  it.each(["constructor", "toString", "hasOwnProperty", "__proto__"])(
+    "writes, finds and removes a handler under the event %s, which every object inherits",
+    (event) => {
+      const entry = { event, group: review };
+      const document = { hooks: { Stop: [theirs] } };
+      expect(holdsEntry(document, entry)).toBe(false);
+      expect(withoutEntries(document, [entry])).toEqual(document);
+      const written = withEntries(document, [entry]);
+      expect(Object.entries(written.hooks ?? {})).toEqual([
+        ["Stop", [theirs]],
+        [event, [review]],
+      ]);
+      expect(holdsEntry(written, entry)).toBe(true);
+      expect(withoutEntries(written, [entry])).toEqual(document);
+    },
+  );
 
   it("finds a group's handlers in whatever group of the same matcher holds them now", () => {
     const pair = {
@@ -160,7 +177,7 @@ describe("the edited copies of recorded handlers", () => {
     const document = {
       hooks: { Stop: [{ hooks: [command("fmt --all", 10), command("lint", 60)] }] },
     };
-    expect(editedHandlers(document, [entry], [])).toEqual({
+    expect(editedHandlers(document, [entry], [], [])).toEqual({
       missing: handlersOf([entry]),
       replaces: [placedUnder(command("lint", 60))],
       ambiguous: [],
@@ -171,7 +188,7 @@ describe("the edited copies of recorded handlers", () => {
   it("finds no edited copy of a value that is no handler, and takes no such value as one", () => {
     const entry = { event: "Stop", group: { hooks: ["say", command("lint")] } };
     const document = { hooks: { Stop: ["shout", { hooks: ["shout", { type: "unknown" }] }] } };
-    expect(editedHandlers(document, [entry], [])).toEqual({
+    expect(editedHandlers(document, [entry], [], [])).toEqual({
       missing: handlersOf([entry]),
       replaces: [],
       ambiguous: [],

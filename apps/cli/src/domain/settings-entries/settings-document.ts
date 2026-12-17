@@ -115,6 +115,11 @@ export type SettingsIssue = typeof SettingsIssueSchema.Type;
 /** The `hooks` of a settings document: each event with its list of matcher groups. */
 type SettingsHooks = Readonly<Record<string, ReadonlyArray<Schema.Json>>>;
 
+/** The matcher groups the hooks hold under an event, none when they do not name it. */
+const groupsUnder = (hooks: SettingsHooks, event: string): ReadonlyArray<Schema.Json> =>
+  // A map, not the object: an event such as `constructor` must not find an inherited member.
+  new Map(Object.entries(hooks)).get(event) ?? [];
+
 /**
  * A settings document: a JSON object whose keys belong to the harness, Tack's entries among them,
  * and whose `hooks`, when present, lists the matcher groups of each event.
@@ -201,7 +206,7 @@ export const handlersOf = (entries: ReadonlyArray<HookEntry>): ReadonlyArray<Pla
 
 /** Every handler the document holds under an event, each with its group's other keys. */
 const handlersUnder = (document: SettingsDocument, event: string): ReadonlyArray<PlacedHandler> =>
-  (document.hooks?.[event] ?? []).flatMap((group) => {
+  groupsUnder(document.hooks ?? {}, event).flatMap((group) => {
     const parts = groupParts(group);
     return parts === undefined
       ? []
@@ -213,7 +218,7 @@ const handlersUnder = (document: SettingsDocument, event: string): ReadonlyArray
  * group is, its parts, the index of the handler's first copy in it, and how many copies it holds.
  */
 const holdersOf = (hooks: SettingsHooks, placed: PlacedHandler) =>
-  (hooks[placed.event] ?? []).flatMap((group, at) => {
+  groupsUnder(hooks, placed.event).flatMap((group, at) => {
     const parts = groupParts(group);
     if (parts === undefined || sameScope(parts.scope, placed.scope) === false) return [];
     const copies = parts.handlers.flatMap((handler, index) =>
@@ -224,7 +229,7 @@ const holdersOf = (hooks: SettingsHooks, placed: PlacedHandler) =>
   });
 
 /** Whether two placed handlers are the same handler in the same place. */
-export const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
+const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
   left.event === right.event &&
   sameScope(left.scope, right.scope) &&
   deepStrictEqual(left.handler, right.handler);
@@ -232,6 +237,18 @@ export const samePlacedHandler = (left: PlacedHandler, right: PlacedHandler) =>
 /** How many times the document holds the handler: under its event, in a group of the same scope. */
 export const countHandler = (document: SettingsDocument, placed: PlacedHandler) =>
   holdersOf(document.hooks ?? {}, placed).reduce((total, { count }) => total + count, 0);
+
+/**
+ * Whether the document holds the handler beyond the copies `claimed` accounts for, one copy for each
+ * equal handler there. Equal handlers carry no mark of whose they are, so only their count tells
+ * whether a copy is left that nobody else claims.
+ */
+export const holdsBeyond = (
+  document: SettingsDocument,
+  claimed: ReadonlyArray<PlacedHandler>,
+  placed: PlacedHandler,
+) =>
+  countHandler(document, placed) > claimed.filter((each) => samePlacedHandler(each, placed)).length;
 
 /**
  * The fields that say what a handler of each type runs: its command, its prompt, its URL, or its
@@ -269,7 +286,8 @@ export const placedHandlerText = (placed: PlacedHandler) => {
 /**
  * What became of the handlers of recorded entries that the document no longer holds as recorded:
  *
- * - `missing`: each recorded handler the document does not hold under its event and scope.
+ * - `missing`: each recorded handler the document does not hold under its event and scope, beyond the
+ *   copies that the `claimed` handlers of other hooks account for.
  * - `replaces`: the edited copy of a missing handler, which none of Tack's `owned` handlers is: the
  *   one handler of its event that runs the same thing as the recorded one, its timeout, matcher or
  *   another field edited. A handler that runs something else may be one Tack never wrote, however
@@ -286,8 +304,11 @@ export const editedHandlers = (
   document: SettingsDocument,
   entries: ReadonlyArray<HookEntry>,
   owned: ReadonlyArray<PlacedHandler>,
+  claimed: ReadonlyArray<PlacedHandler>,
 ) => {
-  const missing = handlersOf(entries).filter((placed) => countHandler(document, placed) === 0);
+  const missing = handlersOf(entries).filter(
+    (placed) => holdsBeyond(document, claimed, placed) === false,
+  );
   const unowned = [...new Set(missing.map(({ event }) => event))].flatMap((event) =>
     handlersUnder(document, event).filter((placed) =>
       owned.every((each) => samePlacedHandler(each, placed) === false),
@@ -348,7 +369,7 @@ const withHooks = (document: SettingsDocument, hooks: SettingsHooks): SettingsDo
  * other group and event keeps its handlers and its place, an operator's own empty list included.
  */
 const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHooks => {
-  const groups = hooks[placed.event] ?? [];
+  const groups = groupsUnder(hooks, placed.event);
   const found = holdersOf(hooks, placed)[0];
   if (found === undefined) return hooks;
   const rest = found.parts.handlers.toSpliced(found.first, 1);
@@ -361,11 +382,23 @@ const withoutHandler = (hooks: SettingsHooks, placed: PlacedHandler): SettingsHo
     : { ...hooks, [placed.event]: left };
 };
 
-/** The document without the handlers, wherever the groups of their scope hold them now. */
+/**
+ * The document without the handlers, wherever the groups of their scope hold them now. A copy that
+ * one of the `claimed` handlers, those of the hooks that stay, accounts for is never taken.
+ */
 export const withoutHandlers = (
   document: SettingsDocument,
   handlers: ReadonlyArray<PlacedHandler>,
-): SettingsDocument => withHooks(document, handlers.reduce(withoutHandler, document.hooks ?? {}));
+  claimed: ReadonlyArray<PlacedHandler>,
+): SettingsDocument =>
+  withHooks(
+    document,
+    handlers.reduce<SettingsHooks>(
+      (hooks, placed) =>
+        holdsBeyond({ hooks }, claimed, placed) ? withoutHandler(hooks, placed) : hooks,
+      document.hooks ?? {},
+    ),
+  );
 
 /**
  * The document with the entries added, each as its own matcher group at the end of its event, so
@@ -378,7 +411,10 @@ export const withEntries = (
   withHooks(
     document,
     entries.reduce<SettingsHooks>(
-      (hooks, entry) => ({ ...hooks, [entry.event]: [...(hooks[entry.event] ?? []), entry.group] }),
+      (hooks, entry) => ({
+        ...hooks,
+        [entry.event]: [...groupsUnder(hooks, entry.event), entry.group],
+      }),
       document.hooks ?? {},
     ),
   );

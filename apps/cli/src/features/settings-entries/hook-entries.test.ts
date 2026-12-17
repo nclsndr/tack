@@ -6,15 +6,21 @@ import type { SettingsFilePlan } from "../../domain/settings-entries/plan-schema
 import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
-import { applyHookEntries } from "./hook-entries.ts";
+import {
+  applyHookEntries,
+  observeUnsyncedHookEntries,
+  planHookEntryRemoval,
+} from "./hook-entries.ts";
 
-/** A writer that counts its checkpoints and keeps no state. */
-const countingWriter = () => {
+/** A writer that counts its checkpoints and always holds the state of the given records. */
+const countingWriter = (settingsEntries: ReadonlyArray<SettingsEntryRecord> = []) => {
   const checkpoints: Array<unknown> = [];
+  const held = emptyState();
+  const current = () => ({ ...held, data: { ...held.data, settingsEntries } });
   const writer: StateCheckpointWriter = {
-    current: emptyState,
+    current,
     checkpoint: (mutate) =>
-      Effect.map(mutate(emptyState()), ({ state, value }) => {
+      Effect.map(mutate(current()), ({ state, value }) => {
         checkpoints.push(state.data.settingsEntries);
         return value;
       }),
@@ -56,6 +62,27 @@ const settingsPlan = Effect.gen(function* () {
 
 /** The matcher group the planned hook writes. */
 const reviewGroup = { hooks: [{ type: "command", command: "review" }] };
+
+/**
+ * A settings file that two targets write, as a project rooted at the home folder shares Codex's
+ * `.codex/hooks.json` with the user: it holds one copy of the handler a hook of each recorded.
+ */
+const sharedFile = Effect.gen(function* () {
+  const { fs, path, settingsPath, record } = yield* settingsPlan;
+  const other: SettingsEntryRecord = {
+    ...record,
+    target: {
+      _tag: "project-root",
+      canonicalPath: path.dirname(path.dirname(settingsPath)),
+      projectName: "home",
+    },
+    resource: { ...record.resource, name: "twin" },
+  };
+  yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
+  const text = JSON.stringify({ hooks: { Stop: [reviewGroup] } });
+  yield* fs.writeFileString(settingsPath, text);
+  return { fs, settingsPath, record, other, text };
+});
 
 it.layer(LiveTestLayer)("applying hook entries", (test) => {
   test.effect("writes nothing and records nothing when the file broke after the plan", () =>
@@ -183,6 +210,46 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       expect(yield* applyHookEntries(writer, [adopt])).toEqual([{ _tag: "applied", settingsPath }]);
       expect(yield* fs.readFileString(settingsPath)).toBe(text);
       expect(checkpoints).toEqual([[record]]);
+    }),
+  );
+
+  test.effect(
+    "reports the one copy left for each hook that no sync plans, whatever the reason",
+    () =>
+      Effect.gen(function* () {
+        const { record, other } = yield* sharedFile;
+        const state = emptyState();
+        const unsynced = yield* observeUnsyncedHookEntries(
+          { ...state, data: { ...state.data, settingsEntries: [record, other] } },
+          () => true,
+        );
+        expect(unsynced).toMatchObject([
+          { hooks: ["twin"], reason: "root-unregistered", target: { _tag: "project-root" } },
+          { hooks: ["review"], reason: "adapter-disabled", target: { _tag: "user" } },
+        ]);
+      }),
+  );
+
+  test.effect("a cleanup keeps the copy that a hook of another target claims", () =>
+    Effect.gen(function* () {
+      const { fs, settingsPath, record, other, text } = yield* sharedFile;
+      const plans = yield* planHookEntryRemoval(
+        [record, other],
+        ({ target }) => target._tag === "user",
+      );
+      expect(plans).toMatchObject([{ actions: [{ _tag: "entry-retire", reason: "absent" }] }]);
+      const { writer, checkpoints } = countingWriter([record, other]);
+      yield* applyHookEntries(writer, plans);
+      expect(yield* fs.readFileString(settingsPath)).toBe(text);
+      expect(checkpoints).toEqual([[other]]);
+
+      // The file lost a copy after the plan: applying still takes none that the other hook claims.
+      const removal = plans.map((plan): SettingsFilePlan => ({
+        ...plan,
+        actions: [{ _tag: "entry-remove", record, left: [] }],
+      }));
+      yield* applyHookEntries(writer, removal);
+      expect(yield* fs.readFileString(settingsPath)).toBe(text);
     }),
   );
 

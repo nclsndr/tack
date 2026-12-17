@@ -916,7 +916,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
         expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
         const removed = flat(yield* humanTack(world, ["source", "remove", "team", "--apply"]));
         expect(removed).toContain(
-          "Hook entries stay in ~/.claude/settings.json and keep running: review-batches. The next `tack sync --all --apply` removes them.",
+          "Hook entries stay in ~/.claude/settings.json and keep running: review-batches. The next `tack sync --all --apply` removes those that no other picked hook needs.",
         );
         expect(removed).toContain("Next tack sync --all --apply");
         expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));

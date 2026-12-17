@@ -37,7 +37,6 @@ describe("portable deep strict equality", () => {
     "1",
     Number.NaN,
     0,
-    -0,
     null,
     undefined,
     [],
@@ -57,6 +56,11 @@ describe("portable deep strict equality", () => {
     expect(pairs.map(([left, right]) => deepStrictEqual(left, right))).toEqual(
       pairs.map(([left, right]) => nodeDeepEqual(left, right)),
     );
+  });
+
+  it("holds -0 and 0 equal, unlike node:util, as the JSON text of both is 0", () => {
+    expect(deepStrictEqual({ timeout: [-0] }, { timeout: [0] })).toBe(true);
+    expect(deepStrictEqual(0, -0)).toBe(true);
   });
 });
 
