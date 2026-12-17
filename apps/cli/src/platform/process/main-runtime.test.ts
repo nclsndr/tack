@@ -42,6 +42,29 @@ describe("CLI main runtime", () => {
     },
   );
 
+  it.each(["stdout", "stderr"] as const)(
+    "keeps running when %s is a terminal that closed, and fails on another error no one handles",
+    async (name) => {
+      const before = process[name].listeners("error");
+      const { exited } = stubExit();
+      runMain(Effect.never, { disableErrorReporting: true });
+      const failure = (code: string) => Object.assign(new Error(`write ${code}`), { code });
+
+      expect(() => process[name].emit("error", failure("EIO"))).not.toThrow();
+      // Effect's output sink reports a broken pipe itself, without a trace.
+      const handled = vi.fn();
+      process[name].on("error", handled);
+      expect(() => process[name].emit("error", failure("EPIPE"))).not.toThrow();
+      expect(handled).toHaveBeenCalledOnce();
+      process[name].off("error", handled);
+      expect(() => process[name].emit("error", failure("EPIPE"))).toThrow("write EPIPE");
+
+      process.emit("SIGHUP", "SIGHUP");
+      expect(await exited).toBe(130);
+      expect(process[name].listeners("error")).toEqual(before);
+    },
+  );
+
   it("leaves a successful program's exit to the event loop and detaches its listeners", async () => {
     const before = listenersOf();
     const { exit } = stubExit();

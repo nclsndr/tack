@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Option, Schema } from "effect";
-import { writeWhole } from "../write-whole.ts";
+import { removeHalfWritten, writeWhole } from "../write-whole.ts";
 import type { PageFacts } from "./facts.ts";
 
 /** The build folder of the reader cache at `cacheDirectory`, the folder its key versions. */
@@ -107,6 +107,14 @@ export type CorpusStore = {
 /** The folder of the build cache that holds one file per analysis key. */
 const corpusFolderOf = (buildCache: string) => join(buildCache, "corpus");
 
+/**
+ * Removes the files an engine killed in mid-write left half written in `buildCache`. Call it
+ * holding the session's lock, once the engine has ended.
+ */
+export async function removeHalfWrittenCache(buildCache: string): Promise<void> {
+  await Promise.all([buildCache, corpusFolderOf(buildCache)].map(removeHalfWritten));
+}
+
 /** The name of the file an analysis key's entries are kept in. */
 const nameOf = (key: string) =>
   `${createHash("sha256").update(key).digest("hex").slice(0, 24)}.json`;
@@ -139,14 +147,14 @@ export function fileCorpusStore(buildCache: string, options: { delay?: number } 
    * and on the first write the files of keys this session never read.
    */
   const sweep = async () => {
-    const names = await readdir(folder).catch((): string[] => []);
-    const stale = names.filter(
-      (name) =>
-        name.endsWith(".partial") === true ||
-        (swept === false && name.endsWith(".json") === true && known.has(name) === false),
-    );
+    await removeHalfWritten(folder);
+    if (swept === true) return;
     swept = true;
-    await Promise.all(stale.map((name) => rm(join(folder, name), { force: true })));
+    const names = await readdir(folder).catch((): string[] => []);
+    const unread = names.filter(
+      (name) => name.endsWith(".json") === true && known.has(name) === false,
+    );
+    await Promise.all(unread.map((name) => rm(join(folder, name), { force: true })));
   };
 
   const flush = (): Promise<void> => {

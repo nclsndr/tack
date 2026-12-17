@@ -87,6 +87,26 @@ export function guardUpgrades(server: EventEmitter | null): void {
   });
 }
 
+/** The signals that stop the engine: from its parent, or from the terminal its parent runs in. */
+export const stopSignals = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
+
+/**
+ * Starts a dev server without the stop-signal listeners it adds. Rsbuild's end the process as soon
+ * as its own server has closed, which cuts the engine's cleanup short; the engine closes that
+ * server itself.
+ */
+export async function withoutSignalListeners<A>(start: () => Promise<A>): Promise<A> {
+  const before = new Map(stopSignals.map((signal) => [signal, process.listeners(signal)]));
+  const started = await start();
+  stopSignals.forEach((signal) =>
+    process
+      .listeners(signal)
+      .filter((listener) => before.get(signal)?.includes(listener) === false)
+      .forEach((listener) => process.off(signal, listener)),
+  );
+  return started;
+}
+
 /** The port to serve on: the one asked for, or a free one for 0. */
 export const portFor = (requested: number) =>
   requested !== 0

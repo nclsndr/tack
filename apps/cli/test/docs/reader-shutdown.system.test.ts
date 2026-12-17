@@ -87,7 +87,8 @@ async function readerFiles(state: string, temporary: string) {
 
 /**
  * How a scenario ends the reader: a signal to the CLI, the engine dying under it, or the CLI's
- * terminal closing, which hangs up every process in its foreground group, the engine included.
+ * terminal, where Ctrl-C (SIGINT) or closing it (SIGHUP) signals every process in its foreground
+ * group, the engine included.
  */
 type Stop = {
   readonly signal: "SIGINT" | "SIGTERM" | "SIGHUP" | "SIGKILL";
@@ -101,7 +102,8 @@ it.each<Stop>([
   { signal: "SIGINT", target: "cli", edit: true, exitCode: 130 },
   { signal: "SIGTERM", target: "cli", edit: false, exitCode: 130 },
   { signal: "SIGHUP", target: "cli", edit: false, exitCode: 130 },
-  { signal: "SIGHUP", target: "terminal", edit: false, exitCode: 130 },
+  { signal: "SIGINT", target: "terminal", edit: true, exitCode: 130 },
+  { signal: "SIGHUP", target: "terminal", edit: true, exitCode: 130 },
   // A crashed engine runs none of its own cleanup.
   { signal: "SIGKILL", target: "engine", edit: false, exitCode: 1 },
 ])(
@@ -157,12 +159,12 @@ it.each<Stop>([
       "--port",
       String(port),
     ];
-    // A terminal closes through a real session: Python's standard pty module runs the CLI in one on
-    // macOS and Linux CI, then hangs up its foreground job and closes the terminal on request.
+    // A terminal signals its job through a real session: Python's standard pty module runs the CLI
+    // in one on macOS and Linux CI, then presses Ctrl-C in it or closes it on request.
     const child =
       target === "terminal"
         ? Bun.spawn({
-            cmd: ["python3", join(import.meta.dirname, "../support", "hangup-terminal.py"), ...cmd],
+            cmd: ["python3", join(import.meta.dirname, "../support", "terminal-job.py"), ...cmd],
             cwd: project,
             env,
             stdin: "pipe",
@@ -223,7 +225,7 @@ it.each<Stop>([
       });
       if (target === "cli") child.kill(signal);
       else if (target === "terminal") {
-        await child.stdin?.write("close\n");
+        await child.stdin?.write(signal === "SIGINT" ? "interrupt\n" : "close\n");
         await child.stdin?.end();
       } else {
         // The CLI opens no browser here, so its only direct child is the reader engine.
@@ -252,8 +254,12 @@ it.each<Stop>([
         written: expect.any(String),
       });
       expect(await readdir(build)).toEqual(expect.arrayContaining(["corpus", "reader", "stamps"]));
-      // Each page's facts, kept for the next session.
-      expect(await readdir(join(build, "corpus"))).toEqual([expect.stringMatching(/\.json$/)]);
+      // Each page's facts, kept for the next session: those of the last save, written whole.
+      const kept = await readdir(join(build, "corpus"));
+      expect(kept).toEqual([expect.stringMatching(/\.json$/)]);
+      expect(await readFile(join(build, "corpus", kept[0] ?? ""), "utf8")).toContain(
+        edit === true ? "Saved edit." : "Original content.",
+      );
     } finally {
       if (child.exitCode === null) child.kill("SIGINT");
       await until(() => child.exitCode !== null, "cleanup CLI exit");
