@@ -551,22 +551,34 @@ const isLinkedInto = (linked: ReadonlyArray<string>, folder: string, path: Path.
   linked.some((target) => target === folder || target.startsWith(`${folder}${path.sep}`));
 
 /**
+ * The folder of each skill Tack generated that a link record of `before` points at and no record
+ * of `after` points at, owed removals included, sorted: the folders that go with their last link.
+ */
+export const unlinkedGeneratedFolders = (
+  before: ReadonlyArray<LinkRecord>,
+  after: ReadonlyArray<LinkRecord>,
+) => {
+  const kept = new Set(linkedGeneratedFolders(after));
+  return [...new Set(linkedGeneratedFolders(before))]
+    .filter((folder) => kept.has(folder) === false)
+    .sort(compareCodeUnits);
+};
+
+/**
  * Removes from Tack's state the folder of each skill Tack generated that a link record of `before`
- * pointed at and no record of `after` points at, owed removals included: what one command
- * unlinked, such as the skills of a removed source, project or adapter. A folder no removed record
- * pointed at stays, such as one a sync wrote but could not link past a hand-made folder, and so
- * does one whose link Tack failed to remove, so no link it leaves points at nothing. The next sync
- * writes again what it links, and removes the folder of a project the state no longer holds.
+ * pointed at and no record of `after` points at ({@link unlinkedGeneratedFolders}): what one
+ * command unlinked, such as the skills of a removed source, project or adapter. A folder no
+ * removed record pointed at stays, such as one a sync wrote but could not link past a hand-made
+ * folder, and so does one whose link Tack failed to remove, so no link it leaves points at nothing.
+ * The next sync writes again what it links, and removes the folder of a project the state no
+ * longer holds.
  */
 export const pruneUnlinkedGeneratedSkills = (
   stateDirectory: string,
   before: ReadonlyArray<LinkRecord>,
   after: ReadonlyArray<LinkRecord>,
 ) => {
-  const kept = new Set(linkedGeneratedFolders(after));
-  const unlinked = [...new Set(linkedGeneratedFolders(before))]
-    .filter((folder) => kept.has(folder) === false)
-    .sort(compareCodeUnits);
+  const unlinked = unlinkedGeneratedFolders(before, after);
   return Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
     Effect.forEach(
       unlinked,

@@ -180,6 +180,17 @@ const selectionArgs = (selection: (typeof SelectedRemovalPlanSchema.Type)["selec
   return selection.containingRoot === undefined ? [] : ["--cwd", selection.containingRoot.root];
 };
 
+/** How many folders of the skills Tack generated a clean removes with their last link. */
+const generatedFolderLines = (folders: ReadonlyArray<string>, style: Style) =>
+  folders.length === 0
+    ? []
+    : paragraph(
+        folders.length === 1
+          ? "1 generated skill folder goes with its last link."
+          : `${plural(folders.length, "generated skill folder")} go with their last link.`,
+        { width: style.width, paint: style.dim },
+      );
+
 const selectedRemovalView = (command: SelectedCommand) =>
   removalView<SelectedCommand>(({ plan, applied }, envelope, style, details) => {
     const selection = plan.selection;
@@ -220,6 +231,7 @@ const selectedRemovalView = (command: SelectedCommand) =>
           : []),
         ...cleanupBlocks(plan, applied, style, spansTargets([plan]), details),
         applied === undefined ? finalizeLines(plan, style) : [],
+        applied === undefined ? generatedFolderLines(plan.generatedFolders ?? [], style) : [],
       ],
       hints: uniqueHints(
         applied === undefined

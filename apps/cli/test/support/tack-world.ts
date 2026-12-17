@@ -186,13 +186,35 @@ const copyGitTemplate = Effect.fnUntraced(function* (root: string) {
   );
 });
 
+/** The guidance skill Tack generates for the world's source, wherever a namespace links it. */
+export const worldGuidanceSkillName = "source-guidance-tk";
+
+/**
+ * The folder in the world's state of the skill `name` Tack generates for the project `projectName`,
+ * or for the user when it is absent.
+ */
+export const generatedSkillFolder = (fixture: TackWorld, name: string, projectName?: string) =>
+  projectName === undefined
+    ? `${fixture.stateDirectory}/generated/user/${name}`
+    : `${fixture.stateDirectory}/generated/projects/${projectName}/${name}`;
+
+/**
+ * The guidance skill of a `team` source whose guidance asks to ask the team first, as each
+ * namespace that links a resource of it gets it.
+ */
+export const teamGuidanceSkillName = "team-guidance-tk";
+
+/** The lines of a `team` declaration's guidance, which gives it {@link teamGuidanceSkillName}. */
+export const teamGuidance = [
+  "guidance:",
+  "  - when: Before you edit a resource of this source.",
+  "    body: Ask the team.",
+] as const;
+
 /**
  * Creates one isolated real-Git repository and initialized Tack project fixture. The repository
  * is a copy of a template and the Tack setup runs in process, so no child process starts.
  */
-/** The guidance skill Tack generates for the world's source, wherever a namespace links it. */
-export const worldGuidanceSkillName = "source-guidance-tk";
-
 export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;

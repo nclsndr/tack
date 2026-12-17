@@ -7,7 +7,12 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { readState } from "../../src/services/state-store.ts";
 import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import {
+  generatedSkillFolder,
+  hostTack,
+  withTackWorld,
+  worldGuidanceSkillName,
+} from "#test/support/tack-world.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
 const adapterDestination = (adapter: "codex" | "cursor", projectRoot: string, path: Path.Path) =>
@@ -346,5 +351,32 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
         }),
       ),
     { timeout: 20_000 },
+  );
+
+  maintenanceIt.effect(
+    "keeps a generated skill's folder while another adapter links it, and removes it with the last adapter's link",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          expectSuccess(
+            yield* hostTack(fixture, ["adapter", "enable", "claude", "codex", "--apply"]),
+          );
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          const folder = generatedSkillFolder(fixture, worldGuidanceSkillName, "workspace");
+          const linkOf = (folderName: string) =>
+            path.join(fixture.primaryRoot, folderName, "skills", worldGuidanceSkillName);
+          expect(yield* fileSystem.realPath(linkOf(".agents"))).toBe(folder);
+
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "codex", "--apply"]));
+          expect(yield* fileSystem.exists(linkOf(".agents"))).toBe(false);
+          expect(yield* fileSystem.realPath(linkOf(".claude"))).toBe(folder);
+
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "claude", "--apply"]));
+          expect(yield* fileSystem.exists(linkOf(".claude"))).toBe(false);
+          expect(yield* fileSystem.exists(folder)).toBe(false);
+        }),
+      ),
   );
 });

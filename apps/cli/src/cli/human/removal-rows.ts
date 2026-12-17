@@ -547,7 +547,7 @@ export const removalScopeBlock = (
   return scopeLines(
     scope._tag === "maintenance"
       ? "retained cleanup of projects and roots being removed"
-      : "every managed link, hook entry and retained cleanup obligation",
+      : "every managed link, hook entry and retained cleanup obligation, and the generated skills folder",
     style,
   );
 };

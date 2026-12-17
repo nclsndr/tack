@@ -293,6 +293,28 @@ describe("clean", () => {
     }),
   );
 
+  it.each([
+    [[], undefined],
+    [
+      ["/state/generated/user/team-guidance-tk"],
+      "1 generated skill folder goes with its last link.",
+    ],
+    [
+      ["/state/generated/user/team-guidance-tk", "/state/generated/user/tack-user-resources"],
+      "2 generated skill folders go with their last link.",
+    ],
+  ])(
+    "counts the %j generated skill folders a preview removes with their last link",
+    (folders, line) => {
+      const plan = { ...mixedPlan, ...(folders.length === 0 ? {} : { generatedFolders: folders }) };
+      const preview = flat(
+        render(cleanupEnvelope("state-clean", plan, undefined, projectSelection)),
+      );
+      if (line === undefined) expect(preview).not.toContain("generated skill folder");
+      else expect(preview).toContain(line);
+    },
+  );
+
   it("reproduces user and bare selectors in the apply hint", async () => {
     const user = removalPlan({ _tag: "selected-targets", targets: [userTarget] }, [
       removeOf(evidence("review", userTarget)),
@@ -608,6 +630,9 @@ describe("reset", () => {
       expect(output).toContain("last attempt interrupted: Cleanup was interrupted.");
       expect(hintsIn(output)).toEqual(["tack state reset --apply"]);
       expect(yield* parseHintsIn(output)).toEqual(["state reset"]);
+      expect(rowsOf(output).join(" ")).toContain(
+        "Scope every managed link, hook entry and retained cleanup obligation, and the generated skills folder",
+      );
     }),
   );
 

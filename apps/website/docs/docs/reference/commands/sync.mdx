@@ -85,7 +85,9 @@ does. [Targets](../commands#targets) describes which targets a sync covers.
 
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter and the kept
 folders its agent harness reads; sync refuses an adapter that is not enabled and names
-`tack adapter enable`, which previews enabling it and linking it on every target.
+`tack adapter enable`, which previews enabling it and linking it on every target. The
+[generated skills](../selection#generated-skills) are shared by every adapter, so a limited sync
+writes them as a full sync does, from every enabled adapter, and limits only their links.
 
 A disabled adapter's folder that another enabled adapter's agent harness reads keeps its links, and
 sync keeps it in step with your picks. Its unit is headed `codex → app · up to date · kept, read by
@@ -101,7 +103,8 @@ adapters a selected agent or hook does not reach, such as
 `Agents reach claude only: Tack does not link agents for codex.`, and
 `tack status` lists it as undelivered there with `capability-unsupported`.
 
-Sync also writes the [generated skills](../selection#generated-skills) of each namespace, and reports
+Sync also writes the [generated skills](../selection#generated-skills) of each namespace, each
+stale or missing one counted as a planned change, and reports
 each owed removal as a `pending-removal` partial diagnostic. While the docs extension is off it
 neither creates nor removes docs mounts, and warns with `extension-needed` when a registered source
 declares docs. A label several sources declare is one `source-label-clash` error, which names each

@@ -2,7 +2,7 @@
 
 Enable turns a live layer on for one project or the user, and disable turns it off; picks never change. Save writes a source profile and its declaration. Apply retains exact inventory for a complete dedicated target. None of them runs resource content.
 
-Selection copies omit built-in skills and say so in the preview.
+Selection copies omit built-in skills and say so in the preview. They hold no skill Tack generates either: an exclude of a `generated:` skill is not saved and blocks no save.
 
 ## CI agent for one repository
 

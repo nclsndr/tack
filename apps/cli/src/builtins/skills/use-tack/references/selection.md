@@ -44,7 +44,7 @@ Every sync reads the profile file as it is then, so a `git pull` that edits it r
 `tack sync --project PROJECT` previews without writing. Apply a preview with the flags that made it: `--apply` alone widens an `--adapter`, `--no-docs` or `--source` preview to everything.
 
 - A selected resource brings every resource its dependency edges name, opt-in ones included; an edge that cannot resolve blocks it.
-- `--adapter ID` (`claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode` or `pi`), repeatable, limits reconciliation to enabled adapters. An adapter that is not enabled fails with `adapter-not-enabled`: run `tack adapter enable ID`, whose `--apply` links it on every target.
+- `--adapter ID` (`claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode` or `pi`), repeatable, limits reconciliation to enabled adapters; the generated skills, which every adapter shares, are still written from every enabled adapter, and only their links are limited. An adapter that is not enabled fails with `adapter-not-enabled`: run `tack adapter enable ID`, whose `--apply` links it on every target.
 - `--source SOURCE` plans only that source's links and hook entries, the generated skills of each namespace that has one written from it or holds one of its links, and its warnings; a shared name still collides.
 - With no enabled adapter, sync reports `no-adapters-enabled` and delivers nothing.
 

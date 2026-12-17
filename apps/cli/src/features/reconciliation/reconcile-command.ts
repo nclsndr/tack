@@ -192,8 +192,10 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const plannedResolutions = namespaceResolutions.filter(
     (entry) => blocked.has(choiceNamespaceIdentity(entry.namespace)) === false,
   );
+  // The generated skills are written from every enabled adapter, as a full sync writes them: they
+  // are shared, so `--adapter` and `--no-adapters` limit only which of their links the plan makes.
   const everyGeneratedSkill = yield* generatedSkillsFor({
-    adapters: enabledAdapters,
+    adapters: yield* resolveEffectiveAdapters(state.data.enabledAdapters),
     catalog,
     state,
     layers,

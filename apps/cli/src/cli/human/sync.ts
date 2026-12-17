@@ -38,6 +38,10 @@ const docsSections = (
   });
 };
 
+/** The generated skills a sync writes: each that is stale or missing. */
+const writtenSkills = (reports: ReadonlyArray<GeneratedSkillReport>) =>
+  reports.filter((report) => report.state !== "current");
+
 /**
  * The guidance skills a sync writes: each that is stale or missing, which a preview will write and an
  * application wrote. A current one needs no line.
@@ -47,7 +51,7 @@ const generatedSkillsSection = (
   applied: boolean,
   style: Style,
 ): ReadonlyArray<ReadonlyArray<string>> => {
-  const written = reports.filter((report) => report.state !== "current");
+  const written = writtenSkills(reports);
   return written.length === 0
     ? []
     : [
@@ -158,7 +162,8 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
     docsSyncPart(entry, applied?.mounts[index], flags, style),
   );
   const hints = [...new Set(parts.flatMap((part) => part.hints))];
-  if (plan.resources !== null)
+  if (plan.resources !== null) {
+    const hookCounts = settingsEntryCounts(plan.settingsEntries ?? [], applied?.settingsEntries);
     return renderPlan(
       { ...envelope, plan: plan.resources, applied: applied?.resources ?? null },
       style,
@@ -170,9 +175,12 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
           ...docsSections(parts, true, style),
         ],
         hints,
-        ...settingsEntryCounts(plan.settingsEntries ?? [], applied?.settingsEntries),
+        // Each generated skill the sync writes is a change, as each hook entry is.
+        pending: hookCounts.pending + writtenSkills(plan.generatedSkills ?? []).length,
+        attention: hookCounts.attention,
       },
     );
+  }
   if (parts.length === 0)
     return frameView(envelope, style, {
       scope: "docs only",

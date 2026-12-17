@@ -29,6 +29,8 @@ import type { State } from "../../domain/state/state-schema.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import { unsyncedReasonOf } from "../../domain/state/state-intent.ts";
+import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
+import { unlinkedGeneratedFolders } from "../reconciliation/generated-skills.ts";
 
 /** Invocation-scoped inputs for cleaning or retrying managed links on selected targets. */
 export type SelectedRemovalOptions = {
@@ -152,16 +154,43 @@ const selectedRequest = Effect.fnUntraced(function* (
  * plan, with the selection echo a clean adds. A reset selects no targets, so it has none.
  */
 export const SelectedRemovalPlanSchema = RemovalPlanSchema.mapFields(
-  (fields) => ({ ...fields, selection: Schema.optionalKey(ReconciliationSelectionSchema) }),
+  (fields) => ({
+    ...fields,
+    selection: Schema.optionalKey(ReconciliationSelectionSchema),
+    /**
+     * The folders of the skills Tack generated that a clean removes with their last link; absent
+     * when there is none, and from a reset, which deletes every one with the state.
+     */
+    generatedFolders: Schema.optionalKey(Schema.Array(CanonicalPathSchema)),
+  }),
   // The plan's checks read only the removal fields, which the echo leaves as they are.
   { unsafePreserveChecks: true },
 );
 
 /** A selected removal and the plan it produced, with the selection it was built for. */
 export type SelectedRemovalExecution = RemovalExecution & {
-  readonly plan: RemovalPlan & { readonly selection: SelectionEcho };
+  readonly plan: RemovalPlan & {
+    readonly selection: SelectionEcho;
+    readonly generatedFolders?: ReadonlyArray<string>;
+  };
   /** The state document the removal was planned from. */
   readonly state: State;
+};
+
+/**
+ * The folders of the skills Tack generated that `plan` removes with their last link: those its
+ * removals and retirements leave no link record pointing at, as applying it prunes them. A blocked
+ * link keeps its record, and so its folder.
+ */
+const generatedFoldersOf = (plan: RemovalPlan, state: State) => {
+  const removed = new Set(
+    plan.actions.flatMap((action) => (action._tag === "blocked" ? [] : [action.destinationPath])),
+  );
+  const folders = unlinkedGeneratedFolders(
+    state.data.links,
+    state.data.links.filter((record) => removed.has(record.destinationPath) === false),
+  );
+  return folders.length === 0 ? {} : { generatedFolders: folders };
 };
 
 const runSelectedRemoval = (
@@ -181,7 +210,11 @@ const runSelectedRemoval = (
   }).pipe(
     Effect.map(({ applied, plan }): SelectedRemovalExecution => ({
       ...(applied === undefined ? {} : { applied }),
-      plan: { ...plan.plan, selection: plan.selection },
+      plan: {
+        ...plan.plan,
+        selection: plan.selection,
+        ...generatedFoldersOf(plan.plan, plan.state),
+      },
       state: plan.state,
     })),
   );

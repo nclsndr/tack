@@ -269,7 +269,8 @@ saves only the profile. An existing profile needs `--edit`. In `tack explore`, c
 the destination chooser, adjust the members, choose the source and name, then review the change.
 
 Built-in skills are always delivered and locked, so saved selections leave them out and say so in
-the preview. Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack
+the preview. A profile holds no [generated skill](../selection#generated-skills) either: an exclude
+of one, such as `generated:skill:team-guidance-tk`, is not saved and blocks no save. Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack
 could also copy a profile's members, their required dependencies and its docs into picks and
 attachments. Those stay yours; after you enable the profile, remove each one that it should own with
 `tack pick remove` or `tack docs detach`.

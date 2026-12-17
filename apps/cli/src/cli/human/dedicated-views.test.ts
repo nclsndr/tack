@@ -473,6 +473,40 @@ describe("sync view", () => {
     );
   });
 
+  it("counts each generated skill a sync rewrites as a change in the statement, and no current one", () => {
+    // A plan whose links are all up to date, so only the stale generated skill is work.
+    const skill = (state: string) => ({
+      namespace: { _tag: "user" },
+      name: `${state}-guidance-tk`,
+      path: `/state/generated/user/${state}-guidance-tk/SKILL.md`,
+      inputs: "0123456789abcdef",
+      state,
+    });
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      generatedSkills: [skill("stale"), skill("current")],
+    };
+    const rendered = (applied?: unknown) =>
+      flat(
+        renderDedicated(
+          envelopeOf({ command: "sync", plan, ...(applied === undefined ? {} : { applied }) }),
+          plainStyle,
+        ) ?? "",
+      );
+    const preview = rendered();
+    expect(preview).toContain("Nothing was written. 1 change planned.");
+    expect(preview).not.toContain("No change is planned.");
+    expect(
+      rendered({
+        kind: "sync-application",
+        resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+        mounts: [],
+      }),
+    ).toContain("No link changed; 1 other change applied.");
+  });
+
   it("names each hook a sync writes into a settings file, and counts it in the statement", () => {
     // A plan whose links are all up to date, so only the hook entries are work.
     const resources = humanFixture("plan-after").plan;
