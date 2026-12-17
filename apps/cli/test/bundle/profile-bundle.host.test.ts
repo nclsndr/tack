@@ -253,7 +253,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
               code: "profile-bundle-name-taken",
               message: expect.stringMatching(
                 new RegExp(
-                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill lint of the bundle source bundle-[0-9a-z]+ has the name of the skill lint of the source team at ${path.join(root, "team", "skills", "lint")}\\. The skill review of the bundle source bundle-[0-9a-z]+ has the name of the skill review of the source tools at ${path.join(root, "source", "skills", "review")}\\. Remove the source at ${path.join(root, "team")} \\(registration ${teamId}\\) and the source at ${path.join(root, "source")} \\(registration ${sourceId}\\) with \`tack source remove <registration ID>\`, then apply the bundle again\\.$`,
+                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill lint of the bundle source bundle-[0-9a-z]+ has the name of the skill lint of the source team at ${path.join(root, "team", "skills", "lint")}\\. The skill review of the bundle source bundle-[0-9a-z]+ has the name of the skill review of the source tools at ${path.join(root, "source", "skills", "review")}\\. Remove the source at ${path.join(root, "team")} \\(registration ${teamId}\\) and the source at ${path.join(root, "source")} \\(registration ${sourceId}\\) with \`tack source remove <registration ID>\`, then run this command again\\.$`,
                   "u",
                 ),
               ),
@@ -316,7 +316,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         expect(labelled.plan.findings).toEqual([
           {
             code: "profile-bundle-name-taken",
-            message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state. The label ${label} of a bundle source is declared by the source at ${holder} (registration ${holderId}). Remove the source at ${holder} (registration ${holderId}) with \`tack source remove <registration ID>\`, then apply the bundle again.`,
+            message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state. The label ${label} of a bundle source is declared by the source at ${holder} (registration ${holderId}). Remove the source at ${holder} (registration ${holderId}) with \`tack source remove <registration ID>\`, then run this command again.`,
           },
         ]);
         expect(yield* readState(options)).toEqual(before);

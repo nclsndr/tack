@@ -88,6 +88,11 @@ type LinkedSourcesInput = {
   readonly sourceMounts: ReadonlyArray<
     (state: State, projectName: string) => ReadonlyArray<SourceMount>
   >;
+  /**
+   * The identities of the built-in skills and agents linked for the user that a fixed user profile
+   * leaves in place: each one with a user link record whose link still resolves to it.
+   */
+  readonly userLinkedBuiltins: ReadonlySet<string>;
 };
 
 /** What one namespace links and excludes, which its generated skills are written from. */
@@ -108,7 +113,8 @@ type NamespaceLinks = {
  * Codex is on, is not linked, while one that a single adapter delivers is. A project leaves out a
  * resource that every adapter leaves to the user's link, as the planner does, so a source linked
  * only for the user is the user's alone. A fixed user profile's inventory never holds the built-in
- * sources' resources, which stay linked for the user under it, so the user links them too.
+ * sources' resources, and a sync under it neither links nor unlinks them, so the user links those
+ * whose link is still in place, and no other.
  */
 const namespaceLinksOf = (
   input: LinkedSourcesInput,
@@ -150,7 +156,10 @@ const namespaceLinksOf = (
           ...(profileApplicationFor(input.state, namespace) === undefined
             ? []
             : input.entries.flatMap((entry) =>
-                entry.origin === "builtin" ? [entry.address] : [],
+                entry.origin === "builtin" &&
+                input.userLinkedBuiltins.has(resourceAddressIdentity(entry.address))
+                  ? [entry.address]
+                  : [],
               )),
         ].filter((address) => input.adapters.some((adapter) => deliveredBy(adapter)(address)));
   return {
@@ -342,6 +351,49 @@ const userResourcesSkill = (
   ];
 };
 
+/**
+ * The identities of the built-in skills and agents whose user link Tack recorded and that still
+ * resolves to its source, read only under a fixed user profile, and those of the built-in sources
+ * the command links itself. A link that `state clean` removed has no record, and one deleted by
+ * hand no longer resolves, so neither is listed.
+ */
+const userLinkedBuiltinsOf = Effect.fnUntraced(function* ({
+  state,
+  sources,
+  catalog,
+  linkingBuiltins = new Set<string>(),
+}: {
+  readonly state: State;
+  readonly sources: ReadonlyArray<SourceInspection>;
+  readonly catalog: Catalog;
+  readonly linkingBuiltins?: ReadonlySet<string>;
+}) {
+  if (profileApplicationFor(state, { _tag: "user" }) === undefined) return new Set<string>();
+  const fileSystem = yield* FileSystem.FileSystem;
+  const builtins = new Set(
+    sources.flatMap(({ origin, registration }) => (origin === "builtin" ? [registration.id] : [])),
+  );
+  const linking = catalogLinkableEntries(catalog).flatMap(({ address }) =>
+    linkingBuiltins.has(address.sourceRegistrationId) ? [resourceAddressIdentity(address)] : [],
+  );
+  const resolving = yield* Effect.forEach(
+    state.data.links.filter(
+      (record) =>
+        record.target._tag === "user" &&
+        record.pendingOnly !== true &&
+        builtins.has(record.resource.sourceRegistrationId),
+    ),
+    (record) =>
+      fileSystem.realPath(record.destinationPath).pipe(
+        Effect.map((real) =>
+          real === record.sourceDirectoryPath ? [resourceAddressIdentity(record.resource)] : [],
+        ),
+        Effect.orElseSucceed(() => []),
+      ),
+  );
+  return new Set([...linking, ...resolving.flat()]);
+});
+
 /** The guidance skills one command plans, and the folders they live in. */
 export type PlannedGeneratedSkills = {
   /**
@@ -371,6 +423,8 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
   readonly sources: ReadonlyArray<SourceInspection>;
   readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
   readonly stateDirectory: string;
+  /** The built-in sources whose skills the command links for the user itself, by registration ID. */
+  readonly linkingBuiltins?: ReadonlySet<string>;
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -405,6 +459,7 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
     entries: catalogLinkableEntries(input.catalog),
     path,
     stateDirectory,
+    userLinkedBuiltins: yield* userLinkedBuiltinsOf(input),
   };
   return {
     knownProjects: input.state.data.projects.map((project) => project.name),

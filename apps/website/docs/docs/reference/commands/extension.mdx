@@ -100,7 +100,10 @@ A switch also rewrites the generated skills it would otherwise leave stale, of e
 another pending change outdated them already. It writes and links the
 [guidance skill](../selection#guidance-skills) of the extension's built-in source for the user, such
 as `tack-docs-guidance-tk`, under a fixed user profile too, and `disable` removes that link. When a project still needs a sync, such as to make its
-mounts, `projects` names it and `next` the sync.
+mounts, `projects` names it and `next` the sync. A project that reached a source only through a docs
+mount no longer needs its guidance skill once docs is off, but keeps its links until that sync:
+`disable` lists them in `guidanceLeft`, by project with the skill names and the number of links, and
+the text view under `Linked until the project's sync`, beside the mounts it keeps.
 
 ## tack extension disable
 

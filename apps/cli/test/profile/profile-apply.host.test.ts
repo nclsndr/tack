@@ -1,6 +1,7 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { profileFixture as fixture } from "#test/support/profile-fixture.ts";
 import { runManagedRemoval } from "../../src/features/removal/removal.ts";
+import { cleanManagedLinks } from "../../src/features/removal/selected-removal.ts";
 import { harnessLink } from "../../src/domain/links/link-record-schema.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, PlatformError } from "effect";
@@ -153,6 +154,71 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           );
           expect(applied.plan.refused).toBe(false);
           expect(yield* fs.exists(path.join(home, ".agents/skills/use-tack"))).toBe(true);
+        }).pipe(Effect.provideService(Source, sourceService));
+      }),
+  );
+  test.effect(
+    "lists under a fixed user profile only the built-in skills whose user link is still in place",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, home, project, options, request, run } = yield* fixture;
+        const builtins = {
+          id: "00000000-0000-4000-8000-0000000000b1",
+          canonicalPath: yield* fs.realPath(
+            new URL("../../src/builtins", import.meta.url).pathname,
+          ),
+        };
+        const sourceService = makeSourceService(yield* SecureRandom.SecureRandom, fs, path, [
+          builtins,
+        ]);
+        const skills = path.join(home, ".agents/skills");
+        const syncUser = run(
+          runSyncCommand(options, {
+            apply: true,
+            cwd: project,
+            noDocs: false,
+            selector: { _tag: "user" },
+          }),
+        );
+        // The skills `tack-user-resources` lists, by name.
+        const listed = Effect.map(
+          fs.readFileString(path.join(skills, userResourcesSkillName, "SKILL.md")),
+          (text) => [...text.matchAll(/^- `([^`]+)` \(skill\)/gmu)].map(([, name]) => name),
+        );
+        yield* Effect.gen(function* () {
+          yield* syncUser;
+          const applied = yield* run(
+            runProfileApply(options, {
+              ...request,
+              namespace: { _tag: "user" },
+              targetRoots: [],
+              targetHome: home,
+            }),
+          );
+          expect(applied.plan.refused).toBe(false);
+          // A built-in skill linked before the profile stays linked, and listed.
+          expect(yield* listed).toEqual(
+            expect.arrayContaining(["review", "use-tack", "manage-tack-sources"]),
+          );
+
+          // A built-in link deleted by hand drops out at the next sync; the others stay listed.
+          yield* fs.remove(path.join(skills, "use-tack"));
+          yield* syncUser;
+          const afterDelete = yield* listed;
+          expect(afterDelete).not.toContain("use-tack");
+          expect(afterDelete).toContain("manage-tack-sources");
+
+          // A clean removes every user link with its record, and a sync under the profile links
+          // back its members only, so no built-in skill is listed.
+          yield* run(
+            cleanManagedLinks(options, { apply: true, cwd: project, selector: { _tag: "user" } }),
+          );
+          yield* syncUser;
+          expect(yield* fs.exists(path.join(skills, "manage-tack-sources"))).toBe(false);
+          const afterClean = yield* listed;
+          expect(afterClean).toContain("review");
+          expect(afterClean).not.toContain("manage-tack-sources");
+          expect(afterClean).not.toContain("use-tack");
         }).pipe(Effect.provideService(Source, sourceService));
       }),
   );

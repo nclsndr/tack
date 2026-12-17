@@ -504,6 +504,35 @@ it("names the project sync when a project links nothing of its sources but docs"
   expect(disabled.next).toContain("tack sync --project app");
 });
 
+it("names the guidance links switching docs off leaves in a project, beside the mounts it keeps", async () => {
+  const { run, text, app } = await mountedWorld(
+    "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",
+  );
+  const guidance = join(app, ".agents", "skills", "source-guidance-tk");
+  expect(existsSync(guidance)).toBe(true);
+  const { stdout } = await text(["extension", "disable", "docs"]);
+  expect(stdout).toMatch(
+    /^Linked until the project's sync\n {2}app: source-guidance-tk \(\d+ links?\)$/m,
+  );
+  expect(stdout).toContain("Kept");
+  expect(stdout).toMatch(/^Next\n(?:.*\n)*.*tack sync --project app$/m);
+  expect(existsSync(guidance)).toBe(true);
+
+  // The JSON names them as well, and a project that already let them go gets none.
+  await run(["extension", "enable", "docs"]);
+  await run(["sync", "--project", "app", "--apply"]);
+  const disabled = await run(["extension", "disable", "docs"]);
+  expect(disabled.applied).toMatchObject({
+    guidanceLeft: [{ project: "app", skills: ["source-guidance-tk"], links: expect.any(Number) }],
+  });
+  await run(["sync", "--project", "app", "--apply"]);
+  await run(["extension", "enable", "docs"]);
+  await run(["sync", "--project", "app", "--apply"]);
+  await run(["pick", "exclude", "generated:skill:source-guidance-tk", "--project", "app"]);
+  await run(["sync", "--project", "app", "--apply"]);
+  expect((await run(["extension", "disable", "docs"])).applied).not.toHaveProperty("guidanceLeft");
+});
+
 it("removes the guidance skill a docs-only source dropped on a sync of that source, and keeps its mount", async () => {
   const { run, app, home, root, source, mount } = await mountedWorld(
     "guidance:\n  - when: Always.\n    body: Branch first.\nskills: []\n",

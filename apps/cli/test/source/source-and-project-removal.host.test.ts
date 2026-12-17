@@ -21,6 +21,7 @@ import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { hintsIn } from "#test/support/hints.ts";
 import { write } from "#test/support/source-tree.ts";
 
 const registrationOf = Schema.decodeUnknownSync(SourceRegistrationPayloadSchema);
@@ -511,6 +512,59 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
         expect(plan.listedForUser).toBe(row.listed ? true : undefined);
       }),
     ),
+  );
+
+  removalIt.effect.each([
+    { case: "its folder is gone", breaks: "folder" },
+    { case: "its tack.yaml is broken", breaks: "declaration" },
+  ])("says the user's resources skill still lists a source Tack cannot read when $case", (row) =>
+    withRemovalWorld(({ brain, brainId, home, options, repository, tack }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        yield* deliverBrain(tack);
+        if (row.breaks === "folder") yield* fs.rename(brain, `${brain}-away`);
+        else yield* write(`${brain}/tack.yaml`, "version: [\n");
+        const removed = yield* runHost({
+          args: ["--state-dir", options.stateDirectory, "source", "remove", brainId, "--apply"],
+          git: fakeGit(`${repository}/.git`, [{ path: repository }]),
+          env: { HOME: home },
+        });
+        expect(removed.stdout.replace(/\s+/gu, " ")).toContain(
+          "The skill tack-user-resources still lists this source until the next `tack sync --user --apply` rewrites it.",
+        );
+        expect(hintsIn(removed.stdout)).toContain("tack sync --user --apply");
+      }),
+    ),
+  );
+
+  removalIt.effect(
+    "reads from the written user's resources skill whether it still lists a source with no user link left",
+    () =>
+      withRemovalWorld(({ brainId, options, root, tack }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          yield* deliverBrain(tack);
+          // Only the skill as written still names the source: its user links are gone.
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: {
+              ...state.data,
+              links: state.data.links.filter(
+                ({ target, resource }) =>
+                  target._tag !== "user" || resource.sourceRegistrationId !== brainId,
+              ),
+            },
+          }));
+          const listed = Effect.map(
+            run(tack, ["source", "remove", "brain"]),
+            ({ envelope }) => sourcePlanOf(envelope.plan).listedForUser,
+          );
+          expect(yield* listed).toBe(true);
+          const skill = `${yield* fs.realPath(`${root}/state`)}/generated/user/tack-user-resources/SKILL.md`;
+          yield* fs.remove(skill);
+          expect(yield* listed).toBeUndefined();
+        }),
+      ),
   );
 
   /** Forgets the recorded source of every guidance skill, as a state written before that record. */

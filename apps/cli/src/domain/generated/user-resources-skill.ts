@@ -51,11 +51,21 @@ const byLabel = (left: UserResourcesSource, right: UserResourcesSource) =>
 const byKindAndName = (left: UserResource, right: UserResource) =>
   compareCodeUnits(left.kind, right.kind) || compareCodeUnits(left.name, right.name);
 
+/** The line that names a source by its folder in the user's resources skill. */
+const folderLine = (path: string) => `- Folder: \`${path}\``;
+
+/**
+ * Whether a written user's resources skill, `text`, lists the source whose folder is `path`, as it
+ * was written: a source Tack can no longer read stays listed until the next user sync.
+ */
+export const namesSourceFolder = (text: string, path: string) =>
+  text.split("\n").includes(folderLine(path));
+
 /** One source's section: its facts, then each of its resources on one line. */
 const sourceSection = (source: UserResourcesSource): ReadonlyArray<string> => [
   `## ${source.label}`,
   "",
-  `- Folder: \`${source.path}\``,
+  folderLine(source.path),
   maintainersLine(source.maintainers),
   source.guidanceSkill === undefined
     ? "- Guidance: none declared."

@@ -344,7 +344,8 @@ have any while Tack cannot read it, nor a built-in one, an extension's whether i
 never deletes an exclude whose source it cannot tell: the preview lists it as kept
 (`excludesKept`). When `tack-user-resources` is linked for you and lists the source, it still lists
 it until the next `tack sync --user`, which the plan says with `listedForUser` and the text view
-names.
+names. Tack tells that from the source's user links and the skill as written, so it says so for a
+source whose folder is gone or whose `tack.yaml` is broken too.
 
 ```sh
 tack source remove brain             # preview

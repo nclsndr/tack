@@ -68,6 +68,11 @@ export type ReconcileCommandOptions = {
   readonly source?: string;
   /** Write again the hook entries changed outside Tack, and adopt identical unrecorded ones. */
   readonly force?: boolean;
+  /**
+   * The built-in sources, by registration ID, whose skills the command links for the user itself,
+   * under a fixed user profile too: the extension switch that turns them on plans them as linked.
+   */
+  readonly linkingBuiltins?: ReadonlySet<string>;
 };
 
 export type PreparedReconciliation = {
@@ -196,6 +201,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     sources: yield* snapshot.sourceInspections,
     selections: plannedResolutions,
     stateDirectory: yield* resolveStateDirectory(stateOptions),
+    ...(options.linkingBuiltins === undefined ? {} : { linkingBuiltins: options.linkingBuiltins }),
   });
   // A sync of one source rewrites and links the generated skills of a namespace that has a skill
   // written from that source or still holds a link of it, a docs mount and an owed removal

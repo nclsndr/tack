@@ -91,7 +91,7 @@ export const refuseTakenBundleNames = Effect.fnUntraced(function* (
       ...(removable.length === 0
         ? []
         : [
-            `Remove ${andList(removable.map(({ id, path }) => `the source at ${path} (registration ${id})`))} with \`tack source remove <registration ID>\`, then apply the bundle again.`,
+            `Remove ${andList(removable.map(({ id, path }) => `the source at ${path} (registration ${id})`))} with \`tack source remove <registration ID>\`, then run this command again.`,
           ]),
       ...(stays === false
         ? []

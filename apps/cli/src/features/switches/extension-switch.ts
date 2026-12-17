@@ -3,7 +3,7 @@ import { labelSharers, refuseSharedLabel } from "../sources/source.ts";
 import { refuseTakenNames } from "../sources/catalog.ts";
 import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
+import { managedLinksOf, type LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";
 import type { ReconciliationActionOutcome } from "../../domain/reconciliation/reconciliation-application-schema.ts";
@@ -24,6 +24,7 @@ import {
   requireInstallable,
   switchedState,
   type ExtensionChange,
+  type GuidanceLinksLeft,
 } from "../extensions/extensions.ts";
 import { linkTargetsOf, selectTargets } from "../projects/project.ts";
 import { resolveEffectiveAdapters } from "../reconciliation/adapter.ts";
@@ -51,7 +52,13 @@ const planTarget = (
   cwd: string,
   snapshot: CommandSnapshot,
   selector: Selector,
-) => planSync(stateOptions, { apply: true, cwd, selector }, snapshot);
+  linkingBuiltins?: BuiltinSources,
+) =>
+  planSync(
+    stateOptions,
+    { apply: true, cwd, selector, ...(linkingBuiltins === undefined ? {} : { linkingBuiltins }) },
+    snapshot,
+  );
 
 /** The links a target's sync plans. */
 const linksOf = (plan: SyncPlan): ReadonlyArray<PreparedReconciliation> =>
@@ -67,9 +74,18 @@ const builtinSourcesOf = (extensions: ReadonlyArray<ExtensionId>): BuiltinSource
 /** What a sync of the user target and of each project plans from one snapshot. */
 type TargetPlans = { readonly user: SyncPlan; readonly projects: ReadonlyArray<SyncPlan> };
 
-const planAll = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnapshot) =>
+/**
+ * What a sync of every target plans from one snapshot; `linking` names the built-in sources whose
+ * skills the switch links for the user itself, which the user's plan counts as linked.
+ */
+const planAll = (
+  stateOptions: StateOptions,
+  cwd: string,
+  snapshot: CommandSnapshot,
+  linking?: BuiltinSources,
+) =>
   Effect.all({
-    user: planTarget(stateOptions, cwd, snapshot, { _tag: "user" }),
+    user: planTarget(stateOptions, cwd, snapshot, { _tag: "user" }, linking),
     projects: Effect.forEach(snapshot.state.data.projects, ({ name }) =>
       planTarget(stateOptions, cwd, snapshot, { _tag: "project", projectName: name }),
     ),
@@ -305,7 +321,7 @@ const applySources = Effect.fnUntraced(function* (
  * Brings the guidance skills of some targets in line with a switch: rewrites each one that was
  * current before it, so the switch alone leaves none stale, and leaves one that another change
  * already outdated to the sync that owes it. It returns the projects a sync still has to bring in
- * line.
+ * line, and the guidance skills a project no longer needs, whose links stay until that sync.
  */
 const settleTargets = Effect.fnUntraced(function* (
   plansBefore: TargetPlans,
@@ -330,27 +346,68 @@ const settleTargets = Effect.fnUntraced(function* (
     generatedOf(before).flatMap(({ skills }) => skills.map((skill) => skill.entry.skillFilePath)),
   );
   // A guidance skill a project no longer needs, or newly needs, such as that of a source it links
-  // only through a docs mount: the switch links neither, a sync of the project does.
+  // only through a docs mount: the switch unlinks or links neither, a sync of the project does.
+  const unneeded = generatedOf(before)
+    .flatMap(({ skills }) => skills)
+    .filter((skill) => listed.has(skill.entry.skillFilePath) === false);
   const left = [
-    ...generatedOf(before)
-      .flatMap(({ skills }) => skills)
-      .filter((skill) => listed.has(skill.entry.skillFilePath) === false),
+    ...unneeded,
     ...planned
       .flatMap(({ skills }) => skills)
       .filter((skill) => listedBefore.has(skill.entry.skillFilePath) === false),
   ];
-  return [
-    ...new Set([
-      ...after
-        .flatMap((plan) => plan.mounts)
-        .flatMap((plan) => plan.actions)
-        .flatMap((action) => (action.action === "keep" ? [] : [action.evidence.projectName])),
-      ...left.flatMap(({ namespace }) =>
-        namespace._tag === "project" ? [namespace.projectName] : [],
-      ),
-    ]),
-  ].sort(compareCodeUnits);
+  return {
+    projects: [
+      ...new Set([
+        ...after
+          .flatMap((plan) => plan.mounts)
+          .flatMap((plan) => plan.actions)
+          .flatMap((action) => (action.action === "keep" ? [] : [action.evidence.projectName])),
+        ...left.flatMap(({ namespace }) =>
+          namespace._tag === "project" ? [namespace.projectName] : [],
+        ),
+      ]),
+    ].sort(compareCodeUnits),
+    unneeded,
+  };
 });
+
+/**
+ * The links of the guidance skills in `unneeded` that a project still holds, by project and then
+ * skill name: a switch leaves them to the sync of that project.
+ */
+const guidanceLinksLeft = (
+  links: ReadonlyArray<LinkRecord>,
+  unneeded: ReadonlyArray<GeneratedSkill>,
+): ReadonlyArray<GuidanceLinksLeft> => {
+  const names = new Map<string, Set<string>>();
+  for (const { namespace, entry } of unneeded)
+    if (namespace._tag === "project")
+      names.set(
+        namespace.projectName,
+        (names.get(namespace.projectName) ?? new Set()).add(entry.address.name),
+      );
+  return [...names]
+    .sort(([left], [right]) => compareCodeUnits(left, right))
+    .flatMap(([project, skills]) => {
+      const held = managedLinksOf(links).filter(
+        ({ address, target }) =>
+          target._tag === "project-root" &&
+          target.projectName === project &&
+          address.sourceRegistrationId === generatedSkillRegistrationId &&
+          skills.has(address.name),
+      );
+      return held.length === 0
+        ? []
+        : [
+            {
+              project,
+              skills: [...new Set(held.map(({ address }) => address.name))].sort(compareCodeUnits),
+              links: held.length,
+            },
+          ];
+    });
+};
 
 /**
  * Switches extensions on, once what they need is installed, then links their built-in skills, and
@@ -391,9 +448,12 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
             ]),
         );
         yield* refuseTakenNames(yield* onSnapshot.catalog, (id) => sources.has(id));
-        const after = yield* planAll(stateOptions, cwd, onSnapshot);
+        const after = yield* planAll(stateOptions, cwd, onSnapshot, sources);
         const change = yield* writer.checkpoint(() => Effect.succeed(on));
-        const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
+        const { projects } =
+          change.changed.length > 0
+            ? yield* settleTargets(before, after)
+            : { projects: [] as ReadonlyArray<string> };
         yield* writeSwitchedGuidance(after, sources);
         const guidance = guidanceNamesOf(after, sources);
         const plans = yield* planSwitch(stateOptions, cwd, onSnapshot, after.user, {
@@ -478,11 +538,13 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
         const change = yield* writer.checkpoint((state) =>
           Effect.succeed(switchedState(state, extensions, false)),
         );
-        const projects = yield* settleTargets(before, after);
+        const { projects, unneeded } = yield* settleTargets(before, after);
+        const guidanceLeft = guidanceLinksLeft(writer.current().data.links, unneeded);
         return {
           ...change,
           ...links,
           ...(projects.length === 0 ? {} : { projects }),
+          ...(guidanceLeft.length === 0 ? {} : { guidanceLeft }),
         } satisfies ExtensionChange;
       }),
     true,

@@ -221,7 +221,10 @@ on. [Source format](./tack-yaml#description-and-guidance) describes the keys, an
 
 For the user only, once the user links at least one skill or agent of a healthy source that is not
 built in, Tack writes `tack-user-resources`: the built-in skills alone, which every machine links,
-get none. Once written, it lists the built-in sources too. Its description is fixed: it asks an agent to load it before it edits, adds
+get none. Once written, it lists the built-in sources too. Under a fixed user profile, which
+neither links nor unlinks the built-in skills, it lists only those whose link is still in place: one
+that `state clean` removed or that was deleted by hand drops out at the next sync. Its description
+is fixed: it asks an agent to load it before it edits, adds
 or relies on a skill or agent linked for the user. Its body lists each source of those resources,
 by label, with its folder, its maintainers and its guidance skill, then each of its skills and
 agents on one line with its description, whole: an agent's description past the 1,024 characters

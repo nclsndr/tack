@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import { NamespaceSchema, choiceIdentity } from "../../domain/choices/choice-schema.ts";
 import {
   DroppedDocsAttachmentSchema,
@@ -51,7 +51,7 @@ import {
   generatedSkillRegistrationId,
 } from "../../domain/generated/generated-skill.ts";
 import {
-  listsSource,
+  namesSourceFolder,
   userResourcesSkillName,
 } from "../../domain/generated/user-resources-skill.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
@@ -119,7 +119,8 @@ export const SourceRemovalPlanSchema = Schema.Struct({
   excludesKept: Schema.optionalKey(Schema.Array(DroppedPickSchema)),
   /**
    * Present when the user's resources skill lists the source until the next user sync: it is
-   * linked for the user, and a skill or agent of the source is linked for the user.
+   * linked for the user, and a skill or agent of the source is linked for the user or the skill as
+   * written names the source's folder, whether Tack can read the source or not.
    */
   listedForUser: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -301,6 +302,30 @@ const removedSource = (inspection: DeclaredSourceInspection) => ({
   ...(inspection.label === undefined ? {} : { label: inspection.label }),
 });
 
+/**
+ * Whether the user's resources skill lists the source until the next user sync: it is linked for
+ * the user, and the source has a skill or agent linked for the user or the skill as written names
+ * its folder. It is read from the records and the skill, not from the source's health: a source
+ * whose folder is gone or whose `tack.yaml` broke stays listed as it was written.
+ */
+const listedInUserResources = Effect.fnUntraced(function* (
+  state: State,
+  inspection: DeclaredSourceInspection,
+) {
+  const id = inspection.registration.id;
+  const userLinks = managedLinksOf(state.data.links).filter(({ target }) => target._tag === "user");
+  const userResources = resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName));
+  const skill = userLinks.find(({ address }) => resourceAddressIdentity(address) === userResources);
+  if (skill === undefined) return false;
+  if (userLinks.some(({ address }) => fromSource(id)(address))) return true;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fileSystem.readFileString(path.join(skill.sourceDirectoryPath, "SKILL.md")).pipe(
+    Effect.map((text) => namesSourceFolder(text, inspection.registration.canonicalPath)),
+    Effect.orElseSucceed(() => false),
+  );
+});
+
 const planFromSnapshot = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
   reference: string,
@@ -319,15 +344,7 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     },
   });
   const excludesKept = sourcePicks(state, generatedOneOf(guidance.unknown));
-  // The user's resources skill lists the source while it is linked for the user and lists it.
-  const userLinks = managedLinksOf(state.data.links).filter(({ target }) => target._tag === "user");
-  const userResources = resourceAddressIdentity(generatedSkillAddress(userResourcesSkillName));
-  const listedForUser =
-    userLinks.some(({ address }) => resourceAddressIdentity(address) === userResources) &&
-    listsSource(
-      inspection,
-      userLinks.filter(({ address }) => fromSource(id)(address)),
-    );
+  const listedForUser = yield* listedInUserResources(state, inspection);
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
     (record) => record.resource.sourceRegistrationId === id,
