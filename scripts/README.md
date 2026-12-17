@@ -12,6 +12,7 @@ The scripts that build, gate, release and maintain this repository. They are not
 | `generate` | Files generated from code                                                                                                                 |
 | `guidance` | The drift check for skills and docs                                                                                                       |
 | `ci`       | Which CI jobs a pull request needs                                                                                                        |
+| `videos`   | The website's terminal recordings: VHS tapes, the throwaway machine they run on, and the upload to the media bucket                       |
 | `shared`   | What the folders share                                                                                                                    |
 
 A file named `*.command.ts` is a command, which reads its arguments and environment, calls the modules beside it and reports. It has no logic to test. Every other module can be imported without running anything, and its test sits beside it.

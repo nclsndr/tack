@@ -112,12 +112,47 @@ body {
   white-space: pre;
 }
 
+/* A terminal recording: the video is the window's body; its width and height set the ratio. */
 .tack-terminal-video video {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 4 / 3;
   background: var(--tack-terminal-bg);
+}
+
+.tack-terminal-video[data-play="loop"] video:not([controls]) {
+  cursor: pointer;
+}
+
+.tack-terminal-toggle {
+  margin-inline-start: auto;
+  padding: 0 0.5rem;
+  border: 1px solid #1b3b54;
+  border-radius: var(--tack-radius-sm);
+  background: transparent;
+  color: var(--tack-terminal-muted);
+  font: inherit;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.tack-terminal-toggle:hover,
+.tack-terminal-toggle:focus-visible {
+  border-color: var(--tack-border-strong);
+  color: var(--tack-terminal-text);
+}
+
+/* Under 640px a recording's text is too small to read: what the page gives instead shows. */
+@media (max-width: 639px) {
+  .tack-recording[data-narrow] > .tack-recording-wide {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .tack-recording-narrow {
+    display: none;
+  }
 }
 
 .tack-terminal-prompt {

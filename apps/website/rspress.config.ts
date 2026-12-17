@@ -119,11 +119,11 @@ export default defineConfig({
   globalStyles: local("./styles/site.css"),
   // The set-up-tack skill, served where /.well-known/agent-skills/index.json says it is.
   builderConfig: {
-    // The guides' recordings are not in the repository: a build shows them only when
-    // TACK_GUIDE_VIDEOS names where they are served (see components/guide-video.tsx).
+    // The terminal recordings are not in the repository: a build shows them only when
+    // TACK_MEDIA_URL names where they are served (see components/media.ts).
     source: {
       define: {
-        "import.meta.env.TACK_GUIDE_VIDEOS": JSON.stringify(process.env["TACK_GUIDE_VIDEOS"] ?? ""),
+        "import.meta.env.TACK_MEDIA_URL": JSON.stringify(process.env["TACK_MEDIA_URL"] ?? ""),
       },
     },
     output: {
