@@ -1,4 +1,4 @@
-import { isReadonlyArrayNonEmpty } from "effect/Array";
+import { groupBy, isReadonlyArrayNonEmpty } from "effect/Array";
 import { bundleSourceLabel } from "../bundles/bundle-registration.ts";
 import { posixPath } from "../identity/portable.ts";
 import type { SettingsEntryRecord } from "../settings-entries/record-schema.ts";
@@ -74,14 +74,13 @@ const sourceUses = (
 };
 
 /**
- * One bundle revision of a state: its sources in state order and everything that uses one, where two
- * uses of two of its sources can read alike.
+ * One bundle revision of a state: the folder of its payload, its sources in state order and
+ * everything that uses one, where two uses of two of its sources can read alike.
  */
-type BundleRevision = {
-  readonly identity: string;
-  readonly sources: State["data"]["sources"];
-  readonly uses: ReadonlyArray<BundleUse>;
-};
+type BundleRevision = Pick<
+  BundleRevisionPlan["removed"][number],
+  "identity" | "path" | "sources"
+> & { readonly uses: ReadonlyArray<BundleUse> };
 
 /**
  * The bundle revisions of `state`, in state order. A revision is used as a whole: a use of one of
@@ -92,18 +91,24 @@ const bundleRevisions = (
   counts: (record: SettingsEntryRecord) => boolean = () => true,
 ): ReadonlyArray<BundleRevision> => {
   const uses = sourceUses(state, counts);
-  const identities = new Set(
-    state.data.sources.flatMap(({ bundle }) => (bundle === undefined ? [] : [bundle.identity])),
+  const bundled = state.data.sources.flatMap(({ id, canonicalPath, bundle }) =>
+    bundle === undefined ? [] : [{ id, canonicalPath, bundle }],
   );
-  return [...identities].map((identity) => {
-    const sources = state.data.sources.filter(({ bundle }) => bundle?.identity === identity);
-    const ids = new Set(sources.map(({ id }) => id));
-    return {
-      identity,
-      sources,
-      uses: uses.flatMap(({ id, use }) => (ids.has(id) ? [use] : [])),
-    };
-  });
+  return Object.entries(groupBy(bundled, ({ bundle }) => bundle.identity)).map(
+    ([identity, sources]) => {
+      const ids = new Set(sources.map(({ id }) => id));
+      return {
+        identity,
+        // Each source is at `sources/<key>` below the payload folder.
+        path: posixPath.dirname(posixPath.dirname(sources[0].canonicalPath)),
+        sources: sources.map(({ id, bundle }) => ({
+          registrationId: id,
+          label: bundleSourceLabel(bundle),
+        })),
+        uses: uses.flatMap(({ id, use }) => (ids.has(id) ? [use] : [])),
+      };
+    },
+  );
 };
 
 /** The distinct uses of a list by their text, in order; every use is built with its keys in one order. */
@@ -122,7 +127,9 @@ export const unusedBundleSources = (state: State): ReadonlyArray<string> => {
     bundleRevisions(
       state,
       ({ target }) => target._tag === "user" || projects.has(target.projectName),
-    ).flatMap(({ uses, sources }) => (uses.length === 0 ? sources.map(({ id }) => id) : [])),
+    ).flatMap(({ uses, sources }) =>
+      uses.length === 0 ? sources.map(({ registrationId }) => registrationId) : [],
+    ),
   );
   return state.data.sources.flatMap(({ id }) => (unused.has(id) ? [id] : []));
 };
@@ -133,10 +140,6 @@ const isIntent = ({ _tag }: BundleUse) =>
   _tag === "include" ||
   _tag === "profile-layer" ||
   _tag === "docs-attachment";
-
-/** The folder that holds a revision's payload: each source is at `sources/<key>` below it. */
-const payloadPath = ({ sources }: BundleRevision) =>
-  posixPath.dirname(posixPath.dirname(sources[0]?.canonicalPath ?? ""));
 
 /**
  * What a command that turns the state `before` into `after` does with the bundle revisions, or
@@ -152,35 +155,31 @@ export const planBundleRevisions = (
   applied?: string,
 ): BundleRevisionPlan | undefined => {
   const revisions = bundleRevisions(after).filter(({ identity }) => identity !== applied);
-  const usesBefore = new Map(bundleRevisions(before).map(({ identity, uses }) => [identity, uses]));
-  const removed = revisions.flatMap((revision) => {
-    const ids = new Set(revision.sources.map(({ id }) => id));
-    return revision.uses.length > 0
+  const revisionsBefore = bundleRevisions(before);
+  const removed = revisions.flatMap(({ identity, path, sources, uses }) => {
+    const ids = new Set(sources.map(({ registrationId }) => registrationId));
+    return uses.length > 0
       ? []
       : [
           {
-            identity: revision.identity,
-            path: payloadPath(revision),
-            sources: revision.sources.flatMap(({ id, bundle }) =>
-              bundle === undefined
-                ? []
-                : [{ registrationId: id, label: bundleSourceLabel(bundle) }],
-            ),
+            identity,
+            path,
+            sources,
             excludes: allChoices(after).filter(({ address }) =>
               ids.has(address.sourceRegistrationId),
             ),
           },
         ];
   });
-  const kept = revisions.flatMap((revision) => {
-    const { identity } = revision;
-    const left = usesByText(revision.uses);
+  const kept = revisions.flatMap(({ identity, path, uses: all }) => {
+    const left = usesByText(all);
     const uses = [...left.values()];
-    const endsOne = [...usesByText(usesBefore.get(identity) ?? []).keys()].some(
-      (use) => left.has(use) === false,
-    );
+    const usesBefore = revisionsBefore
+      .filter((revision) => revision.identity === identity)
+      .flatMap((revision) => revision.uses);
+    const endsOne = [...usesByText(usesBefore).keys()].some((use) => left.has(use) === false);
     return isReadonlyArrayNonEmpty(uses) && (endsOne || uses.some(isIntent) === false)
-      ? [{ identity, path: payloadPath(revision), uses }]
+      ? [{ identity, path, uses }]
       : [];
   });
   return removed.length === 0 && kept.length === 0 ? undefined : { removed, kept };
@@ -189,7 +188,9 @@ export const planBundleRevisions = (
 /** What still refers to the revision `identity` in `state`, as {@link planBundleRevisions} reads it. */
 export const bundleRevisionUses = (state: State, identity: string): ReadonlyArray<BundleUse> => [
   ...usesByText(
-    bundleRevisions(state).find((revision) => revision.identity === identity)?.uses ?? [],
+    bundleRevisions(state)
+      .filter((revision) => revision.identity === identity)
+      .flatMap(({ uses }) => uses),
   ).values(),
 ];
 

@@ -144,6 +144,16 @@ const skippedSections = (
       .map((skip) => `  ${labelledNote(skipNote(skip), members, targets, style)}`),
   ]);
 
+/** The sources the bundle `identity` retains, each with the local label it is registered under. */
+const labelledSources = (
+  sources: ReadonlyArray<{ readonly sourceKey: string; readonly registrationId: string }>,
+  identity: string,
+) =>
+  sources.map(({ registrationId, sourceKey }) => ({
+    registrationId,
+    label: bundleSourceLabel({ identity, sourceKey }),
+  }));
+
 /** Renders fixed intent, physical destinations and the ownership-safe delivery diff. */
 export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
   envelope,
@@ -157,12 +167,9 @@ export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
       ? base
       : withBundleLabels(base, [
           // A preview's catalog does not hold the incoming sources yet.
-          ...report.sources
-            .filter(({ registrationId }) => base.source(registrationId) === registrationId)
-            .map(({ registrationId, sourceKey }) => ({
-              registrationId,
-              label: bundleSourceLabel({ identity: report.bundle?.identity ?? "", sourceKey }),
-            })),
+          ...labelledSources(report.sources, report.bundle.identity).filter(
+            ({ registrationId }) => base.source(registrationId) === registrationId,
+          ),
           ...removedSources(report.bundleRevisions),
         ]);
   const members = [...report.direct, ...report.required];

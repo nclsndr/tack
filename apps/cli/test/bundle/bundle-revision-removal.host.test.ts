@@ -607,6 +607,64 @@ it.layer(LiveTestLayer)("a payload no registration names", (test) => {
   );
 });
 
+it.layer(LiveTestLayer)("a run that does not go as its plan said", (test) => {
+  test.effect("keeps the revision of a link Tack could not remove, until a retry", () =>
+    withRevisions((world, { first }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const identity = yield* applyBundle(world, first);
+        const link = `${world.primaryRoot}/.claude/skills/target`;
+        const fault = (path: string) => (path === link ? platformTestError("remove") : undefined);
+        const run = yield* provideTestFileSystem(
+          resetTack(world.options, { apply: true }),
+          yield* faultyFileSystem({ remove: fault, rename: fault }),
+        );
+        expect(run.plan.bundleRevisions?.removed).toMatchObject([{ identity }]);
+        expect(run.applied?.bundleRevisions).toMatchObject([{ _tag: "kept", identity }]);
+        expect(yield* revisionsKept(world)).toEqual({
+          payloads: [identity],
+          registered: [identity],
+        });
+        expectSuccess(yield* hostTack(world, ["state", "reset", "--apply"]));
+        expect(yield* fs.exists(payloadOf(world, identity))).toBe(false);
+      }),
+    ),
+  );
+
+  test.effect("removes a revision whose dropped link was already deleted by hand", () =>
+    withRevisions((world, { first, second }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        yield* applyBundle(world, first);
+        yield* fs.remove(`${world.primaryRoot}/.claude/skills/target`);
+        const applied = yield* applyBundle(world, second);
+        expect(yield* revisionsKept(world)).toEqual({ payloads: [applied], registered: [applied] });
+      }),
+    ),
+  );
+
+  test.effect(
+    "keeps the revision of a link that a folder made by hand replaced, and the preview says so",
+    () =>
+      withRevisions((world, { first, second }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const identity = yield* applyBundle(world, first);
+          const link = `${world.primaryRoot}/.claude/skills/keep`;
+          yield* fs.remove(link);
+          yield* write(`${link}/SKILL.md`, skillText("keep"));
+          const command = ["bundle", "apply", second, ...target(world)];
+          const kept = [{ identity, uses: [{ _tag: "link", destinationPath: link }] }];
+          const preview = decodeEnvelope((yield* hostTack(world, command)).stdout);
+          expect(preview.plan).toMatchObject({ bundleRevisions: { removed: [], kept } });
+          expectPartial(yield* hostTack(world, [...command, "--apply"]));
+          expect((yield* revisionsKept(world)).payloads).toContain(identity);
+          expect(yield* fs.exists(`${link}/SKILL.md`)).toBe(true);
+        }),
+      ),
+  );
+});
+
 it.layer(LiveTestLayer)("a payload Tack cannot remove", (test) => {
   test.effect("keeps its registration, so the next project remove or reset finishes it", () =>
     withRevisions((world, { first }) =>
