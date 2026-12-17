@@ -366,7 +366,8 @@ tack project remove demo --apply
 Retire a whole project with `tack project remove`. The preview lists every harness link and docs
 mount in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed
 profile application. `--apply` removes the links and docs mounts, then the project with all of its
-intent. When a link cannot be removed safely, the project stays as `removal requested` until a
+intent, then each [bundle revision](./bundle#when-a-revision-goes) nothing refers to any more, which
+the preview lists too. When a link cannot be removed safely, the project stays as `removal requested` until a
 second `tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles
 it. The worktrees are never touched. A single worktree that went away leaves through
 `tack project refresh --apply`.

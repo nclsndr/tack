@@ -17,7 +17,7 @@ import {
   type Selector,
 } from "../../domain/projects/project-schema.ts";
 import { runManagedRemoval, type RemovalExecution } from "./removal.ts";
-import { applyRemovalWithWriter } from "./removal-apply.ts";
+import { applyRemovalWithWriter, planWithBundleRevisions } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import {
   RemovalPlanSchema,
@@ -203,7 +203,15 @@ const runSelectedRemoval = (
     plan: ({ state }) =>
       selectedRequest(state, stateOptions, mode, options).pipe(
         Effect.flatMap(({ request, selection }) =>
-          planRemoval(state, request).pipe(Effect.map((plan) => ({ plan, selection, state }))),
+          planRemoval(state, request).pipe(
+            Effect.map((plan) => ({
+              // A retry finishes what a project remove, a reset or a bundle apply could not, so it
+              // removes the bundle revisions it frees as they do.
+              plan: mode === "retry" ? planWithBundleRevisions(state, plan) : plan,
+              selection,
+              state,
+            })),
+          ),
         ),
       ),
     applyPlan: (writer, prepared) => applyRemovalWithWriter(writer, prepared.plan),

@@ -28,6 +28,24 @@ import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
+/**
+ * Replaces the project's bundle by the profile `own` of a source registered as `base`, which leaves
+ * the bundle revision unused: `profile apply` removes none.
+ */
+const replaceByProfile = Effect.fnUntraced(function* (world: Effect.Success<typeof bundleFixture>) {
+  yield* world.write(
+    "base/tack.yaml",
+    "version: 1\nname: base\nskills: [{path: skills}]\nprofiles: [{name: own, path: own.yaml}]\n",
+  );
+  yield* world.write("base/own.yaml", "version: 1\nname: own\nmembers: [base:skill:base]\n");
+  yield* world.write("base/skills/base/SKILL.md", skillText("base"));
+  yield* registerSource(world.options, { sourcePath: world.path.join(world.root, "base") });
+  const replaced = yield* world.run(
+    runProfileApply(world.options, { ...world.request, reference: "base:own", force: true }),
+  );
+  expect(replaced.plan.refused, JSON.stringify(replaced.plan.findings)).toBe(false);
+});
+
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
   test.effect("carries nested agents while excluding support files from resource discovery", () =>
     Effect.gen(function* () {
@@ -354,12 +372,12 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       }),
   );
   test.effect(
-    "lets a source take a name that only a superseded bundle revision holds, keeps it taken while the revision is in use, and refuses every path that would use it again",
+    "lets a source take a name that only an unused bundle revision holds, keeps it taken while the revision is in use, and refuses every path that would use it again",
     () =>
       Effect.gen(function* () {
-        const { path, root, home, options, request, run, write, file, exportAgain, archive } =
-          yield* bundleFixture;
-        // The first revision holds review and its dependency style; the third drops style.
+        const world = yield* bundleFixture;
+        const { path, root, home, options, request, run, write, file, archive } = world;
+        // The revision holds review and its dependency style.
         expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
           false,
         );
@@ -371,24 +389,15 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         expect(yield* Effect.flip(add)).toMatchObject({ code: "resource-name-taken" });
         expect(yield* readState(options)).toEqual(before);
 
-        yield* write(
-          "source/skills/review/SKILL.md",
-          skillText("review", { description: "Review" }),
-        );
-        const third = path.join(root, "third.tar.gz");
-        yield* exportAgain(third);
-        const superseded = yield* run(
-          runBundleApply(options, { ...request, file: third, force: true }),
-        );
-        expect(superseded.plan.refused, JSON.stringify(superseded.plan.findings)).toBe(false);
-        // Nothing uses the first revision now, so it holds no name, and it stays retained.
+        yield* replaceByProfile(world);
+        // Nothing uses the revision now, so it holds no name, though nothing removed it yet.
         const added = yield* add;
         expect(added._tag).toBe("registered");
         const snapshot = yield* readInvocationSnapshot(options);
         expect((yield* snapshot.catalog).nameClashes).toBeUndefined();
         expect((yield* snapshot.catalog).unusedBundleSources).toHaveLength(1);
 
-        // Each path that would put the first revision back into use refuses as bundle apply does,
+        // Each path that would put the revision back into use refuses as bundle apply does,
         // before it writes anything.
         const kept = yield* readState(options);
         const revision = kept.data.sources.find(
@@ -459,10 +468,11 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       }),
   );
   test.effect(
-    "lets a guided source take a generated name that only a superseded bundle revision's skill holds, on both snapshot paths",
+    "lets a guided source take a generated name that only an unused bundle revision's skill holds, on both snapshot paths",
     () =>
       Effect.gen(function* () {
-        const { path, root, options, request, run, write, exportAgain } = yield* bundleFixture;
+        const world = yield* bundleFixture;
+        const { path, root, options, request, run, write, exportAgain } = world;
         // A revision with a skill named like the guidance skill of a source labelled blue.
         yield* write("source/skills/blue-guidance-tk/SKILL.md", skillText("blue-guidance-tk"));
         yield* write(
@@ -489,13 +499,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         // The revision in use holds the name.
         expect(yield* Effect.flip(add)).toMatchObject({ code: "resource-name-taken" });
 
-        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:review]\n");
-        const plain = path.join(root, "plain.tar.gz");
-        yield* exportAgain(plain);
-        expect(
-          (yield* run(runBundleApply(options, { ...request, file: plain, force: true }))).plan
-            .refused,
-        ).toBe(false);
+        yield* replaceByProfile(world);
         expect((yield* add)._tag).toBe("registered");
         const unused = yield* readInvocationSnapshot(options);
         expect((yield* unused.catalog).takenGeneratedNames).toBeUndefined();
@@ -636,6 +640,22 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       expect(applied.plan.refused, JSON.stringify(applied.plan.findings)).toBe(false);
       expect(applied.plan.delivery.notes.join(" ")).toContain("never executed");
       expect(yield* fs.exists(path.join(request.targetRoots[0], ".tack/docs"))).toBe(true);
+      // Docs need a project, so the user target refuses the bundle, and its plan removes nothing.
+      const refused = yield* run(
+        runBundleApply(options, {
+          ...request,
+          file,
+          namespace: { _tag: "user" },
+          targetRoots: [],
+          targetHome: options.homeDirectory,
+        }),
+      );
+      expect(refused.plan).toMatchObject({
+        refused: true,
+        findings: [{ code: "profile-docs-require-project" }],
+      });
+      expect(refused.plan).not.toHaveProperty("bundleRevisions");
+      expect(refused).not.toHaveProperty("applied");
     }),
   );
   test.effect(

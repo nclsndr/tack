@@ -29,7 +29,7 @@ package. Read it before writing a helper.
 - `labelLines` in `apps/cli/src/cli/human/removal-rows.ts`: A block-level `Label text` line, such as `Scope` or `Enabled adapters`.
 - `pendingRows` in `apps/cli/src/cli/human/removal-rows.ts`: Retained obligations after an application, harness links then docs mounts: what is still pending, and why.
 - `removalAppliedSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal application: `2 removed`, `1 failed`.
-- `removalHasChanges` in `apps/cli/src/cli/human/removal-rows.ts`: Whether applying a removal plan would change anything: a link to remove or a record to forget.
+- `removalHasChanges` in `apps/cli/src/cli/human/removal-rows.ts`: Whether applying a removal plan would change anything: a link or a bundle revision to remove, or a record to forget.
 - `removalPreviewSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal preview: `3 to remove`, `1 blocked`.
 - `removalRows` in `apps/cli/src/cli/human/removal-rows.ts`: The rows of one removal plan, or of its outcomes after an application: those that need the operator first (blocked, failed, skipped), then the first others up to the cap, unless `details`.
 - `removalScopeBlock` in `apps/cli/src/cli/human/removal-rows.ts`: The body block that states what a removal plan covers.

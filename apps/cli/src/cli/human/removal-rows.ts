@@ -472,9 +472,15 @@ export const removalAppliedSummary = (result: RemovalResult) => {
   ];
 };
 
-/** Whether applying a removal plan would change anything: a link to remove or a record to forget. */
+/**
+ * Whether applying a removal plan would change anything: a link or a bundle revision to remove, or a
+ * record to forget.
+ */
 export const removalHasChanges = (
-  plan: Pick<RemovalPlan, "actions" | "mountActions" | "settingsEntries" | "expectedProjects">,
+  plan: Pick<
+    RemovalPlan,
+    "actions" | "bundleRevisions" | "mountActions" | "settingsEntries" | "expectedProjects"
+  >,
 ) =>
   // A retry also finishes the roots that left these projects, even when nothing is left there, unless
   // something there still blocks it.
@@ -482,6 +488,7 @@ export const removalHasChanges = (
     plan.actions.every((action) => action._tag !== "blocked") &&
     (plan.settingsEntries ?? []).every((file) => file.conflicts.length === 0)) ||
   plan.actions.some((action) => action._tag !== "blocked") ||
+  (plan.bundleRevisions?.removed ?? []).length > 0 ||
   (plan.settingsEntries ?? []).some((file) => file.actions.length > 0) ||
   (plan.mountActions ?? []).some((action) => action.action === "remove");
 
@@ -547,7 +554,7 @@ export const removalScopeBlock = (
   return scopeLines(
     scope._tag === "maintenance"
       ? "retained cleanup of projects and roots being removed"
-      : "every managed link, hook entry and retained cleanup obligation, and the generated skills folder",
+      : "every managed link, hook entry and retained cleanup obligation, and the generated skills and bundle payload folders",
     style,
   );
 };

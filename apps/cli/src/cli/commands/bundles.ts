@@ -1,13 +1,15 @@
 import { defineCommand, defineGroup, type HelpRow, previewApply } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Argument } from "effect/cli";
-import { BundleApplyPlanSchema } from "../../features/profiles/bundle-apply.ts";
+import {
+  BundleApplicationSchema,
+  BundleApplyPlanSchema,
+} from "../../features/profiles/bundle-apply.ts";
 import {
   BundleExportedSchema,
   BundleExportPlanSchema,
 } from "../../features/profiles/bundle-export.ts";
 import { BundleInspectionPayloadSchema } from "../../features/profiles/bundle-read.ts";
-import { ProfileDeliveryApplicationSchema } from "../../features/profiles/profile-apply.ts";
 import { applyRow, copyRow, explicitTargetFlags } from "./profiles.ts";
 import { namespaceFrom } from "./target-selector.ts";
 
@@ -89,11 +91,11 @@ export const bundleApply = defineCommand({
   operands: { file: "paths" },
   writes: "files",
   userTarget: "selected",
-  payloads: { plan: BundleApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
+  payloads: { plan: BundleApplyPlanSchema, applied: BundleApplicationSchema },
   help: {
     row: applyRow,
     description:
-      "Preview a verified bundle at one complete dedicated target; --apply keeps its payloads, registers the sources it brings, whose labels and names no source present may hold, and applies its fixed inventory. --force replaces existing intent only",
+      "Preview a verified bundle at one complete dedicated target; --apply keeps its payloads, registers the sources it brings, whose labels and names no source present may hold, applies its fixed inventory, then removes each earlier bundle revision nothing refers to. --force replaces existing intent only",
     examples: [
       { command: "tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo" },
     ],

@@ -87,7 +87,7 @@ export const resetOutput = [
   "Preview only: nothing was written. 14 to remove.",
   "",
   "Scope  every managed link, hook entry and retained cleanup obligation, and the",
-  "       generated skills folder",
+  "       generated skills and bundle payload folders",
   "",
   "claude → user · 5 to remove",
   "claude → app · 2 to remove",
@@ -123,10 +123,11 @@ export const resetOutput = [
 
 # Remove a source, a project or Tack
 
-Removing is a preview first, like every change to links. Tack removes only the links it made and
-its own records. It never deletes a source folder, a repository or a file you made. Removing a source
-or a project, or turning an adapter off, leaves its hooks in your settings files, where they keep
-running, so [take hooks out first](#take-hooks-out-first). `tack state reset` takes them out itself.
+Removing is a preview first, like every change to links. Tack removes only the links it made, its
+own records and the [bundle content](../reference/commands/bundle#when-a-revision-goes) it kept. It
+never deletes a source folder, a repository or a file you made. Removing a source or a project, or
+turning an adapter off, leaves its hooks in your settings files, where they keep running, so
+[take hooks out first](#take-hooks-out-first). `tack state reset` takes them out itself.
 
 <GuideVideo name="remove" title="Remove a source, a project or Tack" />
 

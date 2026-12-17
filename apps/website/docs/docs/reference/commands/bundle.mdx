@@ -125,7 +125,7 @@ use the same set for mounts, `tack docs`, search, serve and `tack docs target`.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack bundle apply. */}
 
-Preview a verified bundle at one complete dedicated target; `--apply` keeps its payloads, registers the sources it brings, whose labels and names no source present may hold, and applies its fixed inventory. `--force` replaces existing intent only.
+Preview a verified bundle at one complete dedicated target; `--apply` keeps its payloads, registers the sources it brings, whose labels and names no source present may hold, applies its fixed inventory, then removes each earlier bundle revision nothing refers to. `--force` replaces existing intent only.
 
 ```text
 tack bundle apply [flags] <file>
@@ -197,16 +197,41 @@ revision is used as a whole: when one of its sources is used, all are. These are
 - an interrupted change Tack recovers on its next command, which names one of its resources;
 - the settings entry of one of its hooks, for you or for a project that is still registered.
 
-An exclude is no use. Once nothing uses a revision, such as one a later revision superseded, its
-payload stays, and another source may take the names it held: `tack source add` accepts them, and a
-clash with it ends. A command that would use that revision again, `tack profile apply`,
-`tack pick include` or `tack profile enable` (and the same changes in `tack explore`), checks its
-names as `tack bundle apply` does and refuses with `profile-bundle-name-taken` before it writes
-anything. `tack docs attach` does not check yet.
+An exclude is no use. Once nothing uses a revision, another source may take the names it held:
+`tack source add` accepts them, and a clash with it ends. A command that would use that revision
+again, `tack profile apply`, `tack pick include` or `tack profile enable` (and the same changes in
+`tack explore`), checks its names as `tack bundle apply` does and refuses with
+`profile-bundle-name-taken` before it writes anything. `tack docs attach` does not check yet.
+
+### When a revision goes
+
+A revision that nothing refers to any more is removed: its content under the state directory, the
+sources it registered with their `bundle-` labels, and your excludes of its resources. These commands
+remove every such revision, whichever bundle or target it was for:
+
+- `tack bundle apply`, once its links point at the new revision;
+- [tack project remove](./project#tack-project-remove) and [tack state reset](./state#tack-state-reset);
+- `tack state clean --pending`, which finishes what one of them could not.
+
+The preview lists each one under `Bundle revisions` before anything goes. When the
+command ends a use of a revision that stays, or when only links, owed removals or hook entries of an
+earlier delivery keep one, the preview names it too, with each use that keeps it. The settings entry
+of a hook keeps its revision even after `tack project remove` took its project away, as the hook
+still runs its files: `tack state clean --all --apply` takes the entry out. Other commands, such as
+`tack profile apply` and `tack profile disable`, can leave a revision unused and do not remove it.
+
+To go back to an earlier revision, apply its archive again with `--force`. When Tack cannot remove a
+revision's content, the command is partial, with the warning `bundle-revision-left`. The revision
+stays registered, and the next of these commands tries again. A `tack bundle apply` that was
+interrupted before it registered its sources can leave content that no revision names, which a later
+apply of that bundle refuses as a foreign payload path. Delete the folder the message names, or run
+`tack state reset --apply`, which removes it with all of Tack's state.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
-is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign
-payload path is a repairable identity conflict, never an overwrite.
+is still needed when the project has intent. When content is missing or changed and nothing refers to
+the revision, as after a removal that stopped part-way, Tack writes it again from the archive, and
+the preview says so. While something refers to the revision, a changed file is a repairable identity
+conflict, never an overwrite. So is a changed mapping, a duplicate key or a foreign payload path.
 
 ## Next
 

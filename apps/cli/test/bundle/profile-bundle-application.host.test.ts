@@ -242,7 +242,7 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
       }),
   );
   test.effect(
-    "keeps revisions distinct and leaves earlier payloads retained for ownership and recovery",
+    "keeps revisions distinct and removes the earlier one once its links moved to the newer one",
     () =>
       Effect.gen(function* () {
         const { fs, path, root, options, request, run, file, exportAgain } = yield* bundleFixture;
@@ -254,26 +254,23 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         yield* fs.writeFileString(skill, (yield* fs.readFileString(skill)) + "\nRevision two\n");
         const second = path.join(root, "revision-two.tar.gz");
         yield* exportAgain(second);
-        // The earlier revision, kept for recovery, holds no name against the newer one.
+        // The earlier revision, in use until now, holds no name against the newer one.
         const newer = yield* run(
           runBundleApply(options, { ...request, file: second, force: true }),
         );
         expect(newer.plan.refused).toBe(false);
         expect(newer.plan.bundle?.identity).not.toBe(oldProjection.bundle?.identity);
-        expect(yield* fs.exists(oldProjection.canonicalPath)).toBe(true);
-        expect(
-          yield* fs.readFileString(
-            path.join(oldProjection.canonicalPath, "skills/review/SKILL.md"),
-          ),
-        ).not.toContain("Revision two");
+        expect(yield* fs.exists(oldProjection.canonicalPath)).toBe(false);
         expect(
           yield* fs.readFileString(
             path.join(request.targetRoots[0], ".agents/skills/review/SKILL.md"),
           ),
         ).toContain("Revision two");
         expect(
-          (yield* readState(options)).data.sources.filter((source) => source.bundle !== undefined),
-        ).toHaveLength(2);
+          (yield* readState(options)).data.sources.flatMap(({ bundle }) =>
+            bundle === undefined ? [] : [bundle.identity],
+          ),
+        ).toEqual([newer.plan.bundle?.identity]);
       }),
   );
   test.effect(

@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import { unusedBundleSources } from "./bundle-use.ts";
+import { describe, expect, it } from "vitest";
+import { bundleSourceLabel } from "../bundles/bundle-registration.ts";
+import { planBundleRevisions, unusedBundleSources, withoutBundleRevisions } from "./bundle-use.ts";
 import { emptyState, type State } from "./state-schema.ts";
 import type { LinkEvidence } from "../links/link-record-schema.ts";
 import type { SourceRegistration } from "../sources/source-schema.ts";
@@ -131,13 +132,74 @@ it.each([
   expect(unusedBundleSources(state)).toEqual([ids.later]);
 });
 
+describe("what a command does with the bundle revisions", () => {
+  const kept = (state: State, before = base) =>
+    planBundleRevisions(before, state)?.kept.find(({ identity }) => identity === first);
+
+  it("removes each one nothing refers to, whole, with its labels and its excludes", () => {
+    const state = withData({ userChoices: [{ address: lint, decision: "exclude" }] });
+    const plan = planBundleRevisions(base, state, second);
+    expect(plan).toEqual({
+      removed: [
+        {
+          identity: first,
+          path: `/home/ada/state/bundles/${first}`,
+          sources: [
+            {
+              registrationId: ids.owner,
+              label: bundleSourceLabel({ identity: first, sourceKey: "tools" }),
+            },
+            {
+              registrationId: ids.sibling,
+              label: bundleSourceLabel({ identity: first, sourceKey: "team" }),
+            },
+          ],
+          excludes: [{ address: lint, decision: "exclude", namespace: { _tag: "user" } }],
+        },
+      ],
+      kept: [],
+    });
+    const after = withoutBundleRevisions(state, new Set([first]));
+    expect(after.data.sources.map(({ id }) => id)).toEqual([ids.later, ids.registered]);
+    expect(after.data.userChoices).toEqual([]);
+  });
+
+  it("has nothing to say when no revision goes and the command ends no use", () => {
+    const used = withData({ userProfileLayers: [layer] });
+    expect(planBundleRevisions(used, used, second)).toBeUndefined();
+    expect(planBundleRevisions(emptyState(), emptyState())).toBeUndefined();
+  });
+
+  it("names one that keeps another use when the command ends one, each use once", () => {
+    const before = withData({ userProfileLayers: [layer], links: [link] });
+    expect(kept(withData({ userProfileLayers: [layer] }), before)?.uses).toEqual([
+      { _tag: "profile-layer", namespace: { _tag: "user" }, profileName: "ci" },
+    ]);
+    const both = withData({
+      profileApplications: [
+        { ...application, sourceRegistrationId: ids.owner, inventory: [lint, lint] },
+      ],
+    });
+    expect(kept(both, withData({ ...both.data, links: [link] }))?.uses).toEqual([
+      { _tag: "fixed-application", namespace: application.namespace, profileName: "ci" },
+    ]);
+  });
+
+  it("names one that only an earlier delivery refers to, whatever the command ends", () => {
+    const owed = withData({ links: [{ ...link, removal: { cause: "clean" }, pendingOnly: true }] });
+    expect(kept(owed, owed)?.uses).toEqual([
+      { _tag: "pending-removal", destinationPath: link.destinationPath },
+    ]);
+  });
+});
+
 it("does not count an exclude as a use", () => {
   expect(
     unusedBundleSources(withData({ userChoices: [{ address: lint, decision: "exclude" }] })),
   ).toEqual([ids.owner, ids.sibling, ids.later]);
 });
 
-it("does not count the settings entry record of a project that is no longer registered", () => {
+it("frees the names but keeps the files for the hook entry of a project no longer registered", () => {
   const record = {
     settingsPath: "/work/gone/.claude/settings.local.json",
     adapter: "claude",
@@ -145,9 +207,16 @@ it("does not count the settings entry record of a project that is no longer regi
     resource: { kind: "hook", name: "fmt", sourceRegistrationId: ids.sibling },
     entries: [{ event: "PostToolUse", group: { hooks: [{ type: "command", command: "fmt" }] } }],
   } as const;
-  expect(unusedBundleSources(withData({ settingsEntries: [record] }))).toEqual([
-    ids.owner,
-    ids.sibling,
-    ids.later,
-  ]);
+  const state = withData({ settingsEntries: [record] });
+  expect(unusedBundleSources(state)).toEqual([ids.owner, ids.sibling, ids.later]);
+  expect(planBundleRevisions(state, state, second)).toEqual({
+    removed: [],
+    kept: [
+      {
+        identity: first,
+        path: `/home/ada/state/bundles/${first}`,
+        uses: [{ _tag: "hook-entry", settingsPath: record.settingsPath, hook: "fmt" }],
+      },
+    ],
+  });
 });

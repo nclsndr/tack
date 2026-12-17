@@ -77,8 +77,10 @@ the content does not guarantee a script can run offline.
 ### Kept content
 
 Applying a bundle keeps its content under the explicit state directory and registers the sources it
-provides. Kept bundle content cannot be edited or relocated as a source. Different revisions stay
-separate, and their content stays for ownership and recovery even after an incomplete delivery.
+provides. Kept bundle content cannot be edited or relocated as a source. Different revisions are kept
+apart, and their content stays while anything refers to it, such as a link of an incomplete delivery.
+[When a revision goes](./commands/bundle#when-a-revision-goes) names the commands that remove it
+afterwards.
 `tack status` and `tack doctor` report a kept bundle whose integrity fails as
 `source-bundle-changed`.
 

@@ -240,8 +240,11 @@ _Avoid_: duplicate, collision
 
 **Bundle revision**:
 The sources one applied bundle archive registered, identified by the archive's digest. Applying a
-later export of the same profile registers another revision beside it; Tack retains every revision's
-payload for recovery and never removes one.
+later export of the same profile registers another revision. `bundle apply`, `project remove`,
+`state reset` and `state clean --pending` remove each revision nothing refers to any more: its
+payload, its registrations and the excludes of its resources. Their previews name each one that goes,
+and, with what still refers to it, each one that stays although the command ends a use of it or only
+an earlier delivery refers to it.
 _Avoid_: version, copy
 
 **Unused bundle revision**:
@@ -249,7 +252,8 @@ A bundle revision nothing in Tack's state uses, such as one a later revision sup
 is used as a whole, through any of its sources; the `tack bundle apply` reference lists the uses.
 An exclude is no use. An unused revision holds no name, so another source may take its names;
 `profile apply`, `pick include`, `profile enable` and the explorer refuse to put it back into use
-while one is taken, with `profile-bundle-name-taken`.
+while one is taken, with `profile-bundle-name-taken`. It stays on disk until one of the commands above
+removes it, and longer while the hook entry of a removed project still refers to it.
 _Avoid_: stale, orphaned, superseded (a cause, not the state)
 
 **Twin**:

@@ -37,7 +37,18 @@ import type {
   SettingsFileApplication,
   SettingsFilePlan,
 } from "../../domain/settings-entries/plan-schema.ts";
-import { applyHookEntries, planHookEntries } from "../settings-entries/hook-entries.ts";
+import {
+  applyHookEntries,
+  planHookEntries,
+  withHookEntryRecords,
+} from "../settings-entries/hook-entries.ts";
+import {
+  applyLinkChanges,
+  harnessLink,
+  type LinkChange,
+} from "../../domain/links/link-record-schema.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import { settlementChange } from "../links/link-settlement.ts";
 
 /** The resource and docs plans one sync computes from a single state snapshot. */
 export type SyncPlan = {
@@ -190,26 +201,55 @@ export const applySyncPlan = Effect.fnUntraced(function* (
   return { ...linked, settingsEntries } satisfies SyncApplication;
 });
 
+/** The journal entries of a sync plan: one for every link and mount it creates, replaces or removes. */
+const linkBatchOf = (plan: SyncPlan) => [
+  ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
+  ...mountPreparedBatchOf(plan.mounts),
+];
+
+/**
+ * The state without the records a sync plan ends: the links and mounts it removes, replaces or
+ * forgets, and the hook entries it takes out, as they are once every action succeeds. The links it
+ * makes are not added.
+ */
+export const withoutSyncedRecords = (state: State, plan: SyncPlan): State => {
+  const forgotten = (plan.resources?.plan.units ?? []).flatMap((unit) =>
+    unit.actions.flatMap((action): ReadonlyArray<LinkChange> =>
+      action._tag === "evidence-retire"
+        ? [{ _tag: "unmanage", link: harnessLink(action.evidence) }]
+        : [],
+    ),
+  );
+  const ended = linkBatchOf(plan).flatMap((entry) => {
+    const change = settlementChange(entry, entry._tag === "create" ? "keep" : "retire");
+    return change === undefined ? [] : [change];
+  });
+  return withHookEntryRecords(
+    {
+      ...state,
+      data: {
+        ...state.data,
+        links: applyLinkChanges(state.data.links, [...forgotten, ...ended]),
+      },
+    },
+    plan.settingsEntries,
+  );
+};
+
 /** Links and mounts what a sync plan holds, through the shared prepared-batch writer. */
 const applyLinks = (writer: StateCheckpointWriter, plan: SyncPlan) =>
-  runPreparedBatch(
-    writer,
-    [
-      ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
-      ...mountPreparedBatchOf(plan.mounts),
-    ],
-    (ledger) =>
-      Effect.gen(function* () {
-        const resources =
-          plan.resources === undefined
-            ? undefined
-            : reconciliationResultOf(
-                plan.resources.plan,
-                yield* applyReconciliationUnits(ledger, plan.resources.plan),
-              );
-        const mounts: MountApplication[] = [];
-        for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
-        // A sync never owes or settles a removal, so what it reports is what the plan found.
-        return { resources, mounts, pendingRemovals: plan.pendingRemovals };
-      }),
+  runPreparedBatch(writer, linkBatchOf(plan), (ledger) =>
+    Effect.gen(function* () {
+      const resources =
+        plan.resources === undefined
+          ? undefined
+          : reconciliationResultOf(
+              plan.resources.plan,
+              yield* applyReconciliationUnits(ledger, plan.resources.plan),
+            );
+      const mounts: MountApplication[] = [];
+      for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
+      // A sync never owes or settles a removal, so what it reports is what the plan found.
+      return { resources, mounts, pendingRemovals: plan.pendingRemovals };
+    }),
   );
