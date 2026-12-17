@@ -640,6 +640,22 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       expect(applied.plan.refused, JSON.stringify(applied.plan.findings)).toBe(false);
       expect(applied.plan.delivery.notes.join(" ")).toContain("never executed");
       expect(yield* fs.exists(path.join(request.targetRoots[0], ".tack/docs"))).toBe(true);
+      // Docs need a project, so the user target refuses the bundle, and its plan removes nothing.
+      const refused = yield* run(
+        runBundleApply(options, {
+          ...request,
+          file,
+          namespace: { _tag: "user" },
+          targetRoots: [],
+          targetHome: options.homeDirectory,
+        }),
+      );
+      expect(refused.plan).toMatchObject({
+        refused: true,
+        findings: [{ code: "profile-docs-require-project" }],
+      });
+      expect(refused.plan).not.toHaveProperty("bundleRevisions");
+      expect(refused).not.toHaveProperty("applied");
     }),
   );
   test.effect(
