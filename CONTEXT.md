@@ -243,7 +243,8 @@ The sources one applied bundle archive registered, identified by the archive's d
 later export of the same profile registers another revision. `bundle apply`, `project remove`,
 `state reset` and `state clean --pending` remove each revision nothing refers to any more: its
 payload, its registrations and the excludes of its resources. Their previews name each one that goes,
-and each superseded one that stays with what still refers to it.
+and, with what still refers to it, each one that stays although the command ends a use of it or only
+an earlier delivery refers to it.
 _Avoid_: version, copy
 
 **Unused bundle revision**:

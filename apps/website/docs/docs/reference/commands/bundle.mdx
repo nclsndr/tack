@@ -213,8 +213,9 @@ remove every such revision, whichever bundle or target it was for:
 - [tack project remove](./project#tack-project-remove) and [tack state reset](./state#tack-state-reset);
 - `tack state clean --pending`, which finishes what one of them could not.
 
-The preview lists each one under `Bundle revisions` before anything goes. It also names a superseded
-revision that stays, with each use above that keeps it. The settings entry of a hook keeps its
+The preview lists each one under `Bundle revisions` before anything goes. When the
+command ends a use of a revision that stays, or when only links, owed removals or hook entries of an
+earlier delivery keep one, the preview names it too, with each use that keeps it. The settings entry of a hook keeps its
 revision even after `tack project remove` took its project away, as the hook still runs its files:
 `tack state clean --all --apply` takes the entry out. Other commands, such as `tack profile apply` and
 `tack profile disable`, can leave a revision unused and do not remove it.
