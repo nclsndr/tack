@@ -2,7 +2,7 @@
 
 ## Vision
 
-<!-- vision: author-approved 2026-12-16 -->
+<!-- vision: author-approved 2026-12-17 -->
 
 `tack` exists so that the resources and tools that make agents useful are written once and reach every agent harness that runs them, such as Claude Code, Codex or Cursor.
 It is a synchronization engine: it keeps the resources declared in sources in step with the places each harness reads them, for the user and for every project and worktree.
