@@ -69,17 +69,19 @@ const fixedTarget = (world: TackWorld) => [
 /**
  * Delivers the `review-batches` hook for the user and in the project, to Claude Code and to Codex,
  * beside a hook of the operator's own in each of the four files. Its source also declares the
- * profile `ci`, which holds the hook, and `bare`, which does not.
+ * profile `ci`, which holds the hook, `bare`, which does not, and `empty`, which holds nothing, so
+ * a bundle of it takes no name that a registered source holds.
  */
 const deliverHook = Effect.fnUntraced(function* (world: TackWorld) {
   yield* addHookSource(world, {
     "tack.yaml": declare(
       "team",
       "hooks: [{path: hooks}]",
-      "profiles: [{name: ci, path: ci.yaml}, {name: bare, path: bare.yaml}]",
+      "profiles: [{name: ci, path: ci.yaml}, {name: bare, path: bare.yaml}, {name: empty, path: empty.yaml}]",
     ),
     "ci.yaml": "version: 1\nname: ci\nmembers: [team:hook:review-batches]\n",
     "bare.yaml": "version: 1\nname: bare\nmembers: [source:skill:valid]\n",
+    "empty.yaml": "version: 1\nname: empty\nmembers: []\n",
   });
   const settings = yield* settingsFiles(world);
   for (const file of Object.values(settings)) yield* write(file, JSON.stringify(theirs));
@@ -904,5 +906,118 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         expect(expectSuccess(yield* hostTack(world, ["sync", "--all"])).diagnostics).toEqual([]);
       }),
     ),
+  );
+
+  /** A settings document's text with the operator's own numbers, each of which JavaScript rounds. */
+  const withNumbers = (document: object) =>
+    `${JSON.stringify({ numbers: [], ...document }, null, 2).replace("[]", "[\n    9007199254740993,\n    0.1234567890123456789,\n    1e400\n  ]")}\n`;
+
+  const exclude = ["pick", "exclude", "team:hook:review-batches", "--user"];
+  hookIt.effect.each<{
+    readonly command: string;
+    readonly runs: (world: TackWorld) => ReadonlyArray<ReadonlyArray<string>>;
+    readonly rewritten: ReadonlyArray<SettingsFile>;
+  }>([
+    {
+      command: "sync",
+      runs: () => [exclude, ["sync", "--user", "--apply"]],
+      rewritten: userFiles,
+    },
+    { command: "init", runs: () => [exclude, ["init"]], rewritten: userFiles },
+    {
+      command: "adapter enable",
+      runs: () => [
+        ["adapter", "disable", "codex", "--apply"],
+        exclude,
+        ["adapter", "enable", "codex", "--apply"],
+      ],
+      rewritten: ["userCodex"],
+    },
+    {
+      command: "sync after project hooks disable",
+      runs: () => [
+        ["project", "hooks", "disable", "codex", "--project", "workspace"],
+        ["sync", "--project", "workspace", "--apply"],
+      ],
+      rewritten: ["projectCodex"],
+    },
+    {
+      command: "project add",
+      runs: (world) => [
+        ["project", "remove", "workspace", "--apply"],
+        ["project", "add", "workspace", "--repository-cwd", world.primaryRoot, "--apply"],
+      ],
+      rewritten: projectFiles,
+    },
+    {
+      command: "sync after source remove",
+      runs: () => [
+        ["source", "remove", "team", "--apply"],
+        ["sync", "--all", "--apply"],
+      ],
+      rewritten: [...userFiles, ...projectFiles],
+    },
+    {
+      command: "profile apply",
+      runs: (world) => [["profile", "apply", "team:bare", ...fixedTarget(world)]],
+      rewritten: projectFiles,
+    },
+    {
+      command: "bundle apply",
+      runs: (world) => [
+        ["bundle", "export", "team:empty", `${world.stateDirectory}-empty.tar.gz`, "--apply"],
+        ["bundle", "apply", `${world.stateDirectory}-empty.tar.gz`, ...fixedTarget(world)],
+      ],
+      rewritten: projectFiles,
+    },
+    {
+      command: "state clean",
+      runs: () => [["state", "clean", "--all", "--apply"]],
+      rewritten: [...userFiles, ...projectFiles],
+    },
+    {
+      command: "state reset",
+      runs: () => [["state", "reset", "--apply"]],
+      rewritten: [...userFiles, ...projectFiles],
+    },
+  ])("$command keeps every number of a settings file it rewrites", ({ runs, rewritten }) =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const settings = yield* deliverHook(world);
+        for (const file of Object.values(settings)) yield* write(file, withNumbers(both));
+        for (const args of runs(world))
+          expect(
+            decodeEnvelope((yield* hostTack(world, args)).stdout).status,
+            args.join(" "),
+          ).not.toBe("failure");
+        for (const name of [...userFiles, ...projectFiles])
+          expect(yield* fs.readFileString(settings[name]), name).toBe(
+            withNumbers(rewritten.includes(name) ? theirs : both),
+          );
+      }),
+    ),
+  );
+
+  hookIt.effect(
+    "project refresh keeps every number of the settings files of a root it lets go",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* runGit(world.primaryRoot, ["worktree", "add", "--detach", world.worktreeRoot]);
+          const refresh = ["project", "refresh", "--project", "workspace", "--apply"];
+          expectSuccess(yield* hostTack(world, refresh));
+          yield* deliverHook(world);
+          const { projectClaude, projectCodex } = yield* settingsFiles(world, world.worktreeRoot);
+          const stale = [projectClaude, projectCodex];
+          for (const file of stale) yield* write(file, withNumbers(both));
+          yield* fs.remove(path.join(world.primaryRoot, ".git", "worktrees"), { recursive: true });
+          expectSuccess(yield* hostTack(world, refresh));
+          for (const file of stale)
+            expect(yield* fs.readFileString(file), file).toBe(withNumbers(theirs));
+        }),
+      ),
   );
 });

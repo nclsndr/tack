@@ -13,6 +13,7 @@ import {
   type HookEntry,
   type SettingsDocument,
 } from "./settings-document.ts";
+import { parseExactJson } from "../identity/exact-json.ts";
 
 /** Whether the document holds every handler of the entry, in whatever group of its scope. */
 const holdsEntry = (document: SettingsDocument, entry: HookEntry) =>
@@ -153,6 +154,9 @@ describe("hook entries", () => {
     ],
     [{ type: "mcp_tool", server: "memory", tool: "save" }, {}, "`memory/save` under Stop"],
     ["say done", { matcher: ["Edit"] }, '`"say done"` under Stop `["Edit"]`'],
+    [{ type: "command" }, {}, "`undefined` under Stop"],
+    [parseExactJson('{"type":"command","command":1e400}'), {}, "`1e400` under Stop"],
+    [parseExactJson('{"type":1e400}'), {}, '`{"type":1e400}` under Stop'],
   ])(
     "names the handler %j by what it runs, and its matcher when it has one",
     (handler, scope, text) => {
@@ -203,6 +207,12 @@ describe("settings documents", () => {
     ["a string", "settings", "not-an-object"],
     ["hooks that are a list", { hooks: [] }, "hooks-not-an-object"],
     ["an event that is no list", { hooks: { Stop: {} } }, "event-not-a-list"],
+    ["a number", parseExactJson("9007199254740993"), "not-an-object"],
+    [
+      "hooks that are a number",
+      parseExactJson('{"hooks":9007199254740993}'),
+      "hooks-not-an-object",
+    ],
   ])("refuses %s, which the harness cannot read either", (_label, value, issue) => {
     expect(readSettingsDocument(value)).toEqual({ issue });
   });
@@ -266,6 +276,43 @@ describe("settings documents", () => {
     expect(withoutEntries({ hooks: {} }, [entry])).toEqual({ hooks: {} });
     expect(withEntries({ hooks: {} }, [])).toEqual({ hooks: {} });
     expect(withEntries({ model: "opus" }, [])).toEqual({ model: "opus" });
+  });
+
+  it("keeps every number as it is written, and takes out no handler with another number", () => {
+    const entry = { event: "Stop", group: { hooks: [{ type: "command", command: "lint" }] } };
+    const text = `{
+  "id": 9007199254740993,
+  "hooks": {
+    "Stop": [
+      9007199254740993,
+      {
+        "matcher": 0.1234567890123456789,
+        "hooks": [
+          {
+            "type": "command",
+            "command": "lint",
+            "timeout": 12345678901234567890
+          }
+        ]
+      }
+    ]
+  },
+  "ratio": 1e400
+}
+`;
+    const read = readSettingsDocument(parseExactJson(text));
+    const document = "document" in read ? read.document : {};
+    const added = withEntries(document, [entry]);
+    expect(settingsText(added, text)).not.toBe(text);
+    expect(settingsText(withoutEntries(added, [entry]), text)).toBe(text);
+    // JavaScript rounds both timeouts to one number, so only their text tells them apart.
+    const timed = (timeout: string) =>
+      parseExactJson(`{"type":"command","command":"lint","timeout":${timeout}}`);
+    const scope = { matcher: parseExactJson("0.1234567890123456789") };
+    const placed = (timeout: string) => ({ event: "Stop", scope, handler: timed(timeout) });
+    expect(countHandler(document, placed("12345678901234567890"))).toBe(1);
+    expect(countHandler(document, placed("12345678901234567891"))).toBe(0);
+    expect(placedHandlerText(placed("1"))).toBe("`lint` under Stop `0.1234567890123456789`");
   });
 
   it("writes a document with the indentation of the text it was read from, and a final newline", () => {

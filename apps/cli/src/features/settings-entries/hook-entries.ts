@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Path } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
@@ -23,6 +23,7 @@ import {
   settingsText,
 } from "../../domain/settings-entries/settings-document.ts";
 import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
+import { parseExactJson } from "../../domain/identity/exact-json.ts";
 import { sortAndDedupeBy, sortAndDedupeStrings } from "../../domain/identity/ordering.ts";
 import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { physicalDestinationIdentity } from "../../domain/links/link-record-schema.ts";
@@ -42,8 +43,6 @@ import { projectHookAdaptersOf, unsyncedReasonOf } from "../../domain/state/stat
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { writeFileStaged } from "../file-access.ts";
 
-const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
-
 /** Reads a settings file: absent, a document Tack can write into, or the issue that stops it. */
 const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -58,7 +57,7 @@ const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
     ),
   );
   if (read._tag !== "text") return { observation: read, text: undefined };
-  const parsed = yield* decodeJson(read.text).pipe(
+  const parsed = yield* Effect.try(() => parseExactJson(read.text)).pipe(
     Effect.map(readSettingsDocument),
     Effect.orElseSucceed(() => ({ issue: "not-json" }) as const),
   );
