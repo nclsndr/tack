@@ -1,125 +1,21 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Schema } from "effect";
-import { bundleSourceLabel } from "../../src/domain/bundles/bundle-registration.ts";
-import { decodeState } from "../../src/domain/state/state-codec.ts";
+import { Effect, FileSystem, Schema } from "effect";
 import { resetTack } from "../../src/features/removal/selected-removal.ts";
+import {
+  applyBundle,
+  bundleSource,
+  exportRevision,
+  payloadOf,
+  readDocument,
+  revisionsKept,
+  target,
+  withRevisions,
+} from "#test/support/bundle-revisions.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
-import { declare, hookText, seedSource, skillText, write } from "#test/support/source-tree.ts";
-import {
-  flat,
-  hostTack,
-  humanTack,
-  withTackWorld,
-  type TackWorld,
-} from "#test/support/tack-world.ts";
-
-/** The target of every fixed application here: the whole project `workspace`. */
-const target = (world: TackWorld) => [
-  "--project",
-  "workspace",
-  "--target-root",
-  world.primaryRoot,
-  "--force",
-];
-
-/**
- * Exports the profile `ci` of a source labelled `tools` as the bundle `name`.tar.gz beside the
- * world, with the named skills, and a hook when `hook` is true. The source is then forgotten, as on
- * a machine the bundle travels to.
- */
-const exportRevision = Effect.fnUntraced(function* (
-  world: TackWorld,
-  name: string,
-  skills: ReadonlyArray<string>,
-  hook = false,
-) {
-  const path = yield* Path.Path;
-  const beside = path.dirname(world.sourceDirectory);
-  const source = yield* seedSource(path.join(beside, name), {
-    "tack.yaml": declare(
-      "tools",
-      "skills: [{path: skills}]",
-      ...(hook ? ["hooks: [{path: hooks}]"] : []),
-      "profiles: [{name: ci, path: ci.yaml}]",
-    ),
-    "ci.yaml": `version: 1\nname: ci\nmembers: [${[
-      ...skills.map((skill) => `tools:skill:${skill}`),
-      ...(hook ? ["tools:hook:review-batches"] : []),
-    ].join(", ")}]\n`,
-    ...Object.fromEntries(
-      skills.map((skill) => [
-        `skills/${skill}/SKILL.md`,
-        skillText(skill, { tack: ["activation: opt-in"] }),
-      ]),
-    ),
-    ...(hook ? { "hooks/review-batches.json": hookText("tack-review") } : {}),
-  });
-  const file = path.join(beside, `${name}.tar.gz`);
-  expectSuccess(yield* hostTack(world, ["source", "add", source, "--apply"]));
-  expectSuccess(yield* hostTack(world, ["bundle", "export", "tools:ci", file, "--apply"]));
-  expectSuccess(yield* hostTack(world, ["source", "remove", "tools", "--apply"]));
-  return file;
-});
-
-const readDocument = Effect.fnUntraced(function* (world: TackWorld) {
-  const fs = yield* FileSystem.FileSystem;
-  return yield* decodeState(
-    JSON.parse(yield* fs.readFileString(`${world.stateDirectory}/state.json`)),
-  );
-});
-
-/** What Tack keeps of each bundle revision: the payload folders, and the revisions registered. */
-const revisionsKept = Effect.fnUntraced(function* (world: TackWorld) {
-  const fs = yield* FileSystem.FileSystem;
-  const bundles = `${world.stateDirectory}/bundles`;
-  const { data } = yield* readDocument(world);
-  return {
-    payloads: (yield* fs.exists(bundles)) ? (yield* fs.readDirectory(bundles)).toSorted() : [],
-    registered: data.sources.flatMap(({ bundle }) =>
-      bundle === undefined ? [] : [bundle.identity],
-    ),
-  };
-});
-
-/** The registration ID and the label of the one source of the bundle revision registered first. */
-const bundleSource = Effect.fnUntraced(function* (world: TackWorld) {
-  const { data } = yield* readDocument(world);
-  const [source] = data.sources.flatMap(({ id, bundle }) =>
-    bundle === undefined ? [] : [{ id, label: bundleSourceLabel(bundle) }],
-  );
-  return source ?? { id: "", label: "" };
-});
-
-/** Applies a bundle to the project and returns the digest that identifies its revision. */
-const applyBundle = Effect.fnUntraced(function* (world: TackWorld, file: string) {
-  expectSuccess(yield* hostTack(world, ["bundle", "apply", file, ...target(world), "--apply"]));
-  const { data } = yield* readDocument(world);
-  const [application] = data.profileApplications ?? [];
-  const source = data.sources.find(({ id }) => id === application?.sourceRegistrationId);
-  return source?.bundle?.identity ?? "";
-});
-
-/** The world with Claude Code on, and two bundles of `tools:ci`: the second dropped a skill. */
-const withRevisions = <A, E, R>(
-  use: (
-    world: TackWorld,
-    files: { readonly first: string; readonly second: string },
-  ) => Effect.Effect<A, E, R>,
-  hook = false,
-) =>
-  withTackWorld((world) =>
-    Effect.gen(function* () {
-      expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
-      const first = yield* exportRevision(world, "first", ["keep", "target"], hook);
-      const second = yield* exportRevision(world, "second", ["keep"]);
-      return yield* use(world, { first, second });
-    }),
-  );
-
-const payloadOf = (world: TackWorld, identity: string) =>
-  `${world.stateDirectory}/bundles/${identity}`;
+import { declare, seedSource, skillText, write } from "#test/support/source-tree.ts";
+import { flat, hostTack, humanTack, type TackWorld } from "#test/support/tack-world.ts";
 
 /** Replaces the project's bundle by a profile of the world's own source, which removes nothing. */
 const supersedeByProfile = Effect.fnUntraced(function* (world: TackWorld) {
@@ -659,11 +555,32 @@ it.layer(LiveTestLayer)("a payload no registration names", (test) => {
     ),
   );
 
+  test.effect("stays as it is when it looks like an apply that stopped part-way", () =>
+    withRevisions((world, { first }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const identity = yield* applyBundle(world, first);
+        yield* supersedeByProfile(world);
+        expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", "--all", "--apply"]));
+        // The folder holds a file the bundle writes too, but no registration says Tack made it.
+        const file = `${payloadOf(world, identity)}/sources/source-0/skills/keep/SKILL.md`;
+        const text = skillText("keep", { tack: ["activation: opt-in"] });
+        yield* write(file, text);
+        const before = yield* readDocument(world);
+        const run = yield* hostTack(world, ["bundle", "apply", first, ...target(world), "--apply"]);
+        expect(run.exitCode).toBe(1);
+        expect(run.stdout).toContain("Foreign occupied payload destination");
+        expect(yield* fs.readFileString(file)).toBe(text);
+        expect(yield* readDocument(world)).toEqual(before);
+      }),
+    ),
+  );
+
   test.effect("goes with a reset, read-only folders included", () =>
     withRevisions((world) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        // An interrupted apply, or the reset of an earlier release, leaves such a payload.
+        // An interrupted apply or a reset of an earlier release left such a payload.
         const orphan = `${world.stateDirectory}/bundles/${"0".repeat(64)}`;
         yield* write(`${orphan}/sources/source-0/skills/keep/SKILL.md`, skillText("keep"));
         yield* fs.chmod(`${orphan}/sources/source-0/skills/keep`, 0o555);

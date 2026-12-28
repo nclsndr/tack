@@ -248,7 +248,8 @@ an earlier delivery refers to it.
 _Avoid_: version, copy
 
 **Unused bundle revision**:
-A bundle revision nothing in Tack's state uses, such as one a later revision superseded. A revision
+A bundle revision nothing in Tack's state uses, such as one a later revision superseded, or an
+incomplete one an interrupted `bundle apply` left, which the same command finishes. A revision
 is used as a whole, through any of its sources; the `tack bundle apply` reference lists the uses.
 An exclude is no use. An unused revision holds no name, so another source may take its names;
 `profile apply`, `pick include`, `profile enable` and the explorer refuse to put it back into use
