@@ -1,6 +1,7 @@
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -159,33 +160,29 @@ export const materializeBuiltIns = (
   return target;
 };
 
-/** Each entry's names in a folder, or none when the folder cannot be read. */
-const entriesOf = (folder: string): ReadonlyArray<string> => {
-  try {
-    return readdirSync(folder);
-  } catch {
-    return [];
-  }
-};
+/** The name of each entry in a folder, or none when it is absent. Throws when it cannot be read. */
+const entriesOf = (folder: string): ReadonlyArray<string> =>
+  statSync(folder, { throwIfNoEntry: false }) === undefined ? [] : readdirSync(folder);
 
 /** The real path of `path`, whose last parts need not exist. */
 const realPathOf = (path: string): string =>
   existsSync(path) ? realpathSync(path) : join(realPathOf(dirname(path)), basename(path));
 
-/** Where a symbolic link leads: the path it names, and its real path; none for any other entry. */
+/**
+ * Where a symbolic link leads: the path it names, and its real path; none for any other entry.
+ * Throws when the entry cannot be read.
+ */
 const linkTargets = (path: string): ReadonlyArray<string> => {
-  try {
-    const named = resolve(realpathSync(dirname(path)), readlinkSync(path));
-    return [named, realPathOf(named)];
-  } catch {
-    return [];
-  }
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() !== true) return [];
+  const named = resolve(realpathSync(dirname(path)), readlinkSync(path));
+  return [named, realPathOf(named)];
 };
 
 /**
  * The built-ins versions under `root` that a symbolic link in one of `folders` points into, such as
  * the harnesses' skill folders of the user home and every registered project root. A link counts
- * whether it names the root by its real path or through another link.
+ * whether it names the root by its real path or through another link. An absent folder holds none;
+ * one that cannot be read throws, because a version it links would look unused and be pruned.
  */
 export const linkedBuiltIns = (
   root: string,
