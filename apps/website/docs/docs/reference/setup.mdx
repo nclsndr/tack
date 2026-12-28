@@ -93,7 +93,8 @@ them to the new version's copy. When a run that keeps copies applies a sync, it 
 copies in its folder, `TACK_BUILTINS_DIR` or else `~/.tack/builtins`, that are neither the running
 version, nor the newest other one, nor the target of a link in the user home or a registered project
 root of that state. The newest other copy stays for another state that still links it, until that
-state syncs. The removal includes copies you edited, so keep an edit you need in a folder of its own.
+state syncs. When Tack cannot read a folder that may hold such a link, that sync removes no copy.
+The removal includes copies you edited, so keep an edit you need in a folder of its own.
 
 Each agent decides when to load the instructions. A project sync does not install another copy.
 Built-in skills are locked in `tack explore`, at both user and project scope, and `tack pick

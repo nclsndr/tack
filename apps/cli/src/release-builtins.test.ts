@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -113,6 +114,23 @@ it("finds a linked version whether the link or the configured root goes through 
   const linked = new Set(["1.0.0", "2.0.0", "3.0.0"]);
   expect(linkedBuiltIns(join(root, "alias"), [skills])).toEqual(linked);
   expect(linkedBuiltIns(join(root, "real"), [skills])).toEqual(linked);
+});
+
+it.each([
+  ["listed", 0o000],
+  ["searched", 0o400],
+])("fails rather than miss the links of a folder that cannot be %s", async (_, mode) => {
+  const root = await testFolder();
+  const skills = join(root, "home/.claude/skills");
+  mkdirSync(join(root, "builtins/1.0.0"), { recursive: true });
+  mkdirSync(skills, { recursive: true });
+  symlinkSync(join(root, "builtins/1.0.0"), join(skills, "use-tack"));
+  chmodSync(skills, mode);
+  try {
+    expect(() => linkedBuiltIns(join(root, "builtins"), [skills])).toThrow("EACCES");
+  } finally {
+    chmodSync(skills, 0o755);
+  }
 });
 
 it("prunes copies that are neither running, the newest other, nor linked", async () => {
