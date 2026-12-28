@@ -631,25 +631,113 @@ describe("reset", () => {
       expect(hintsIn(output)).toEqual(["tack state reset --apply"]);
       expect(yield* parseHintsIn(output)).toEqual(["state reset"]);
       expect(rowsOf(output).join(" ")).toContain(
-        "Scope every managed link, hook entry and retained cleanup obligation, and the generated skills folder",
+        "Scope every managed link, hook entry and retained cleanup obligation, and the generated skills and bundle payload folders",
       );
     }),
   );
 
   it("states Tack state was deleted after a clean application", () => {
     const output = render(
-      cleanupEnvelope(
-        "state-reset",
-        resetPlan,
-        removalResult([
+      cleanupEnvelope("state-reset", resetPlan, {
+        ...removalResult([
           { _tag: "applied", action: removeOf(review) },
           { _tag: "applied", action: removeOf(evidence("review", userTarget, "codex")) },
           { _tag: "applied", action: retireOf(stale) },
         ]),
-      ),
+        stateDeleted: true,
+      }),
     );
     expect(statementOf(output)).toBe("Applied: 2 removed, 1 forgotten, Tack state deleted.");
     expect(hintsIn(output)).toEqual([]);
+  });
+
+  describe("bundle revisions", () => {
+    const revision = (digit: string) => ({
+      identity: digit.repeat(64),
+      path: `/home/me/.tack/bundles/${digit.repeat(64)}`,
+    });
+    const exclude = {
+      address: { kind: "skill", name: "lint", sourceRegistrationId },
+      decision: "exclude",
+      namespace: { _tag: "project", projectName: "demo" },
+    } as const;
+    const uses = [
+      { _tag: "fixed-application", namespace: { _tag: "user" }, profileName: "ci" },
+      { _tag: "include", namespace: { _tag: "user" }, kind: "agent", name: "reviewer" },
+      {
+        _tag: "profile-layer",
+        namespace: { _tag: "project", projectName: "demo" },
+        profileName: "dev",
+      },
+      { _tag: "docs-attachment", projectName: "demo", name: "handbook" },
+      { _tag: "link", destinationPath: "/home/me/.claude/skills/lint" },
+      { _tag: "pending-removal", destinationPath: "/home/me/.claude/skills/fix" },
+      { _tag: "interrupted-change", destinationPath: "/home/me/.claude/skills/plan" },
+      { _tag: "hook-entry", settingsPath: "/home/me/.claude/settings.json", hook: "format" },
+    ] as const;
+    const plan = {
+      ...resetPlan,
+      bundleRevisions: {
+        removed: [
+          {
+            ...revision("a"),
+            sources: [
+              { registrationId: sourceRegistrationId, label: "bundle-one" },
+              { registrationId: "99999999-9999-4999-8999-999999999999", label: "bundle-two" },
+            ],
+            excludes: [exclude],
+          },
+        ],
+        kept: [{ ...revision("b"), uses }],
+      },
+    };
+
+    it("lists each one that goes with what goes with it, and each use that keeps one", () => {
+      const output = render(cleanupEnvelope("state-reset", plan));
+      expect(statementOf(output)).toBe(
+        "Preview only: nothing was written. 2 to remove, 1 to forget, 1 bundle revision to remove.",
+      );
+      const text = rowsOf(output).join(" ");
+      expect(text).toContain("frees the label bundle-one frees the label bundle-two");
+      expect(text).toContain("its exclude goes too: skill lint in project demo");
+      // A link of a revision that goes is named by the label, not by the registration ID.
+      expect(text).toContain("skill bundle-one:stale · claude");
+      expect(text).not.toContain(sourceRegistrationId);
+      for (const reason of [
+        "the fixed profile ci of the user namespace",
+        "the pick of agent reviewer in the user namespace",
+        "the enabled profile dev of project demo",
+        "the docs handbook attached to project demo",
+        "the link at /home/me/.claude/skills/lint",
+        "the removal Tack still owes at /home/me/.claude/skills/fix",
+        "the interrupted change at /home/me/.claude/skills/plan",
+        "the entry of the hook format in /home/me/.claude/settings.json",
+      ])
+        expect(text).toContain(`stays for ${reason}`);
+    });
+
+    it("says what became of each once applied, and asks to run a reset again when one stays", () => {
+      const output = render(
+        cleanupEnvelope("state-reset", plan, {
+          ...removalResult([]),
+          bundleRevisions: [
+            { _tag: "removed", ...revision("a") },
+            { _tag: "failed", ...revision("c"), message: "permission is denied" },
+            { _tag: "kept", ...revision("d"), uses: [uses[4]] },
+          ],
+        }),
+      );
+      expect(statementOf(output)).toContain(
+        "1 bundle revision removed, 2 bundle revisions not removed",
+      );
+      expect(statementOf(output)).not.toContain("Tack state deleted");
+      expect(rowsOf(output).join(" ")).toMatch(/✓ removed .*✗ failed .*! keep /u);
+      expect(hintsIn(output)).toEqual(["tack state reset --apply"]);
+    });
+
+    it("keeps the view contract", () => {
+      expectViewContract(cleanupEnvelope("state-reset", plan));
+    });
   });
 
   it("keeps the view contract", () => {

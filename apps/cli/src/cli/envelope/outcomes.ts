@@ -40,11 +40,12 @@ import {
 } from "../../domain/settings-entries/settings-document.ts";
 import { andList } from "../../domain/word-lists.ts";
 import { actionResource, unreadableConflictOf } from "../../domain/settings-entries/planning.ts";
-import type {
-  ProfileApplyExecution,
-  ProfileApplyPlan,
-} from "../../features/profiles/profile-apply.ts";
-import type { BundleApplyPlan } from "../../features/profiles/bundle-apply.ts";
+import type { ProfileApplyExecution } from "../../features/profiles/profile-apply.ts";
+import type { BundleApplyResult } from "../../features/profiles/bundle-apply.ts";
+import {
+  bundleRevisionCommands,
+  type BundleRevisionOutcome,
+} from "../../domain/state/bundle-revision-schema.ts";
 import type { ProjectInspection, SelectionEcho } from "../../features/projects/project.ts";
 import type { CheckoutObservation } from "../../features/projects/checkout.ts";
 import type { State } from "../../domain/state/state-schema.ts";
@@ -198,17 +199,35 @@ const planOutcome = (
   plan: toJson(execution.plan),
 });
 
+/** One warning per bundle revision whose payload an application could not remove. */
+const bundleRevisionWarnings = (
+  outcomes: ReadonlyArray<BundleRevisionOutcome> | undefined,
+): ReadonlyArray<Omit<Diagnostic, "severity">> =>
+  (outcomes ?? []).flatMap((outcome) =>
+    outcome._tag === "failed"
+      ? [
+          {
+            code: "bundle-revision-left",
+            message: `Tack could not remove the bundle revision at ${outcome.path}: ${outcome.message}. It stays registered, and the next ${bundleRevisionCommands} tries again.`,
+            details: { identity: outcome.identity, path: outcome.path },
+          },
+        ]
+      : [],
+  );
+
 /**
  * Presents a preview/apply workflow whose removal work can retain obligations: each blocked action
  * of a preview, or each action an application did not apply, is a partial cause naming its
- * destination, and so are the hook entries it leaves in a settings file. `causes` adds the workflow's
- * other partial causes.
+ * destination, and so are the hook entries it leaves in a settings file and the bundle revisions it
+ * could not remove. `causes` adds the workflow's other partial causes.
  */
 export const removalOutcome = (
   execution: { readonly plan: unknown; readonly applied?: unknown },
   removals: {
     readonly planned: ReadonlyArray<Pick<RemovalPlan, "actions" | "scope" | "settingsEntries">>;
-    readonly applied: ReadonlyArray<Pick<RemovalResult, "actions" | "settingsEntries">> | undefined;
+    readonly applied:
+      | ReadonlyArray<Pick<RemovalResult, "actions" | "bundleRevisions" | "settingsEntries">>
+      | undefined;
   },
   causes: ReadonlyArray<Omit<Diagnostic, "severity">> = [],
 ): PublicOutcome =>
@@ -216,6 +235,9 @@ export const removalOutcome = (
     ...removalCauses(removals.planned, removals.applied).map(partialCauseDiagnostic),
     ...removals.planned.flatMap((plan, index) =>
       removalEntryWarnings(plan, removals.applied?.[index]?.settingsEntries),
+    ),
+    ...(removals.applied ?? []).flatMap((applied) =>
+      bundleRevisionWarnings(applied.bundleRevisions),
     ),
     ...causes,
   ]);
@@ -641,12 +663,12 @@ export const syncOutcome = (
  * Presents a fixed profile application of `profile apply` or `bundle apply`. It is a domain
  * outcome when it refused before mutation. It is partial when its delivery is incomplete, its sync
  * plan meets a conflict, a blocked member or an incomplete docs mount, or applying left a harness
- * link or docs action unapplied.
+ * link or docs action unapplied or a bundle revision it could not remove.
  */
 export const profileApplyOutcome = ({
   plan,
   applied,
-}: ProfileApplyExecution<ProfileApplyPlan | BundleApplyPlan>): PublicOutcome => {
+}: ProfileApplyExecution | BundleApplyResult): PublicOutcome => {
   const incomplete =
     plan.delivery.incomplete ||
     plan.sync?.resources?.plan.units.some(
@@ -658,15 +680,20 @@ export const profileApplyOutcome = ({
     ) === true ||
     applied?.mounts.some((mounts) => mounts.actions.some((action) => action._tag !== "applied")) ===
       true;
-  // Settings entries say what they leave undone as warnings, as a sync does.
-  const entries = plan.sync === undefined ? [] : entryWarnings(plan.sync, applied?.settingsEntries);
+  // Settings entries and bundle revisions say what they leave undone as warnings.
+  const warnings = [
+    ...(plan.sync === undefined ? [] : entryWarnings(plan.sync, applied?.settingsEntries)),
+    ...bundleRevisionWarnings(
+      applied !== undefined && "bundleRevisions" in applied ? applied.bundleRevisions : undefined,
+    ),
+  ];
   return {
     classification: plan.refused
       ? "domain"
-      : incomplete || entries.length > 0
+      : incomplete || warnings.length > 0
         ? "partial"
         : "success",
-    diagnostics: entries.map((warning) => ({ ...warning, severity: "warning" as const })),
+    diagnostics: warnings.map((warning) => ({ ...warning, severity: "warning" as const })),
     plan: toJson(plan),
     ...(applied === undefined ? {} : { applied: toJson(applied) }),
   };

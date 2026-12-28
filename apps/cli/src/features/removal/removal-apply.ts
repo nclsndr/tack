@@ -16,7 +16,10 @@ import {
   type PendingRemovalLastResult,
 } from "../../domain/links/pending-removal-schema.ts";
 import { removeMounts } from "../links/mount-links.ts";
-import { applyHookEntries } from "../settings-entries/hook-entries.ts";
+import { applyHookEntries, withHookEntryRecords } from "../settings-entries/hook-entries.ts";
+import type { BundleRevisionOutcome } from "../../domain/state/bundle-revision-schema.ts";
+import { planBundleRevisions } from "../../domain/state/bundle-use.ts";
+import { removeBundleRevisions, removeBundlesFolder } from "./bundle-revisions.ts";
 import {
   mountLink,
   mountPendingRemovalsOf,
@@ -99,7 +102,8 @@ const settingsEntryRecordsOf = (state: State) => state.data.settingsEntries ?? [
 /**
  * Seeds durable evidence and applies the owning lifecycle transition before filesystem mutation. A
  * reset keeps the settings entry records still there, whose file it could not change: forgetting
- * them would leave their hooks running with no Tack that knows them.
+ * them would leave their hooks running with no Tack that knows them. It keeps the sources bundles
+ * provided too, whose payloads are still on disk, until their removal settles.
  */
 export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
   const seeded = seedPendingWithPath(state, plan);
@@ -108,6 +112,7 @@ export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
   return {
     data: {
       ...emptyState().data,
+      sources: seeded.data.sources.filter(({ bundle }) => bundle !== undefined),
       links: onlyOwedRemovals(seeded.data.links),
       ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     },
@@ -168,12 +173,39 @@ const settledRemovalState = (state: State, plan: RemovalPlan) => {
   };
 };
 
-/** Checks whether reset has reduced state to link records that only owe a removal. */
+/**
+ * The plan with what its removal does with the bundle revisions, read from the state it leaves once
+ * every link and hook entry it can remove is gone: the same transitions applying it makes.
+ */
+export const planWithBundleRevisions = (state: State, plan: RemovalPlan): RemovalPlan => {
+  const prepared = prepareRemovalState(
+    withHookEntryRecords(state, plan.settingsEntries ?? []),
+    plan,
+  );
+  const links = applyLinkChanges(prepared.data.links, [
+    ...plan.actions.flatMap((action): ReadonlyArray<LinkChange> =>
+      action._tag === "blocked" ? [] : [{ _tag: "settle", link: harnessLink(action.evidence) }],
+    ),
+    ...(plan.mountActions ?? []).flatMap((action): ReadonlyArray<LinkChange> =>
+      action.action === "conflict"
+        ? []
+        : [{ _tag: "settle", link: mountLink(storedMountLink(action.evidence)) }],
+    ),
+  ]);
+  const settled = finalizeRemovalScope({ ...prepared, data: { ...prepared.data, links } }, plan);
+  const bundleRevisions = planBundleRevisions(state, settled);
+  return bundleRevisions === undefined ? plan : { ...plan, bundleRevisions };
+};
+
+/**
+ * Checks whether reset has reduced state to link records that only owe a removal, and the sources
+ * of the bundle revisions they refer to.
+ */
 export const isMinimalRecoveryState = (state: State) => {
   const data = state.data;
   return (
     data.enabledAdapters.length === 0 &&
-    data.sources.length === 0 &&
+    data.sources.every(({ bundle }) => bundle !== undefined) &&
     data.projects.length === 0 &&
     data.userChoices.length === 0 &&
     data.journal === undefined &&
@@ -263,8 +295,10 @@ const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
  *    right before it unlinks. A link that cannot be removed safely keeps its obligation.
  * 3. **Settle.** One checkpoint records every result, finalizes the scope the plan names and clears
  *    the journal, deciding an unlink that did not run or did not finish by observation as recovery
- *    does. It runs when the actions end however they end. A terminal cleanup that leaves nothing
- *    owed and no settings entry record deletes the state document instead of writing it.
+ *    does. It removes the bundle revisions the plan names right before it writes, so the state
+ *    forgets each one only once its files are gone. It runs when the actions end however they end. A
+ *    terminal cleanup that leaves nothing owed, no settings entry record and no source deletes the
+ *    state document instead of writing it.
  */
 export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
@@ -281,6 +315,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     plan.scope._tag === "reset" ||
     (plan.scope._tag === "retry-targets" && isMinimalRecoveryState(prepare(writer.current())));
   let finalized = false;
+  let bundleRevisions: ReadonlyArray<BundleRevisionOutcome> = [];
   const linksBefore = writer.current().data.links;
   const extension: PreparedBatchExtension = {
     prepare,
@@ -294,13 +329,21 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     // Finalizes the scope the plan names; a terminal cleanup that leaves nothing owed deletes the
     // state document instead of writing it.
     settle: Effect.fnUntraced(function* (settled: State) {
-      const { removedProject, state } = settledRemovalState(settled, plan);
+      const { removedProject, state: finalState } = settledRemovalState(settled, plan);
+      const { outcomes, state } = yield* removeBundleRevisions(
+        writer.stateDirectory,
+        finalState,
+        plan.bundleRevisions,
+      );
+      bundleRevisions = outcomes;
       if (
         terminalCleanup &&
+        state.data.sources.length === 0 &&
         settingsEntryRecordsOf(state).length === 0 &&
         statePendingRemovals(state).length === 0 &&
         mountPendingRemovalsOf(state.data.links).length === 0
       ) {
+        yield* removeBundlesFolder(writer.stateDirectory);
         yield* writer.deleteState();
       } else {
         finalized = yield* writer.checkpoint(() =>
@@ -332,7 +375,9 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     actions,
     ...(mountActions.length === 0 ? {} : { mountActions }),
     ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
+    ...(bundleRevisions.length === 0 ? {} : { bundleRevisions }),
     finalizedProject: finalized,
+    ...(writer.stateExists() ? {} : { stateDeleted: true as const }),
     kind: "managed-removal-application" as const,
     pendingRemovals: writer.stateExists()
       ? owedRemovalsOf(

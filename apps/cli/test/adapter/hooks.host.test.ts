@@ -6,14 +6,18 @@ import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { runGit } from "#test/support/git.ts";
 import { declare, write } from "#test/support/source-tree.ts";
-import { addHookSource, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
+import {
+  addHookSource,
+  flat,
+  hostTack,
+  humanTack,
+  withTackWorld,
+} from "#test/support/tack-world.ts";
 
 /** The matcher group the world's `review-batches` hook writes. */
 const reviewGroup = { hooks: [{ type: "command", command: "tack-review" }] };
 /** The operator's own hook, which Tack never touches. */
 const theirGroup = { hooks: [{ type: "command", command: "say done" }] };
-
-const flat = (text: string) => text.replaceAll(/\s+/gu, " ");
 
 it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
   hookIt.effect(

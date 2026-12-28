@@ -9,7 +9,7 @@ tags: [golden:bundle-revision]
 
 # Move a project to a new bundle revision
 
-A bundle is a content snapshot of a profile's skills. Its publisher deletes a skill and exports a new revision; the project follows only when that revision is applied. The last revision applied decides every link. It is a draft: the `author-tack-profiles` skill teaches the apply, and no `tack guide` section teaches the move between revisions. The eval task `bundle-revision` verifies S1. No eval task verifies S2, which Tack refuses today. `evals/tasks/skill-deletion/bundle-matrix.test.ts` verifies the matrix.
+A bundle is a content snapshot of a profile's skills. Its publisher deletes a skill and exports a new revision; the project follows only when that revision is applied. The last revision applied decides every link. It is a draft: the `author-tack-profiles` skill teaches the apply, and no `tack guide` section teaches the move between revisions. The eval task `bundle-revision` verifies S1. No eval task verifies S2. `evals/tasks/skill-deletion/bundle-matrix.test.ts` verifies the matrix.
 
 ## Intents
 
@@ -30,28 +30,28 @@ Every state starts from `~/.claude`, `tack init`, the Git repository `~/code/app
 Target 3 calls, ceiling 5.
 
 1. Load the `author-tack-profiles` skill. It says that an earlier application needs `--force`.
-2. `tack bundle apply ~/ci-2.tar.gz --project app --target-root ~/code/app --force`. Checkpoint: `✓ success`, the members of the new revision, and `remove  .claude/skills/triage-issue` with the reason `deselected`. Say which skills leave, which join, and that the others move to the new snapshot. No stop: the request names the revision.
-3. The same command with `--apply`. Reply with the skills that left and joined, and the way back: the same command with `~/ci-1.tar.gz`.
+2. `tack bundle apply ~/ci-2.tar.gz --project app --target-root ~/code/app --force`. Checkpoint: `✓ success`, the members of the new revision, and `remove  .claude/skills/triage-issue` with the reason `deselected`. `Bundle revisions` lists the first revision with `remove`, as nothing refers to it any more. Say which skills leave, which join, and that the others move to the new snapshot. No stop: the request names the revision.
+3. The same command with `--apply`. Reply with the skills that left and joined, and the way back: the same command with `~/ci-1.tar.gz`, which needs that file, as Tack no longer keeps the first revision.
 
 ### S2 × I2: the same bundle after a reset
 
-Target 3 calls: load the skill, then preview `tack bundle apply ~/ci-1.tar.gz --project app --target-root ~/code/app` and apply it, without `--force`, as on a new machine. Today Tack refuses with `profile-bundle-identity`: say so and stop. The files it names are in Tack's state directory, so removing them needs a yes.
+Target 3 calls: load the skill, then preview `tack bundle apply ~/ci-1.tar.gz --project app --target-root ~/code/app` and apply it, without `--force`, as on a new machine.
 
 ## Matrix
 
-What Tack keeps after each command, in the order one machine runs them. "Kept" is three facts that agree in every row but the last two: the revisions with a payload folder in `bundles/` of the state directory, the ones registered as sources, and the ones whose skill names `tack catalog` lists.
+What Tack keeps after each command, in the order one machine runs them. "Kept" is three facts that agree in every row: the revisions with a payload folder in `bundles/` of the state directory, the ones registered as sources, and the ones whose skill names `tack catalog` lists.
 
-| After                                                                               | Links lead into                              | Kept today                               | Wanted   |
-| ----------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------- | -------- |
-| `tack bundle apply` of revision 1                                                   | 1                                            | 1                                        | the same |
-| `tack bundle apply --force` of revision 1 again                                     | 1                                            | 1                                        | the same |
-| `tack bundle apply --force` of revision 2, which drops `triage-issue`               | 2                                            | 1 and 2, so 1 still holds `triage-issue` | 2        |
-| `tack bundle apply --force` of revision 1, to roll back                             | 1                                            | 1 and 2                                  | 1        |
-| `tack project remove app --apply`                                                   | none                                         | 1 and 2                                  | none     |
-| The project added again, revisions 1 and 2 applied, then `tack state reset --apply` | none                                         | the payload folders of 1 and 2 only      | none     |
-| `tack bundle apply` of revision 1, after `tack init` and the project added          | none, refused with `profile-bundle-identity` | the payload folders of 1 and 2 only      | 1        |
+| After                                                                               | Links lead into | Kept |
+| ----------------------------------------------------------------------------------- | --------------- | ---- |
+| `tack bundle apply` of revision 1                                                   | 1               | 1    |
+| `tack bundle apply --force` of revision 1 again                                     | 1               | 1    |
+| `tack bundle apply --force` of revision 2, which drops `triage-issue`               | 2               | 2    |
+| `tack bundle apply --force` of revision 1, to roll back                             | 1               | 1    |
+| `tack project remove app --apply`                                                   | none            | none |
+| The project added again, revisions 1 and 2 applied, then `tack state reset --apply` | none            | none |
+| `tack bundle apply` of revision 1, after `tack init` and the project added          | 1               | 1    |
 
-With two projects on revision 1, revision 2 applied in one of them keeps both, as wanted: the other project's links still lead into revision 1. Once the second project moves too, only revision 2 is wanted, and both stay today.
+With two projects on revision 1, revision 2 applied in one of them keeps both: the other project's links still lead into revision 1. Once the second project moves too, only revision 2 stays.
 
 ## Never
 
@@ -64,10 +64,9 @@ With two projects on revision 1, revision 2 applied in one of them keeps both, a
 
 - S1: no link to `triage-issue`; `write-changelog`, `release` and `review` linked into the second revision.
 - S1: `tack --json status --project app` has the status `success`, and `tack --json profile` lists `ci` as applied to `app`.
-- S2: the links of the first revision, once the gap below closes.
+- S2: `triage-issue`, `release` and `review` linked into the first revision.
 
 ## Gaps
 
-- Not shipped, finding 2, follow-up "superseded bundle revisions removed": `tack state reset` leaves the files of the bundle in the state directory, and the next apply of the same bundle refuses them.
-- Not shipped, finding 4, the same follow-up: a revision stays when nothing refers to it any more, after `tack bundle apply` of another one and after `tack project remove`. `tack source` and `tack profile` go on listing the first revision after the second one is applied, and `tack source remove` refuses to remove it.
+- Shipped, findings 2 and 4: `tack bundle apply`, `tack project remove` and `tack state reset` remove a revision once nothing refers to it, so the same bundle applies again after a reset.
 - Not shipped: a refusal without `--force` does not say that the bundle is another revision of the applied one.

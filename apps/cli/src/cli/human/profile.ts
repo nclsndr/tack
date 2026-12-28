@@ -17,6 +17,7 @@ import {
   ReconciliationPlanSchema,
   ReconciliationSelectionSchema,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
+import { bundleRevisionsSection, removedSources, withBundleLabels } from "./bundle-revisions.ts";
 import { unitSections } from "./plan.ts";
 import { hookEntriesSection } from "./hook-entries.ts";
 import { docsRows } from "./removal-rows.ts";
@@ -129,37 +130,6 @@ const deliverySections = (
   ];
 };
 
-/**
- * The style a bundle application reads with: a source the bundle retains is named by the local
- * label it is registered under, which a preview's catalog does not hold yet.
- */
-const withBundleLabels = (
-  style: Style,
-  sources: ReadonlyArray<{ readonly sourceKey: string; readonly registrationId: string }>,
-  identity: string,
-): Style => {
-  const labels = new Map(
-    sources.map((source) => [
-      source.registrationId,
-      bundleSourceLabel({ identity, sourceKey: source.sourceKey }),
-    ]),
-  );
-  const source = (registrationId: string) => {
-    const known = style.source(registrationId);
-    const label = labels.get(registrationId);
-    return known === registrationId && label !== undefined ? label : known;
-  };
-  return {
-    ...style,
-    source,
-    // Only a source the catalog cannot name changes; a known one keeps the shortest reference.
-    reference: (address) =>
-      source(address.sourceRegistrationId) === style.source(address.sourceRegistrationId)
-        ? style.reference(address)
-        : `${source(address.sourceRegistrationId)}:${address.name}`,
-  };
-};
-
 /** One section per adapter that cannot take some members: each member, and why it is skipped. */
 const skippedSections = (
   skipped: ReadonlyArray<ProfileDeliverySkip>,
@@ -174,6 +144,16 @@ const skippedSections = (
       .map((skip) => `  ${labelledNote(skipNote(skip), members, targets, style)}`),
   ]);
 
+/** The sources the bundle `identity` retains, each with the local label it is registered under. */
+const labelledSources = (
+  sources: ReadonlyArray<{ readonly sourceKey: string; readonly registrationId: string }>,
+  identity: string,
+) =>
+  sources.map(({ registrationId, sourceKey }) => ({
+    registrationId,
+    label: bundleSourceLabel({ identity, sourceKey }),
+  }));
+
 /** Renders fixed intent, physical destinations and the ownership-safe delivery diff. */
 export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
   envelope,
@@ -185,7 +165,13 @@ export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
   const style =
     report.kind === "profile-apply" || report.bundle === undefined
       ? base
-      : withBundleLabels(base, report.sources, report.bundle.identity);
+      : withBundleLabels(base, [
+          // A preview's catalog does not hold the incoming sources yet.
+          ...labelledSources(report.sources, report.bundle.identity).filter(
+            ({ registrationId }) => base.source(registrationId) === registrationId,
+          ),
+          ...removedSources(report.bundleRevisions),
+        ]);
   const members = [...report.direct, ...report.required];
   // A skipped member is listed under its adapter, not among the delivery notes.
   const skipNotes = new Set(report.delivery.skipped.map(skipNote));
@@ -216,6 +202,19 @@ export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
       .map((note) => labelledNote(note, members, report.targets, style)),
     ...skippedSections(report.delivery.skipped, members, report.targets, style),
     ...deliverySections(envelope, style),
+    report.kind === "profile-apply"
+      ? []
+      : bundleRevisionsSection(
+          {
+            plan: report.bundleRevisions,
+            applied: Option.getOrUndefined(
+              Option.map(payloads.applied, (applied) =>
+                "bundleRevisions" in applied ? applied.bundleRevisions : [],
+              ),
+            ),
+          },
+          style,
+        ),
     report.findings.flatMap((finding) => issueLines(finding, 0, style)),
     diagnosticLines(envelope.diagnostics, style),
     [

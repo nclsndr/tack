@@ -360,7 +360,8 @@ reported, because its resources that require the removed source's resources beco
 that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The skill
 folders Tack generated for the removed links go from its state directory with their last link; one
 a pending removal still points at stays. The built-in source and bundle-provided sources cannot be
-removed, and the source folder is never touched. The entries of the source's
+removed, and the source folder is never touched. A bundle's sources go
+[with their revision](./bundle#when-a-revision-goes). The entries of the source's
 [hooks](../tack-yaml#hooks) stay in each harness's settings file until the next
 `tack sync --all --apply`; the preview names each file and its hooks.
 

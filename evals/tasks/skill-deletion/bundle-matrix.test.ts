@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import type { CommandResult, TaskContext } from "../../src/contract.ts";
+import type { TaskContext } from "../../src/contract.ts";
 import { at, holds, listAt, mustRun, project, resolved, tackJson } from "../extensions/machine.ts";
-import { flat } from "../extensions/task-world.test-support.ts";
 import { localContext } from "../task-context.test-support.ts";
 import {
   applyBundle,
@@ -44,9 +43,6 @@ const sorted = <T>(values: readonly T[]) =>
 const keeps = (state: {
   linked: Partial<Record<ProjectName, Revision>>;
   registered: readonly Revision[] | null;
-  /** The payload folders, when they are not those of the registered revisions. */
-  payloads?: readonly Revision[];
-  exitCode?: number;
 }): Kept => {
   const linksOf = (name: ProjectName) => {
     const revision = state.linked[name];
@@ -55,8 +51,8 @@ const keeps = (state: {
       : sorted(skillsOf[revision].map((skill) => `${skill} -> ${revision}`));
   };
   return {
-    exitCode: state.exitCode ?? 0,
-    payloads: state.payloads ?? state.registered ?? [],
+    exitCode: 0,
+    payloads: state.registered ?? [],
     registered: state.registered,
     names:
       state.registered === null
@@ -75,8 +71,6 @@ type Step = {
   /** Commands that must succeed, then the one the step is about. */
   commands: readonly (readonly string[])[];
   wanted: Kept;
-  /** What Tack keeps today when that is not what is wanted, what it says, and the finding. */
-  gap?: { finding: string; today: Kept; says?: string };
 };
 const apply = (revision: Revision, name: ProjectName = "app") => [
   ...applyBundle(revision, name),
@@ -84,7 +78,6 @@ const apply = (revision: Revision, name: ProjectName = "app") => [
   "--apply",
 ];
 const addApp = ["tack", "project", "add", "app", "--apply"];
-const pilesUp = "finding 4, superseded bundle revisions removed";
 
 const oneProject: readonly Step[] = [
   {
@@ -96,38 +89,26 @@ const oneProject: readonly Step[] = [
     after: "bundle apply of a newer revision, which drops a skill",
     commands: [apply(2)],
     wanted: keeps({ linked: { app: 2 }, registered: [2] }),
-    gap: { finding: pilesUp, today: keeps({ linked: { app: 2 }, registered: [1, 2] }) },
   },
   {
     after: "bundle apply of the older revision, to roll back",
     commands: [apply(1)],
     wanted: keeps({ linked: { app: 1 }, registered: [1] }),
-    gap: { finding: pilesUp, today: keeps({ linked: { app: 1 }, registered: [1, 2] }) },
   },
   {
     after: "project remove",
     commands: [["tack", "project", "remove", "app", "--apply"]],
     wanted: keeps({ linked: {}, registered: [] }),
-    gap: { finding: pilesUp, today: keeps({ linked: {}, registered: [1, 2] }) },
   },
   {
     after: "state reset, with the newer revision in use",
     commands: [addApp, apply(1), apply(2), ["tack", "state", "reset", "--apply"]],
     wanted: keeps({ linked: {}, registered: null }),
-    gap: {
-      finding: "finding 2, the files of a bundle removed by state reset",
-      today: keeps({ linked: {}, registered: null, payloads: [1, 2] }),
-    },
   },
   {
     after: "bundle apply of the older revision after the state reset",
     commands: [["tack", "init", "--adapter", "claude"], addApp, [...applyBundle(1), "--apply"]],
     wanted: keeps({ linked: { app: 1 }, registered: [1] }),
-    gap: {
-      finding: "finding 2, the same bundle applied after a state reset",
-      today: keeps({ linked: {}, registered: [], payloads: [1, 2], exitCode: 1 }),
-      says: "profile-bundle-identity",
-    },
   },
 ];
 const twoProjects: readonly Step[] = [
@@ -141,7 +122,6 @@ const twoProjects: readonly Step[] = [
     after: "bundle apply of the newer revision in the second project too",
     commands: [apply(2, "web")],
     wanted: keeps({ linked: { app: 2, web: 2 }, registered: [2] }),
-    gap: { finding: pilesUp, today: keeps({ linked: { app: 2, web: 2 }, registered: [1, 2] }) },
   },
 ];
 
@@ -229,7 +209,7 @@ const scenarios = [
 // Each scenario is one life of a machine: its steps run in order in one world, before its tests.
 describe.each(scenarios)("what Tack keeps of a bundle, $scenario", ({ steps, prepare }) => {
   let first: Kept;
-  const seen = new Map<string, { kept: Kept; result: CommandResult }>();
+  const seen = new Map<string, Kept>();
   beforeAll(async () => {
     const { context, close } = await localContext();
     try {
@@ -239,7 +219,7 @@ describe.each(scenarios)("what Tack keeps of a bundle, $scenario", ({ steps, pre
       for (const { after, commands } of steps) {
         for (const command of commands.slice(0, -1)) await mustRun(context, command);
         const result = await context.exec({ argv: commands.at(-1) ?? [], cwd: project });
-        seen.set(after, { kept: await observe(context, result.exitCode), result });
+        seen.set(after, await observe(context, result.exitCode));
       }
     } finally {
       await close();
@@ -249,21 +229,7 @@ describe.each(scenarios)("what Tack keeps of a bundle, $scenario", ({ steps, pre
   it("after bundle apply in a project without one", () => {
     expect(first).toEqual(keeps({ linked: { app: 1 }, registered: [1] }));
   });
-  it.each(steps)("after $after", ({ after, wanted, gap }) => {
-    expect(seen.get(after)?.kept).toEqual(gap?.today ?? wanted);
-    expect(flat(seen.get(after)?.result ?? { stdout: "" })).toContain(gap?.says ?? "");
-  });
-  /**
-   * The follow-up removes a revision once nothing refers to it, in `bundle apply`, `project remove`
-   * and `state reset`. Once it ships, these tests and the ones above turn red: delete each
-   * step's `gap`. The steps build on one another, so a part of the follow-up also changes what the
-   * later steps keep.
-   */
-  it.fails.each(
-    steps.flatMap(({ after, wanted, gap }) =>
-      gap === undefined ? [] : [{ after, wanted, finding: gap.finding }],
-    ),
-  )("$finding: after $after", ({ after, wanted }) => {
-    expect(seen.get(after)?.kept).toEqual(wanted);
+  it.each(steps)("after $after", ({ after, wanted }) => {
+    expect(seen.get(after)).toEqual(wanted);
   });
 });

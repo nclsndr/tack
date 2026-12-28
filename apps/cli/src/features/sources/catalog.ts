@@ -618,7 +618,7 @@ const takenResourceNames = (
  * resource of another source holds, by {@link takenResourceNames}, which a later pull or edit
  * brought and every command that reads the sources reports as an error. Two of one name in one
  * source are the duplicates their quarantine reports. Two sources that bundles provide share names
- * as revisions of one bundle do, kept side by side for recovery, so they never clash with each
+ * as revisions of one bundle do while both are in use, so they never clash with each
  * other: the holder of a bundle's resource is the first resource of its name that no bundle
  * provides, wherever the sources of bundles come in the catalog. A bundle's source that nothing
  * uses neither holds a name nor clashes, by {@link namedResourcesOf}.

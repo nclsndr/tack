@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { NamespaceSchema, choiceIdentity } from "../../domain/choices/choice-schema.ts";
+import { NamespaceSchema } from "../../domain/choices/choice-schema.ts";
 import {
   DroppedDocsAttachmentSchema,
   DroppedPickSchema,
@@ -18,13 +18,10 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
-import {
-  allChoices,
-  allProfileLayers,
-  profileLayersOf,
-  withProfileLayers,
-} from "../../domain/state/state-intent.ts";
-import type { State, StateProject } from "../../domain/state/state-schema.ts";
+import { allChoices, allProfileLayers } from "../../domain/state/state-intent.ts";
+import { bundleRevisionCommands } from "../../domain/state/bundle-revision-schema.ts";
+import { withoutSource } from "../../domain/state/source-lifecycle.ts";
+import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
@@ -165,7 +162,7 @@ const resolveRemovedSource = Effect.fnUntraced(function* (
   if (only.registration.bundle !== undefined)
     return yield* refuse(
       "source-bundle-provided",
-      "A bundle-provided source keeps verified content under the state directory, and source remove does not remove it.",
+      `A bundle-provided source keeps verified content under the state directory, and source remove does not remove it. Once nothing refers to its bundle revision, the next ${bundleRevisionCommands} removes it.`,
     );
   return only;
 });
@@ -376,87 +373,12 @@ const planFromSnapshot = Effect.fnUntraced(function* (
   } satisfies SourceRemovalPlan;
 });
 
-const withoutSourceIntent = (
-  project: StateProject,
-  id: string,
-  dropped: ReadonlySet<string>,
-): StateProject => ({
-  ...project,
-  ...(project.choices === undefined
-    ? {}
-    : {
-        choices: projectPicks(project)
-          .filter((pick) => dropped.has(choiceIdentity(pick)) === false)
-          .map(({ address, decision }) => ({ address, decision })),
-      }),
-  ...(project.extensions?.docs === undefined
-    ? {}
-    : {
-        extensions: {
-          ...project.extensions,
-          docs: {
-            ...project.extensions.docs,
-            attachments: project.extensions.docs.attachments.filter(
-              (attachment) => fromSource(id)(attachment) === false,
-            ),
-          },
-        },
-      }),
-});
-
-/**
- * Forgets one source registration and the intent that names it: the picks its plan drops in every
- * namespace, its docs attachments, and the layers and fixed applications of the profiles it
- * declares. Link evidence alone authorizes any cleanup still owed, so nothing waits for that
- * cleanup to settle.
- */
-const withoutSource = (
-  current: State,
-  plan: Pick<SourceRemovalPlan, "source" | "picks">,
-): State => {
-  const id = plan.source.id;
-  const dropped = new Set(plan.picks.map(choiceIdentity));
-  const state = allProfileLayers(current)
-    .filter(fromSource(id))
-    .reduce(
-      (kept, { namespace }) =>
-        withProfileLayers(
-          kept,
-          namespace,
-          profileLayersOf(kept, namespace).filter((layer) => fromSource(id)(layer) === false),
-        ),
-      current,
-    );
-  const { profileApplications: applications, guidanceOwners, ...data } = state.data;
-  const owners = (guidanceOwners ?? []).filter((owner) => owner.sourceRegistrationId !== id);
-  return {
-    ...state,
-    data: {
-      ...data,
-      ...(owners.length === 0 ? {} : { guidanceOwners: owners }),
-      sources: state.data.sources.filter((source) => source.id !== id),
-      userChoices: state.data.userChoices.filter(
-        (choice) =>
-          dropped.has(choiceIdentity({ ...choice, namespace: { _tag: "user" } })) === false,
-      ),
-      projects: state.data.projects.map((project) => withoutSourceIntent(project, id, dropped)),
-      ...(applications === undefined
-        ? {}
-        : {
-            profileApplications: applications.filter(
-              (application) => application.sourceRegistrationId !== id,
-            ),
-          }),
-    },
-  };
-};
-
 const applyPlan = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
   plan: SourceRemovalPlan,
 ) {
   const removal = yield* applyRemovalWithWriter(writer, plan.removal, (state) =>
-    withoutSource(state, plan),
+    withoutSource(state, { id: plan.source.id, picks: plan.picks }),
   );
   return {
     kind: "source-removal-application",
