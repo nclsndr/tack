@@ -69,17 +69,19 @@ const fixedTarget = (world: TackWorld) => [
 /**
  * Delivers the `review-batches` hook for the user and in the project, to Claude Code and to Codex,
  * beside a hook of the operator's own in each of the four files. Its source also declares the
- * profile `ci`, which holds the hook, and `bare`, which does not.
+ * profile `ci`, which holds the hook, `bare`, which does not, and `empty`, which holds nothing, so
+ * a bundle of it takes no name that a registered source holds.
  */
 const deliverHook = Effect.fnUntraced(function* (world: TackWorld) {
   yield* addHookSource(world, {
     "tack.yaml": declare(
       "team",
       "hooks: [{path: hooks}]",
-      "profiles: [{name: ci, path: ci.yaml}, {name: bare, path: bare.yaml}]",
+      "profiles: [{name: ci, path: ci.yaml}, {name: bare, path: bare.yaml}, {name: empty, path: empty.yaml}]",
     ),
     "ci.yaml": "version: 1\nname: ci\nmembers: [team:hook:review-batches]\n",
     "bare.yaml": "version: 1\nname: bare\nmembers: [source:skill:valid]\n",
+    "empty.yaml": "version: 1\nname: empty\nmembers: []\n",
   });
   const settings = yield* settingsFiles(world);
   for (const file of Object.values(settings)) yield* write(file, JSON.stringify(theirs));
@@ -963,8 +965,8 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
     {
       command: "bundle apply",
       runs: (world) => [
-        ["bundle", "export", "team:bare", `${world.stateDirectory}-bare.tar.gz`, "--apply"],
-        ["bundle", "apply", `${world.stateDirectory}-bare.tar.gz`, ...fixedTarget(world)],
+        ["bundle", "export", "team:empty", `${world.stateDirectory}-empty.tar.gz`, "--apply"],
+        ["bundle", "apply", `${world.stateDirectory}-empty.tar.gz`, ...fixedTarget(world)],
       ],
       rewritten: projectFiles,
     },
@@ -984,7 +986,11 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         const fs = yield* FileSystem.FileSystem;
         const settings = yield* deliverHook(world);
         for (const file of Object.values(settings)) yield* write(file, withNumbers(both));
-        for (const args of runs(world)) yield* hostTack(world, args);
+        for (const args of runs(world))
+          expect(
+            decodeEnvelope((yield* hostTack(world, args)).stdout).status,
+            args.join(" "),
+          ).not.toBe("failure");
         for (const name of [...userFiles, ...projectFiles])
           expect(yield* fs.readFileString(settings[name]), name).toBe(
             withNumbers(rewritten.includes(name) ? theirs : both),
