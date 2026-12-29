@@ -148,7 +148,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
             next: ["tack", "extension", "enable", "docs"],
           },
           message:
-            "The check found a document, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons and components.",
+            "The check found a document, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons, components and frontmatter, and any reader settings.",
           severity: "info",
         },
       ]);

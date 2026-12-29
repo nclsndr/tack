@@ -81,7 +81,7 @@ const storedEntry = (title: string): StoredEntry => {
     blocks: [],
     links: [],
     icons: [],
-    checks: { icons: [], components: [] },
+    checks: { icons: [], components: [], metadata: [] },
   };
   return { digest: "digest", reads: [["/docs/part.ts", "/docs/part.ts", "part"]], facts };
 };

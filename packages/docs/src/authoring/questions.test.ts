@@ -269,7 +269,7 @@ describe("documentQuestions", () => {
   });
 
   it("gives each page its questions, and keeps titles and labels in its search text", () => {
-    const analyzed = analyzePage("/docs/plan.mdx", page, { requireTitle: false });
+    const analyzed = analyzePage("/docs/plan.mdx", page);
     expect(analyzed.questions?.map((question) => question.id)).toEqual([
       "storage",
       "agents",
@@ -280,7 +280,6 @@ describe("documentQuestions", () => {
     const withContext = analyzePage(
       "/docs/plan.mdx",
       '<Question id="a" title="A?">\n  Why it **matters** here.\n</Question>',
-      { requireTitle: false },
     );
     expect(withContext.searchText).toMatch(/Why it matters here\./);
   });

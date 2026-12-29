@@ -85,8 +85,8 @@ export function issueEntry(issue: ReaderResourceIssue): IssueEntry {
   };
 }
 
-const counted = (count: number, singular: string, plural: string, state: string) =>
-  count === 0 ? [] : [`${count} ${count === 1 ? singular : plural} ${state}`];
+const counted = (count: number, singular: string, plural: string) =>
+  count === 0 ? [] : [`${count} ${count === 1 ? singular : plural}`];
 
 /**
  * Counts issues the way the reader states them: a page issue skipped one page, a resource
@@ -95,30 +95,31 @@ const counted = (count: number, singular: string, plural: string, state: string)
 export function issueCount(issues: readonly ReaderResourceIssue[]): string {
   const pages = issues.filter((issue) => issue.path !== undefined).length;
   return [
-    ...counted(pages, "doc", "docs", "skipped"),
-    ...counted(issues.length - pages, "resource", "resources", "unavailable"),
+    ...counted(pages, "doc skipped", "docs skipped"),
+    ...counted(issues.length - pages, "resource unavailable", "resources unavailable"),
   ].join(" · ");
 }
 
 /**
- * States everything the issue popover lists, in one line: the issue count, the unknown icons, then a
- * failed rebuild of the served corpus. Empty when there is nothing to report.
+ * States everything the issue popover lists, in one line: the issue count, the findings on served
+ * pages by kind, then a failed rebuild of the served corpus. Empty when there is nothing to report.
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
  * @param icons - The `<Icon>` uses of served pages that the reader cannot draw.
  * @param components - The author components of served pages used so they cannot work.
+ * @param metadata - The frontmatter of served pages that is ignored because it cannot be read.
  */
 export function issueLabel(
   issues: readonly ReaderResourceIssue[],
   failure: string,
   icons: readonly unknown[] = [],
   components: readonly unknown[] = [],
+  metadata: readonly unknown[] = [],
 ): string {
   return [
     issueCount(issues),
-    icons.length === 0 ? "" : `${icons.length} unknown ${icons.length === 1 ? "icon" : "icons"}`,
-    components.length === 0
-      ? ""
-      : `${components.length} component ${components.length === 1 ? "issue" : "issues"}`,
+    ...counted(icons.length, "unknown icon", "unknown icons"),
+    ...counted(components.length, "component issue", "component issues"),
+    ...counted(metadata.length, "metadata issue", "metadata issues"),
     failure === "" ? "" : "Updates paused",
   ]
     .filter((part) => part !== "")

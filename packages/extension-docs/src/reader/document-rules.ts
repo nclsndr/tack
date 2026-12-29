@@ -4,7 +4,7 @@ import type { FileSystem, Path } from "effect";
 import type { ReaderCorpus } from "../services/reader-corpus.ts";
 import { checkDocsFigures } from "./figure-check.ts";
 
-/** Uses the reader's static figure, icon and component validators without executing authored code. */
+/** Uses the reader's static figure, icon, component and frontmatter validators without executing authored code. */
 export const figureDetector: DocumentRule<ReaderCorpus | FileSystem.FileSystem | Path.Path> = {
   name: "figures",
   inspect: (file) =>
@@ -57,6 +57,13 @@ export const figureDetector: DocumentRule<ReaderCorpus | FileSystem.FileSystem |
             severity: "error",
             file: document.path,
             line: Math.max(1, issue.line),
+            message: issue.message,
+          })),
+          ...document.metadataIssues.map((issue): SlotFinding => ({
+            code: "metadata-unreadable",
+            severity: "warning",
+            file: document.path,
+            line: issue.line,
             message: issue.message,
           })),
         ]),

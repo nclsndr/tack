@@ -9,14 +9,15 @@ import { emptyState } from "../../domain/state/state-schema.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
-import { checkSource } from "../sources/source-check.ts";
+import { checkSource, declaredRows } from "../sources/source-check.ts";
 import { stageSourceLabels } from "../sources/source.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
 import { type CheckInput, documentationFiles } from "./path-discovery.ts";
 import { locateFinding } from "./finding-location.ts";
-import type { DocumentRule } from "../extensions/slot-contract.ts";
+import type { DocumentRule, ResourceRule } from "../extensions/slot-contract.ts";
+import { declaredEntryOf } from "../extensions/slot-input.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resolution.ts";
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
@@ -32,6 +33,8 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   options: {
     /** The rules of the enabled extensions for each Markdown document; none runs without them. */
     readonly documentationDetectors?: ReadonlyArray<DocumentRule>;
+    /** The rules of the enabled extensions for each declared resource; none runs without them. */
+    readonly resourceRules?: ReadonlyArray<ResourceRule>;
     /** The registered sources, when a target named one by label or registration ID. */
     readonly registrations?: ReadonlyArray<SourceRegistration>;
     /** The sources of the state, whose generated skills' names a checked skill must not take. */
@@ -229,14 +232,19 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
     const declared = profileDeclarations(directory, inspected.declaration);
     for (const profileDeclaration of declared.declarations)
       yield* profile(path.join(directory, profileDeclaration.path), directory);
-    const docs = catalog.entries.flatMap((entry) =>
-      entry.sourceRegistrationId === inspected.registration.id &&
-      entry.address.kind === "docs" &&
-      "directoryPath" in entry
-        ? [entry.directoryPath]
-        : [],
+    const entries = declaredRows(catalog, inspected.registration.id, inspected.declaration).flatMap(
+      ({ field, holds }) =>
+        catalog.entries.filter(holds).map((entry) => ({
+          ...declaredEntryOf(entry),
+          file: path.join(directory, declarationFileName),
+          field,
+        })),
     );
-    for (const docsDirectory of docs) yield* documents(docsDirectory);
+    for (const rule of options.resourceRules ?? [])
+      for (const entry of entries.filter(({ kind }) => kind === rule.kind))
+        yield* addFindings(yield* rule.inspect(entry));
+    for (const { kind, directoryPath } of entries)
+      if (kind === "docs") yield* documents(directoryPath);
   });
   const bundle = Effect.fnUntraced(function* (file: string) {
     if (firstVisit("bundle", file) === false) return;

@@ -2,8 +2,9 @@ import { checksOf } from "./source.test-support.ts";
 import { mkdir, realpath, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { scratchFolder } from "@tackup/test-kit/folders";
+import { scratchFolder, seedFiles, testFolder } from "@tackup/test-kit/folders";
 import { readerBoot } from "./boot.ts";
+import { checkFigures } from "./figures/check.ts";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerRoutes } from "./routes.ts";
@@ -114,13 +115,13 @@ describe("readerBoot", () => {
     expect(boot.reviews).toBe(expected);
   });
 
-  it("lists the unusable Icon names of the served pages for the issue popover", () => {
+  it("lists what the reader cannot use of the served pages for the issue popover", () => {
     const [first, ...rest] = corpus.pages;
     if (first === undefined) throw new Error("Missing document");
     const withIcon = {
       ...first,
       path: first.path.replace(/\.mdx?$/, ".mdx"),
-      source: '# Icons\n\n<Icon name="home" />\n\n<Term>bare</Term>\n',
+      source: '---\nstatus: [a]\n---\n\n<Icon name="home" />\n\n<Term>bare</Term>\n',
     };
     const boot = readerBoot({
       checksOf,
@@ -134,7 +135,7 @@ describe("readerBoot", () => {
     expect(boot.iconIssues).toEqual([
       {
         path: withIcon.path,
-        line: 3,
+        line: 5,
         name: "home",
         message: 'unknown icon "home": Lucide renamed it "house"',
         suggestions: ["house"],
@@ -143,15 +144,50 @@ describe("readerBoot", () => {
     expect(boot.componentIssues).toEqual([
       {
         path: withIcon.path,
-        line: 5,
+        line: 7,
         component: "Term",
         message: 'a Term needs its definition, such as title="A folder Tack reads"',
       },
+    ]);
+    expect(boot.metadataIssues).toEqual([
+      { path: withIcon.path, line: 2, message: "status must be text, so it is ignored" },
     ]);
     expect(
       readerBoot({ checksOf, input, corpus, generation: "one", token: "s", checkout: null })
         .iconIssues,
     ).toEqual([]);
+  });
+
+  it("lists for the issue popover the ignored frontmatter the document check reports", async () => {
+    const root = await realpath(await testFolder());
+    await seedFiles(root, {
+      "field.md": "---\nstatus: {a: b}\ntags: [ops, [a]]\n---\n\n# Field\n",
+      "invalid.mdx": "---\ntitle: Tack: the plan\n---\n\n# Invalid\n",
+      "sound.md": "---\ntitle: 2026\ntags: ops\n---\n",
+    });
+    const own: ReaderProjectInput = {
+      project: { name: "demo", root },
+      resources: [
+        { sourceRegistrationId: "team", name: "notes", sourcePath: root, directoryPath: root },
+      ],
+      issues: [],
+    };
+    const boot = readerBoot({
+      checksOf,
+      input: own,
+      corpus: await loadProjectCorpus(own),
+      generation: "one",
+      token: "session",
+      checkout: null,
+    });
+    const { documents } = await checkFigures([root]);
+
+    expect(boot.metadataIssues).toHaveLength(3);
+    expect(boot.metadataIssues).toEqual(
+      documents.flatMap(({ path, metadataIssues }) =>
+        metadataIssues.map((issue) => ({ path, ...issue })),
+      ),
+    );
   });
 
   it("names each archive folder by its resource and its path inside the docs directory", () => {

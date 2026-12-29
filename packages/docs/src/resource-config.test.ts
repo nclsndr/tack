@@ -4,6 +4,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { loadProjectCorpus } from "./project-corpus.ts";
+import { checkReaderResource } from "./resource-config.ts";
 import type { ReaderProjectInput } from "./types.ts";
 
 async function fixture(reader: unknown) {
@@ -141,7 +142,7 @@ describe("source-owned YAML reader settings", () => {
     { navigation: { preset: "folders" } },
     { layouts: { preset: "reader" } },
     { components: { preset: "standard" } },
-    { metadata: { tags: ["legacy"] } },
+    { metadata: { types: ["guide"] } },
     { components: { module: "" } },
     { content: [{ root: "../outside" }] },
     { navigation: { archive: ["../outside"] } },
@@ -149,8 +150,15 @@ describe("source-owned YAML reader settings", () => {
     "../reader.yaml",
     "/tmp/reader.yaml",
     "reader\\handbook.yaml",
+    { content: [] },
+    { content: [{ root: "docs", include: [] }] },
+    { content: [{ root: "other" }] },
+    { navigation: { archive: ["other"] } },
+    { components: { module: "missing.tsx" } },
+    "missing.yaml",
   ])("isolates invalid reader settings %j from a healthy sibling", async (reader) => {
-    const { input, entry } = await fixture(reader);
+    const { input, entry, sourcePath } = await fixture(reader);
+    await mkdir(join(sourcePath, "other"));
     input.resources.push({ ...entry, name: "healthy", readerConfig: undefined });
     const corpus = await loadProjectCorpus(input);
     expect(corpus.complete).toBe(false);
@@ -158,6 +166,42 @@ describe("source-owned YAML reader settings", () => {
       { resource: { name: "handbook" }, code: "resource-load" },
     ]);
     expect(corpus.pages.map((doc) => doc.title)).toEqual(["Guide", "Hidden"]);
+    // The check that loads no page refuses the same settings, with the same words.
+    const { message, invalidSettings } = corpus.issues[0] ?? {};
+    expect(await checkReaderResource(entry)).toEqual({
+      message,
+      ...(invalidSettings === undefined ? {} : { invalidSettings }),
+    });
+  });
+
+  it("accepts in the check what a load accepts", async () => {
+    const { entry, save } = await fixture(selection);
+    for (const reader of [selection, {}, undefined]) {
+      await save(reader);
+      expect(await checkReaderResource(entry)).toBeUndefined();
+    }
+  });
+
+  it("refuses reader.metadata like any key it does not know, naming the key and the file", async () => {
+    const { input, path, sourcePath, save } = await fixture({
+      metadata: { preset: "working-docs" },
+      theme: "dark",
+    });
+    expect((await loadProjectCorpus(input)).issues).toMatchObject([
+      {
+        message: `${path}: reader.metadata: Expected no excess property; reader.theme: Expected no excess property`,
+        invalidSettings: { file: path, keys: ["reader.metadata", "reader.theme"] },
+      },
+    ]);
+    const linked = join(sourcePath, "reader.yaml");
+    await writeFile(linked, "metadata:\n  types: [guide]\n");
+    await save("reader.yaml");
+    expect((await loadProjectCorpus(input)).issues).toMatchObject([
+      {
+        message: `${linked}: metadata: Expected no excess property`,
+        invalidSettings: { file: linked, keys: ["metadata"] },
+      },
+    ]);
   });
 
   it.each([
@@ -185,18 +229,18 @@ describe("source-owned YAML reader settings", () => {
       invalidSettings: {
         file: path,
         keys: [
-          "reader.content.0.include.0",
-          "reader.content.0.exclude.0",
-          "reader.content.0.exclude.1",
+          "reader.content[0].include[0]",
+          "reader.content[0].exclude[0]",
+          "reader.content[0].exclude[1]",
         ],
       },
     });
     expect(issue?.message).toContain(
-      'content.0.include.0: The pattern "!hidden.md" starts with "!". Write it without the "!" in exclude',
+      'content[0].include[0]: The pattern "!hidden.md" starts with "!". Write it without the "!" in exclude',
     );
-    expect(issue?.message).toContain("content.0.exclude.0: The pattern is empty.");
+    expect(issue?.message).toContain("content[0].exclude[0]: The pattern is empty.");
     expect(issue?.message).toContain(
-      'content.0.exclude.1: The pattern "/guide.md" starts with "/"',
+      'content[0].exclude[1]: The pattern "/guide.md" starts with "/"',
     );
   });
 
@@ -207,6 +251,19 @@ describe("source-owned YAML reader settings", () => {
     expect((await loadProjectCorpus(input)).issues).toMatchObject([
       { invalidSettings: { file: linked, keys: ["navigation.archive"] } },
     ]);
+  });
+
+  it("names the whole reader block, or only the linked file, when the settings are no mapping", async () => {
+    const { input, path, sourcePath, save } = await fixture(3);
+    expect((await loadProjectCorpus(input)).issues).toMatchObject([
+      { invalidSettings: { file: path, keys: ["reader"] } },
+    ]);
+    const linked = join(sourcePath, "reader.yaml");
+    await writeFile(linked, "- content\n");
+    await save("reader.yaml");
+    const [issue] = (await loadProjectCorpus(input)).issues;
+    expect(issue?.message).toMatch(`${linked}: Expected object`);
+    expect(issue).not.toHaveProperty("invalidSettings");
   });
 
   it("names no setting when the settings are valid but a path they name is not", async () => {
@@ -296,7 +353,7 @@ describe("source-owned YAML reader settings", () => {
     expect((await loadProjectCorpus(input)).complete).toBe(false);
   });
 
-  it("keeps observed types and statuses valid when the settings declare no vocabulary", async () => {
+  it("takes any type, status and tag a page gives", async () => {
     const { input, directoryPath } = await fixture(selection);
     await writeFile(
       join(directoryPath, "guide.md"),

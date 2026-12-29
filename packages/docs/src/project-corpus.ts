@@ -1,9 +1,10 @@
 import { readFile, realpath } from "node:fs/promises";
-import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
-import { outsideSource, ReaderConfigurationError } from "./config.ts";
+import { dirname, extname, isAbsolute, resolve } from "node:path";
+import { inside, outsideSource, ReaderConfigurationError } from "./config.ts";
+import { errorText } from "./error-text.ts";
 import { checkBrowserBuild, resolveModule, scanImports } from "./host.ts";
 import { createCorpusLoader, type CorpusLoad, type CorpusLoader } from "./corpus/loader.ts";
-import { loadResourceSettings } from "./resource-config.ts";
+import { resolveReaderResource, resourceRefusal } from "./resource-config.ts";
 import { loadCorpusReport, type CorpusDocumentFailure } from "./source.ts";
 import type {
   DocsResourceReference,
@@ -15,15 +16,6 @@ import type {
   ReaderResourceIssue,
   ReaderResourceLoadResult,
 } from "./types.ts";
-
-function inside(directory: string, path: string) {
-  const difference = relative(directory, path);
-  return (
-    difference !== ".." &&
-    difference.startsWith(`..${sep}`) === false &&
-    isAbsolute(difference) === false
-  );
-}
 
 function resourceReference(resource: ReaderResource): DocsResourceReference {
   return {
@@ -186,15 +178,13 @@ export type ProjectCorpusOptions = {
   readonly loader?: CorpusLoader;
 };
 
-const causeMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-
 /** Names the document and its cause once, without repeating a path the cause already carries. */
 function documentIssue(
   resource: ReaderResource,
   sourcePath: string,
   failure: CorpusDocumentFailure,
 ): ReaderResourceIssue {
-  const message = causeMessage(failure.cause);
+  const message = errorText(failure.cause);
   return {
     resource: resourceReference(resource),
     sourcePath,
@@ -209,43 +199,22 @@ async function loadResourceCorpus(
   options: ProjectCorpusOptions,
   load: CorpusLoad,
 ): Promise<ReaderResourceLoadResult> {
-  const sourceRoot = await realpath(resource.sourcePath);
-  const directoryPath = await realpath(resource.directoryPath);
-  if (inside(sourceRoot, directoryPath) === false) {
-    throw new ReaderConfigurationError(outsideSource(`${resource.name}: docs directory`));
-  }
-  const { settings, validateMetadata } = await loadResourceSettings(
-    resource,
-    sourceRoot,
-    directoryPath,
-  );
-  const outsideResource = (setting: string) =>
-    `${resource.name}: reader settings ${setting} must stay inside the docs resource ${directoryPath}.`;
-  if (settings.content.some((entry) => inside(directoryPath, entry.root) === false)) {
-    throw new ReaderConfigurationError(outsideResource("content"));
-  }
-  if (
-    settings.navigation.archive?.some((folder) => inside(directoryPath, folder) === false) === true
-  ) {
-    throw new ReaderConfigurationError(outsideResource("archive folders"));
-  }
-  const loaded = { ...resource, sourcePath: sourceRoot, directoryPath };
+  const { resource: loaded, settings } = await resolveReaderResource(resource);
+  const { sourcePath, directoryPath } = loaded;
   const { pages, failures } = await loadCorpusReport(
     settings,
     {
       extensions: [".md", ".mdx"],
       relativeRoot: directoryPath,
-      resource: { ...resourceReference(loaded), sourcePath: sourceRoot },
-      requireTitle: false,
-      validateMetadata,
+      resource: { ...resourceReference(loaded), sourcePath },
     },
     load,
   );
-  if (options.renderModules !== "skip") await preflightRenderModules(sourceRoot, settings, pages);
+  if (options.renderModules !== "skip") await preflightRenderModules(sourcePath, settings, pages);
   return {
     resource: loaded,
     pages,
-    issues: failures.map((failure) => documentIssue(loaded, sourceRoot, failure)),
+    issues: failures.map((failure) => documentIssue(loaded, sourcePath, failure)),
     settings,
   };
 }
@@ -271,10 +240,7 @@ export async function loadProjectCorpus(
             resource: resourceReference(resource),
             sourcePath: resource.sourcePath,
             code: "resource-load",
-            message: causeMessage(error),
-            ...(error instanceof ReaderConfigurationError && error.invalidSettings !== undefined
-              ? { invalidSettings: error.invalidSettings }
-              : {}),
+            ...resourceRefusal(error),
           };
           return { resource, pages: [], issues: [issue] };
         }

@@ -22,7 +22,7 @@ import { implement } from "./route.ts";
 
 /**
  * Says that the extension owning Markdown documents is off, so the check found documents and ran none of
- * its rules on them, and how to turn it on.
+ * its rules on them or on the reader settings of the docs that hold them, and how to turn it on.
  */
 const documentRulesOff = (extension: string, documents: ReadonlyArray<string>) => ({
   code: "extension-needed",
@@ -32,7 +32,7 @@ const documentRulesOff = (extension: string, documents: ReadonlyArray<string>) =
     paths: [...documents],
     next: ["tack", "extension", "enable", extension],
   },
-  message: `The check found ${documents.length === 1 ? "a document" : `${documents.length} documents`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons and components.`,
+  message: `The check found ${documents.length === 1 ? "a document" : `${documents.length} documents`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons, components and frontmatter, and any reader settings.`,
   severity: "info" as const,
 });
 
@@ -87,11 +87,13 @@ const checkTargets = (
 ) =>
   Effect.gen(function* () {
     const enabled = [...(yield* EnabledExtensions)];
-    const rules = yield* filledSlots(enabled, "checkRules");
+    const documentRules = yield* filledSlots(enabled, "checkRules");
+    const resourceRules = yield* filledSlots(enabled, "checkResourceRules");
     const resolved = yield* resolveCheckTargets(verb, targets, stateOptions);
     const inputs = verb === "source" ? yield* withNestedSources(resolved.inputs) : resolved.inputs;
     const report = yield* runChecks(inputs, {
-      documentationDetectors: rules.flatMap(({ fill }) => fill),
+      documentationDetectors: documentRules.flatMap(({ fill }) => fill),
+      resourceRules: resourceRules.flatMap(({ fill }) => fill),
       registrations: resolved.registrations,
       stateSources: resolved.stateSources,
     });

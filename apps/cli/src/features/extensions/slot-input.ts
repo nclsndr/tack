@@ -1,7 +1,7 @@
-import type { ExtensionId, KindEntry, SlotProject } from "@tackup/definitions";
+import type { DeclaredEntry, ExtensionId, KindEntry, SlotProject } from "@tackup/definitions";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
-import type { Catalog } from "../../domain/sources/catalog-schema.ts";
+import type { Catalog, CatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { fixedResourcesOf, layeredResourcesOf } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 
@@ -21,15 +21,21 @@ export const slotProjectOf = <Id extends ExtensionId>(
 
 /** The healthy catalog entries of the kinds one extension owns, in catalog order. */
 export const kindEntriesOf = (catalog: Catalog, id: ExtensionId): ReadonlyArray<KindEntry> =>
-  catalog.entries.flatMap((entry) =>
-    resourceKinds[entry.address.kind].owner === id
-      ? [
-          {
-            kind: entry.address.kind,
-            sourceRegistrationId: entry.sourceRegistrationId,
-            name: entry.address.name,
-            directoryPath: entry.directoryPath,
-          },
-        ]
-      : [],
-  );
+  catalog.entries
+    .filter((entry) => resourceKinds[entry.address.kind].owner === id)
+    .map((entry) => declaredEntryOf(entry));
+
+/** A catalog entry as an extension's slots read it, with the source that declares it. */
+export const declaredEntryOf = (
+  entry: Pick<CatalogEntry, "sourceRegistrationId" | "directoryPath" | "sourcePath"> & {
+    readonly address: Pick<CatalogEntry["address"], "kind" | "name">;
+    readonly readerConfig?: DeclaredEntry["readerConfig"];
+  },
+): DeclaredEntry => ({
+  kind: entry.address.kind,
+  sourceRegistrationId: entry.sourceRegistrationId,
+  name: entry.address.name,
+  directoryPath: entry.directoryPath,
+  sourcePath: entry.sourcePath,
+  readerConfig: entry.readerConfig,
+});

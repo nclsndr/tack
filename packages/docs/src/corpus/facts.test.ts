@@ -3,7 +3,7 @@ import { extname, join, relative } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { scratchFolder, seedFiles } from "@tackup/test-kit/folders";
 import { exampleRoot } from "../../examples/example.ts";
-import { analyzeCorpusPage, type CorpusLoadOptions } from "../source.ts";
+import { analyzeCorpusPage } from "../source.ts";
 import { readerSettingsFor, testResource } from "../source.test-support.ts";
 import { rebuildPage } from "./facts.ts";
 
@@ -43,6 +43,7 @@ const files = {
   ].join("\n"),
   "plain.mdx": "---\ntitle: Plain\n---\n\nOne paragraph.\n\n```ts\nconst x = 1;\n```\n",
   "empty.mdx": "---\ntitle: Empty\n---\n",
+  "unreadable.mdx": "---\ntitle: Tack: the plan\n---\n\n# The plan\n",
   "untitled.mdx": "# Heading title\n\nNo frontmatter.\n",
   "crlf.mdx": "---\r\ntitle: Windows\r\n---\r\n\r\nFirst line.\r\n\r\nSecond line.\r\n",
   "host.md": '---\ntitle: Host\n---\n\nimport Windows from "./parts/windows.mdx"\n\n<Windows />\n',
@@ -80,11 +81,7 @@ const documentsUnder = async (root: string, folders: readonly string[]) =>
   ).flat();
 
 /** Each page analyzed in full, and the pages whose analysis failed, by their path from `root`. */
-async function analyzedPages(
-  root: string,
-  pages: readonly string[],
-  options: Partial<CorpusLoadOptions> = {},
-) {
+async function analyzedPages(root: string, pages: readonly string[]) {
   const config = await readerSettingsFor(root, {
     content: [{ root: ".", include: ["**/*.md", "**/*.mdx"], exclude: [] }],
   });
@@ -92,7 +89,7 @@ async function analyzedPages(
     pages.map((page) =>
       analyzeCorpusPage(
         config,
-        { relativeRoot: root, resource: testResource(config), validateMetadata: false, ...options },
+        { relativeRoot: root, resource: testResource(config) },
         `${root}/${page}`,
       ),
     ),
@@ -103,33 +100,29 @@ async function analyzedPages(
   };
 }
 
-const fixture = (options: Partial<CorpusLoadOptions> = {}) =>
+const fixture = () =>
   analyzedPages(
     directory,
     fixturePages.map((name) => join("docs", name)),
-    options,
   );
 
 describe("rebuildPage", () => {
   it("rebuilds every analyzed page exactly from its facts and the file texts", async () => {
-    const titled = await fixture();
-    const untitled = await fixture({ requireTitle: false });
+    const own = await fixture();
     const example = await analyzedPages(
       exampleRoot,
       await documentsUnder(exampleRoot, ["docs", "handbook"]),
     );
 
     // Only the pages that fail by design are left out.
-    expect(titled.failed).toEqual(["docs/untitled.mdx"]);
-    expect(untitled.failed).toEqual([]);
+    expect(own.failed).toEqual([]);
     expect(example.failed).toEqual(["docs/drafts/broken.mdx"]);
-    const analysis = titled.analyzed.find(({ page }) => page.path.endsWith("page.mdx"));
+    const analysis = own.analyzed.find(({ page }) => page.path.endsWith("page.mdx"));
     expect(analysis?.facts.blocks.some((block) => block.ownReadable === undefined)).toBe(true);
     expect(analysis?.page.questions?.length).toBe(1);
     expect(analysis?.texts.size).toBe(3);
-    [...titled.analyzed, ...untitled.analyzed, ...example.analyzed].forEach(
-      ({ page, facts, texts, place }) =>
-        expect(rebuildPage(facts, texts, place), page.path).toStrictEqual(page),
+    [...own.analyzed, ...example.analyzed].forEach(({ page, facts, texts, place }) =>
+      expect(rebuildPage(facts, texts, place), page.path).toStrictEqual(page),
     );
   });
 

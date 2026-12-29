@@ -1,4 +1,4 @@
-import type { ExplorerResource, ExtensionId } from "@tackup/definitions";
+import type { DeclaredEntry, ExtensionId } from "@tackup/definitions";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import type { ExplorerActivity } from "./activity.ts";
@@ -32,7 +32,7 @@ export type ExplorerEntry = {
     | {
         readonly kind: "extension";
         readonly owner: ExtensionId;
-        readonly resource: ExplorerResource;
+        readonly resource: DeclaredEntry;
       };
   readonly address?: ResourceAddress;
   /** Present in edit mode for locked built-ins, choices, and attachments. */

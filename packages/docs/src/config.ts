@@ -1,56 +1,41 @@
 import { lstat, readFile, realpath, stat } from "node:fs/promises";
-import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { patternCheck } from "@tackup/definitions";
 import { Result, Schema, SchemaIssue } from "effect";
 import type { ReaderSettings } from "./types.ts";
 import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
 
 const filled = Schema.String.check(Schema.isMinLength(1));
-const names = Schema.mutable(Schema.Array(Schema.Trim.check(Schema.isMinLength(1))));
-const someNames = names.check(Schema.isMinLength(1));
+const someNames = Schema.mutable(Schema.Array(Schema.Trim.check(Schema.isMinLength(1)))).check(
+  Schema.isMinLength(1),
+);
 const patterns = (list: "include" | "exclude") =>
   Schema.mutable(Schema.Array(Schema.Trim.check(patternCheck(list))));
 const sourceModule = Schema.Struct({ module: Schema.optional(filled) });
-const metadata = Schema.Struct({
-  preset: Schema.optional(Schema.Literal("working-docs")),
-  types: Schema.optional(names),
-  statuses: Schema.optional(names),
-}).check(
-  Schema.makeFilter((value) =>
-    value.preset !== undefined || (value.types !== undefined && value.statuses !== undefined)
-      ? []
-      : ["Select a metadata preset or explicitly declare types and statuses"],
-  ),
-);
-const navigation = Schema.Struct({
-  module: Schema.optional(filled),
-  archive: Schema.optional(someNames),
-});
-/** Every object of the contract is strict, and every problem is reported at once. */
+/**
+ * The reader settings a docs entry may declare, which complete the defaults. Every object of the
+ * contract is strict, and every problem is reported at once.
+ */
 const decodeSettings = Schema.decodeUnknownResult(
   Schema.Struct({
-    content: Schema.mutable(
+    content: Schema.optional(
       Schema.Array(
         Schema.Struct({
           root: filled,
-          include: patterns("include").check(Schema.isMinLength(1)),
-          exclude: patterns("exclude"),
+          include: Schema.optional(patterns("include").check(Schema.isMinLength(1))),
+          exclude: Schema.optional(patterns("exclude")),
         }),
-      ),
-    ).check(Schema.isMinLength(1)),
-    navigation,
-    layouts: sourceModule,
-    components: sourceModule,
-    metadata,
+      ).check(Schema.isMinLength(1)),
+    ),
+    navigation: Schema.optional(
+      Schema.Struct({ module: Schema.optional(filled), archive: Schema.optional(someNames) }),
+    ),
+    layouts: Schema.optional(sourceModule),
+    components: Schema.optional(sourceModule),
   }),
   { errors: "all", onExcessProperty: "error" },
 );
 const settingIssues = SchemaIssue.makeFormatterStandardSchemaV1();
-
-const workingDocs = {
-  types: ["walkthrough", "explanation", "reference", "decision", "spec", "note"],
-  statuses: ["draft", "review", "accepted", "active", "complete", "superseded"],
-};
 
 /** Reader settings that fail validation: the file that holds them and each key as written there. */
 export type InvalidReaderSettings = {
@@ -75,40 +60,32 @@ export class ReaderConfigurationError extends Error {
 }
 
 /**
- * The problems of a settings decode, each with the dotted key it is about, relative to the settings
- * object that was decoded.
+ * The problems of a settings decode, each with its place in the settings file, such as
+ * `reader.content[1].include`: the place of the whole settings is `parentKey`, `""` when they are
+ * the whole file.
  */
-export const settingProblems = (issue: SchemaIssue.Issue) =>
+const settingProblems = (issue: SchemaIssue.Issue, parentKey: string) =>
   settingIssues(issue).issues.map((problem) => ({
-    key: (problem.path ?? [])
-      .map((segment) =>
-        // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
-        /* v8 ignore next -- @preserve */
-        String(typeof segment === "object" ? segment.key : segment),
-      )
-      .join("."),
+    key: (problem.path ?? []).reduce<string>((place, segment) => {
+      // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
+      /* v8 ignore next -- @preserve */
+      const key = typeof segment === "object" ? segment.key : segment;
+      if (typeof key === "number") return `${place}[${key}]`;
+      return place === "" ? String(key) : `${place}.${String(key)}`;
+    }, parentKey),
     message: problem.message,
   }));
-
-/** The invalid settings of one file: each key once, written as the file spells it. */
-export const invalidSettingsOf = (
-  file: string,
-  keyPrefix: string,
-  problems: ReadonlyArray<{ readonly key: string }>,
-): InvalidReaderSettings => ({
-  file,
-  keys: [...new Set(problems.map(({ key }) => `${keyPrefix}${key}`))],
-});
 
 /** The one wording for a path that leaves the registered source its docs resource belongs to. */
 export const outsideSource = (subject: string) =>
   `${subject} resolves outside the registered source.`;
 
-function inside(root: string, path: string) {
+/** Whether `path` is `root` or lies below it. */
+export function inside(root: string, path: string) {
   const difference = relative(root, path);
   return (
     difference !== ".." &&
-    difference.startsWith("../") === false &&
+    difference.startsWith(`..${sep}`) === false &&
     isAbsolute(difference) === false
   );
 }
@@ -216,74 +193,72 @@ export async function readReaderYaml(settingsPath: string): Promise<unknown> {
   }
 }
 
-/** Validates settings and resolves all declared locations against the owning source. */
-export async function resolveReaderSettings(
-  sourceRoot: string,
-  input: unknown,
-  settingsPath: string,
-  /** What precedes a settings key in `settingsPath`: `reader.` when the settings sit inline there. */
-  keyPrefix = "",
-): Promise<ReaderSettings> {
-  const root = await realpath(resolve(sourceRoot));
-  const parsed = decodeSettings(input);
-  if (Result.isFailure(parsed) === true) {
-    const problems = settingProblems(parsed.failure.issue);
-    throw new ReaderConfigurationError(
-      `${settingsPath}: ${problems.map(({ key, message }) => `${key}: ${message}`).join("; ")}`,
-      invalidSettingsOf(settingsPath, keyPrefix, problems),
-    );
-  }
-  const value = parsed.success;
-  const resolveSourceModule = async (entry: { module?: string | undefined }) =>
-    entry.module === undefined ? {} : { module: await declaredPath(root, entry.module, false) };
-  return {
-    sourceRoot: root,
-    settingsPath,
-    content: await Promise.all(
-      value.content.map(async (entry) => ({
-        ...entry,
-        root: await declaredPath(root, entry.root, true, true),
-      })),
-    ),
-    navigation: {
-      ...(await resolveSourceModule(value.navigation)),
-      ...(value.navigation.archive === undefined
-        ? {}
-        : {
-            archive: await Promise.all(
-              value.navigation.archive.map((folder) => declaredPath(root, folder, true, true)),
-            ),
-          }),
-    },
-    layouts: await resolveSourceModule(value.layouts),
-    components: await resolveSourceModule(value.components),
-    metadata: {
-      ...(value.metadata.preset === undefined ? {} : { preset: value.metadata.preset }),
-      types: [
-        ...new Set([
-          ...(value.metadata.preset === undefined ? [] : workingDocs.types),
-          ...(value.metadata.types ?? []),
-        ]),
-      ],
-      statuses: [
-        ...new Set([
-          ...(value.metadata.preset === undefined ? [] : workingDocs.statuses),
-          ...(value.metadata.statuses ?? []),
-        ]),
-      ],
-    },
-  };
-}
+/** The files a content root includes when its settings name none: every Markdown page. */
+const everyPage = ["*.md", "*.mdx", "**/*.md", "**/*.mdx"];
 
 /** Supplies ordinary Markdown defaults for one registered docs directory. */
 export function defaultReaderSettings(sourceRoot: string, directory: string): ReaderSettings {
   return {
     sourceRoot,
     settingsPath: `${directory}/(reader defaults)`,
-    content: [{ root: directory, include: ["*.md", "*.mdx", "**/*.md", "**/*.mdx"], exclude: [] }],
+    content: [{ root: directory, include: everyPage, exclude: [] }],
     navigation: {},
     layouts: {},
     components: {},
-    metadata: { preset: "working-docs", ...workingDocs },
+  };
+}
+
+/**
+ * Validates the settings a docs entry declares, completes them with the defaults and resolves
+ * every declared location against the owning source.
+ *
+ * @param settingsPath - The file that holds the settings.
+ * @param parentKey - The key of `settingsPath` the settings sit under, `reader` when they are
+ *   inline in the declaration; `""` when they are the whole file.
+ */
+export async function resolveReaderSettings(
+  defaults: ReaderSettings,
+  input: unknown,
+  settingsPath: string,
+  parentKey = "",
+): Promise<ReaderSettings> {
+  const root = await realpath(resolve(defaults.sourceRoot));
+  const parsed = decodeSettings(input);
+  if (Result.isFailure(parsed) === true) {
+    const problems = settingProblems(parsed.failure.issue, parentKey);
+    const keys = [...new Set(problems.flatMap(({ key }) => (key === "" ? [] : [key])))];
+    throw new ReaderConfigurationError(
+      `${settingsPath}: ${problems.map(({ key, message }) => (key === "" ? message : `${key}: ${message}`)).join("; ")}`,
+      keys.length === 0 ? undefined : { file: settingsPath, keys },
+    );
+  }
+  const { content, navigation, layouts, components } = parsed.success;
+  const resolveSourceModule = async (entry: { module?: string | undefined } = {}) =>
+    entry.module === undefined ? {} : { module: await declaredPath(root, entry.module, false) };
+  return {
+    sourceRoot: root,
+    settingsPath,
+    content:
+      content === undefined
+        ? defaults.content
+        : await Promise.all(
+            content.map(async (entry) => ({
+              root: await declaredPath(root, entry.root, true, true),
+              include: entry.include ?? everyPage,
+              exclude: entry.exclude ?? [],
+            })),
+          ),
+    navigation: {
+      ...(await resolveSourceModule(navigation)),
+      ...(navigation?.archive === undefined
+        ? {}
+        : {
+            archive: await Promise.all(
+              navigation.archive.map((folder) => declaredPath(root, folder, true, true)),
+            ),
+          }),
+    },
+    layouts: await resolveSourceModule(layouts),
+    components: await resolveSourceModule(components),
   };
 }

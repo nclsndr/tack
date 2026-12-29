@@ -25,6 +25,7 @@ import {
 } from "./activity.ts";
 import { activationIn } from "../../domain/choices/selection.ts";
 import { posixPath } from "../../domain/identity/portable.ts";
+import { declaredEntryOf } from "../../features/extensions/slot-input.ts";
 import type { Editable } from "./edit.ts";
 import type { ExplorerEntry } from "./model.ts";
 
@@ -211,14 +212,7 @@ const resourceEntry = (
         : {
             kind: "extension",
             owner: resourceKinds[resource.kind].owner,
-            resource: {
-              kind: resource.kind,
-              name: resource.address.name,
-              sourceRegistrationId: resource.sourceRegistrationId,
-              directoryPath: resource.directoryPath,
-              sourcePath: resource.sourcePath,
-              readerConfig: resource.readerConfig,
-            },
+            resource: declaredEntryOf(resource),
           },
   };
 };

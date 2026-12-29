@@ -139,7 +139,6 @@ describe("sessionGeneration", () => {
             navigation: { archive },
             layouts: {},
             components: {},
-            metadata: { types: [], statuses: [] },
           },
         },
       ],

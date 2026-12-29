@@ -13,6 +13,7 @@ import {
   type IssueEntry,
 } from "./project-summary.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
+import type { MetadataFinding } from "./authoring/frontmatter.ts";
 import { failurePlace, parseFailure } from "./failure.ts";
 import type { PageIconIssue } from "./icons/collect.ts";
 import type { ReaderCheckout, ReaderPage, ReaderResourceIssue } from "./types.ts";
@@ -176,29 +177,27 @@ function failureEntry(failure: string): IssueEntry {
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
  * @param icons - `<Icon>` uses of served pages the reader cannot draw, each by file and line.
  * @param components - Misused author components of served pages, each by file and line.
+ * @param metadata - Frontmatter of served pages that is ignored, each by file and line.
  */
 export function IssueNotice({
   issues,
   failure,
   icons = [],
   components = [],
+  metadata = [],
 }: {
   issues: readonly ReaderResourceIssue[];
   failure: string;
   icons?: readonly PageIconIssue[];
   components?: readonly ComponentFinding[];
+  metadata?: readonly MetadataFinding[];
 }): ReactNode {
   const entries: IssueEntry[] = [
     ...issues.map(issueEntry),
-    ...icons.map((icon) => ({
-      name: `${icon.path.split("/").at(-1) ?? icon.path}:${icon.line}`,
-      summary: icon.message,
-      message: `${icon.path}:${icon.line}: ${icon.message}`,
-    })),
-    ...components.map((part) => ({
-      name: `${part.path.split("/").at(-1) ?? part.path}:${part.line}`,
-      summary: part.message,
-      message: `${part.path}:${part.line}: ${part.message}`,
+    ...[...icons, ...components, ...metadata].map(({ path, line, message }) => ({
+      name: `${path.split("/").at(-1) ?? path}:${line}`,
+      summary: message,
+      message: `${path}:${line}: ${message}`,
     })),
     ...(failure === "" ? [] : [failureEntry(failure)]),
   ];
@@ -208,7 +207,7 @@ export function IssueNotice({
       side="top"
       summaryClassName="tack-issue-count pointer-events-auto flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-red/35 bg-red-wash px-3 py-1.5 text-sm text-red shadow-lg before:size-2 before:shrink-0 before:rounded-full before:bg-red after:chevron after:ml-0.5 after:translate-y-px after:rotate-225 hover:border-red/35 hover:bg-red-wash data-popup-open:after:-translate-y-0.5 data-popup-open:after:rotate-45"
       panelClassName={`${menuPanel} w-[min(24rem,calc(100vw-2.5rem))] gap-2.5 p-3.5`}
-      summary={issueLabel(issues, failure, icons, components)}
+      summary={issueLabel(issues, failure, icons, components, metadata)}
     >
       <ul className="tack-issues grid max-h-[50vh] gap-2 overflow-auto">
         {entries.map((entry, index) => (

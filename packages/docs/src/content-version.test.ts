@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { analyzePage } from "./source.ts";
 import { pageContentVersion } from "./content-version.ts";
 
-const page = (text: string) => analyzePage("/docs/plan.mdx", text, { requireTitle: false });
+const page = (text: string) => analyzePage("/docs/plan.mdx", text);
 const plan = page("# Plan\n\nOne.");
 
 it("is the version of a page until its file or a block of another file it shows changes", () => {

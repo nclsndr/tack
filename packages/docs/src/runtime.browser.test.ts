@@ -756,6 +756,21 @@ describe("reader views and live saved files", () => {
     await click(element(".tack-issue-count"));
     expect(element(".tack-issue-name").textContent).toBe("page.mdx:4");
   });
+  it("shows a page whose frontmatter it ignores in part, and says so in the issue popover", async () => {
+    await mount(
+      {},
+      {
+        ...boot,
+        metadataIssues: [
+          { path: "/repo/page.mdx", line: 2, message: "title must be text, so it is ignored" },
+        ],
+      },
+    );
+    expect(element("article").textContent).not.toBe("");
+    expect(element(".tack-project-attention").title).toBe("1 metadata issue");
+    await click(element(".tack-issue-count"));
+    expect(element(".tack-issue-name").textContent).toBe("page.mdx:2");
+  });
   it("keeps unavailable documentation out of the sidebar and in the issue popover", async () => {
     await mount(
       {},

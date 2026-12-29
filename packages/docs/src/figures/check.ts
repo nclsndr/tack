@@ -23,6 +23,7 @@ import { type AuthoredElement, kitElements, type KitElementName } from "./author
 import { issueLine } from "./issues.ts";
 import { checkDocumentIcons, documentIconUses, type IconIssue } from "../icons/usage.ts";
 import { checkDocumentComponents, type ComponentFinding } from "../authoring/check.ts";
+import { readFrontmatter, type MetadataFinding } from "../authoring/frontmatter.ts";
 import type { ParsedTrees } from "../parsed-source.ts";
 import {
   documentScope,
@@ -67,6 +68,8 @@ export type FigureCheckDocument = {
   /** The document's author components (`Callout`, `Tabs`, `Term`, `Question`...), and those misused. */
   readonly components: number;
   readonly componentIssues: readonly Omit<ComponentFinding, "path">[];
+  /** What the reader ignores of the document's frontmatter because it cannot be read. */
+  readonly metadataIssues: readonly Omit<MetadataFinding, "path">[];
 };
 
 export type FigureCheckReport = {
@@ -254,7 +257,7 @@ export async function checkDocument(path: string): Promise<FigureCheckDocument> 
     }),
   );
   const source = await readFile(absolute, "utf8");
-  // One parse for the component and icon checks of the document.
+  // One parse for the component, icon and frontmatter checks of the document.
   const trees: ParsedTrees = new Map();
   const componentCheck = checkDocumentComponents(source, absolute, trees);
   return {
@@ -266,6 +269,9 @@ export async function checkDocument(path: string): Promise<FigureCheckDocument> 
     ),
     components: componentCheck.components,
     componentIssues: componentCheck.findings.map(({ path: _path, ...finding }) => finding),
+    metadataIssues: readFrontmatter(source, absolute, trees).findings.map(
+      ({ path: _path, ...finding }) => finding,
+    ),
   };
 }
 
@@ -311,7 +317,8 @@ export async function checkFigures(paths: readonly string[]): Promise<FigureChec
       (document) =>
         document.figures.length > 0 ||
         document.iconIssues.length > 0 ||
-        document.componentIssues.length > 0,
+        document.componentIssues.length > 0 ||
+        document.metadataIssues.length > 0,
     ),
     figures: figures.length,
     failing: figures.filter((figure) => figure.status === "issues").length,
@@ -330,8 +337,8 @@ const uncheckedText = (unchecked: readonly string[] | undefined): string =>
   unchecked === undefined || unchecked.length === 0 ? "" : ` (${unchecked.join(", ")})`;
 
 /**
- * The report as text: one line per figure, then one line per issue, then one per unknown icon and
- * one per misused author component.
+ * The report as text: one line per figure, then one line per issue, then one per unknown icon, one
+ * per misused author component and one per part of the frontmatter the reader ignores.
  */
 export function figureReportLines(
   report: FigureCheckReport,
@@ -364,5 +371,6 @@ export function figureReportLines(
     ...document.componentIssues.map(
       (issue) => `  ${issue.component} line ${issue.line}: ${issue.message}`,
     ),
+    ...document.metadataIssues.map((issue) => `  frontmatter line ${issue.line}: ${issue.message}`),
   ]);
 }

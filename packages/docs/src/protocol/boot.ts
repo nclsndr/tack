@@ -6,6 +6,7 @@
 import { Schema } from "effect";
 import { authorComponentNames } from "../authoring/kinds.ts";
 import type { ComponentFinding } from "../authoring/check.ts";
+import type { MetadataFinding } from "../authoring/frontmatter.ts";
 import type { PageQuestion } from "../authoring/questions.ts";
 import type { PageIconIssue } from "../icons/collect.ts";
 import type { AttachedResource } from "../project-summary.ts";
@@ -134,6 +135,12 @@ const ComponentFindingSchema = Schema.Struct({
   message: Schema.String,
 }) satisfies Schema.Codec<ComponentFinding>;
 
+const MetadataFindingSchema = Schema.Struct({
+  path: Schema.String,
+  line: Schema.Number,
+  message: Schema.String,
+}) satisfies Schema.Codec<MetadataFinding>;
+
 /** Every field of the boot but its pages, which a delta carries apart. */
 const bootFields = {
   /** The project root this reader serves. */
@@ -161,6 +168,8 @@ const bootFields = {
   iconIssues: Schema.optionalKey(List(IconIssueSchema)),
   /** Author components of served pages used so they cannot work; they join the popover. */
   componentIssues: Schema.optionalKey(List(ComponentFindingSchema)),
+  /** Frontmatter of served pages that is ignored because it cannot be read; it joins the popover. */
+  metadataIssues: Schema.optionalKey(List(MetadataFindingSchema)),
   complete: Schema.optionalKey(Schema.Boolean),
 };
 

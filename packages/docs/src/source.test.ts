@@ -59,15 +59,22 @@ describe("authored source provenance", () => {
     });
   });
 
-  it("requires authored titles and validates frontmatter instead of manufacturing defaults", () => {
-    expect(() => analyzePage("/a.mdx", "# Only heading")).toThrow(/title/);
-    expect(() => analyzePage("/a.mdx", "---\ntitle: Test\ntags: wrong\n---\n")).toThrow(/tags/);
-    expect(() => analyzePage("/a.mdx", "---\ntitle: [invalid\n---\n")).toThrow(
-      /invalid frontmatter/,
+  it("takes the title from the first heading, then from the file name", () => {
+    expect(analyzePage("/a.mdx", "Text.\n\n## Only *heading*\n").title).toBe("Only heading");
+    expect(analyzePage("/release-notes.mdx", "Text.\n").title).toBe("release-notes");
+    expect(analyzePage("/release-notes.mdx", "---\ntitle:\n---\n\nText.\n").title).toBe(
+      "release-notes",
     );
+  });
+
+  it("refuses only a document whose body cannot be parsed", () => {
     expect(() => analyzePage("/a.mdx", "---\ntitle: Test\n---\n<Broken>")).toThrow(
       /cannot parse authored MDX/,
     );
+    expect(analyzePage("/a.mdx", "---\ntitle: [invalid\n---\n\n# Kept\n")).toMatchObject({
+      title: "Kept",
+      metadata: { title: "Kept", tags: [] },
+    });
   });
 
   it("extracts readable inline JSX, literal expressions, image descriptions, lists, and code", () => {
@@ -378,16 +385,6 @@ describe("authored source provenance", () => {
     },
   );
 
-  it.each(["type: undeclared", "status: undeclared"])(
-    "validates declared metadata vocabularies: %s",
-    async (field) => {
-      const { config } = await corpusFixture({
-        "page.mdx": `---\ntitle: Invalid vocabulary\n${field}\n---\n\nPage.\n`,
-      });
-      await expect(loadPages(config)).rejects.toThrow(/undeclared metadata/);
-    },
-  );
-
   it("fails the load when a content root is not a directory instead of reading it as empty", async () => {
     const { directory, config } = await corpusFixture({ "page.mdx": "# Page\n" });
     const file = join(directory, "reader", "page.mdx");
@@ -399,11 +396,17 @@ describe("authored source provenance", () => {
     ).rejects.toMatchObject({ code: "ENOTDIR" });
   });
 
-  it("loads page tags without a matching configuration declaration", async () => {
+  it("loads any type, status and tags a page gives", async () => {
     const { config } = await corpusFixture({
-      "page.mdx": "---\ntitle: Tagged page\ntags: [cli, automation]\n---\n\nPage.\n",
+      "page.mdx":
+        "---\ntitle: Tagged page\ntype: guide\nstatus: live\ntags: [cli, automation]\n---\n\nPage.\n",
     });
-    expect((await loadPages(config))[0]?.metadata.tags).toEqual(["cli", "automation"]);
+    expect((await loadPages(config))[0]?.metadata).toEqual({
+      title: "Tagged page",
+      type: "guide",
+      status: "live",
+      tags: ["cli", "automation"],
+    });
   });
 
   it("reports missing relative imports and imported symlinks escaping the registered source", async () => {

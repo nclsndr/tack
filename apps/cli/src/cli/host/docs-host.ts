@@ -36,6 +36,7 @@ import {
   makeCommandSnapshot,
   readInvocationSnapshot,
 } from "../../features/snapshot/command-snapshot.ts";
+import { declaredEntryOf } from "../../features/extensions/slot-input.ts";
 import { referenceFor } from "../../features/sources/resource-reference.ts";
 import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 
@@ -46,13 +47,7 @@ const optionsOf = (handle: StateHandle): StateOptions => handle;
 const docsCatalogView = (catalog: Catalog): DocsCatalogView => ({
   entries: catalog.entries
     .filter((entry): entry is DocsCatalogEntry => entry.address.kind === "docs")
-    .map((entry) => ({
-      sourceRegistrationId: entry.sourceRegistrationId,
-      name: entry.address.name,
-      sourcePath: entry.sourcePath,
-      directoryPath: entry.directoryPath,
-      readerConfig: entry.readerConfig,
-    })),
+    .map((entry) => ({ ...declaredEntryOf(entry), readerConfig: entry.readerConfig })),
   quarantined: catalog.quarantined.flatMap((item) =>
     item.address?.kind === "docs"
       ? [

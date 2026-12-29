@@ -111,6 +111,33 @@ export type DocumentRule<R = never> = {
   >;
 };
 
+/** One finding a resource rule of `tack source check` reports; the check finds the line of its field. */
+export type SlotResourceFinding = Omit<SlotFinding, "line"> & {
+  /** The key of `file` the finding is about, such as `docs[1].reader.navigation`. */
+  readonly field: string;
+};
+
+/** A declared resource a check inspects, with where it is declared. */
+export type CheckedEntry = DeclaredEntry & {
+  /** The `tack.yaml` that declares it. */
+  readonly file: string;
+  /** Its place in that file, such as `docs[1]`. */
+  readonly field: string;
+};
+
+/**
+ * A rule `tack source check` runs on each healthy resource of one kind that a source declares, as
+ * the extension that owns the kind contributes it.
+ */
+export type ResourceRule<R = never> = {
+  readonly name: string;
+  /** The kind the rule inspects. */
+  readonly kind: string;
+  readonly inspect: (
+    entry: CheckedEntry,
+  ) => Effect.Effect<ReadonlyArray<SlotResourceFinding>, never, R>;
+};
+
 /** One health check an extension adds to `tack doctor`, under the extension's own ID. */
 export type SlotDoctorCheck<Id extends ExtensionId = ExtensionId> = {
   readonly id: Id;
@@ -123,8 +150,8 @@ export type SlotDoctorCheck<Id extends ExtensionId = ExtensionId> = {
   readonly next?: ReadonlyArray<string>;
 };
 
-/** A catalog entry of an extension's kind as an explorer row opens it. */
-export type ExplorerResource = KindEntry & {
+/** A healthy catalog entry of an extension's kind, with the source that declares it. */
+export type DeclaredEntry = KindEntry & {
   readonly sourcePath: string;
   /** The file that declares a docs entry's reader settings. */
   readonly readerConfig?: { readonly kind: "source"; readonly path: string } | undefined;
@@ -157,7 +184,7 @@ export type ExplorerSlot<Id extends ExtensionId, R> = {
   readonly attach: ExplorerChange<R>;
   readonly detach: ExplorerChange<R>;
   /** The lines an opened row shows; a resource it cannot read is one of them. */
-  preview(this: void, resource: ExplorerResource): Effect.Effect<ReadonlyArray<string>, never, R>;
+  preview(this: void, resource: DeclaredEntry): Effect.Effect<ReadonlyArray<string>, never, R>;
 };
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
@@ -189,6 +216,8 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
   statusProject?(this: void, project: SlotProject<Id>): { readonly docsDestination?: string };
   /** `tack source check`: the rules the extension runs on each Markdown document the check finds. */
   readonly checkRules?: ReadonlyArray<DocumentRule<R>>;
+  /** `tack source check`: the rules the extension runs on each declared resource of its kinds. */
+  readonly checkResourceRules?: ReadonlyArray<ResourceRule<R>>;
   /** Explorer: the rows of the extension's kinds. */
   readonly explorer?: ExplorerSlot<Id, R>;
   /**

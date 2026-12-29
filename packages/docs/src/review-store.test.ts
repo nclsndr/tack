@@ -28,7 +28,7 @@ const original = [
   '<Question id="name" title="What should it be called?" />',
 ].join("\n");
 
-const page = (text: string): ReaderPage => analyzePage(path, text, { requireTitle: false });
+const page = (text: string): ReaderPage => analyzePage(path, text);
 
 const corpusOf = (...pages: readonly ReaderPage[]) => ({
   pages: [...pages],

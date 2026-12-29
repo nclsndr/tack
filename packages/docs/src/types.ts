@@ -109,11 +109,6 @@ export type ReaderSettings = {
   navigation: SourceModuleSetting & { archive?: string[] };
   layouts: SourceModuleSetting;
   components: SourceModuleSetting;
-  metadata: {
-    preset?: "working-docs";
-    types: string[];
-    statuses: string[];
-  };
 };
 
 export type CopyMode = "readable" | "raw" | "reference";

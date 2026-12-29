@@ -33,10 +33,11 @@ const fixture = Effect.gen(function* () {
   };
 });
 
-/** A check while docs is on: the paths, with the page rules docs contributes. */
+/** A check while docs is on: the paths, with the page and settings rules docs contributes. */
 const checkWithDocs = (paths: ReadonlyArray<string>) =>
   checkPaths(paths, {
     documentationDetectors: allExtensions.flatMap(({ slots }) => slots.checkRules ?? []),
+    resourceRules: allExtensions.flatMap(({ slots }) => slots.checkResourceRules ?? []),
   });
 
 it.layer(LiveTestLayer)("unified read-only path checks", (test) => {

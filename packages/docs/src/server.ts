@@ -7,6 +7,7 @@ import { Deferred, Effect, Queue, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
 import { buildCacheOf, removeHalfWrittenCache } from "./corpus/store.ts";
 import { engineClientProtocol } from "./engine-channel.ts";
+import { errorText } from "./error-text.ts";
 import { readerProcesses } from "./host.ts";
 import { readerEntry } from "./reader-files.ts";
 import type { ReaderProjectInput } from "./types.ts";
@@ -66,8 +67,6 @@ type BuildDirectories = { readonly generated: string; readonly buildCache: strin
 
 const engineFailure = (message: string) => new ReaderEngineStartError({ kind: "engine", message });
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /**
  * Prepares an empty generated folder in the session's cache directory, or a private temporary one
  * that also holds its build cache. When the scope closes it removes the generated folder, and from a
@@ -91,18 +90,18 @@ const buildDirectories = (
         return { generated, buildCache: buildCacheOf(cacheDirectory) };
       },
       catch: (error) =>
-        engineFailure(`Could not prepare the reader's generated folder: ${messageOf(error)}`),
+        engineFailure(`Could not prepare the reader's generated folder: ${errorText(error)}`),
     }),
     ({ generated, buildCache }) =>
       Effect.promise(async () => {
         await rm(generated, { recursive: true, force: true }).catch((error: unknown) => {
           diagnostic(
-            `Could not remove the reader's generated folder ${generated}: ${messageOf(error)}\n`,
+            `Could not remove the reader's generated folder ${generated}: ${errorText(error)}\n`,
           );
         });
         await removeHalfWrittenCache(buildCache).catch((error: unknown) => {
           diagnostic(
-            `Could not remove half-written files from the reader cache ${buildCache}: ${messageOf(error)}\n`,
+            `Could not remove half-written files from the reader cache ${buildCache}: ${errorText(error)}\n`,
           );
         });
       }),
@@ -139,10 +138,10 @@ const engineProcess = (
         child.stdout?.on("data", forward);
         child.stderr?.on("data", forward);
         // A spawn failure reaches the session through the channel, as an exit before readiness.
-        child.on("error", (error) => diagnostic(`${messageOf(error)}\n`));
+        child.on("error", (error) => diagnostic(`${errorText(error)}\n`));
         return { child, directories };
       },
-      catch: (error) => engineFailure(`Could not start the reader engine: ${messageOf(error)}`),
+      catch: (error) => engineFailure(`Could not start the reader engine: ${errorText(error)}`),
     }),
     ({ child }) =>
       Effect.gen(function* () {

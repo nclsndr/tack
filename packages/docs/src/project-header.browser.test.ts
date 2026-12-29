@@ -238,6 +238,21 @@ describe("IssueNotice", () => {
     expect(text(".tack-issue-summary")).toEqual([part.message]);
   });
 
+  it("lists each part of a page's frontmatter it ignores by file and line", async () => {
+    const part = {
+      path: "/Users/ada/work/atlas/docs/specs/page.mdx",
+      line: 2,
+      message: "title must be text, so it is ignored",
+    };
+    await render(createElement(IssueNotice, { issues: [], failure: "", metadata: [part] }));
+    await open();
+
+    expect(trigger().textContent).toBe("1 metadata issue");
+    expect(text(".tack-issue-name")).toEqual(["page.mdx:2"]);
+    expect(text(".tack-issue-summary")).toEqual([part.message]);
+    expect(query(".tack-issues li").title).toBe(`${part.path}:2: ${part.message}`);
+  });
+
   it("adds a failure that names no file as its own entry, and says updates are paused", async () => {
     const failure = "Compilation failed: bad.mdx\nat line 3";
     await render(createElement(IssueNotice, { issues: [], failure }));
