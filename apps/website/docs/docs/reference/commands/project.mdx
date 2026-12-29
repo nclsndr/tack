@@ -233,6 +233,8 @@ Tack's command, and the team's own hooks are never removed. Whoever commits the 
 hooks to every teammate, and Codex runs a new or changed hook only once each person trusts it in
 `/hooks`.
 
+A hook that [runs a script beside its file](../tack-yaml#run-a-script-beside-the-hook) holds a path of your machine, so Tack keeps it out of this file: the preview lists it as `skip`, and `tack pick include SOURCE:hook:NAME --user` delivers it to your own Codex hook file instead.
+
 Claude Code has no such file Tack writes: `tack project hooks enable claude` is refused with
 `project-hooks-unsupported`, and the project's hooks for it stay in each person's
 `.claude/settings.local.json`. You cannot turn the hooks on for a project with a root at your home

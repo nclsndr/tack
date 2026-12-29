@@ -41,7 +41,7 @@ agents:
   - path: agents
 ```
 
-**Hooks.** A `hooks` entry declares a folder of hooks, or one `.json` file, in Claude Code's plugin hooks format: a JSON object with a non-empty `description`, a `hooks` object of event names, each with a list of matcher groups, and optional `metadata.tack`, the skill metadata YAML string. No other key is accepted, or the file is quarantined with `hook-file-invalid`. A group holds only `matcher` and a non-empty `hooks` list, and a handler only the keys its `type` takes in Claude Code's settings schema: Claude Code drops any other key when it rewrites the file, so Tack refuses it with `hook-file-invalid`. It refuses a number JavaScript cannot hold, such as `9007199254740993`, the same way. The name is the filename without `.json`. Events, matchers and handler values pass through untranslated. A hook runs a program on every matching event, so it is opt-in unless its metadata sets `activation: default`. Set that only when the operator agrees that everyone who links the source runs it; otherwise ship the hook in a profile, as the `author-tack-profiles` skill says. A command reaches its program by name on `PATH`, such as `tack script run`, since the settings hold no source path. An edit in the source reaches the harness at the next applied `tack sync`.
+**Hooks.** A `hooks` entry declares a folder of hooks, or one `.json` file, in Claude Code's plugin hooks format: a JSON object with a non-empty `description`, a `hooks` object of event names, each with a list of matcher groups, and optional `metadata.tack`, the skill metadata YAML string. No other key is accepted, or the file is quarantined with `hook-file-invalid`. A group holds only `matcher` and a non-empty `hooks` list, and a handler only the keys its `type` takes in Claude Code's settings schema: Claude Code drops any other key when it rewrites the file, so Tack refuses it with `hook-file-invalid`. It refuses a number JavaScript cannot hold, such as `9007199254740993`, the same way. The name is the filename without `.json`. Events, matchers and handler values pass through untranslated. A hook runs a program on every matching event, so it is opt-in unless its metadata sets `activation: default`. Set that only when the operator agrees that everyone who links the source runs it; otherwise ship the hook in a profile, as the `author-tack-profiles` skill says. A command reaches its program by name on `PATH`, such as `tack script run`, or beside the hook's file with `${TACK_HOOK_DIR}`, below. An edit of the hook in its source reaches the harness at the next applied `tack sync`.
 
 Only Claude Code and Codex get hooks, written into their settings files, not linked. Codex gets a hook only when it runs all of it, so a hook meant for both uses only events Codex runs and only `command` handlers, with no key but `type`, `command`, `timeout`, `statusMessage` and `async`; the sync preview lists a skipped hook with what Codex does not run. The `use-tack` skill owns the rest: which files, and how to settle each `settings-entry-*` warning. A Tack release older than the `hooks` key refuses the whole source with `declaration-schema-invalid`: upgrade every machine that links the source before you add the key.
 
@@ -62,6 +62,18 @@ hooks:
   }
 }
 ```
+
+**A script beside the hook.** `${TACK_HOOK_DIR}` stands for the folder that holds the hook's file, so `hooks/guard.json` runs `hooks/check.sh` with `"command": "${TACK_HOOK_DIR}/check.sh"`. Make the script executable, or start it with its interpreter: `bash ${TACK_HOOK_DIR}/check.sh`. Sync writes the folder's absolute path, quoted so that one with spaces stays one word, with or without quotes of yours. Tack fills it in only in the `command` and `args` of a `command` handler, outside a heredoc and `$'…'`. The script runs from the source: an edit of it needs no sync, a moved source does.
+
+- The path exists on one machine, so Tack skips such a hook in a project's `.codex/hooks.json`, which a team may commit. For Codex, the operator picks it with `--user`.
+- Every `.json` file below the declared folder is a hook: `exclude` a JSON file that a script reads, or keep it outside.
+- A bundle needs a `bundle-support` entry for the hook, as the `author-tack-profiles` skill says.
+
+`tack source check` reports three faults, and the hook stays in the catalog:
+
+- `hook-script-missing`: the path does not exist. An error when the command starts it, a warning when it only reads it. Add the file or correct the path.
+- `hook-script-not-executable`: an error. Run `chmod +x` on the script, or start it with its interpreter.
+- `hook-placeholder-unknown`: a warning. Write `${TACK_HOOK_DIR}` exactly, braces included, where Tack fills it in; no other `TACK_` placeholder exists.
 
 `kind` is no key of a `tack.yaml`. `tack source check` refuses it with `declaration-schema-invalid` and prints the `tack.yaml` to write instead, with the kind's `.` entry.
 

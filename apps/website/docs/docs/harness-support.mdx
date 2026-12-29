@@ -63,7 +63,8 @@ What to know about each:
   whole, and runs it once you trust it in Codex's `/hooks`. It reads a project's hooks only from
   `.codex/hooks.json`, a file your team may commit, so Tack writes there only for a project whose
   hooks you turned on with
-  [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable). The `tack sync` preview names the harnesses a selected
+  [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable), and never a hook that
+  [runs a script beside its file](./reference/tack-yaml#run-a-script-beside-the-hook). The `tack sync` preview names the harnesses a selected
   hook does not reach, and `tack status` lists it as undelivered there. The other adapters read no
   hooks from a settings file Tack writes: OpenCode, for example, runs hooks only as plugins.
 - **Pi** reads a project's `.pi` folders from the folder it

@@ -4,6 +4,7 @@ import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { guidanceSkillName } from "../../domain/generated/guidance-skill.ts";
 import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
 import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
+import { hookFolderPlaceholder } from "../../domain/settings-entries/hook-folder.ts";
 import { DeclarationSchema, GuidanceEntrySchema } from "../../domain/sources/source-schema.ts";
 import {
   guidanceBodiesLimit,
@@ -36,8 +37,7 @@ const declarationKeys = {
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
   agents:
     "A list of folder entries, each a folder of `.md` agents or one `.md` file, linked untranslated for harnesses that read the Claude Code format.",
-  hooks:
-    "A list of folder entries, each a folder of `.json` hooks or one `.json` file in Claude Code's hooks format, written untranslated into the settings files of Claude Code and Codex. Opt-in unless their metadata says otherwise.",
+  hooks: `A list of folder entries, each a folder of \`.json\` hooks or one \`.json\` file in Claude Code's hooks format, written untranslated into the settings files of Claude Code and Codex. A command can start a program beside its hook's file, such as \`${hookFolderPlaceholder}/check.sh\`. Opt-in unless their metadata says otherwise.`,
   scripts: "A list of script entries, each one `.ts` module.",
   docs: "A list of docs entries, each a folder of Markdown.",
   profiles: "A list of profile declarations.",

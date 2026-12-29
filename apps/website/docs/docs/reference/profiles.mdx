@@ -60,8 +60,22 @@ Scripts and docs in a bundle need `bundle-support` entries in the source's `tack
 resource's `kind` and `name`, `complete: true`, `files` and `prerequisites`. A script that imports no
 package declares `package: none`; one that does needs its package and lock files included and its
 setup stated. An unknown helper, reader module or asset, or a computed import, refuses a complete
-export. A hook needs no entry: its file travels, but not the program its command runs, which the other
-machine must have. Add one only to name that program in `prerequisites`. The built-in `author-tack-profiles` skill has worked examples.
+export. The built-in `author-tack-profiles` skill has worked examples.
+
+A hook whose commands find their program on `PATH` needs no entry: its file travels, but not the program, which the other machine must have. Add one only to name that program in `prerequisites`.
+
+A hook that [runs a script beside its file](./tack-yaml#run-a-script-beside-the-hook) with `${TACK_HOOK_DIR}` does need an entry. Each script its commands name travels with it, still executable, but Tack cannot see what a script reads: list those files in `files`, or leave it empty.
+
+```yaml
+bundle-support:
+  - kind: hook
+    name: guard
+    complete: true
+    files: [hooks/lib.sh] # check.sh reads it
+    prerequisites: [jq]
+```
+
+Without the entry, or when a named script does not exist, the export stops with `profile-bundle-incomplete`. A script outside the source stops it with `profile-bundle-invalid`.
 
 ### Format and limits
 

@@ -241,6 +241,8 @@ source, and to a source that cannot be read it is `dependency-source-unhealthy`.
 source: when two targets of a check, or a target and a source of the state, declare it, none of
 them keeps it, and each reports the error `source-label-clash`, which names them all.
 
+For a hook that [runs a script beside its file](../tack-yaml#run-a-script-beside-the-hook), the check reports a script that does not exist (`hook-script-missing`) or that nobody may execute (`hook-script-not-executable`), and a `TACK_` placeholder that Tack does not fill in (`hook-placeholder-unknown`).
+
 One combined report gives file:line findings. Overlapping targets are checked once. Errors exit `1`,
 warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is
 `check-path-unsupported`. A report with findings closes with the command that ran, such as
@@ -283,7 +285,8 @@ tack source relocate /path/to/my-source /path/to/moved-source   # by its old fol
 `tack source relocate` changes the registration at once and keeps its registration ID, so the
 picks and docs attachments that name the source stay. Existing links keep their recorded source
 until the next `tack sync` replaces them, and that sync also moves the docs mounts and replaces a
-guidance skill named after an old label; the text view ends with `Next: tack sync --all`. The built-in
+guidance skill named after an old label; the text view ends with `Next: tack sync --all`. Until that sync, a hook that
+[runs a script beside its file](../tack-yaml#run-a-script-beside-the-hook) still names the old folder and fails. The built-in
 source cannot be relocated. The source at its new folder meets the rules `tack source add` applies
 before it writes anything: a label another source declares is refused with `source-name-taken`, a
 skill or agent another source holds, or a skill named like a skill Tack generates, with
