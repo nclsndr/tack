@@ -22,15 +22,6 @@ import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resol
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
 import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 
-/** The report entry each input becomes: the profiles of a source report as that source. */
-const checkKindOf = {
-  source: "source",
-  profiles: "source",
-  profile: "profile",
-  bundle: "bundle",
-  path: "path",
-} as const satisfies Record<CheckInput["kind"], string>;
-
 /**
  * Checks sources, profiles and bundles as one authoring scope; never reads StateStore. The
  * registrations it is given, read by the caller for a target named by label or ID, resolve
@@ -290,19 +281,27 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       return;
     }
     const declared = profileDeclarations(directory, inspected.declaration);
+    yield* addFindings(declared.findings);
+    // Declarations left out for a finding are not zero profiles.
     if (declared.declarations.length === 0)
-      checks.push({ kind: "source", path: directory, details: ["Profiles (0)"] });
+      checks.push({
+        kind: "source",
+        path: directory,
+        details: declared.findings.length === 0 ? ["Profiles (0)"] : [],
+      });
     for (const profileDeclaration of declared.declarations)
       yield* profile(path.join(directory, profileDeclaration.path), directory);
   });
   for (const input of inputs) {
-    // A `path` input names nothing to read and always carries the finding that says why.
-    if (input.kind === "path" || input.findings.length > 0) {
-      checks.push({ kind: checkKindOf[input.kind], path: input.path, details: [] });
-      findings.push(...input.findings);
-      continue;
-    }
-    if (input.kind === "source") yield* observeSource(input.path);
+    findings.push(...input.findings);
+    // Neither holds anything to read: its finding says why.
+    if (input.kind === "path" || input.kind === "undeclared")
+      checks.push({
+        kind: input.kind === "path" ? "path" : "source",
+        path: input.path,
+        details: [],
+      });
+    else if (input.kind === "source") yield* observeSource(input.path);
     else if (input.kind === "profiles") yield* profilesOf(input.path);
     else if (input.kind === "profile") yield* profile(input.path, input.owner);
     else yield* bundle(input.path);
