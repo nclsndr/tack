@@ -1,7 +1,7 @@
 /**
  * Pure replacements for the few Node built-ins that domain and feature modules used for plain
  * computation, so the command graph runs wherever Effect runs. Each one is tested against the Node
- * function it replaces.
+ * function it replaces. The checks for a plain JSON object, which one of them needs, sit beside them.
  */
 import { Effect, Path, type Schema } from "effect";
 import { isRawNumber } from "./exact-json.ts";

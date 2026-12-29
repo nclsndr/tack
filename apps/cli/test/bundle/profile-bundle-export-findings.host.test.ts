@@ -260,12 +260,22 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
       yield* hook("${TACK_HOOK_DIR}/gone.sh");
       expect(yield* exportCi(f, "missing")).toMatchObject({
         exported: false,
-        findings: [{ message: expect.stringContaining("Required content hooks/gone.sh is") }],
+        findings: [
+          {
+            code: "profile-bundle-incomplete",
+            message: expect.stringContaining("Required content hooks/gone.sh is"),
+          },
+        ],
       });
       yield* hook("${TACK_HOOK_DIR}/../../outside.sh");
       expect(yield* exportCi(f, "outside")).toMatchObject({
         exported: false,
-        findings: [{ message: "Unsafe relative bundle path: ../outside.sh" }],
+        findings: [
+          {
+            code: "profile-bundle-invalid",
+            message: "Unsafe relative bundle path: ../outside.sh",
+          },
+        ],
       });
     }),
   );

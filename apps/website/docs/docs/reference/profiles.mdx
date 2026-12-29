@@ -64,7 +64,7 @@ export. The built-in `author-tack-profiles` skill has worked examples.
 
 A hook whose commands find their program on `PATH` needs no entry: its file travels, but not the program, which the other machine must have. Add one only to name that program in `prerequisites`.
 
-A hook that [runs a script beside its file](./tack-yaml#run-a-script-beside-the-hook) with `${TACK_HOOK_DIR}` does need an entry. Each script its commands name travels with it, still executable, but Tack cannot see what a script reads: list those files in `files`, or leave it empty.
+A hook that [runs a script beside its file](./tack-yaml#run-a-script-beside-the-hook) with `${TACK_HOOK_DIR}` does need an entry. Each script a command writes out after the placeholder, as in `${TACK_HOOK_DIR}/check.sh`, travels with it, still executable. List in `files` what Tack cannot see: the files those scripts read, and a script that a command reaches with `cd`, a variable or a glob. Leave it empty when there is none.
 
 ```yaml
 bundle-support:

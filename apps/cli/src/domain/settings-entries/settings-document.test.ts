@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { commandGroup } from "#test/support/source-tree.ts";
 import type { Schema } from "effect";
 import {
   countHandler,
@@ -38,10 +39,9 @@ describe("hook entries", () => {
   });
 
   it("fills the folder of the hook's file in where a command names it", () => {
-    const group = (command: string) => ({ hooks: [{ type: "command", command }] });
-    const hooks = { Stop: [group("${TACK_HOOK_DIR}/check.sh")] } as const;
+    const hooks = { Stop: [commandGroup("${TACK_HOOK_DIR}/check.sh")] } as const;
     expect(hookEntriesOf({ hooks, directoryPath: "/Users/ada/team/hooks" })).toEqual([
-      { event: "Stop", group: group("/Users/ada/team/hooks/check.sh") },
+      { event: "Stop", group: commandGroup("/Users/ada/team/hooks/check.sh") },
     ]);
   });
 

@@ -3,7 +3,13 @@ import { Effect, FileSystem, Path } from "effect";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { declare, hookText, seedSource, write } from "#test/support/source-tree.ts";
+import {
+  commandGroup as group,
+  declare,
+  hookText,
+  seedSource,
+  write,
+} from "#test/support/source-tree.ts";
 import {
   addHookSource,
   hostTack,
@@ -11,10 +17,6 @@ import {
   type TackWorld,
 } from "#test/support/tack-world.ts";
 
-/** A matcher group that runs one command, with the handler's other keys. */
-const group = (command: string, fields: Readonly<Record<string, number>> = {}) => ({
-  hooks: [{ type: "command", command, ...fields }],
-});
 /** A settings file, or a hook's own value, that holds the groups under `Stop`. */
 const stop = (...groups: ReadonlyArray<ReturnType<typeof group>>) => ({ hooks: { Stop: groups } });
 

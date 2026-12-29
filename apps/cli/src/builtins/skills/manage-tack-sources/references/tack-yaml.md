@@ -63,7 +63,7 @@ hooks:
 }
 ```
 
-**A script beside the hook.** `${TACK_HOOK_DIR}` stands for the folder that holds the hook's file, so `hooks/guard.json` runs `hooks/check.sh` with `"command": "${TACK_HOOK_DIR}/check.sh"`. Make the script executable, or start it with its interpreter: `bash ${TACK_HOOK_DIR}/check.sh`. Sync writes the folder's absolute path, quoted so that one with spaces stays one word, with or without quotes of yours. Tack fills it in only in the `command` and `args` of a `command` handler, outside a heredoc and `$'…'`. The script runs from the source: an edit of it needs no sync, a moved source does.
+**A script beside the hook.** `${TACK_HOOK_DIR}` stands for the folder that holds the hook's file, so `hooks/guard.json` runs `hooks/check.sh` with `"command": "${TACK_HOOK_DIR}/check.sh"`. Make the script executable, or start it with its interpreter: `bash ${TACK_HOOK_DIR}/check.sh`. Sync writes the folder's absolute path, quoted so that one with spaces stays one word, with or without quotes of yours. Tack fills it in only in the `command` and `args` of a `command` handler, outside a comment, a heredoc and `$'…'`. The script runs from the source: an edit of it needs no sync, a moved source does.
 
 - The path exists on one machine, so Tack skips such a hook in a project's `.codex/hooks.json`, which a team may commit. For Codex, the operator picks it with `--user`.
 - Every `.json` file below the declared folder is a hook: `exclude` a JSON file that a script reads, or keep it outside.

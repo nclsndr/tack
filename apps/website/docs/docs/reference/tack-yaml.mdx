@@ -510,12 +510,17 @@ hooks/
 
 ```json
 {
-  "description": "Checks each shell command before the agent runs it.",
+  "description": "Checks shell commands before they run.",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "${TACK_HOOK_DIR}/check.sh" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${TACK_HOOK_DIR}/check.sh"
+          }
+        ]
       }
     ]
   }
@@ -534,7 +539,7 @@ A path with spaces or shell characters stays one word, with or without quotes of
 | `"${TACK_HOOK_DIR}/check.sh"` | `"/Users/ada/my source/hooks/check.sh"` |
 | `'${TACK_HOOK_DIR}/check.sh'` | `'/Users/ada/my source/hooks/check.sh'` |
 
-Tack fills the folder in only in the `command` and `args` of a `command` handler. A handler with `args`, which only Claude Code runs, starts without a shell and takes the path unquoted; one with `shell: "powershell"` gets PowerShell's quotes. A placeholder in the body of a heredoc or in a `$'…'` text stays as written. A hook without the placeholder is written exactly as its file has it.
+Tack fills the folder in only in the `command` and `args` of a `command` handler. A handler with `args`, which only Claude Code runs, starts without a shell and takes the path unquoted; one with `shell: "powershell"` gets PowerShell's quotes. A placeholder in a comment, in the body of a heredoc or in a `$'…'` text stays as written. A hook without the placeholder is written exactly as its file has it.
 
 **A file your team may commit.** The path exists on your machine only, so Tack never writes such a hook into a project's `.codex/hooks.json`, even with the project's hooks on. The preview lists it as `skip` with the reason. To run it in Codex, pick it for yourself instead, which delivers it to Claude Code and Codex in every project:
 
@@ -547,15 +552,15 @@ tack sync --all --apply
 
 **Checks.** `tack source check` reports the scripts a command names in the hook's folder. The hook stays in the catalog, as a script may be built later:
 
-| Code                         | Severity         | Cause                                                                                                                                                                                                          |
-| ---------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hook-script-missing`        | error or warning | The path does not exist. An error when the command starts it, and a warning when the command only reads it, as the hook may make that file.                                                                    |
-| `hook-script-not-executable` | error            | The command starts the path itself, and it is not an executable file.                                                                                                                                          |
-| `hook-placeholder-unknown`   | warning          | A `TACK_` placeholder that Tack does not fill in: another name, such as `${TACK_HOOKS_DIR}`, `$TACK_HOOK_DIR` without braces, or the placeholder where Tack does not read it, such as a `prompt` or a heredoc. |
+| Code                         | Severity         | Cause                                                                                                                                                                                                                     |
+| ---------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hook-script-missing`        | error or warning | The path does not exist. An error when the command starts it, and a warning when the command only reads it, as the hook may make that file.                                                                               |
+| `hook-script-not-executable` | error            | The command starts the path itself, and it is not an executable file.                                                                                                                                                     |
+| `hook-placeholder-unknown`   | warning          | A `TACK_` placeholder that Tack does not fill in: another name, such as `${TACK_HOOKS_DIR}`, `$TACK_HOOK_DIR` without braces, or the placeholder where Tack does not read it, such as a `prompt`, a comment or a heredoc. |
 
-A path that holds a variable or a glob is known only when the hook runs, so the check says nothing about it. Every `.json` file below a declared folder is a hook: keep a JSON file that a script reads outside that folder, or `exclude` it.
+The check reads only a path written out after `${TACK_HOOK_DIR}`. It says nothing about one that holds a variable or a glob, or that a command reaches after `cd ${TACK_HOOK_DIR}`. Every `.json` file below a declared folder is a hook: keep a JSON file that a script reads outside that folder, or `exclude` it.
 
-A [bundle](./profiles#bundle-support) carries the scripts a command names, once a `bundle-support` entry says what else they need.
+A [bundle](./profiles#bundle-support) carries the same scripts, once a `bundle-support` entry lists the other files the hook needs.
 
 ## Skill metadata
 

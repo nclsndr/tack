@@ -152,7 +152,7 @@ tack sync --all --apply
 The preview lists each `remove` under `Hook entries`. A hook its source turns on by default needs
 `tack pick exclude` instead.
 
-Without this step, three commands leave the hooks running, and their previews list them:
+Without this step, three commands leave the hooks running, and their previews list them. A hook that [runs a script beside its file](../reference/tack-yaml#run-a-script-beside-the-hook) then fails each time once you delete the source's folder.
 
 | Command                | What takes the hooks out afterwards                                                     |
 | ---------------------- | --------------------------------------------------------------------------------------- |

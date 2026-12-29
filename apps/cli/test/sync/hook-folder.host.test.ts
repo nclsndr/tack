@@ -3,8 +3,15 @@ import { Effect, FileSystem, Path } from "effect";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { runSettingsHooks } from "#test/support/process.ts";
-import { declare, hookText, seedSource, write } from "#test/support/source-tree.ts";
 import {
+  commandGroup as group,
+  declare,
+  hookText,
+  seedSource,
+  write,
+} from "#test/support/source-tree.ts";
+import {
+  addHookSource,
   flat,
   hostTack,
   humanTack,
@@ -12,10 +19,6 @@ import {
   type TackWorld,
 } from "#test/support/tack-world.ts";
 
-/** A matcher group that runs one command, with the handler's other keys. */
-const group = (command: string, fields: Readonly<Record<string, unknown>> = {}) => ({
-  hooks: [{ type: "command", command, ...fields }],
-});
 /** The text of a hook that runs each group on `Stop`. */
 const stopHook = (...groups: ReadonlyArray<ReturnType<typeof group>>) =>
   hookText("guard", { hooks: { Stop: groups } });
@@ -28,13 +31,12 @@ const stopHook = (...groups: ReadonlyArray<ReturnType<typeof group>>) =>
 const guardSource = Effect.fnUntraced(function* (world: TackWorld, folder: string, hook: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const team = yield* seedSource(path.join(path.dirname(world.sourceDirectory), folder), {
-    "tack.yaml": declare("team", "hooks: [{path: hooks}]"),
-    "hooks/guard.json": hook,
-    "hooks/check.sh": '#!/bin/sh\nprintf "ran:%s" "$*"\n',
-  });
+  const team = yield* addHookSource(
+    world,
+    { "hooks/guard.json": hook, "hooks/check.sh": '#!/bin/sh\nprintf "ran:%s" "$*"\n' },
+    folder,
+  );
   yield* fs.chmod(path.join(team, "hooks", "check.sh"), 0o755);
-  expectSuccess(yield* hostTack(world, ["source", "add", team, "--apply"]));
   expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "codex", "--apply"]));
   const claude = path.join(world.homeDirectory, ".claude", "settings.json");
   const codex = path.join(world.homeDirectory, ".codex", "hooks.json");
@@ -287,6 +289,7 @@ it.layer(LiveTestLayer)("source check of a hook that names its folder", (test) =
             group("${TACK_HOOK_DIR}/folder"),
             group("${TACK_HOOK_DIR}/check.sh && bash ${TACK_HOOK_DIR}/plain.sh"),
             group("${TACK_HOOK_FOLDER}/check.sh"),
+            group("lint # ${TACK_HOOK_DIR}/check.sh"),
             group("& ${TACK_HOOK_DIR}/check.ps1", { shell: "powershell" }),
           ),
           "hooks/check.ps1": "Write-Output checked\n",
@@ -302,6 +305,11 @@ it.layer(LiveTestLayer)("source check of a hook that names its folder", (test) =
         expect(JSON.parse(checked.stdout)).toMatchObject({
           result: {
             findings: [
+              {
+                code: "hook-placeholder-unknown",
+                severity: "warning",
+                message: expect.stringContaining("outside a comment or a heredoc"),
+              },
               {
                 code: "hook-placeholder-unknown",
                 severity: "warning",

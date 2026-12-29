@@ -77,7 +77,7 @@ export const hookScriptFindings = Effect.fnUntraced(function* (
     ...unfilledPlaceholders(hook.hooks).map((placeholder): SourceFinding => ({
       ...at,
       code: "hook-placeholder-unknown",
-      message: `The hook ${name} holds ${placeholder}, which Tack does not fill in. It fills in only ${hookFolderPlaceholder}, in the command and args of a command handler, outside a heredoc.`,
+      message: `The hook ${name} holds ${placeholder}, which Tack does not fill in. It fills in only ${hookFolderPlaceholder}, in the command and args of a command handler, outside a comment or a heredoc.`,
       severity: "warning",
     })),
   ];

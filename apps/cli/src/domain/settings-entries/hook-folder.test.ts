@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { Schema } from "effect";
+import { commandGroup as group } from "#test/support/source-tree.ts";
 import {
   hookFolderPaths,
   namesHookFolder,
@@ -10,10 +11,6 @@ import {
 const plain = "/Users/ada/team/hooks";
 const spaced = `/Users/ada/it's $my "team"/hooks`;
 
-/** A matcher group of one command handler, with the handler's other keys. */
-const group = (command: string, fields: Readonly<Record<string, Schema.Json>> = {}) => ({
-  hooks: [{ type: "command", command, ...fields }],
-});
 /** A hook that runs one command, with the handler's other keys. */
 const runs = (command: string, fields: Readonly<Record<string, Schema.Json>> = {}) => ({
   Stop: [group(command, fields)] as const,
