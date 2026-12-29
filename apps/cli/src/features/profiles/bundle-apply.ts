@@ -23,6 +23,7 @@ import {
   type SyncApplication,
   type SyncPlan,
 } from "../reconciliation/sync-command.ts";
+import { removeEmptyFolders } from "../empty-folders.ts";
 import { removeBundleRevisions, removePayloadFolder } from "../removal/bundle-revisions.ts";
 import type { PreviewOrApplied } from "../../domain/plan-and-apply.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
@@ -182,6 +183,31 @@ export const runBundleApply = Effect.fn("profiles.runBundleApply")(function* (
             const path = yield* Path.Path;
             if (retention.payload === "rewrite") yield* removePayloadFolder(retention.directory);
             yield* fs.makeDirectory(path.dirname(retention.directory), { recursive: true });
+            // Creating the folder fails when one is there, so Tack registers only a folder it just
+            // made, before it writes the first file. An apply that stops from here on leaves a
+            // registered revision that nothing refers to, which the same apply writes again and the
+            // commands that remove such a revision find. A folder Tack could not register goes, as
+            // the next apply would refuse it.
+            yield* Effect.uninterruptible(
+              fs.makeDirectory(retention.directory).pipe(
+                Effect.andThen(
+                  writer
+                    .checkpoint((state) =>
+                      Effect.succeed({
+                        state: withBundleSources(state, retention.registrations),
+                        value: undefined,
+                      }),
+                    )
+                    .pipe(
+                      Effect.tapError(() =>
+                        removeEmptyFolders(path.dirname(retention.directory), [
+                          path.basename(retention.directory),
+                        ]),
+                      ),
+                    ),
+                ),
+              ),
+            );
             yield* writeBundlePayload(
               retention.directory,
               retention.archive.entries,
@@ -213,7 +239,8 @@ export const runBundleApply = Effect.fn("profiles.runBundleApply")(function* (
       );
     }),
   ).pipe(
-    // Every write that can fail here runs before the state checkpoint, so nothing was applied.
+    // Every write that can fail here runs before the checkpoint that records the application, so
+    // nothing was applied: at most, the revision is registered with some of its files.
     Effect.catchTag("PlatformError", (error) =>
       Effect.fail(bundleFileFailure(request.file)(error)),
     ),

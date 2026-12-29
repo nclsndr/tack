@@ -222,16 +222,24 @@ still runs its files: `tack state clean --all --apply` takes the entry out. Othe
 
 To go back to an earlier revision, apply its archive again with `--force`. When Tack cannot remove a
 revision's content, the command is partial, with the warning `bundle-revision-left`. The revision
-stays registered, and the next of these commands tries again. A `tack bundle apply` that was
-interrupted before it registered its sources can leave content that no revision names, which a later
-apply of that bundle refuses as a foreign payload path. Delete the folder the message names, or run
+stays registered, and the next of these commands tries again.
+
+A `tack bundle apply` that is interrupted while it writes the content leaves an incomplete revision
+that nothing refers to, and the target keeps the bundle it had. Run the same command again to finish
+it, or remove it with `tack state clean --pending --all --apply`. Until then `tack status`,
+`tack sync` and `tack doctor` report its source as unhealthy and exit with `1`.
+
+A folder at the content's path that Tack did not register is foreign, even with the same content, and
+the apply refuses it. An apply interrupted right after it created the folder, or by an earlier
+release of Tack, can leave one. Delete the folder the message names, or run
 `tack state reset --apply`, which removes it with all of Tack's state.
 
 Applying the same bundle again reuses only matching, verified registrations and content; `--force`
 is still needed when the project has intent. When content is missing or changed and nothing refers to
-the revision, as after a removal that stopped part-way, Tack writes it again from the archive, and
-the preview says so. While something refers to the revision, a changed file is a repairable identity
-conflict, never an overwrite. So is a changed mapping, a duplicate key or a foreign payload path.
+the revision, as after an apply or a removal that stopped part-way, Tack writes it again from the
+archive, and the preview says so. While something refers to the revision, a changed file is a
+repairable identity conflict, never an overwrite. So is a changed mapping, a duplicate key or a
+foreign payload path.
 
 ## Next
 

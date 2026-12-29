@@ -49,8 +49,8 @@ export const removePayloadFolder = Effect.fnUntraced(function* (folder: string) 
 
 /**
  * Removes the whole payloads folder of a state about to be deleted, with any payload no registration
- * names: one an interrupted `bundle apply` wrote, or an earlier release's reset left. A link in its
- * place is removed alone.
+ * names, such as one an interrupted `bundle apply` or a reset of an earlier release left. A link in
+ * its place is removed alone.
  */
 export const removeBundlesFolder = Effect.fnUntraced(function* (stateDirectory: string) {
   const fileSystem = yield* FileSystem.FileSystem;

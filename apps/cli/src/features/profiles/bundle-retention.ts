@@ -95,9 +95,9 @@ export const planBundleRetention = Effect.fnUntraced(function* (
         `Payload source ${registration.bundle?.sourceKey} is occupied by unrelated registration ${conflicting.id}.`,
       );
   }
-  // A removal that failed or stopped part-way leaves registrations that nothing refers to, with some
-  // or none of their files. The bundle is written again under them; a payload something refers to is
-  // never replaced.
+  // An apply that stopped while it wrote the payload, or a removal that failed or stopped part-way,
+  // leaves registrations that nothing refers to, with some or none of their files. The bundle is
+  // written again under them; a payload something refers to is never replaced.
   const isUnused = bundleRevisionUses(state, manifest.identity).length === 0;
   const issue =
     prior.length === 0
@@ -127,7 +127,10 @@ export const planBundleRetention = Effect.fnUntraced(function* (
   };
 });
 
-/** Writes validated regular payloads into a fresh directory; never runs an archive-supplied helper. */
+/**
+ * Writes validated regular payloads into an empty directory the caller made; never runs an
+ * archive-supplied helper.
+ */
 export const writeBundlePayload = Effect.fnUntraced(function* (
   directory: string,
   entries: ReadonlyArray<ArchiveEntry>,
@@ -135,7 +138,6 @@ export const writeBundlePayload = Effect.fnUntraced(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  yield* fs.makeDirectory(directory);
   for (const entry of entries) {
     const absolute = path.join(directory, entry.path);
     yield* fs.makeDirectory(path.dirname(absolute), { recursive: true });

@@ -54,6 +54,7 @@ export const inspectBundleProjection = Effect.fnUntraced(function* (
     yield* fs.makeTempDirectoryScoped({ prefix: "tack-bundle-check-" }),
   );
   const directory = path.join(scratch, "payload");
+  yield* fs.makeDirectory(directory);
   yield* writeBundlePayload(directory, entries, manifest);
   const temporary = registrations.map((source) => ({
     ...source,
