@@ -282,6 +282,25 @@ const scriptChecks = async ({ settings, world, tack: { run, succeed }, check }: 
 
 /** Docs are searched and served, or the missing reader names its install command. */
 const readerChecks = async ({ settings, world, tack: { run, succeed }, check }: GateContext) => {
+  await check("source-check-docs-off", () => {
+    // The core checks a source whose docs declare settings no reader accepts, without the reader.
+    const source = join(world.scratch, "fixture/docs-off");
+    mkdirSync(join(source, "docs"), { recursive: true });
+    mkdirSync(join(source, "skills/review"), { recursive: true });
+    writeFileSync(join(source, "docs/index.md"), "# Handbook\n");
+    writeFileSync(
+      join(source, "skills/review/SKILL.md"),
+      "---\nname: review\ndescription: Review a change.\n---\nReview.\n",
+    );
+    writeFileSync(
+      join(source, "tack.yaml"),
+      "version: 1\nname: docs-off\nskills: [{path: skills}]\ndocs: [{name: handbook, path: docs, reader: {metadata: {}}}]\n",
+    );
+    const envelope = succeed(["source", "check", source]);
+    const [diagnostic] = Array.isArray(envelope["diagnostics"]) ? envelope["diagnostics"] : [];
+    if (record(diagnostic)["code"] !== "extension-needed")
+      throw new Error(`The check did not say docs is off: ${JSON.stringify(envelope)}`);
+  });
   if (settings.readerAbsent === true)
     await check("reader-absent", () => {
       const envelope = run(["extension", "enable", "docs"]);

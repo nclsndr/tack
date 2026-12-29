@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { resolveReaderSettings } from "./config.ts";
+import { defaultReaderSettings, resolveReaderSettings } from "./config.ts";
 import { loadCorpusReport, servedFacts, type CorpusLoadOptions } from "./source.ts";
 import type { ReaderPage, ReaderSettings } from "./types.ts";
 
@@ -13,25 +13,17 @@ export const servedFactsOf = (page: Pick<ReaderPage, "path" | "source">) =>
 /** A page's findings, for a boot a test makes by hand. */
 export const checksOf = (page: Pick<ReaderPage, "path" | "source">) => servedFactsOf(page).checks;
 
-/** The complete reader settings a docs entry resolves to, with each part's settings given. */
-export function readerSettingsFor(
+/** The reader settings a docs entry resolves to, declared inline in its source's `tack.yaml`. */
+export const readerSettingsFor = (
   directory: string,
-  settings: Partial<Record<"navigation" | "layouts" | "components" | "metadata", unknown>> & {
-    content: unknown;
-  },
-): Promise<ReaderSettings> {
-  return resolveReaderSettings(
-    directory,
-    {
-      navigation: {},
-      layouts: {},
-      components: {},
-      metadata: { preset: "working-docs" },
-      ...settings,
-    },
+  settings: Partial<Record<"content" | "navigation" | "layouts" | "components", unknown>>,
+): Promise<ReaderSettings> =>
+  resolveReaderSettings(
+    defaultReaderSettings(directory, directory),
+    settings,
     join(directory, "tack.yaml"),
+    "reader",
   );
-}
 
 /** The resource a test's pages belong to: the source at the settings' root, named `docs`. */
 export const testResource = (settings: ReaderSettings) => ({

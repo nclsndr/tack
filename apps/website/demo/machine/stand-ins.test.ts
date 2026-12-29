@@ -39,6 +39,12 @@ describe("in-memory stand-ins", () => {
     }),
   );
 
+  it.effect("reports no reader setting, since the figure check says the docs are not checked", () =>
+    Effect.gen(function* () {
+      expect(yield* unavailableReaderCorpus.checkSettings()).toBeUndefined();
+    }),
+  );
+
   it.effect("reads an empty script history and hands out a cancellation that never fires", () =>
     Effect.gen(function* () {
       const cancellation = yield* unavailableExecutionWorker.cancellation();

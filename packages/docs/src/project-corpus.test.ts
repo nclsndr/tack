@@ -283,7 +283,6 @@ describe("project reader corpus", () => {
       navigation: {},
       layouts: {},
       components: { module: "docs/components.tsx" },
-      metadata: {},
     };
     await Promise.all([
       writeFile(join(entry.directoryPath, "guide.md"), "---\ntags: [source-tag]\n---\n# Guide\n"),

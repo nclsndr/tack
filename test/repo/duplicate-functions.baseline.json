@@ -36,7 +36,6 @@
       "apps/cli/src/domain/runtime-neutral.ts#isLocatedKey",
       "packages/docs/src/yaml.ts#isLocatedKey"
     ],
-    ["apps/cli/src/domain/runtime-neutral.ts#lineOf", "packages/docs/src/yaml.ts#lineOf"],
     [
       "apps/cli/src/domain/state/project-lifecycle.ts#sameRoots",
       "apps/cli/src/features/projects/project.ts#sameRoots"
@@ -84,11 +83,6 @@
       "packages/docs/src/figures/figure.tsx#line",
       "packages/docs/src/figures/schema.tsx#line",
       "packages/docs/src/figures/system.tsx#line"
-    ],
-    [
-      "packages/docs/src/project-corpus.ts#causeMessage",
-      "packages/docs/src/review-draft-sync.ts#errorText",
-      "packages/docs/src/server.ts#messageOf"
     ],
     [
       "packages/extension-docs/src/views/inspection-views.ts#referenceText",

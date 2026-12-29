@@ -97,8 +97,8 @@ export type CorpusLoad = {
   /**
    * The page at `path`, reused when the page and every file its analysis read are unchanged,
    * analyzed otherwise.
-   * @param key - Everything beyond the files that the analysis depends on, such as the resource
-   *   and its metadata vocabulary: an entry is kept under its key and found only under the same one.
+   * @param key - Everything beyond the files that the analysis depends on, such as the resource:
+   *   an entry is kept under its key and found only under the same one.
    * @param rebuild - How a page a store kept is rebuilt once its files are found unchanged.
    */
   readonly page: (

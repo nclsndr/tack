@@ -43,6 +43,8 @@ export const unavailableReaderCorpus = {
     Effect.fail(
       new FigureCheckError({ kind: "read", message: unavailableMessage("Figure checks") }),
     ),
+  // The figure check of the same docs already says that this build checks none of them.
+  checkSettings: () => Effect.succeed(undefined),
 } satisfies ReaderCorpus["Service"];
 
 const importUnavailable = () =>

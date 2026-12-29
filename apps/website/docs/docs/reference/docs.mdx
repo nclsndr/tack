@@ -57,13 +57,8 @@ its own destination, and sync reports it as skipped until the parent is repaired
 
 A docs folder needs no reader file. The reader passes over entries whose name starts with `.` or
 `_`, `node_modules`, and folders that hold a `tack.yaml` (another source); `tack source check` walks docs
-the same way. It reads `.md` and `.mdx` files, accepts ordinary frontmatter, and takes a title from
-the first heading or the file name.
-
-Frontmatter `title`, `type`, `status`, `tags` and `layout` have checked shapes; other keys are
-accepted but not shown as metadata. Tags come from each document and fill the reader's filters; no
-setting has to declare them. Without a metadata vocabulary, the type and status values found also
-fill the filters. A metadata preset or an explicit type and status vocabulary restricts those two.
+the same way. It reads `.md` and `.mdx` files. Frontmatter is optional: without a `title`, a document
+takes its first heading or its file name.
 
 Plain Markdown stays Markdown: literal `{expressions}`, comparisons and code stay text, and HTML
 follows normal HTML rules. MDX is there when a document needs imports, expressions or components.
@@ -71,6 +66,26 @@ follows normal HTML rules. MDX is there when a document needs imports, expressio
 The route of a document's page is `/docs/SOURCE_ID/NAME/PATH`, with the extension removed, so two
 sources can both publish `architecture.md` without mixing navigation, search hits, citations or
 components.
+
+### Frontmatter
+
+The reader takes `title`, `type`, `status`, `tags` and `layout` from a document's frontmatter, and
+ignores every other key. Each value is free text, and no setting declares which ones are allowed:
+the type, status and tag filters list the values found in the documents.
+
+A document loads whenever its body can be read, whatever its frontmatter holds:
+
+| In the frontmatter                                  | What the reader takes                               |
+| --------------------------------------------------- | --------------------------------------------------- |
+| `tags: ops`                                         | One tag, `ops`.                                     |
+| `title: 2026`                                       | The text `2026`, spelled as you wrote it.           |
+| `status:` with no value                             | No status.                                          |
+| `status: { live: true }`, or a list inside `tags`   | Nothing for that field or that tag, with a warning. |
+| Text that is not valid YAML, or a key written twice | No metadata at all, with a warning.                 |
+
+`tack source check` gives each warning as `metadata-unreadable`, by file and line, and the reader
+shows the same one in its [issue list](#the-reader). A value that holds a colon and a space needs
+quotes: `title: "Deploys: the short version"`.
 
 ### Reader settings
 
@@ -113,9 +128,14 @@ components:
 ```
 
 Every path in both forms resolves from the source root, also in a linked file stored in a subfolder.
-The keys are `content`, `navigation` (`module`, `archive`), `layouts` (`module`), `components`
-(`module`) and `metadata` (`preset: working-docs`, `types`, `statuses`); any other key is an error.
-JSON files are not supported, and a linked file never links another.
+The keys are `content`, `navigation` (`module`, `archive`), `layouts` (`module`) and `components`
+(`module`). JSON files are not supported, and a linked file never links another.
+
+The reader refuses any other key, a value of the wrong type and a path that breaks the rules below.
+The docs resource then loads no document until you fix the setting; the other docs do.
+`tack source check` refuses the same settings for the same reason, as `reader-settings-invalid`: at
+the line of the setting in the file that holds it, or at the `reader` key of the docs entry when a
+path or the linked file does not work.
 
 Each `content` entry selects the documents below its `root` whose path, relative to that `root`,
 matches an `include` pattern (every document when `include` is absent) and no `exclude` pattern. The
@@ -130,8 +150,7 @@ content:
   - root: docs/archive/decisions
 ```
 
-A pattern that is empty, or that starts with `!` or `/`, is an invalid setting: the docs resource
-does not load until you rewrite it, and the other docs do.
+A pattern that is empty, or that starts with `!` or `/`, is refused like any other invalid setting.
 
 `content` roots and `archive` folders stay inside the docs resource. They need not exist yet: an
 absent one counts as empty and its documents appear once the folder exists, so folders such as
@@ -259,9 +278,9 @@ Reconnecting and the questions are disabled. Open the URL the command prints, on
 proxy that sends one of these names as the `Host` header takes this protection away for every site
 that reaches it.
 
-The reader lists skipped documents and unavailable resources in one place, the issue popover at the
-bottom right, while healthy documents stay open. Every document, search hit and copy names its
-source.
+The reader lists skipped documents, unavailable resources and the
+[frontmatter it ignores](#frontmatter) in one place, the issue list at the bottom right, while
+healthy documents stay open. Every document, search hit and copy names its source.
 
 ## Review a page
 
@@ -318,10 +337,10 @@ its `id`, `title`, `state` and the authored `source` of its block.
 ## Check docs
 
 Documents are checked through their source: `tack source check SOURCE` reads every document the
-source declares, without a browser and without running any document or component. `SOURCE` is the
-source's label, its registration ID or a path inside it, so `tack source check docs/architecture.mdx`
-checks the whole source that holds that document. A folder of Markdown in no source is refused with
-`check-not-a-source`. The rules:
+source declares and the reader settings of each docs entry, without a browser and without running
+any document or component. `SOURCE` is the source's label, its registration ID or a path inside it,
+so `tack source check docs/architecture.mdx` checks the whole source that holds that document. A
+folder of Markdown in no source is refused with `check-not-a-source`. The rules:
 
 - Figures follow the reader's static rules, following literal data into local modules: `figure-issues`
   is an error, and props computed at run time give `figure-not-checked` warnings.
@@ -341,12 +360,22 @@ checks the whole source that holds that document. A folder of Markdown in no sou
   `@rspress/core/theme`, which GitHub alerts compile to. The finding names the component of
   `@tackup/docs` to use instead, such as `Tabs` for Rspress's `Tabs` or `Walkthrough` for its
   `Steps`.
+- [Frontmatter](#frontmatter) the reader ignores because it cannot read it is a `metadata-unreadable`
+  warning by line.
+- [Reader settings](#reader-settings) the reader refuses are a `reader-settings-invalid` finding, and
+  exit `1`. The check verifies that a component, layout or navigation module exists inside the
+  source; `tack docs serve` compiles it.
+- A document whose body does not parse is a `check-docs-read` finding, and exits `1`: the reader
+  skips it.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
-source. These rules come with the docs extension: while docs is off, `tack source check` lists the documents it
-finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
-names the documents and `tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers
-the rest of `tack source check`.
+source. These rules come with the docs extension. Once docs is on, the check still runs them when the
+package `@tackup/docs` is missing, which only stops `tack docs serve`. While docs is off,
+`tack source check` lists the documents it finds and checks neither them nor the reader settings, so
+a `reader` block changes no result. It says so once
+with the info diagnostic `extension-needed`, which names the documents and
+`tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers the
+rest of `tack source check`.
 
 ## Next
 

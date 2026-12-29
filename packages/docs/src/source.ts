@@ -2,9 +2,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
-import { parse as parseYaml } from "yaml";
-import { Result, Schema } from "effect";
 import { checkDocumentComponents } from "./authoring/check.ts";
+import { readFrontmatter } from "./authoring/frontmatter.ts";
 import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { factsOf, rebuildPage, type PagePlace, type ServedFacts } from "./corpus/facts.ts";
 import {
@@ -34,27 +33,6 @@ import type {
   SourceReference,
 } from "./types.ts";
 
-const named = Schema.String.check(Schema.isMinLength(1));
-const metadataFields = {
-  type: Schema.optional(named),
-  status: Schema.optional(named),
-  tags: Schema.optional(Schema.mutable(Schema.Array(named))),
-  layout: Schema.optional(named),
-};
-const titleField = Schema.Trim.check(Schema.isMinLength(1));
-/** Frontmatter that must name its title; an unknown key refuses the page. */
-const decodeMetadata = Schema.decodeUnknownResult(
-  Schema.Struct({ title: titleField, ...metadataFields }),
-  {
-    errors: "all",
-    onExcessProperty: "error",
-  },
-);
-/** Frontmatter whose title may come from the first heading; unknown keys are ignored. */
-const decodeOptionalMetadata = Schema.decodeUnknownResult(
-  Schema.Struct({ title: Schema.optional(titleField), ...metadataFields }),
-  { errors: "all" },
-);
 const blockTypes = [
   "blockquote",
   "code",
@@ -237,40 +215,17 @@ function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSou
 export function analyzePage(
   path: string,
   text: string,
-  options: { requireTitle?: boolean; trees?: ParsedTrees } = {},
+  trees: ParsedTrees = new Map(),
 ): ReaderPage {
   const absolute = resolve(path);
-  const parsed = parseSource(absolute, text, options.trees);
-  const frontmatter = parsed.tree.children.find((node) => node.type === "yaml");
-  let value: unknown;
-  try {
-    value = frontmatter !== undefined && "value" in frontmatter ? parseYaml(frontmatter.value) : {};
-  } catch (error) {
-    throw new ReaderConfigurationError(
-      // Coverage skip: YAML throws Error objects; retain a defensive fallback for foreign throws.
-      /* v8 ignore next -- @preserve */
-      `${absolute}: invalid frontmatter: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  const decoded =
-    (options.requireTitle ?? true) ? decodeMetadata(value) : decodeOptionalMetadata(value);
-  if (Result.isFailure(decoded) === true) {
-    throw new ReaderConfigurationError(
-      `${absolute}: document frontmatter requires a title and valid metadata: ${decoded.failure.message}`,
-    );
-  }
-  const metadata = decoded.success;
+  const parsed = parseSource(absolute, text, trees);
+  const { title: named, tags, ...metadata } = readFrontmatter(text, absolute, trees).fields;
   const firstHeading = parsed.tree.children.find((node) => node.type === "heading");
-  const title =
-    metadata.title ??
-    (firstHeading === undefined ? "" : readableNode(firstHeading).trim()) ??
-    basename(absolute, extname(absolute));
+  const title = named ?? (firstHeading === undefined ? "" : readableNode(firstHeading).trim());
   const normalized: PageMetadata = {
     title: title.length === 0 ? basename(absolute, extname(absolute)) : title,
-    ...(metadata.type === undefined ? {} : { type: metadata.type }),
-    ...(metadata.status === undefined ? {} : { status: metadata.status }),
-    ...(metadata.layout === undefined ? {} : { layout: metadata.layout }),
-    tags: metadata.tags ?? [],
+    ...metadata,
+    tags: [...tags],
   };
   return {
     id: absolute,
@@ -281,7 +236,7 @@ export function analyzePage(
     metadata: normalized,
     blocks: parsed.blocks,
     imports: parsed.imports,
-    questions: documentQuestions(text, absolute, options.trees),
+    questions: documentQuestions(text, absolute, trees),
     searchText: [
       normalized.title,
       normalized.type ?? "",
@@ -696,31 +651,12 @@ async function contributorsFor(
   };
 }
 
-function validateVocabulary(page: ReaderPage, settings: ReaderSettings) {
-  const invalid = [
-    ...(page.metadata.type !== undefined &&
-    settings.metadata.types.includes(page.metadata.type) === false
-      ? [`type '${page.metadata.type}'`]
-      : []),
-    ...(page.metadata.status !== undefined &&
-    settings.metadata.statuses.includes(page.metadata.status) === false
-      ? [`status '${page.metadata.status}'`]
-      : []),
-  ];
-  if (invalid.length > 0)
-    throw new ReaderConfigurationError(
-      `${page.path}: undeclared metadata ${invalid.join(", ")}. Extend the metadata vocabularies in ${settings.settingsPath}.`,
-    );
-}
-
 export type CorpusLoadOptions = {
   extensions?: readonly string[];
   /** The resource's directory: a page's relative path, and so its route, start there. */
   relativeRoot: string;
   /** The resource the pages belong to: each carries it, and its route names it. */
   resource: ReaderPageResource;
-  requireTitle?: boolean;
-  validateMetadata?: boolean;
 };
 
 /** One selected document that failed to load, with the original error for strict callers. */
@@ -769,11 +705,7 @@ export async function analyzeCorpusPage(
   // One spelling of the path: the page's own and the one its blocks and texts are keyed by.
   const path = resolve(selected);
   const source = await readFile(path, "utf8");
-  const analyzed = analyzePage(path, source, {
-    ...(options.requireTitle === undefined ? {} : { requireTitle: options.requireTitle }),
-    trees,
-  });
-  if (options.validateMetadata !== false) validateVocabulary(analyzed, settings);
+  const analyzed = analyzePage(path, source, trees);
   const contributions = await contributorsFor(path, source, new Set([path]), {
     sourceRoot: settings.sourceRoot,
     reads,
@@ -819,24 +751,17 @@ export function servedFacts(path: string, source: string, trees?: ParsedTrees): 
     checks: {
       icons: checkDocumentIcons(source, path, trees),
       components: checkDocumentComponents(source, path, trees).findings,
+      metadata: readFrontmatter(source, path, trees).findings,
     },
   };
 }
 
 /**
- * What a page's analysis depends on beyond the files it reads: the resource, where its paths
- * start, and the settings that decide whether its metadata is accepted.
+ * What a page's analysis depends on beyond the files it reads: the resource and where its paths
+ * start.
  */
 const analysisKey = (settings: ReaderSettings, options: CorpusLoadOptions) =>
-  JSON.stringify([
-    settings.sourceRoot,
-    settings.metadata.types,
-    settings.metadata.statuses,
-    options.relativeRoot,
-    options.resource,
-    options.requireTitle ?? null,
-    options.validateMetadata ?? null,
-  ]);
+  JSON.stringify([settings.sourceRoot, options.relativeRoot, options.resource]);
 
 /** One selected page, rebuilt from its facts as the reader cache rebuilds it. */
 function loadPage(

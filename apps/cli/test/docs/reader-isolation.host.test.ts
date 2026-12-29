@@ -28,8 +28,6 @@ const readerConfig = (content: string, components?: string) =>
     '    include: ["**/*.md", "**/*.mdx"]',
     "    exclude: []",
     ...(components === undefined ? [] : ["components:", `  module: ${components}`]),
-    "metadata:",
-    "  preset: working-docs",
     "",
   ].join("\n");
 

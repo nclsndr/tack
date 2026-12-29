@@ -1,46 +1,18 @@
 import { realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { Result, Schema } from "effect";
 import {
   defaultReaderSettings,
-  invalidSettingsOf,
+  inside,
   outsideSource,
   readReaderYaml,
   ReaderConfigurationError,
   resolveReaderSettings,
-  settingProblems,
   yamlOnly,
+  type InvalidReaderSettings,
 } from "./config.ts";
-import type { ReaderResource } from "./types.ts";
-
-const names = Schema.Array(Schema.String);
-/** Settings that complete the defaults; every object is strict, and every problem is reported. */
-const decodePartialSettings = Schema.decodeUnknownResult(
-  Schema.Struct({
-    content: Schema.optional(
-      Schema.Array(
-        Schema.Struct({
-          root: Schema.String,
-          include: Schema.optional(names),
-          exclude: Schema.optional(names),
-        }),
-      ),
-    ),
-    navigation: Schema.optional(
-      Schema.Struct({ module: Schema.optional(Schema.String), archive: Schema.optional(names) }),
-    ),
-    layouts: Schema.optional(Schema.Struct({ module: Schema.optional(Schema.String) })),
-    components: Schema.optional(Schema.Struct({ module: Schema.optional(Schema.String) })),
-    metadata: Schema.optional(
-      Schema.Struct({
-        preset: Schema.optional(Schema.Literal("working-docs")),
-        types: Schema.optional(names),
-        statuses: Schema.optional(names),
-      }),
-    ),
-  }),
-  { errors: "all", onExcessProperty: "error" },
-);
+import { errorText } from "./error-text.ts";
+import type { ReaderResource, ReaderSettings } from "./types.ts";
 
 const decodeSourceDeclaration = Schema.decodeUnknownResult(
   Schema.Struct({ version: Schema.Literal(1), docs: Schema.Array(Schema.Unknown) }),
@@ -65,16 +37,12 @@ const decodeYamlLink = Schema.decodeUnknownResult(
 );
 
 async function sourcePath(source: string, path: string) {
-  const absolute = resolve(source, path);
-  const actual = await realpath(absolute);
-  const difference = relative(source, actual);
-  if (
-    difference === ".." ||
-    difference.startsWith(`..${sep}`) === true ||
-    isAbsolute(difference) === true
-  ) {
-    throw new ReaderConfigurationError(outsideSource(path));
-  }
+  const actual = await realpath(resolve(source, path)).catch(() => {
+    throw new ReaderConfigurationError(
+      `Reader settings file ${path} does not exist or cannot be read.`,
+    );
+  });
+  if (inside(source, actual) === false) throw new ReaderConfigurationError(outsideSource(path));
   return actual;
 }
 
@@ -107,58 +75,71 @@ async function readSettings(resource: ReaderResource, source: string) {
     );
   }
   if (entry.reader === undefined) return undefined;
-  if (typeof entry.reader !== "string") return { value: entry.reader, path, keyPrefix: "reader." };
+  if (typeof entry.reader !== "string") return { value: entry.reader, path, parentKey: "reader" };
   const link = decodeYamlLink(entry.reader);
   if (Result.isFailure(link) === true) {
     throw new ReaderConfigurationError(`${path}: ${link.failure.message}`);
   }
   const linked = await sourcePath(source, link.success);
-  return { value: await readReaderYaml(linked), path: linked, keyPrefix: "" };
+  return { value: await readReaderYaml(linked), path: linked, parentKey: "" };
 }
 
 /** Resolves inline or linked YAML settings with defaults for one docs resource. */
-export async function loadResourceSettings(
-  resource: ReaderResource,
-  source: string,
-  directory: string,
-) {
+async function loadResourceSettings(resource: ReaderResource, source: string, directory: string) {
   const defaults = defaultReaderSettings(source, directory);
   const declared = await readSettings(resource, source);
-  if (declared === undefined) return { settings: defaults, validateMetadata: false };
-  const parsed = decodePartialSettings(declared.value);
-  if (Result.isFailure(parsed) === true) {
-    throw new ReaderConfigurationError(
-      `${declared.path}: ${parsed.failure.message}`,
-      invalidSettingsOf(declared.path, declared.keyPrefix, settingProblems(parsed.failure.issue)),
-    );
-  }
-  const custom = parsed.success;
-  const settings = await resolveReaderSettings(
-    source,
-    {
-      content:
-        custom.content?.map((entry) => ({
-          ...entry,
-          include: entry.include ?? defaults.content.flatMap((item) => item.include),
-          exclude: entry.exclude ?? [],
-        })) ?? defaults.content,
-      navigation: custom.navigation ?? {},
-      layouts: custom.layouts ?? {},
-      components: custom.components ?? {},
-      metadata: {
-        ...custom.metadata,
-        types: custom.metadata?.types ?? defaults.metadata.types,
-        statuses: custom.metadata?.statuses ?? defaults.metadata.statuses,
-      },
-    },
-    declared.path,
-    declared.keyPrefix,
-  );
-  return {
-    settings,
-    validateMetadata:
-      custom.metadata?.preset !== undefined ||
-      custom.metadata?.types !== undefined ||
-      custom.metadata?.statuses !== undefined,
-  };
+  return declared === undefined
+    ? defaults
+    : resolveReaderSettings(defaults, declared.value, declared.path, declared.parentKey);
 }
+
+/**
+ * Resolves the folders and the reader settings of one docs resource, or throws the reason the
+ * reader refuses it. Every rule about settings is met here, so the reader, search and
+ * `tack source check` accept and refuse the same ones.
+ */
+export async function resolveReaderResource(
+  resource: ReaderResource,
+): Promise<{ readonly resource: ReaderResource; readonly settings: ReaderSettings }> {
+  const sourceRoot = await realpath(resource.sourcePath);
+  const directoryPath = await realpath(resource.directoryPath);
+  if (inside(sourceRoot, directoryPath) === false) {
+    throw new ReaderConfigurationError(outsideSource(`${resource.name}: docs directory`));
+  }
+  const settings = await loadResourceSettings(resource, sourceRoot, directoryPath);
+  const outsideResource = (setting: string) =>
+    `${resource.name}: reader settings ${setting} must stay inside the docs resource ${directoryPath}.`;
+  if (settings.content.some((entry) => inside(directoryPath, entry.root) === false)) {
+    throw new ReaderConfigurationError(outsideResource("content"));
+  }
+  if (
+    settings.navigation.archive?.some((folder) => inside(directoryPath, folder) === false) === true
+  ) {
+    throw new ReaderConfigurationError(outsideResource("archive folders"));
+  }
+  return { resource: { ...resource, sourcePath: sourceRoot, directoryPath }, settings };
+}
+
+/** Why the reader refuses a resource, in the words every command shows, and the settings to fix. */
+export type ResourceRefusal = {
+  readonly message: string;
+  readonly invalidSettings?: InvalidReaderSettings;
+};
+
+/** The refusal a failed load of a resource reports. */
+export const resourceRefusal = (error: unknown): ResourceRefusal => ({
+  message: errorText(error),
+  ...(error instanceof ReaderConfigurationError && error.invalidSettings !== undefined
+    ? { invalidSettings: error.invalidSettings }
+    : {}),
+});
+
+/**
+ * Checks the reader settings of one docs resource without loading a page.
+ *
+ * @returns Why the reader refuses the resource, or `undefined` when it accepts it.
+ */
+export const checkReaderResource = (
+  resource: ReaderResource,
+): Promise<ResourceRefusal | undefined> =>
+  resolveReaderResource(resource).then(() => undefined, resourceRefusal);

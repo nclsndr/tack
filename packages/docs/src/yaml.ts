@@ -1,4 +1,14 @@
-import { isScalar, isSeq, LineCounter, parseDocument, visit, type Range, type Scalar } from "yaml";
+import {
+  isAlias,
+  isScalar,
+  isSeq,
+  LineCounter,
+  parseDocument,
+  visit,
+  type Node,
+  type Range,
+  type Scalar,
+} from "yaml";
 
 /**
  * A mapping of a YAML document names one key twice; a mapping takes each key once. The CLI refuses
@@ -31,19 +41,31 @@ type LocatedKey = Scalar & { readonly range: Range };
 const isLocatedKey = (key: unknown): key is LocatedKey =>
   isScalar(key) && key.range !== null && key.range !== undefined;
 
+/** A parsed YAML text as nodes, for a reader that needs a value as it was written, or its line. */
+export type YamlNodes = {
+  /** The node of the whole text; `null` when it holds nothing. */
+  readonly root: Node | null;
+  /** The node an alias stands for, or the node itself. */
+  readonly resolved: (node: unknown) => unknown;
+  /** The file line a node starts at. */
+  readonly lineOf: (node: { readonly range?: Range | null | undefined }) => number;
+  /** The plain value of the whole text. */
+  readonly value: () => unknown;
+};
+
 /**
- * Parses one YAML document, as the docs reader reads every `tack.yaml` and reader settings file:
- * malformed YAML or several documents throw the parser's error,
- * and a mapping that names a key twice throws {@link RepeatedYamlKeyError} for the first one.
+ * Parses one YAML document into its nodes: malformed YAML or several documents throw the parser's
+ * error, and a mapping that names a key twice throws {@link RepeatedYamlKeyError} for the first one.
  *
  * @param firstLine - The file line the text starts at, so frontmatter reports its file's lines.
  */
-export const parseYaml = (text: string, firstLine = 1): unknown => {
+export const parseYamlNodes = (text: string, firstLine = 1): YamlNodes => {
   const lineCounter = new LineCounter();
   const document = parseDocument(text, { lineCounter, uniqueKeys: false });
   const [error] = document.errors;
   if (error !== undefined) throw error;
-  const lineOf = (key: LocatedKey) => lineCounter.linePos(key.range[0]).line + firstLine - 1;
+  const lineOf: YamlNodes["lineOf"] = ({ range }) =>
+    lineCounter.linePos(range?.[0] ?? 0).line + firstLine - 1;
   let repeated: RepeatedYamlKeyError | undefined;
   visit(document, {
     Map(_, map) {
@@ -65,5 +87,16 @@ export const parseYaml = (text: string, firstLine = 1): unknown => {
     },
   });
   if (repeated !== undefined) throw repeated;
-  return document.toJS();
+  return {
+    root: document.contents,
+    resolved: (node) => (isAlias(node) ? node.resolve(document) : node),
+    lineOf,
+    value: () => document.toJS(),
+  };
 };
+
+/**
+ * The value of one YAML document, as the docs reader reads every `tack.yaml` and reader settings
+ * file; it throws where {@link parseYamlNodes} does.
+ */
+export const parseYaml = (text: string): unknown => parseYamlNodes(text).value();

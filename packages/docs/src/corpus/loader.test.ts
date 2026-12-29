@@ -30,14 +30,12 @@ const readerSettings = (changes: Record<string, unknown> = {}) =>
         path: "docs",
         reader: {
           content: [{ root: "docs", include: ["**/*.mdx"], exclude: ["parts/**"] }],
-          metadata: { types: ["guide"], statuses: ["draft"] },
           ...changes,
         },
       },
     ],
   });
 
-/** A page with a status, so the status vocabulary decides whether it is accepted. */
 const other = "---\ntitle: Other\nstatus: draft\n---\n\nOther text.\n";
 
 const page = [
@@ -146,14 +144,6 @@ const mutations: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
       await rm(join(root, "docs/parts/link.ts"));
       await symlink(join(root, "docs/parts/b.ts"), join(root, "docs/parts/link.ts"));
     },
-  ],
-  [
-    "a changed type vocabulary",
-    () => put("tack.yaml", readerSettings({ metadata: { types: ["note"], statuses: ["draft"] } })),
-  ],
-  [
-    "a changed status vocabulary",
-    () => put("tack.yaml", readerSettings({ metadata: { types: ["guide"], statuses: ["final"] } })),
   ],
   [
     "the source registered again under another name",
@@ -284,13 +274,13 @@ describe("a session's corpus loader", () => {
     ]);
   });
 
-  it("drops the file of a resource whose settings changed", async () => {
+  it("drops the file of a resource registered again under another name", async () => {
     const store = fileCorpusStore(buildFolder(), { delay: 0 });
     const loader = createCorpusLoader({ store });
     await loads(loader);
     await store.flush();
     const [before] = await readdir(storeFolder());
-    await put("tack.yaml", readerSettings({ metadata: { types: ["guide"], statuses: ["final"] } }));
+    registration = "source-b";
 
     await loads(loader);
     await store.flush();
@@ -314,7 +304,7 @@ describe("a session's corpus loader", () => {
   it("serves a broken page again once it is fixed", async () => {
     const loader = createCorpusLoader();
     await loads(loader);
-    await put("docs/other.mdx", "---\ntitle: [Other\n---\n\nOther text.\n");
+    await put("docs/other.mdx", "---\ntitle: Other\n---\n\n<Other\n");
     const broken = await loads(loader);
     await put("docs/other.mdx", other);
 
@@ -389,7 +379,7 @@ const analyzedAt = (path: string, title: string, source: string) => {
     searchText: title,
     source,
   };
-  const served = { links: [], icons: [], checks: { icons: [], components: [] } };
+  const served = { links: [], icons: [], checks: { icons: [], components: [], metadata: [] } };
   return { page: analyzed, facts: factsOf(analyzed, [], served), source };
 };
 

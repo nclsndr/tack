@@ -166,7 +166,7 @@ describe("issueLabel", () => {
     expect(issueLabel(issues, failure)).toBe(label);
   });
 
-  it("counts unknown icons after the skipped pages and before paused updates", () => {
+  it("counts the findings on served pages after the skipped pages and before paused updates", () => {
     const icon = { path: "/docs/a.mdx", line: 3, message: 'unknown icon "home"', suggestions: [] };
     expect(issueLabel([], "", [icon])).toBe("1 unknown icon");
     expect(issueLabel([documentIssue], "Compilation failed", [icon, icon])).toBe(
@@ -174,6 +174,10 @@ describe("issueLabel", () => {
     );
     expect(issueLabel([], "", [], [icon])).toBe("1 component issue");
     expect(issueLabel([], "", [icon], [icon, icon])).toBe("1 unknown icon · 2 component issues");
+    expect(issueLabel([], "", [], [], [icon])).toBe("1 metadata issue");
+    expect(issueLabel([], "Compilation failed", [], [icon], [icon, icon])).toBe(
+      "1 component issue · 2 metadata issues · Updates paused",
+    );
   });
 });
 

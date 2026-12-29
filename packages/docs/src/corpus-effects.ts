@@ -6,7 +6,10 @@ import { buildCacheOf, readOnlyCorpusStore } from "./corpus/store.ts";
 import { FigureCheckError, ReaderSearchError } from "./corpus-errors.ts";
 import { checkFigures, type FigureCheckReport } from "./figures/check.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import type { ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
+import { checkReaderResource, type ResourceRefusal } from "./resource-config.ts";
+import type { ReaderProjectCorpus, ReaderProjectInput, ReaderResource } from "./types.ts";
+
+export type { ResourceRefusal };
 
 /**
  * Loads a project's saved docs for search. Search reads plain Markdown, so a broken render module
@@ -63,3 +66,12 @@ export const checkFiguresIn = (
         message: error instanceof Error ? error.message : "The documents could not be checked.",
       }),
   });
+
+/**
+ * Checks the reader settings of one docs resource with the rules a load applies, and loads no page.
+ * It succeeds with why the reader refuses them, or `undefined` when it accepts them.
+ */
+export const checkSettingsOf = (
+  resource: ReaderResource,
+): Effect.Effect<ResourceRefusal | undefined> =>
+  Effect.promise(() => checkReaderResource(resource));

@@ -61,6 +61,7 @@ export const extensionManifests = {
       "sourceMounts",
       "statusProject",
       "checkRules",
+      "checkResourceRules",
       "explorer",
       "doctorChecks",
     ],

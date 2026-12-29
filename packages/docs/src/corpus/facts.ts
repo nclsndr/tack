@@ -7,6 +7,7 @@ import { Struct } from "effect";
 import { pageRoute } from "../model/page-route.ts";
 import { blockId, physicalSlice } from "../source-lines.ts";
 import type { ComponentFinding } from "../authoring/check.ts";
+import type { MetadataFinding } from "../authoring/frontmatter.ts";
 import type { IconFinding } from "../icons/usage.ts";
 import type { ReaderPage, ReaderPageResource, SourceBlock } from "../types.ts";
 
@@ -46,6 +47,7 @@ export type ServedFacts = {
   readonly checks: {
     readonly icons: readonly IconFinding[];
     readonly components: readonly ComponentFinding[];
+    readonly metadata: readonly MetadataFinding[];
   };
 };
 

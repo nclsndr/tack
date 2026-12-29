@@ -23,7 +23,7 @@ The docs references are `handbook` and `operations`. Projects attach them separa
 
 ## Reader settings
 
-A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes navigation and components (reader settings: https://tackup.dev/docs/reference/docs#reader-settings). A component module imports `Icon`, `Callout`, `Tabs`, `Tab` and `Term` from `@tackup/docs`; `Icon` names are typed, and written literally so the reader bundles them. Writing the documents themselves is the `write-reader-figures` skill.
+A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes which documents load, navigation, layouts and components (reader settings: https://tackup.dev/docs/reference/docs#reader-settings). Its keys are `content`, `navigation`, `layouts` and `components`. Types, statuses and tags are not settings: write them in each document's frontmatter, as free text. A component module imports `Icon`, `Callout`, `Tabs`, `Tab` and `Term` from `@tackup/docs`; `Icon` names are typed, and written literally so the reader bundles them. Writing the documents themselves is the `write-reader-figures` skill.
 
 Use its `content` setting to choose documents inside a docs resource, since the entry takes no patterns. Each `content` entry has a `root`, which resolves from the source folder, and optional `include` (every document when absent) and `exclude` lists, matched against paths relative to that `root`. The patterns follow the rules of `include` and `exclude` in the `tack.yaml` reference of `manage-tack-sources`: `drafts` covers everything below that folder, `*.md` only the top of `root`, and `exclude` always wins. To leave something out, name it in `exclude`. To leave out a folder but keep a part of it, add an entry for that part:
 
@@ -40,7 +40,7 @@ docs:
         - root: knowledge/archive/decisions
 ```
 
-An empty pattern, or one that starts with `!` or `/`, is an invalid setting: the docs resource does not load. `tack docs --project PROJECT` lists it as unavailable and names the key and what to write.
+The reader refuses any other key, an empty pattern, a pattern that starts with `!` or `/`, and a path that leaves the docs resource or the source: the docs resource then loads no document. While docs is on, `tack source check SOURCE` reports it as `reader-settings-invalid`, with the reader's reason and what to edit, and `tack docs --project PROJECT` lists the resource as unavailable. While docs is off, the settings are not checked and break nothing.
 
 ## The source folder
 

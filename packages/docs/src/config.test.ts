@@ -3,14 +3,18 @@ import { describe, expect, it } from "vitest";
 import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { testFolder } from "@tackup/test-kit/folders";
-import { readReaderYaml, ReaderConfigurationError, resolveReaderSettings } from "./config.ts";
+import {
+  defaultReaderSettings,
+  readReaderYaml,
+  ReaderConfigurationError,
+  resolveReaderSettings,
+} from "./config.ts";
 
 const valid = {
   content: [{ root: "working", include: ["**/*.mdx"], exclude: ["fragments/**"] }],
   navigation: {},
   layouts: {},
   components: {},
-  metadata: { preset: "working-docs" },
 };
 
 async function fixture(value: unknown = valid) {
@@ -22,7 +26,11 @@ async function fixture(value: unknown = valid) {
 /** Reads a linked settings file and resolves it, as a docs entry's `reader` link does. */
 async function load(directory: string) {
   const path = join(directory, "reader.yaml");
-  return resolveReaderSettings(directory, await readReaderYaml(path), path);
+  return resolveReaderSettings(
+    defaultReaderSettings(directory, directory),
+    await readReaderYaml(path),
+    path,
+  );
 }
 
 describe("reader settings", () => {
@@ -39,11 +47,10 @@ describe("reader settings", () => {
     await expect(load(directory)).rejects.toThrow(/reader.yaml.*required/);
   });
 
-  it("resolves declared locations and the selected metadata vocabulary", async () => {
+  it("resolves declared locations", async () => {
     const directory = await fixture();
     const config = await load(directory);
     expect(config.content[0]?.root).toBe(join(directory, "working"));
-    expect(config.metadata.types).toContain("walkthrough");
     expect(config.sourceRoot).toBe(directory);
   });
 
@@ -51,8 +58,10 @@ describe("reader settings", () => {
     { ...valid, content: [] },
     { ...valid, content: [{ root: "working", include: [], exclude: [] }] },
     { ...valid, content: [{ root: "../outside", include: ["**/*.mdx"], exclude: [] }] },
+    { ...valid, content: [{ include: ["**/*.mdx"] }] },
+    { ...valid, content: [{ root: "working", include: [" "] }] },
     { ...valid, metadata: {} },
-    { ...valid, metadata: { preset: "working-docs", tags: ["dogfood"] } },
+    { ...valid, metadata: { types: ["guide"] } },
     { ...valid, version: 1 },
     { ...valid, title: "unknown field" },
     { ...valid, navigation: { preset: "folders" } },
@@ -61,6 +70,18 @@ describe("reader settings", () => {
     { ...valid, navigation: { archive: ["../outside"] } },
   ])("rejects incomplete, escaping or unknown configuration: %j", async (value) => {
     await expect(load(await fixture(value))).rejects.toBeInstanceOf(ReaderConfigurationError);
+  });
+
+  it("completes the settings a file leaves out with the defaults", async () => {
+    const directory = await fixture({ content: [{ root: "working" }] });
+    const defaults = defaultReaderSettings(directory, directory);
+    expect(await load(directory)).toEqual({
+      ...defaults,
+      settingsPath: join(directory, "reader.yaml"),
+      content: defaults.content.map((entry) => ({ ...entry, root: join(directory, "working") })),
+    });
+    await writeFile(join(directory, "reader.yaml"), "{}\n");
+    expect((await load(directory)).content).toEqual(defaults.content);
   });
 
   it("resolves declared archive folders for folder navigation", async () => {
@@ -74,13 +95,12 @@ describe("reader settings", () => {
     expect((await load(await fixture())).navigation).toEqual({});
   });
 
-  it("allows custom modules and an explicit vocabulary", async () => {
+  it("allows custom modules", async () => {
     const directory = await fixture({
       ...valid,
       navigation: { module: "./nav.tsx" },
       layouts: { module: "./layout.tsx" },
       components: { module: "./components.tsx" },
-      metadata: { types: ["decision"], statuses: ["proposed"] },
     });
     await Promise.all(
       ["nav.tsx", "layout.tsx", "components.tsx"].map((name) =>
@@ -89,7 +109,6 @@ describe("reader settings", () => {
     );
     const config = await load(directory);
     expect(config.navigation.module).toBe(join(directory, "nav.tsx"));
-    expect(config.metadata).toEqual({ types: ["decision"], statuses: ["proposed"] });
   });
 
   it("reports malformed YAML and missing modules actionably", async () => {
@@ -107,7 +126,7 @@ describe("reader settings", () => {
     const directory = await fixture();
     await writeFile(join(directory, "reader.yaml"), `${stringify(valid)}layouts: {}\n`);
     await expect(load(directory)).rejects.toThrow(
-      `${join(directory, "reader.yaml")}: The key "layouts" appears twice, at lines 8 and 12. Keep one of them.`,
+      `${join(directory, "reader.yaml")}: The key "layouts" appears twice, at lines 8 and 10. Keep one of them.`,
     );
   });
 

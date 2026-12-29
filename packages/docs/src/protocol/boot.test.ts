@@ -99,6 +99,7 @@ const boot = {
   componentIssues: [
     { path: page.path, line: 5, component: "Callout", message: "Callout needs a kind." },
   ],
+  metadataIssues: [{ path: page.path, line: 3, message: "title must be text, so it is ignored" }],
   complete: false,
 } satisfies Required<ReaderBoot>;
 

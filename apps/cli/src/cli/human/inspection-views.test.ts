@@ -795,7 +795,7 @@ describe("docs", () => {
     expect(flat(output)).toContain("docs ~/handbook/notes");
     expect(flat(output)).toContain("reader settings ~/handbook/tack.yaml");
     expect(output).toMatch(
-      /Does not load: ~\/handbook\/tack\.yaml: navigation\.archive: .+\n {4}resource-load\n/,
+      /Does not load: ~\/handbook\/tack\.yaml: reader\.navigation\.archive: .+\n {4}resource-load\n/,
     );
     expect(output).not.toContain(captured.root);
     expect(joined(output)).toContain("1 attached docs resource does not load: handbook.");

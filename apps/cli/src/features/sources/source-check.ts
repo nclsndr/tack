@@ -12,6 +12,9 @@ import {
   renamableGuidedSource,
   resourceNameTakenCode,
   resourceNameTakenMessage,
+  sourceDeclarations,
+  type Catalog,
+  type CatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
 
 /** The registration ID a checked source not registered yet takes in the catalog it is staged in. */
@@ -93,6 +96,29 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
 });
 
 /**
+ * What a source's declaration holds, in file order: each entry with the `field` that names its
+ * place in `tack.yaml`, such as `docs[1]`, and whether it `holds` a catalog entry.
+ */
+export const declaredRows = (
+  catalog: Pick<Catalog, "declarations">,
+  registrationId: string,
+  declaration: SourceDeclaration,
+) =>
+  sourceDeclarations(catalog, registrationId).map((row, position, rows) => {
+    const key = resourceKinds[row.kind].declarationKey;
+    const index = rows.slice(0, position).filter(({ kind }) => kind === row.kind).length;
+    return {
+      row,
+      field: Array.isArray(declaration[key]) ? `${key}[${index}]` : key,
+      holds: (entry: CatalogEntry) =>
+        entry.sourceRegistrationId === registrationId &&
+        entry.address.kind === row.kind &&
+        entry.declaredPath === row.path &&
+        (row.name === undefined || entry.address.name === row.name),
+    };
+  });
+
+/**
  * What each entry of a declaration finds through catalog discovery, in file order: the names of
  * the resources it puts in the catalog, and its problems as findings that name the entry's field.
  * A check and a declaration that `source add` proposes report entries the same way through it.
@@ -147,40 +173,28 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
     }),
   );
   const findings = [...generatedNames, ...resourceNames];
-  const rows = catalog.declarations?.[registrationId] ?? [];
-  const entries = rows.map((row, position) => {
-    const key = resourceKinds[row.kind].declarationKey;
-    const index = rows.slice(0, position).filter(({ kind }) => kind === row.kind).length;
-    const field = Array.isArray(declaration[key]) ? `${key}[${index}]` : key;
-    return {
+  const entries = declaredRows(catalog, registrationId, declaration).map(
+    ({ row, field, holds }) => ({
       kind: row.kind,
       ...(row.path === undefined ? {} : { path: row.path }),
       ...(row.name === undefined ? {} : { name: row.name }),
       resources: catalog.entries
-        .filter(
-          (entry) =>
-            entry.sourceRegistrationId === registrationId &&
-            entry.address.kind === row.kind &&
-            entry.declaredPath === row.path &&
-            (row.name === undefined || entry.address.name === row.name),
-        )
+        .filter(holds)
         .map((entry) => entry.address.name)
         .sort(compareCodeUnits),
-      findings: [
-        ...row.problems.map((problem): SourceFinding => ({
-          code: problem.code,
-          message: problem.message,
-          severity: "error",
-          field,
-          file:
-            problem.code.startsWith("declaration-") || row.kind === "docs"
-              ? declarationFile
-              : (problem.candidatePath ?? declarationFile),
-          ...(problem.candidatePath === undefined ? {} : { candidatePath: problem.candidatePath }),
-        })),
-      ],
-    };
-  });
+      findings: row.problems.map((problem): SourceFinding => ({
+        code: problem.code,
+        message: problem.message,
+        severity: "error",
+        field,
+        file:
+          problem.code.startsWith("declaration-") || row.kind === "docs"
+            ? declarationFile
+            : (problem.candidatePath ?? declarationFile),
+        ...(problem.candidatePath === undefined ? {} : { candidatePath: problem.candidatePath }),
+      })),
+    }),
+  );
   // The staged source holds no warning of its declaration, which the caller has: only those of
   // its resources in the catalog.
   const warnings =

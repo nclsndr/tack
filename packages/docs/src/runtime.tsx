@@ -747,7 +747,8 @@ export function ReaderLayout({
   const failure = liveNotice === refreshingNotice ? "" : liveNotice;
   const iconIssues = boot.iconIssues ?? [];
   const componentIssues = boot.componentIssues ?? [];
-  const attention = issueLabel(issues, failure, iconIssues, componentIssues);
+  const metadataIssues = boot.metadataIssues ?? [];
+  const attention = issueLabel(issues, failure, iconIssues, componentIssues, metadataIssues);
   const liveState =
     liveNotice === refreshingNotice
       ? "refreshing"
@@ -1104,6 +1105,7 @@ export function ReaderLayout({
                   failure={failure}
                   icons={iconIssues}
                   components={componentIssues}
+                  metadata={metadataIssues}
                 />
               </div>
               <div className="grid grid-cols-[minmax(0,calc(var(--tack-gutter)+728px))_12rem] justify-center gap-14 pt-9 pr-8 pb-28 pl-2 max-xl:grid-cols-[minmax(0,calc(var(--tack-gutter)+728px))] max-lg:pt-7 max-lg:pr-6 max-lg:pb-24 max-lg:pl-0 max-md:pt-5.5 max-md:pr-4">

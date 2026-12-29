@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // Rspress's own MDX compile, the one its loader calls: the website and the reader engine use it.
 import { compile } from "@rspress/core/dist/node/mdx/processor.js";
+import { seedFiles, testFolder } from "@tackup/test-kit/folders";
 import { readerMarkdown, websiteMarkdown } from "./markdown.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -87,4 +88,27 @@ describe("reader and website Markdown", () => {
     }
     expect(different).toEqual([]);
   }, 60_000);
+});
+
+describe("a page's frontmatter", () => {
+  it.each([
+    ["it reads", "---\ntitle: Rollout\n---\n\nText.\n", ["Text."]],
+    ["it cannot read", "---\ntitle: Tack: the plan\n---\n\nText.\n", ["Text."]],
+    [
+      "it reads, with a rule and a heading under it",
+      "---\ntitle: Rollout\n---\n---\nNext\n---\n\nText.\n",
+      ["Next", "Text."],
+    ],
+  ])("never shows in the page when %s", async (_case, source, texts) => {
+    const root = await testFolder();
+    await seedFiles(root, { "page.md": source });
+    const tree = await compiled(
+      join(root, "page.md"),
+      readerMarkdown({ sourceRoot: root, pages: [] }),
+    );
+    const shown = [...JSON.stringify(tree).matchAll(/"type":"text","value":"([^"]*)"/g)]
+      .map(([, text]) => text)
+      .filter((text) => text !== "\\n" && text !== "#");
+    expect(shown).toEqual(texts);
+  });
 });

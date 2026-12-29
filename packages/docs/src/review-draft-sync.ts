@@ -1,5 +1,6 @@
 /** Keeps the drafts of one page in step with the engine, so no words a reader wrote are lost. */
 import { Schema } from "effect";
+import { errorText } from "./error-text.ts";
 import {
   emptyDrafts,
   mergeDrafts,
@@ -32,8 +33,6 @@ const saveAttempts = 5;
  * that promise and may be cut off.
  */
 const keepaliveLimit = 60_000;
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const post = async (action: ReaderAction, token: string, input: object) => {
   const body = JSON.stringify(input);

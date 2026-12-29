@@ -63,7 +63,6 @@ const settings = (navigation: string): ReaderSettings => ({
   navigation: { module: navigation },
   layouts: {},
   components: {},
-  metadata: { types: [], statuses: [] },
 });
 
 describe("pagesModule", () => {

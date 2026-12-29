@@ -36,7 +36,7 @@ const production = ["apps/cli/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"
 
 /** The docs code that checks a document's text without the reader, as `tack source check` does. */
 const documentChecks = [
-  "packages/docs/src/authoring/check.ts",
+  "packages/docs/src/authoring/{check,frontmatter}.ts",
   "packages/docs/src/figures/{check,static-props}.ts",
   "packages/docs/src/icons/usage.ts",
   "packages/extension-docs/src/reader/{document-rules,figure-check}.ts",
@@ -47,24 +47,44 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     writes: "an error's text by hand (`error instanceof Error ? error.message : String(error)`)",
     pattern: /instanceof Error\s*\?\s*(\w+)\.message\s*:\s*String\(\1\)/g,
     files: production,
-    home: "packages/docs/src/server.ts",
+    home: "packages/docs/src/error-text.ts",
     allowed: {
       "packages/docs/src/app/shell.tsx": 2,
       "packages/docs/src/engine-process.ts": 1,
       "packages/docs/src/engine.ts": 1,
       "packages/docs/src/figures/engine-layout.ts": 1,
       "packages/docs/src/figures/static-props.ts": 1,
-      "packages/docs/src/project-corpus.ts": 1,
-      "packages/docs/src/review-draft-sync.ts": 1,
       "packages/docs/src/routes.ts": 1,
       "packages/docs/src/runtime.tsx": 2,
-      "packages/docs/src/source.ts": 2,
+      "packages/docs/src/source.ts": 1,
       "packages/docs/src/watcher.ts": 1,
     },
     useInstead:
       "Keep the failure typed and let the view word it. For text from an unknown thrown value, " +
-      "reuse `messageOf` of `packages/docs/src/server.ts`, which is module-local today: move it " +
-      "down to a module both files may import and use it from there.",
+      "use `errorText` of `packages/docs/src/error-text.ts`.",
+  },
+  {
+    writes: "a second reading of a document's frontmatter (`parseYamlNodes(`)",
+    pattern: /\bparseYamlNodes\(/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}", "packages/extension-docs/src/**/*.ts"],
+    home: "packages/docs/src/authoring/frontmatter.ts",
+    allowed: {
+      // Its definition builds the value `parseYaml` returns.
+      "packages/docs/src/yaml.ts": 1,
+    },
+    useInstead:
+      "Use `readFrontmatter` of `packages/docs/src/authoring/frontmatter.ts`, which the reader, " +
+      "search and `tack source check` share, so they read its metadata the same way.",
+  },
+  {
+    writes: "a second set of rules for the reader settings (`resolveReaderSettings(`)",
+    pattern: /(?<!function )\bresolveReaderSettings\(/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}", "packages/extension-docs/src/**/*.ts"],
+    home: "packages/docs/src/resource-config.ts",
+    allowed: {},
+    useInstead:
+      "Use `resolveReaderResource` of `packages/docs/src/resource-config.ts` to load a resource, " +
+      "or `checkReaderResource` to only check one: they refuse the same settings for the same reason.",
   },
   {
     writes: "a failure flattened to its message (`mapError((cause) => … cause.message …)`)",
@@ -106,7 +126,6 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "packages/docs/src/figures/frame.tsx": 1,
       "packages/docs/src/figures/schema-model.ts": 2,
       "packages/docs/src/project-header.tsx": 1,
-      "packages/docs/src/project-summary.ts": 2,
       "packages/docs/src/review.tsx": 1,
       "packages/docs/src/runtime.tsx": 1,
     },

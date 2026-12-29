@@ -71,6 +71,7 @@ const recorded = {
     "source ~/team-docs",
     "  skill: 0",
     "  agent: 1",
+    "  hook: 0",
     "  script: 0",
     "  docs: 1",
     "",
@@ -81,7 +82,7 @@ const recorded = {
     "Notes",
     "  i The check found 2 documents, which the docs extension checks, and it is off",
     "    on this machine. Run tack extension enable docs to check their figures,",
-    "    icons and components.",
+    "    icons, components and frontmatter, and any reader settings.",
     "",
   ].join("\n"),
 };

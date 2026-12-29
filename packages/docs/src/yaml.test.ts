@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
+import { parseYaml, parseYamlNodes, RepeatedYamlKeyError } from "./yaml.ts";
 
 describe("parseYaml", () => {
   it("parses one document", () => {
@@ -44,7 +44,7 @@ describe("parseYaml", () => {
   });
 
   it("counts lines from the first line the text starts at in its file", () => {
-    expect(() => parseYaml("name: a\nname: b\n", 2)).toThrow(
+    expect(() => parseYamlNodes("name: a\nname: b\n", 2)).toThrow(
       'The key "name" appears twice, at lines 2 and 3. Keep one of them.',
     );
   });

@@ -661,7 +661,7 @@ describe("foreground reader server", () => {
     }
   }, 30000);
 
-  it("reports invalid saved metadata and restores the resource after repair", async () => {
+  it("reports a saved page it cannot parse and restores the resource after repair", async () => {
     const root = await fixture();
     const server = await startReader({
       projectRoot: root,
@@ -677,10 +677,7 @@ describe("foreground reader server", () => {
       }
     };
     try {
-      await writeFile(
-        join(root, "pages", "index.mdx"),
-        "---\ntags: invalid-shape\n---\n# Invalid metadata\n",
-      );
+      await writeFile(join(root, "pages", "index.mdx"), "---\ntitle: Broken\n---\n<Broken\n");
       // One poll observes one response: a separate read after the issue appears could fail,
       // and the corpus would then be undefined.
       await expect
@@ -691,7 +688,7 @@ describe("foreground reader server", () => {
           },
           { timeout: 15000, interval: 150 },
         )
-        .toMatchObject({ issue: expect.stringContaining("tags"), pages: [] });
+        .toMatchObject({ issue: expect.stringContaining("cannot parse authored MDX"), pages: [] });
       await writeFile(
         join(root, "pages", "index.mdx"),
         "---\ntitle: Recovered reader\n---\n# Recovered reader\n",

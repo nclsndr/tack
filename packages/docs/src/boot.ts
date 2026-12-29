@@ -19,8 +19,8 @@ import type {
  * status route keeps it fresh afterwards.
  * @param options.version - The Tack release stamp the CLI passed, left out when none was passed.
  * @param options.reviews - Whether the session takes reviews.
- * @param options.checksOf - A page's icon and component findings, as its facts keep them: a
- *   boot is built on every save and checks nothing again.
+ * @param options.checksOf - A page's icon, component and metadata findings, as its facts keep
+ *   them: a boot is built on every save and checks nothing again.
  */
 export function readerBoot(options: {
   input: ReaderProjectInput;
@@ -55,6 +55,7 @@ export function readerBoot(options: {
     issues: corpus.issues,
     iconIssues: pages.flatMap((page) => checksOf(page).icons),
     componentIssues: pages.flatMap((page) => checksOf(page).components),
+    metadataIssues: pages.flatMap((page) => checksOf(page).metadata),
     complete: corpus.complete,
     revision: corpusRevision(corpus, options.generation),
     token: options.token,
