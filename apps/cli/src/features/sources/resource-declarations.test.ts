@@ -337,6 +337,72 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
+  test.effect.each([
+    { case: "exclude: ['git']", loads: ["skill/apple", "skill/bear"] },
+    { case: "exclude: ['git/']", loads: ["skill/apple", "skill/bear"] },
+    { case: "include: ['git']", loads: ["skill/commit", "skill/push"] },
+    // Exclude wins over include, whichever comes first.
+    { case: "exclude: ['git/push']\n    include: ['git']", loads: ["skill/commit"] },
+    { case: "include: ['git', 'git/push']\n    exclude: ['git/push']", loads: ["skill/commit"] },
+    { case: "include: ['*']", loads: ["skill/apple", "skill/bear"] },
+    { case: "include: ['[!a]*']", loads: ["skill/bear"] },
+  ])("$case selects $loads", (row) =>
+    withSource(
+      declare("source", "skills:", "  - path: skills", `    ${row.case}`),
+      {
+        "skills/apple/SKILL.md": bareSkillText("apple"),
+        "skills/bear/SKILL.md": bareSkillText("bear"),
+        "skills/git/commit/SKILL.md": bareSkillText("commit"),
+        "skills/git/push/SKILL.md": bareSkillText("push"),
+      },
+      (fixture) =>
+        Effect.gen(function* () {
+          const catalog = yield* catalogOf(fixture);
+          expect(resources(catalog)).toEqual(row.loads);
+          expect(catalog.quarantined).toEqual([]);
+        }),
+    ),
+  );
+
+  test.effect("a refused pattern quarantines its entry alone, naming the pattern and the fix", () =>
+    withSource(
+      declare(
+        "source",
+        "skills:",
+        "  - path: skills",
+        "  - path: empty",
+        "    include: ['']",
+        "  - path: negated",
+        "    exclude: ['ok', '!git']",
+        "agents:",
+        "  - path: rooted",
+        "    exclude: ['/draft']",
+      ),
+      {
+        "skills/ok/SKILL.md": bareSkillText("ok"),
+        "empty/one/SKILL.md": bareSkillText("one"),
+        "negated/two/SKILL.md": bareSkillText("two"),
+        "rooted/ship.md": agentText("ship"),
+      },
+      (fixture) =>
+        Effect.gen(function* () {
+          const catalog = yield* catalogOf(fixture);
+          expect(resources(catalog)).toEqual(["skill/ok"]);
+          expect(quarantines(catalog)).toEqual([
+            "agent:declaration-entry-invalid",
+            "skill:declaration-entry-invalid",
+            "skill:declaration-entry-invalid",
+          ]);
+          expect(catalog.quarantined.map(({ message }) => message)).toEqual([
+            'The skills entry "empty" is invalid: The pattern is empty. Remove it, or write a path relative to the folder.\n  at ["include"][0]',
+            'The skills entry "negated" is invalid: The pattern "!git" starts with "!". Write it without the "!" in include: a pattern never negates.\n  at ["exclude"][1]',
+            'The agents entry "rooted" is invalid: The pattern "/draft" starts with "/". Write it relative to the folder, without the "/".\n  at ["exclude"][0]',
+          ]);
+          expect(catalog.unhealthySources).toEqual([]);
+        }),
+    ),
+  );
+
   test.effect("an excluded folder is not entered, so its broken content is not reported", () =>
     withSource(
       declare("source", "agents:", "  - path: agents", "    exclude: ['**/_*/**']"),
@@ -597,6 +663,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       loads: ["skill/a", "skill/b"],
     },
     {
+      case: "one skill below a folder the outer entry excludes by its plain name",
+      lines: [
+        "skills:",
+        "  - path: skills",
+        '    exclude: ["vendor"]',
+        "  - path: skills/vendor/b",
+      ],
+      loads: ["skill/a", "skill/b"],
+    },
+    {
       case: "a script file the outer entry excludes",
       lines: [
         "agents:",
@@ -637,6 +713,57 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           expect(catalog.quarantined).toEqual([]);
         }),
     ),
+  );
+
+  test.effect.each(["vendor", "!old", "[old]", "a {b} (c)"])(
+    "the exclude an overlap or a nested source suggests for the folder %s ends it",
+    (folder) => {
+      const declaration = (exclude: string) =>
+        declare(
+          "source",
+          "skills:",
+          "  - path: skills",
+          ...(exclude === "" ? [] : [`    ${exclude}`]),
+          `  - path: ${JSON.stringify(`skills/${folder}/own`)}`,
+          "agents:",
+          "  - path: agents",
+          ...(exclude === "" ? [] : [`    ${exclude.replace("/own/", "/")}`]),
+        );
+      return withSource(
+        declaration(""),
+        {
+          "skills/a/SKILL.md": bareSkillText("a"),
+          [`skills/${folder}/own/b/SKILL.md`]: bareSkillText("b"),
+          "agents/ship.md": agentText("ship"),
+          [`agents/${folder}/tack.yaml`]: declare("vendor"),
+        },
+        (fixture) =>
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const refused = yield* catalogOf(fixture);
+            expect(quarantines(refused)).toEqual([
+              "agent:declaration-reaches-source",
+              "skill:declaration-path-overlap",
+              "skill:declaration-path-overlap",
+            ]);
+            const [ofOverlap, ofNested] = ["overlap", "reaches-source"].map(
+              (code) =>
+                refused.quarantined
+                  .find((issue) => issue.code.endsWith(code))
+                  ?.message.match(/Add (exclude: \[.*?\]) to the/)?.[1] ?? "none suggested",
+            );
+            expect(ofNested).toBe(ofOverlap?.replace("/own/", "/"));
+            yield* fs.writeFileString(
+              path.join(fixture.root, "tack.yaml"),
+              declaration(ofOverlap ?? ""),
+            );
+            const fixed = yield* resolveCatalogAt(fixture.options);
+            expect(fixed.quarantined).toEqual([]);
+            expect(resources(fixed)).toEqual(["agent/ship", "skill/a", "skill/b"]);
+          }),
+      );
+    },
   );
 
   const loadsNone =

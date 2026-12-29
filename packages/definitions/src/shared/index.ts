@@ -9,6 +9,7 @@ export {
   portableNameMaxLength,
 } from "./identity.ts";
 export { compareCodeUnits } from "./ordering.ts";
+export { globOptions, patternCheck, patternGlob } from "./patterns.ts";
 export { publishedPackageName } from "./published-name.ts";
 export { sha256 } from "./sha256.ts";
 export { isShippedFile } from "./shipped-file.ts";

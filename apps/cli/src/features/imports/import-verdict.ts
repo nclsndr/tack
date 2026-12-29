@@ -69,8 +69,7 @@ export const declarationSelects = (
   const { covering, folder } = destination;
   const relative = [...segmentsBelow(covering.declaredPath, folder), name].join("/");
   const { prunedFolder, selected } = patternSelector(covering.include, covering.exclude);
-  const excludedDirectory = prunedFolder(relative.split("/").slice(0, -1).join("/"));
-  if (excludedDirectory === undefined && selected(relative) === true) return undefined;
+  if (prunedFolder(relative) === undefined && selected(relative) === true) return undefined;
   const include =
     covering.include === undefined ? "" : ` include ${JSON.stringify(covering.include)},`;
   const exclude =

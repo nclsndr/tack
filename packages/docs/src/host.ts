@@ -7,6 +7,7 @@ import { spawn as spawnChild } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { Readable } from "node:stream";
+import { globOptions, patternGlob } from "@tackup/definitions";
 import { Parser } from "acorn";
 import type * as Esbuild from "esbuild";
 import picomatch from "picomatch";
@@ -206,6 +207,6 @@ export const checkBrowserBuild = async (
   }
 };
 
-/** Matches a path against one glob pattern; dotfiles match like any other name. */
+/** Matches a path against one `content` pattern, read as {@link patternGlob} reads it. */
 export const globMatcher = (pattern: string): ((path: string) => boolean) =>
-  picomatch(pattern, { dot: true });
+  picomatch(patternGlob(pattern), globOptions);

@@ -120,4 +120,10 @@ describe("glob matching", () => {
     expect(globMatcher("**/*.mdx")(".drafts/page.mdx")).toBe(true);
     expect(globMatcher("*.mdx")("nested/page.mdx")).toBe(false);
   });
+
+  it("covers what lies below a plain name, and negates in brackets with !", () => {
+    expect(globMatcher("drafts")("drafts/deep/page.mdx")).toBe(true);
+    expect(globMatcher("[!a]*.mdx")("bear.mdx")).toBe(true);
+    expect(globMatcher("[!a]*.mdx")("apple.mdx")).toBe(false);
+  });
 });

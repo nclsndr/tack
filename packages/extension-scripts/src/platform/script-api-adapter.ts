@@ -6,7 +6,11 @@ import { describeError } from "./error-report.ts";
 import { ScriptError, type ScriptProgram } from "./script-run.ts";
 import type { ShellService } from "./shell.ts";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
-import { ScriptDeclarationsSchema, type ScriptDeclarations } from "@tackup/definitions";
+import {
+  globOptions,
+  ScriptDeclarationsSchema,
+  type ScriptDeclarations,
+} from "@tackup/definitions";
 import type {
   ArgSpec,
   Exec,
@@ -191,7 +195,7 @@ const listFiles = async (cwd: string, pattern: string): Promise<ReadonlyArray<st
   const literal = pattern.split("/").findIndex((part) => /[*?[\]{}()!]/.test(part));
   const prefix =
     literal === -1 ? dirname(pattern) : pattern.split("/").slice(0, literal).join("/") || ".";
-  const matches = picomatch(pattern, { dot: true });
+  const matches = picomatch(pattern, globOptions);
   const entries = await readdir(resolve(cwd, prefix), {
     recursive: true,
     withFileTypes: true,

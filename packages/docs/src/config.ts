@@ -1,5 +1,6 @@
 import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { patternCheck } from "@tackup/definitions";
 import { Result, Schema, SchemaIssue } from "effect";
 import type { ReaderSettings } from "./types.ts";
 import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
@@ -7,6 +8,8 @@ import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
 const filled = Schema.String.check(Schema.isMinLength(1));
 const names = Schema.mutable(Schema.Array(Schema.Trim.check(Schema.isMinLength(1))));
 const someNames = names.check(Schema.isMinLength(1));
+const patterns = (list: "include" | "exclude") =>
+  Schema.mutable(Schema.Array(Schema.Trim.check(patternCheck(list))));
 const sourceModule = Schema.Struct({ module: Schema.optional(filled) });
 const metadata = Schema.Struct({
   preset: Schema.optional(Schema.Literal("working-docs")),
@@ -27,7 +30,13 @@ const navigation = Schema.Struct({
 const decodeSettings = Schema.decodeUnknownResult(
   Schema.Struct({
     content: Schema.mutable(
-      Schema.Array(Schema.Struct({ root: filled, include: someNames, exclude: names })),
+      Schema.Array(
+        Schema.Struct({
+          root: filled,
+          include: patterns("include").check(Schema.isMinLength(1)),
+          exclude: patterns("exclude"),
+        }),
+      ),
     ).check(Schema.isMinLength(1)),
     navigation,
     layouts: sourceModule,

@@ -18,6 +18,13 @@ export const declaredPathSyntaxIssue = (value: string): string | undefined =>
     : "A declared path must be . for the source folder, or a source-relative, /-separated path without ., .. or empty segments.";
 
 /**
+ * The path a finding names for a declared path, even one the syntax rules refuse: absolute, and
+ * without the `/` an author may end it with. No link is followed.
+ */
+export const candidatePathOf = (path: Path.Path, sourceRoot: string, declared: string) =>
+  path.resolve(path.join(sourceRoot, declared));
+
+/**
  * The first folder from below the source root down to `resolved` that is the root of another
  * source, or undefined when none is. The search stops at a skill folder, whose content is never
  * another source. For a file, the folders that hold it are searched.

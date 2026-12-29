@@ -1,4 +1,4 @@
-import { Glob } from "../../domain/runtime-neutral.ts";
+import { Glob, literalPattern } from "../../domain/runtime-neutral.ts";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import {
   ResourceKindSchema,
@@ -6,7 +6,7 @@ import {
   type ResourceKind,
 } from "../../domain/resources/kinds.ts";
 import { SkillNameSchema, type CatalogQuarantine } from "../../domain/sources/catalog-schema.ts";
-import { declaredPathSyntaxIssue, resolveDeclaredPath } from "./declared-path.ts";
+import { declaredPathSyntaxIssue, candidatePathOf, resolveDeclaredPath } from "./declared-path.ts";
 import {
   declarationRecord,
   type DeclarationRecord,
@@ -18,7 +18,7 @@ import {
   type SourceDeclaration,
   type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
-import { compareCodeUnits } from "@tackup/definitions";
+import { compareCodeUnits, patternCheck } from "@tackup/definitions";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { checkDocs, discoverDocs, docsFolders, type DocsFolder } from "./docs-discovery.ts";
 import { profileDeclarations } from "./profile-declarations.ts";
@@ -47,8 +47,8 @@ export const passesOver = (declaredPath: string, name: string) =>
 
 /**
  * Compiles the include and exclude patterns of one declared folder. `selected` decides whether a
- * path relative to the folder is selected; `excludes` holds the exclude globs, which also match a
- * directory when given `path/` with a trailing slash. `excluded` decides whether an exclude names
+ * path relative to the folder is selected; `excludes` holds the exclude patterns, which also match
+ * a folder given as `path/` with a trailing slash. `excluded` decides whether an exclude names
  * a path, `prunes` whether the walk skips a folder, and `prunedFolder` names the first folder of a
  * `/`-separated folder path that the walk skips.
  */
@@ -79,11 +79,18 @@ export const patternSelector = (
 /** The patterns of one declared folder, compiled. */
 type PatternSelector = ReturnType<typeof patternSelector>;
 
-const patterns = Schema.optionalKey(Schema.Array(Schema.String));
+/** An `exclude` list of one pattern, as a message suggests it: ready to paste into `tack.yaml`. */
+const excludeOf = (pattern: string) => `exclude: [${JSON.stringify(pattern)}]`;
+
+/** The `exclude` list that takes a folder, by its path relative to the declared one, out of its walk. */
+const excludeOfFolder = (relative: string) => excludeOf(`${literalPattern(relative)}/**`);
+
+const patterns = (list: "include" | "exclude") =>
+  Schema.optionalKey(Schema.Array(Schema.String.check(patternCheck(list))));
 export const folderEntrySchema = Schema.Struct({
   path: Schema.String,
-  include: patterns,
-  exclude: patterns,
+  include: patterns("include"),
+  exclude: patterns("exclude"),
 });
 export const scriptEntrySchema = Schema.Struct({
   name: SkillNameSchema,
@@ -363,8 +370,8 @@ const relativeInside = (path: Path.Path, outer: Owner, inner: Owner) =>
   path.relative(outer.resolved, inner.resolved).split(path.sep).join("/");
 
 /**
- * The exclude that would take `inner` out of the walk of `outer`, or undefined when `outer` takes
- * no patterns or does not strictly hold `inner`. A docs entry takes none.
+ * The `exclude` list that would take `inner` out of the walk of `outer`, or undefined when `outer`
+ * takes no patterns or does not strictly hold `inner`. A docs entry takes none.
  */
 const excludeFor = (path: Path.Path, outer: Owner, inner: Owner) => {
   if (
@@ -374,7 +381,7 @@ const excludeFor = (path: Path.Path, outer: Owner, inner: Owner) => {
   )
     return undefined;
   const relative = relativeInside(path, outer, inner);
-  return inner.file === true ? relative : `${relative}/**`;
+  return inner.file === true ? excludeOf(literalPattern(relative)) : excludeOfFolder(relative);
 };
 
 /**
@@ -411,7 +418,7 @@ const overlapMessage = (path: Path.Path, owner: Owner, others: ReadonlyArray<Own
       ? [owner, other]
       : [other, owner];
     const exclude = excludeFor(path, outer, inner);
-    return exclude === undefined ? [] : [`exclude: ["${exclude}"] to the ${outer.label}`];
+    return exclude === undefined ? [] : [`${exclude} to the ${outer.label}`];
   });
   return `The ${owner.label} overlaps the ${others.map((other) => other.label).join(", ")}. Each file may belong to one declaration, so none of them loads until the overlap is removed. ${fixes.length === 0 ? "Keep one of them." : `Add ${fixes.join(", add ")}, or keep one of them.`}`;
 };
@@ -450,7 +457,7 @@ const declaredOwners = Effect.fnUntraced(function* (
       const record = recordFor(kind, candidate);
       records.push(record);
       const declaredPath = entryPathOf(candidate);
-      const target = declaredPath === undefined ? root : path.join(root, declaredPath);
+      const target = declaredPath === undefined ? root : candidatePathOf(path, root, declaredPath);
       const pathLabel = `${key} entry${declaredPath === undefined ? "" : ` "${declaredPath}"`}`;
       const decoded = yield* decodeEntry(kind, candidate);
       if ("error" in decoded) {
@@ -834,7 +841,7 @@ export const discoverDeclaredResources = Effect.fnUntraced(function* (
             record,
             directory,
             "declaration-reaches-source",
-            `The ${declared.label} reaches ${nested}, which holds its own tack.yaml and is another source, so Tack skipped it. Add exclude: ["${relativeDirectory}/**"] to the entry, or delete ${nested}/tack.yaml to keep what it holds in this source.`,
+            `The ${declared.label} reaches ${nested}, which holds its own tack.yaml and is another source, so Tack skipped it. Add ${excludeOfFolder(relativeDirectory)} to the entry, or delete ${nested}/tack.yaml to keep what it holds in this source.`,
             kind,
           );
           return;
@@ -911,7 +918,7 @@ export const declaredSkillsFolders = Effect.fnUntraced(function* (
  * How a validated source's declarations would reach a `tack.yaml` written at `folder`, or
  * undefined when none would. `holds` names an entry whose declared path is or lies inside
  * `folder`; `walks` names a skills or agents folder whose walk would enter `folder`,
- * with the path relative to that folder that an exclude must name. A docs folder and a `.` entry
+ * with the `exclude` list that would keep it out. A docs folder and a `.` entry
  * reach nothing: their walks pass over another source without a finding.
  */
 export const declarationReaching = Effect.fnUntraced(function* (
@@ -956,7 +963,8 @@ export const declarationReaching = Effect.fnUntraced(function* (
         marksSourceEdge(listed.value) === false;
       if (reached === false) break;
     }
-    if (reached === true) return { walks: declared.label, exclude: parts.join("/") };
+    if (reached === true)
+      return { walks: declared.label, exclude: excludeOfFolder(parts.join("/")) };
   }
   return undefined;
 });

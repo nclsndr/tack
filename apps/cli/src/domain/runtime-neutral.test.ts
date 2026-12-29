@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Result } from "effect";
-import { Glob, Yaml } from "./runtime-neutral.ts";
+import { Glob, literalPattern, Yaml } from "./runtime-neutral.ts";
 
 /** Why a text did not parse, in the words a diagnostic shows; `undefined` when it parsed. */
 const refusalOf = (text: string, firstLine?: number) =>
@@ -72,7 +72,42 @@ describe("runtime-neutral glob", () => {
     ["drafts/**", "drafts/one/two.md", true],
     ["{a,b}.ts", "b.ts", true],
     ["{a,b}.ts", "c.ts", false],
+    // A plain last name covers the path, the folder and everything below it.
+    ["git", "git", true],
+    ["git", "git/", true],
+    ["git", "git/.x/commit", true],
+    ["git", "legit", false],
+    ["git", "nested/git", false],
+    ["git/", "git", true],
+    ["git/", "git/commit", true],
+    ["**/git", "git/commit", true],
+    ["**/git", "nested/git/commit", true],
+    // A wildcard in the last segment keeps its reach.
+    ["*", "git", true],
+    ["*", "git/commit", false],
+    ["git/*", "git/deep/commit", false],
+    ["git/**", "git", true],
+    ["[!a]*", "apple", false],
+    ["[!a]*", "bear", true],
+    ["[^a]*", "apple", false],
+    ["[^a]*", "bear", true],
   ])("matches %s against %s as %s", (pattern, path, expected) => {
     expect(new Glob(pattern).match(path)).toBe(expected);
   });
+
+  it.each(["!old", "[old]", "a*b", "a?b", "{a,b}", "+(a)", "a|b", 'say "hi"', "back\\slash"])(
+    "spells %s as a plain name, which covers it and all below it and nothing else",
+    (name) => {
+      const pattern = literalPattern(name);
+      expect(pattern).not.toMatch(/^!/);
+      const glob = new Glob(pattern);
+      expect([name, `${name}/inner`, "a", "o", "a/inner"].map((path) => glob.match(path))).toEqual([
+        true,
+        true,
+        false,
+        false,
+        false,
+      ]);
+    },
+  );
 });

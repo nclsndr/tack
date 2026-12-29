@@ -97,6 +97,9 @@ const matrix: ReadonlyArray<readonly [string, unknown]> = [
     "patterns that are not a list",
     { version: 1, name: "tools", agents: [{ path: "n", include: "*" }] },
   ],
+  ["patterns", { version: 1, name: "tools", skills: [{ path: "s", exclude: ["git", "[!a]*"] }] }],
+  ["an empty pattern", { version: 1, name: "tools", skills: [{ path: "s", include: [""] }] }],
+  ["a pattern with !", { version: 1, name: "tools", skills: [{ path: "s", exclude: ["!git"] }] }],
   ["a resource key that is not a list", { version: 1, name: "tools", skills: { path: "skills" } }],
   [
     "a script",
@@ -235,4 +238,6 @@ it("prints a JSON Schema that keeps the name pattern, refuses extra keys and lea
   ]);
   expect(JSON.stringify(schema)).toContain('"pattern":"^[a-z0-9]+(?:-[a-z0-9]+)*$"');
   expect(JSON.stringify(schema)).toContain('"pattern":"\\\\S"');
+  // What an include or exclude pattern may start with.
+  expect(JSON.stringify(schema)).toContain(String.raw`"pattern":"^(?!(?:\\.\\/)?([!/]))[\\s\\S]"`);
 });

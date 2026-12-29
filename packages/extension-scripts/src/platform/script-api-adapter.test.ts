@@ -124,6 +124,16 @@ describe("file tools", () => {
     expect(await files.exists("reports/one.json")).toBe(false);
   });
 
+  it("lists by a bracket that negates with !, and only files a pattern matches itself", async () => {
+    const files = makeFiles(
+      await testFolder({ "out/apple.txt": "a", "out/bear.txt": "b" }),
+      new AbortController().signal,
+    );
+
+    expect(await files.list("out/[!a]*")).toEqual(["out/bear.txt"]);
+    expect(await files.list("out")).toEqual([]);
+  });
+
   it("refuses every call once the run is cancelled", async () => {
     const controller = new AbortController();
     const files = makeFiles(await testFolder(), controller.signal);

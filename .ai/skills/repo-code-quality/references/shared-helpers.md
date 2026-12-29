@@ -81,5 +81,7 @@ package. Read it before writing a helper.
 - `selectorFlags` in `packages/definitions/src/command/command-line.ts`: The flags that select the same place again: `--project NAME` for anything that names a project (a selector, a choice namespace or a link target), `--user`, `--all`, or none for a bare selector.
 - `shellWord` in `packages/definitions/src/command/command-line.ts`: `tack sync --project demo`; a word is quoted only when a shell would otherwise split or expand it.
 - `compareCodeUnits` in `packages/definitions/src/shared/ordering.ts`: Compares strings by JavaScript code units without locale-sensitive behavior.
+- `patternCheck` in `packages/definitions/src/shared/patterns.ts`: Checks one pattern of the `include` or `exclude` list; a refusal says what to write instead.
+- `patternGlob` in `packages/definitions/src/shared/patterns.ts`: The glob an `include` or `exclude` pattern stands for.
 - `sha256` in `packages/definitions/src/shared/sha256.ts`: The SHA-256 of `input` as lowercase hexadecimal, computed synchronously in plain JavaScript.
 - `isShippedFile` in `packages/definitions/src/shared/shipped-file.ts`: Whether a source file ships: tests, and the test helpers beside production source, stay behind.

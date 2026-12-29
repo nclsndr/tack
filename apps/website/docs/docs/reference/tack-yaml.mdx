@@ -192,21 +192,22 @@ the source, declare that path.
 
 Declarations may not overlap, so each file belongs to at most one declaration: equal or nested paths
 overlap, a profile declaration counts as a file entry, and only an `exclude` on the outer folder
-entry that prunes the inner path ends an overlap. A docs entry takes no `exclude`, so nothing ends an
-overlap where docs hold another entry.
+entry that covers the inner path ends an overlap, as
+[Leave out a group but keep one of its skills](#leave-out-a-group-but-keep-one-of-its-skills) shows.
+A docs entry takes no `exclude`, so nothing ends an overlap where docs hold another entry.
 
 A declaration that breaks a rule is quarantined with its own reason, and the other entries still
 load:
 
-| Code                              | Cause                                                            |
-| --------------------------------- | ---------------------------------------------------------------- |
-| `declaration-entry-invalid`       | The entry does not decode, or has patterns on a single resource. |
-| `declaration-path-invalid`        | The path breaks the syntax rules.                                |
-| `declaration-path-outside-source` | The path resolves outside the source.                            |
-| `declaration-path-missing`        | Nothing is at the path.                                          |
-| `declaration-path-wrong-type`     | The path is a file where a folder is needed, or the reverse.     |
-| `declaration-path-overlap`        | The path overlaps another declaration.                           |
-| `declaration-reaches-source`      | The path is, or lies inside, another source's folder.            |
+| Code                              | Cause                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `declaration-entry-invalid`       | The entry does not decode, has a [refused pattern](#refused-patterns), or has patterns on a single resource. |
+| `declaration-path-invalid`        | The path breaks the syntax rules.                                                                            |
+| `declaration-path-outside-source` | The path resolves outside the source.                                                                        |
+| `declaration-path-missing`        | Nothing is at the path.                                                                                      |
+| `declaration-path-wrong-type`     | The path is a file where a folder is needed, or the reverse.                                                 |
+| `declaration-path-overlap`        | The path overlaps another declaration.                                                                       |
+| `declaration-reaches-source`      | The path is, or lies inside, another source's folder.                                                        |
 
 ## Nested sources
 
@@ -216,7 +217,7 @@ A source has one `tack.yaml`, at its top, that declares every folder. A subfolde
 folder that holds `tack.yaml` and no `SKILL.md` belongs to another source, registered or not, and the
 parent never reads it; configurations never merge or inherit. A declared path that is or lies inside
 such a folder is refused with `declaration-reaches-source`. A skills or agents folder
-whose walk meets one skips that folder and reports it with the same code; `exclude: ["vendor/**"]`
+whose walk meets one skips that folder and reports it with the same code; `exclude: ["vendor"]`
 on the entry says the nesting is intended. A docs folder passes over another source without a
 finding. A `tack.yaml` inside a skill folder is the skill's content.
 
@@ -238,14 +239,69 @@ leaves the declared folder.
 
 ## Patterns
 
-`include` and `exclude` use the glob dialect of the docs reader's `content` setting and match a
-resource's path relative to the declared folder: a skill's folder path, or an agent's or a hook's
-file path. A resource is contributed when it matches an `include` pattern (every path when
-`include` is absent) and no `exclude` pattern. A folder whose relative path followed by `/` matches
-an `exclude` pattern is not entered, so nothing inside it is read or reported. Patterns need a
-declared folder: on a single skill, agent or hook the entry is quarantined. Folders whose name
-starts with an underscore mean nothing unless a pattern says so; `exclude: ["**/_*/**"]` skips them
-at any depth.
+`include` and `exclude` match a resource's path relative to the declared folder: a skill's folder
+path, or an agent's or a hook's file path. A resource is contributed when it matches an `include`
+pattern (every path when `include` is absent) and no `exclude` pattern. `exclude` always wins, and
+the order of the patterns never matters. The `content` setting of the
+[docs reader](./docs#reader-settings) reads its patterns the same way.
+
+| Pattern          | What it matches                                                                 |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `git` or `git/`  | The path `git` and everything below it: `git/commit`, `git/hooks/lint`.         |
+| `**/git`         | The same at any depth: `delivery/git/push` too.                                 |
+| `git/**`         | The same as `git`.                                                              |
+| `*`              | Any name at the top of the folder: `review`, not `git/commit`.                  |
+| `git/*`          | Any name directly below `git`: `git/commit`, not `git/hooks/lint`.              |
+| `**/_*/**`       | Every folder whose name starts with `_`, at any depth, and everything below it. |
+| `[!a]` or `[^a]` | One character that is not `a`.                                                  |
+
+So a pattern whose last name is plain, with no wildcard, covers a whole folder. A last name with a
+wildcard matches names at its own level, and needs `/**` after it to cover what is below them.
+
+Patterns need a declared folder: on a single skill, agent or hook the entry is quarantined.
+
+### Leave something out
+
+Name it in `exclude`:
+
+```yaml
+version: 1
+name: team
+skills:
+  - path: skills
+    exclude: ["git", "**/_*/**"]
+```
+
+This entry loads every skill below `skills` except those below `skills/git` and those in a folder
+whose name starts with an underscore. Such a folder means nothing to Tack unless a pattern says so.
+
+Tack does not enter a folder whose path followed by `/` matches an `exclude` pattern, so nothing
+inside it is read or reported. That holds for a wildcard too: `exclude: ["git/*"]` also leaves out
+`git/hooks/lint`, because Tack does not enter `git/hooks`.
+
+### Leave out a group but keep one of its skills
+
+`exclude` always wins, so no `include` brings back a skill below an excluded folder. Declare the
+skill in an entry of its own:
+
+```yaml
+version: 1
+name: team
+skills:
+  - path: skills
+    exclude: ["git"]
+  - path: skills/git/commit
+```
+
+The first entry never enters `skills/git`, so the two entries do not overlap, and the second loads
+the skill `commit` alone.
+
+### Refused patterns
+
+A pattern that is empty, or that starts with `!` or `/`, is refused with
+`declaration-entry-invalid`. That entry loads nothing until you rewrite the pattern; the other
+entries still load. No pattern negates another one: to leave out `git`, write `git` in `exclude`,
+not `!git` in `include`.
 
 ## Sources that load nothing
 

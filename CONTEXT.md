@@ -56,9 +56,12 @@ _Avoid_: kind folder, root, area, scope
 
 **Include and exclude patterns**:
 Glob patterns of a declaration with a declared folder, matched against paths relative to that
-folder. They narrow which resources the declaration contributes. A folder whose path matches an
-exclude pattern is not entered, so an archive folder is excluded with `**/_*/**`.
-_Avoid_: filters, ignore list, reader content patterns (those choose documents inside one docs resource)
+folder. They narrow which resources the declaration contributes. A pattern whose last name is plain,
+such as `git`, covers that path and everything below it. An exclude pattern always wins over an
+include pattern, and none starts with `!`. A folder whose path matches an exclude pattern is not
+entered, so an archive folder is excluded with `**/_*/**`.
+_Avoid_: filters, ignore list, negated pattern, reader content patterns (those follow the same rules
+but choose documents inside one docs resource)
 
 **Group folder**:
 A folder inside a declared folder that is not a resource. It organizes resources and never changes a

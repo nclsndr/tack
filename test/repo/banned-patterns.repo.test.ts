@@ -255,6 +255,17 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "the CLI may import.",
   },
   {
+    writes: "a glob compiled with other options than `globOptions` (`picomatch(pattern)`)",
+    pattern: /\bpicomatch(?:\.\w+)?\((?!(?:[^()]|\([^()]*\))*,\s*globOptions\b)/g,
+    files: production,
+    // It reads the `include` of a `tsconfig.json`, whose dialect is TypeScript's.
+    except: ["packages/extension-scripts/src/script-types.ts"],
+    allowed: {},
+    useInstead:
+      "Pass `globOptions` of `@tackup/definitions`, so a bracket and a dot name mean the same in " +
+      "every glob, and read an `include` or `exclude` pattern through `patternGlob`.",
+  },
+  {
     writes: "a dependency edge as its kind and name (`${dependency.kind} ${dependency.name}`)",
     pattern: /dependency\.kind\}\s*\$\{(?:\w+\.)?dependency\.name\}/g,
     files: production,

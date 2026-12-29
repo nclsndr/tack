@@ -105,7 +105,7 @@ The file holds the same settings as the inline mapping:
 content:
   - root: docs
     include: ["**/*.md", "**/*.mdx"]
-    exclude: ["drafts/**"]
+    exclude: ["drafts"]
 navigation:
   archive: [docs/archive]
 components:
@@ -116,6 +116,22 @@ Every path in both forms resolves from the source root, also in a linked file st
 The keys are `content`, `navigation` (`module`, `archive`), `layouts` (`module`), `components`
 (`module`) and `metadata` (`preset: working-docs`, `types`, `statuses`); any other key is an error.
 JSON files are not supported, and a linked file never links another.
+
+Each `content` entry selects the documents below its `root` whose path, relative to that `root`,
+matches an `include` pattern (every document when `include` is absent) and no `exclude` pattern. The
+patterns follow the rules of [tack.yaml](./tack-yaml#patterns): `drafts` covers everything below
+that folder, `*.md` only the files at the top of `root`, and `exclude` always wins. To leave out a
+folder but keep a part of it, add an entry for that part:
+
+```yaml
+content:
+  - root: docs
+    exclude: ["archive"]
+  - root: docs/archive/decisions
+```
+
+A pattern that is empty, or that starts with `!` or `/`, is an invalid setting: the docs resource
+does not load until you rewrite it, and the other docs do.
 
 `content` roots and `archive` folders stay inside the docs resource. They need not exist yet: an
 absent one counts as empty and its documents appear once the folder exists, so folders such as

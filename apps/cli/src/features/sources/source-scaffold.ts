@@ -371,7 +371,7 @@ export const refuseScaffoldInsideSources = Effect.fnUntraced(function* (
     message:
       "holds" in reach
         ? `${folder} holds the ${reach.holds} of source ${owner}. A tack.yaml here would take that entry out of ${owner}. Remove the entry from ${owner} first, then repeat.`
-        : `${folder} is inside the ${reach.walks} of source ${owner}. A tack.yaml here would take this folder out of ${owner}. Add exclude: ["${reach.exclude}/**"] to that entry first, then repeat.`,
+        : `${folder} is inside the ${reach.walks} of source ${owner}. A tack.yaml here would take this folder out of ${owner}. Add ${reach.exclude} to that entry first, then repeat.`,
   });
 });
 
