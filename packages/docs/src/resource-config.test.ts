@@ -103,6 +103,17 @@ describe("source-owned YAML reader settings", () => {
     ]);
   });
 
+  it.each([
+    ["exclude", ["Guide", "Hidden"]],
+    ["include", ["Deep"]],
+  ])("reads a plain folder name in %s as the folder and all below it", async (list, titles) => {
+    const { input, directoryPath, save } = await fixture({});
+    await mkdir(join(directoryPath, "drafts/old"), { recursive: true });
+    await writeFile(join(directoryPath, "drafts/old/deep.md"), "# Deep\n");
+    await save({ content: [{ root: "docs", [list]: ["drafts"] }] });
+    expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual(titles);
+  });
+
   it.each(["yaml", "yml"])(
     "loads a linked %s file and keeps its paths source-relative",
     async (extension) => {
@@ -162,6 +173,31 @@ describe("source-owned YAML reader settings", () => {
     expect((await loadProjectCorpus(input)).issues).toMatchObject([
       { code: "resource-load", invalidSettings: { file: path, keys } },
     ]);
+  });
+
+  it("refuses a content pattern by its key, each with what to write instead", async () => {
+    const { input, path } = await fixture({
+      content: [{ root: "docs", include: ["!hidden.md"], exclude: ["", "/guide.md"] }],
+    });
+    const [issue] = (await loadProjectCorpus(input)).issues;
+    expect(issue).toMatchObject({
+      code: "resource-load",
+      invalidSettings: {
+        file: path,
+        keys: [
+          "reader.content.0.include.0",
+          "reader.content.0.exclude.0",
+          "reader.content.0.exclude.1",
+        ],
+      },
+    });
+    expect(issue?.message).toContain(
+      'content.0.include.0: The pattern "!hidden.md" starts with "!". Write it without the "!" in exclude',
+    );
+    expect(issue?.message).toContain("content.0.exclude.0: The pattern is empty.");
+    expect(issue?.message).toContain(
+      'content.0.exclude.1: The pattern "/guide.md" starts with "/"',
+    );
   });
 
   it("names invalid linked settings by their place in the linked file", async () => {

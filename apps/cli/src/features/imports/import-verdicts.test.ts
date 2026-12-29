@@ -172,15 +172,15 @@ it.layer(LiveTestLayer)("import verdicts equal the destination's catalog", (test
     ),
   );
 
-  test.effect("a new path the declaration's include patterns do not select is refused", () =>
+  test.effect.each([
+    { patterns: 'include: ["allowed-*"]' },
+    { patterns: 'exclude: ["pdf"]' },
+    // It names folders alone, so the walk never enters the new skill's folder.
+    { patterns: 'exclude: ["p*/"]' },
+  ])("a new path the declaration does not select, by $patterns, is refused", ({ patterns }) =>
     withImportWorld(
       {
-        declaration: declare(
-          "personal-brain",
-          "skills:",
-          "  - path: skills",
-          '    include: ["allowed-*"]',
-        ),
+        declaration: declare("personal-brain", "skills:", "  - path: skills", `    ${patterns}`),
         files: { "skills/allowed-one/SKILL.md": skillText("allowed-one") },
         commits: [pdfCommit],
       },

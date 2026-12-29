@@ -83,9 +83,9 @@ const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
         described: {
           path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",
           include:
-            "Glob patterns that a resource's path inside the folder must match; any path when absent.",
+            "Glob patterns that a resource's path inside the folder must match; any path when absent. A plain name such as `git` covers that path and everything below it.",
           exclude:
-            'Glob patterns that leave a resource, or a whole folder written with a trailing `/`, out, such as `"**/_*/**"` for archived folders.',
+            'Glob patterns, read the same way, that leave a resource out, whatever `include` says. A wildcard leaves a whole folder out when `/**` follows it, as in `"**/_*/**"` for archived folders.',
         } satisfies Described<typeof folderEntrySchema.fields>,
       },
       {

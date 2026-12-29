@@ -3,6 +3,7 @@
  * the same under Node and under Bun.
  */
 import picomatch from "picomatch";
+import { globOptions, patternGlob } from "@tackup/definitions";
 import { Result } from "effect";
 import {
   isScalar,
@@ -108,11 +109,15 @@ export const Yaml = {
   stringify: (value: unknown): string => stringify(value, { indent: 2 }),
 };
 
-/** One glob pattern; dotfiles match like any other name. */
+/** The pattern that names one `/`-separated relative path, whatever glob syntax its names hold. */
+export const literalPattern = (path: string): string =>
+  path.replaceAll(/[*?[\]{}()|\\"]|^!/g, String.raw`\$&`);
+
+/** One `include` or `exclude` pattern, read as {@link patternGlob} reads it. */
 export class Glob {
   readonly #matches: (path: string) => boolean;
   constructor(pattern: string) {
-    this.#matches = picomatch(pattern, { dot: true });
+    this.#matches = picomatch(patternGlob(pattern), globOptions);
   }
   /** Whether a slash-separated relative path matches the pattern. */
   match(path: string): boolean {

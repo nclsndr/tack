@@ -9,7 +9,7 @@ import {
   type DeclarationRecord,
 } from "../../domain/sources/declaration-facts.ts";
 import { catalogQuarantine } from "./discovery-support.ts";
-import { declaredPathSyntaxIssue, resolveDeclaredPath } from "./declared-path.ts";
+import { declaredPathSyntaxIssue, candidatePathOf, resolveDeclaredPath } from "./declared-path.ts";
 import {
   type SourceDeclaration,
   type SourceRegistration,
@@ -62,7 +62,7 @@ const checkDocsEntry = Effect.fnUntraced(function* (root: string, candidate: unk
     } satisfies DocsEntryProblem;
   }
   const item = decoded.value;
-  const directory = path.join(root, item.path);
+  const directory = candidatePathOf(path, root, item.path);
   const problem = (code: CatalogQuarantine["code"], message: string): DocsEntryProblem => ({
     code,
     message,
