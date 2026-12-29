@@ -589,13 +589,31 @@ describe("project reader corpus", () => {
     ]);
   });
 
-  it("loads every page it can read when the reader's package is not installed", async () => {
+  it("leaves a page that does not parse out of the failed imports", async () => {
     const source = await resource();
-    await seedFiles(source.directoryPath, {
-      "guide.mdx": '# Guide\n\nimport { x } from "tack-missing-package"\n',
-      "gone.mdx": '# Gone\n\nimport { x } from "./gone.ts"\n',
-    });
+    await writeFile(join(source.directoryPath, "unclosed.mdx"), "# Unclosed\n\n<Note>\n");
     const entry = { sourceRegistrationId: "imports", name: "docs", ...source };
+
+    expect(await checkReaderResource(entry)).toEqual({ failedImports: [], importsChecked: true });
+  });
+
+  it("loads every page it can read when the payload package is not installed", async () => {
+    const source = await resource();
+    await seedFiles(source.sourcePath, {
+      "tack.yaml": stringify({
+        version: 1,
+        docs: [{ name: "docs", path: "docs", reader: { components: { module: "broken.tsx" } } }],
+      }),
+      "broken.tsx": "export const components = {{{;\n",
+      "docs/guide.mdx": '# Guide\n\nimport { x } from "tack-missing-package"\n',
+      "docs/gone.mdx": '# Gone\n\nimport { x } from "./gone.ts"\n',
+    });
+    const entry = {
+      sourceRegistrationId: "imports",
+      name: "docs",
+      ...source,
+      readerConfig: { kind: "source" as const, path: join(source.sourcePath, "tack.yaml") },
+    };
     const input = { project: { name: "Tack", root: "/project" }, resources: [entry], issues: [] };
     const packages = vi.spyOn(readerPackages, "loader").mockReturnValue(undefined);
     try {

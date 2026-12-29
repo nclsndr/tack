@@ -234,6 +234,31 @@ const imports: ReadonlyArray<ImportRow> = [
     [importing, "other.mdx"],
     [["_part.mdx", 3]],
   ],
+  [
+    "a fragment with a missing file",
+    'import Part from "./_part.mdx"',
+    { "_part.mdx": 'Part.\n\nexport * from "./gone.ts"\n' },
+    [importing],
+    [["_part.mdx", 3]],
+  ],
+  [
+    "a module that imports an absolute path",
+    'import { a } from "./_a.ts"',
+    { "_a.ts": 'export { a } from "/elsewhere/a.ts";\n' },
+    [importing],
+    [[importing, 3]],
+  ],
+  [
+    "an installed package that does not compile",
+    'import { a } from "tack-broken-package"',
+    {
+      "../node_modules/tack-broken-package/package.json":
+        '{"name": "tack-broken-package", "main": "index.js"}',
+      "../node_modules/tack-broken-package/index.js": "export const a = {{{;\n",
+    },
+    [importing],
+    [[importing, 3]],
+  ],
 ];
 
 it.layer(LiveTestLayer)("the rules the source check and the reader share", (test) => {
