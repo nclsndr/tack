@@ -8,11 +8,13 @@ import { declarationAdvice } from "../sources/source-scaffold.ts";
 
 /**
  * One thing a check reads: a `source` and all it holds, the `profiles` a source declares, one
- * `profile` file with the folder of its `owner` source, a `bundle` file, or a `path` that names
- * nothing a check reads, which only carries its findings.
+ * `profile` file with the folder of its `owner` source, or a `bundle` file. Two kinds only carry
+ * their findings, as they hold nothing a check reads: an `undeclared` folder of skills, a source
+ * that lacks its tack.yaml, and a `path` that names no such thing. The findings of any other kind
+ * stand beside what the check reads in it.
  */
 export type CheckInput = {
-  readonly kind: "source" | "profiles" | "profile" | "bundle" | "path";
+  readonly kind: "source" | "profiles" | "profile" | "bundle" | "undeclared" | "path";
   readonly path: string;
   readonly owner?: string;
   readonly findings: ReadonlyArray<CheckFinding>;
@@ -142,7 +144,7 @@ export const sourceCheckInput = (input: string) =>
       const layout = type === "Directory" ? yield* skillsLayout(canonical) : undefined;
       if (layout === undefined) return inNoSource(canonical);
       return {
-        kind: "source",
+        kind: "undeclared",
         path: canonical,
         findings: [
           {

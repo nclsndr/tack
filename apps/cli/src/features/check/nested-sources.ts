@@ -78,7 +78,7 @@ export const withNestedSources = Effect.fnUntraced(function* (inputs: ReadonlyAr
   };
   return yield* Effect.forEach(inputs, (input) =>
     Effect.gen(function* () {
-      if (input.kind !== "source") return input;
+      if (input.kind !== "source" && input.kind !== "undeclared") return input;
       const nested = (yield* nestedSourcesBelow(input.path))
         .filter((folder) => checked.has(folder) === false)
         .toSorted(compareCodeUnits);

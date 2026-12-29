@@ -65,6 +65,64 @@ it.layer(LiveTestLayer)("a source check and the sources nested in it", (checkIt)
     }),
   );
 
+  checkIt.effect.each([
+    { nested: [] },
+    { nested: ["skills/inner"] },
+    { nested: ["vendor/inner"] },
+    { nested: ["examples/demo"] },
+  ])("fails on a broken skill of a source that holds the sources $nested", ({ nested }) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fileSystem.realPath(
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "tack-nested-" }),
+      );
+      const team = yield* seedSource(path.join(root, "team"), {
+        "tack.yaml": declare("team", "skills: [{path: skills}]"),
+        "skills/broken/SKILL.md": "# No frontmatter\n",
+        ...Object.fromEntries(
+          nested.map((folder) => [`${folder}/tack.yaml`, declare("inner", "skills: []")]),
+        ),
+      });
+      const run = yield* runTackInProcess(["--json", "source", "check"], {
+        cwd: team,
+        home: path.join(root, "home"),
+      });
+      expect(run.exitCode).toBe(1);
+      const { findings } = Schema.decodeUnknownSync(CheckReportSchema)(
+        decodeEnvelope(run.stdout).result,
+      );
+      expect(findings).toContainEqual(
+        expect.objectContaining({
+          code: "skill-frontmatter-missing",
+          severity: "error",
+          file: path.join(team, "skills/broken/SKILL.md"),
+        }),
+      );
+      expect(
+        findings.filter(({ code }) => code === "nested-source-not-read").map(({ file }) => file),
+      ).toEqual(nested.map((folder) => path.join(team, folder, "tack.yaml")));
+    }),
+  );
+
+  checkIt.effect("names the sources nested in a folder of skills without a declaration", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { home, team } = yield* teamSource();
+      yield* fileSystem.remove(path.join(team, "tack.yaml"));
+      const run = yield* runTackInProcess(["--json", "source", "check"], { cwd: team, home });
+      expect(run.exitCode).toBe(0);
+      const { findings } = Schema.decodeUnknownSync(CheckReportSchema)(
+        decodeEnvelope(run.stdout).result,
+      );
+      expect(findings.map(({ code }) => code)).toEqual([
+        "check-not-a-source",
+        "nested-source-not-read",
+      ]);
+    }),
+  );
+
   checkIt.effect("asks for no file fix when the only finding is a nested source", () =>
     Effect.gen(function* () {
       const { home, team } = yield* teamSource();

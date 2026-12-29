@@ -90,7 +90,8 @@ they do for apply. A profile's YAML file can also be passed by path; the source 
 declare it. That check reads no state, so add the folder of each companion source as another
 target, as in `tack profile check profiles/ci.yaml ../helpers`. The report gives structure,
 linkage, and the direct and required members apart, by file and line; errors exit `1`. No check
-fetches a source or runs authored code. A hand-written profile that names a built-in skill gives the
+fetches a source or runs authored code. Two profiles of one source that share a name or a file fail
+with `profile-declaration-duplicate`. A hand-written profile that names a built-in skill gives the
 warning `profile-builtin-omitted`. Two resources of one kind and name among the members and their
 required dependencies fail with `profile-inventory-collision`: no agent harness folder holds both.
 A required dependency that shares its name with a default-selected resource of another source the
