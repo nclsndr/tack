@@ -46,6 +46,7 @@ import {
   RemovalRootNotFoundError,
 } from "../../src/domain/reconciliation/removal-schema.ts";
 import {
+  BuiltInCopyError,
   SourceNameTakenError,
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
@@ -112,6 +113,17 @@ const generatedNameTaken = (name: string, generatedFor: string) => ({
 });
 
 const cases: ReadonlyArray<Case> = [
+  {
+    error: new BuiltInCopyError({
+      code: "builtin-copy-failed",
+      message: "Tack could not copy its built-in skills into /home/.tack/builtins.",
+      path: "/home/.tack/builtins",
+    }),
+    classification: "persistence",
+    code: "builtin-copy-failed",
+    message: "Tack could not copy its built-in skills into /home/.tack/builtins.",
+    details: { path: "/home/.tack/builtins" },
+  },
   {
     error: new BundleError({ code: "profile-bundle-invalid", message: "Repair the artifact." }),
     classification: "domain",

@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { currentVersionReport } from "../../src/version.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { runTack } from "#test/support/tack-process.ts";
 
 const roots: Array<string> = [];
@@ -22,24 +23,25 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-/** A source run with its own home and state, and `TACK_BUILTINS_DIR` set to a folder of the test. */
-const configuredWorld = () => {
+/**
+ * A source run with its own home and state, and `TACK_BUILTINS_DIR` set to the folder `location`
+ * names in the test's own. `tack` expects success; `run` returns whatever happened.
+ */
+const configuredWorld = (location = "builtins") => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "tack-builtins-dir-")));
   roots.push(root);
   const home = join(root, "home");
   mkdirSync(home);
-  const builtins = join(root, "builtins");
+  const state = join(root, "state");
+  const builtins = join(root, location);
+  const run = (...args: ReadonlyArray<string>) =>
+    runTack(args, { cwd: root, home, state, env: { TACK_BUILTINS_DIR: builtins } });
   const tack = async (...args: ReadonlyArray<string>) => {
-    const run = await runTack(args, {
-      cwd: root,
-      home,
-      state: join(root, "state"),
-      env: { TACK_BUILTINS_DIR: builtins },
-    });
-    expect(run.exitCode, run.stdout + run.stderr).toBe(0);
-    return run.stdout;
+    const { exitCode, stdout, stderr } = await run(...args);
+    expect(exitCode, stdout + stderr).toBe(0);
+    return stdout;
   };
-  return { home, builtins, copy: join(builtins, currentVersionReport().stamp), tack };
+  return { home, state, builtins, copy: join(builtins, currentVersionReport().stamp), run, tack };
 };
 
 it("prints the guide of the edited copy under TACK_BUILTINS_DIR, with an enabled extension's", async () => {
@@ -107,4 +109,89 @@ it("prunes no copy while a folder that may hold links cannot be read, and prunes
   rmSync(join(home, ".agents"), { recursive: true });
   await tack("sync", "--user", "--apply");
   expect(readdirSync(builtins).toSorted()).toEqual(["0.0.2", currentVersionReport().stamp]);
+});
+
+/** What keeps a run from making its copy, how to set it up, and how to repair it. */
+const copyBlockers = [
+  {
+    blocker: "a read-only home",
+    location: "home/.tack/builtins",
+    block: ({ home }: { readonly home: string }) => chmodSync(home, 0o555),
+    repair: ({ home }: { readonly home: string }) => chmodSync(home, 0o755),
+    left: [],
+  },
+  {
+    blocker: "a read-only folder that holds only an older version",
+    location: "builtins",
+    block: ({ builtins }: { readonly builtins: string }) => {
+      older(builtins, "0.0.1", 1000);
+      chmodSync(builtins, 0o555);
+    },
+    repair: ({ builtins }: { readonly builtins: string }) => chmodSync(builtins, 0o755),
+    left: ["0.0.1"],
+  },
+  {
+    blocker: "a file where the folder should be",
+    location: "builtins",
+    block: ({ builtins }: { readonly builtins: string }) => writeFileSync(builtins, ""),
+    repair: ({ builtins }: { readonly builtins: string }) => rmSync(builtins),
+    left: [],
+  },
+];
+
+it.each(copyBlockers)(
+  "names the folder it cannot copy the built-ins into, and still prints its version and help: $blocker",
+  async ({ location, block, repair, left }) => {
+    const world = configuredWorld(location);
+    const { home, state, builtins, copy, run, tack } = world;
+    mkdirSync(join(home, ".claude"));
+    block(world);
+    try {
+      const [version, help, commandHelp, status, ...refused] = await Promise.all([
+        tack("--version"),
+        tack("--help"),
+        tack("sync", "--help"),
+        run("status", "--json"),
+        run("doctor"),
+        run("guide", "day-two"),
+        run("init"),
+      ]);
+      expect(version).toContain(currentVersionReport().stamp);
+      expect(help).toContain("create and remove links");
+      expect(commandHelp).toContain("--apply");
+      for (const { exitCode, stdout, stderr } of refused) {
+        expect({ exitCode, stderr }, stdout).toEqual({ exitCode: 3, stderr: "" });
+        // The text view shortens the home to `~` and wraps long paths.
+        expect(stdout.replace(/\s+/g, "")).toContain(builtins.replace(home, "~"));
+        expect(stdout).toContain("TACK_BUILTINS_DIR");
+      }
+      expect(status.exitCode).toBe(3);
+      expect(decodeEnvelope(status.stdout)).toMatchObject({
+        classification: "persistence",
+        diagnostics: [
+          { code: "builtin-copy-failed", severity: "error", details: { path: builtins } },
+        ],
+      });
+      expect(existsSync(state)).toBe(false);
+    } finally {
+      repair(world);
+    }
+
+    expect(existsSync(builtins) ? readdirSync(builtins) : []).toEqual(left);
+    await tack("init");
+    expect(realpathSync(join(home, ".claude/skills/use-tack"))).toBe(join(copy, "skills/use-tack"));
+    expect(readdirSync(builtins).toSorted()).toEqual([...left, currentVersionReport().stamp]);
+  },
+);
+
+it("runs from a complete copy in a read-only folder", async () => {
+  const { builtins, tack } = configuredWorld();
+  await tack("guide");
+  chmodSync(builtins, 0o555);
+  try {
+    expect(await tack("guide", "day-two")).toContain("# ");
+    await tack("init", "--adapter", "claude");
+  } finally {
+    chmodSync(builtins, 0o755);
+  }
 });

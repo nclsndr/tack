@@ -80,6 +80,16 @@ it("replaces an incomplete copy that an interrupted first run left behind", asyn
   expect(readFileSync(join(target, "tack.yaml"), "utf8")).toBe("version: 1\n");
 });
 
+it("leaves no staged copy behind when a copy fails halfway", async () => {
+  const root = await testFolder();
+  const shipped = shippedIn(root);
+  const incomplete = { ...shipped, extension: (id: string) => join(root, "missing", id) };
+  const builtins = join(root, "builtins");
+
+  expect(() => materializeBuiltIns(incomplete, builtins, "1.2.3")).toThrow("ENOENT");
+  expect(readdirSync(builtins)).toEqual([]);
+});
+
 it("finds the built-ins versions that links point into, through relative and absolute links", async () => {
   const root = await testFolder();
   const builtins = join(root, "builtins");

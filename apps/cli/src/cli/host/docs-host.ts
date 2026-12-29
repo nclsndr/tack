@@ -32,6 +32,7 @@ import {
   resolveContainingRoot,
 } from "../../features/projects/project.ts";
 import {
+  type CommandSnapshot,
   makeCommandSnapshot,
   readInvocationSnapshot,
 } from "../../features/snapshot/command-snapshot.ts";
@@ -91,7 +92,7 @@ export const DocsHostLive = Layer.succeed(
       effect as Effect.Effect<A, E>;
     const readerOf = (
       state: State,
-      catalog: Effect.Effect<Catalog, never, unknown>,
+      catalog: CommandSnapshot["catalog"],
       layers: ReadonlyArray<ResolvedProfileLayer>,
     ): DocsStateReader => ({
       projects: state.data.projects.map((project) => ({

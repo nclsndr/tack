@@ -86,7 +86,7 @@ const observeProfileTarget = Effect.fnUntraced(function* (
     namespace._tag === "user"
       ? target._tag === "user"
       : target._tag === "project-root" && target.projectName === namespace.projectName;
-  const builtinIds = new Set(((yield* Source).builtInSources ?? []).map((source) => source.id));
+  const builtinIds = new Set((yield* (yield* Source).builtInSources).map((source) => source.id));
   // Links to the built-ins and to the skills Tack generates are Tack's own: no profile replaces them.
   const tackOwned = new Set([...builtinIds, generatedSkillRegistrationId]);
   const relevantLinks = state.data.links.filter(

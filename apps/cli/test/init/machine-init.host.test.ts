@@ -65,7 +65,10 @@ const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
       env: { HOME: home },
       ...(terminal === undefined ? {} : { terminal }),
     }).pipe(
-      Effect.provideService(Source, { ...source, builtInSources: builtInSources().slice(0, 1) }),
+      Effect.provideService(Source, {
+        ...source,
+        builtInSources: Effect.sync(() => builtInSources().slice(0, 1)),
+      }),
     );
   return {
     at,
