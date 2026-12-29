@@ -802,10 +802,18 @@ One top-level part of a document, as its page shows it: a paragraph, a heading, 
 with the lines of the files it comes from. Comments, copies and citations name blocks.
 _Avoid_: section, node, chunk
 
+**Document metadata**:
+What a document's frontmatter gives the reader and search: its title, type, status, tags and layout.
+Each value is free text of its author, and the filters list the values found in the corpus. A part
+that cannot be read is ignored with a warning, and the document loads without it. The metadata of a
+skill, an agent or a hook, which decides its activation, is another thing.
+_Avoid_: vocabulary, preset
+
 **Reader settings**:
-A docs resource's options for the reader: which files are its documents, its archive folders, its source
-modules and its metadata vocabulary. They sit inline under `reader` on the docs entry or in a YAML
-file of the source it links, and every path they name stays inside the registered source.
+A docs resource's options for the reader: which files are its documents, its archive folders and its
+source modules. They sit inline under `reader` on the docs entry or in a YAML file of the source it
+links, and every path they name stays inside the registered source. The reader refuses a docs
+resource whose settings break a rule, and `tack source check` refuses the same settings.
 _Avoid_: reader configuration, reader config
 
 **Source module**:

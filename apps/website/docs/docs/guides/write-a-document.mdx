@@ -34,6 +34,7 @@ export const checkOutput = [
   "source ~/agent-setup",
   "  skill: 2",
   "  agent: 0",
+  "  hook: 0",
   "  script: 0",
   "  docs: 1",
   "",
@@ -113,14 +114,19 @@ outage that users noticed.
 Hand over on Monday at 10:00 with the open incidents and anything still flaky.
 ```
 
+`type`, `status` and `tags` take any text: the filters list the values your documents use, and no
+setting declares them. [Frontmatter](../reference/docs#frontmatter) says how each value is read.
+
 An agent writes docs the same way: it runs `tack docs target`, then writes into the mount. Tack
 creates no document itself and never touches their Git history.
 
 ## 3. Check it
 
-`tack source check` reads each document's figures, icons and components without a browser, and
-reports each problem by line. A document is checked with its source: pass the file and Tack checks
-the whole source that holds it, or name the source by its label, `tack source check agent-setup`:
+`tack source check` reads each document's frontmatter, figures, icons and components without a
+browser, and the reader settings in `tack.yaml`, and reports each problem by line. Frontmatter it
+cannot read is a warning: the document still loads, without that part. A document is checked with
+its source: pass the file and Tack checks the whole source that holds it, or name the source by its
+label, `tack source check agent-setup`:
 
 <Terminal commands={["tack source check ~/agent-setup/handbook/on-call.md"]} output={checkOutput} />
 
