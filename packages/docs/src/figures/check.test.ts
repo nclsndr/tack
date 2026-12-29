@@ -306,6 +306,17 @@ describe("the figure check", () => {
     ]);
   });
 
+  it("lists each ignored part of the frontmatter by line, in a document with nothing else to say", async () => {
+    const root = await testFolder({
+      "page.md": "---\ntitle: Plan\nstatus: {live: true}\ntags: [ops, [a]]\n---\n",
+    });
+    expect(figureReportLines(await checkFigures([root]), root)).toEqual([
+      "page.md",
+      "  frontmatter line 3: status must be text, so it is ignored",
+      "  frontmatter line 4: tags[1] must be text, so it is ignored",
+    ]);
+  });
+
   it("leaves out a document whose figures and icons are all fine, but counts its icons", async () => {
     const root = await testFolder({ "page.mdx": '# Fine\n\n<Icon name="rocket" />\n' });
     const report = await checkFigures([root]);
