@@ -19,6 +19,8 @@ export type TackWorld = {
   readonly repositoryRoot: string;
   readonly sourceDirectory: string;
   readonly stateDirectory: string;
+  /** `TMPDIR` of each run, for a test that counts what Tack leaves there; the inherited one when absent. */
+  readonly temporaryDirectory?: string;
   readonly worktreeRoot: string;
 };
 
@@ -33,6 +35,7 @@ export const spawnTack = (
     entrypoint: fixture.entrypoint,
     home: fixture.homeDirectory,
     state: fixture.stateDirectory,
+    temporary: fixture.temporaryDirectory,
   });
 
 /**
@@ -48,6 +51,7 @@ export const hostTack = (
     cwd,
     home: fixture.homeDirectory,
     state: fixture.stateDirectory,
+    temporary: fixture.temporaryDirectory,
   });
 
 /** {@link hostTack} without `--json`: the human text Tack prints, for a test that asserts a view. */
@@ -56,6 +60,7 @@ export const humanTack = (fixture: TackWorld, arguments_: ReadonlyArray<string>)
     cwd: fixture.primaryRoot,
     home: fixture.homeDirectory,
     state: fixture.stateDirectory,
+    temporary: fixture.temporaryDirectory,
   }).pipe(Effect.map(({ stdout }) => stdout));
 
 /** A text view on one line, so an assertion does not depend on where the view wraps. */

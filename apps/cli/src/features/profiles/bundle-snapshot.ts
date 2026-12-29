@@ -9,6 +9,7 @@ import type { State } from "../../domain/state/state-schema.ts";
 import { entryRootPath, type ResolvedCatalog } from "../../domain/sources/catalog-schema.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { refuseTakenBundleNames } from "../snapshot/bundle-names.ts";
+import { removePayloadFolder } from "../removal/bundle-revisions.ts";
 import { readRegisteredProfile } from "./profile-reference.ts";
 import { writeBundlePayload } from "./bundle-retention.ts";
 
@@ -50,8 +51,10 @@ export const inspectBundleProjection = Effect.fnUntraced(function* (
   }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const scratch = yield* fs.realPath(
-    yield* fs.makeTempDirectoryScoped({ prefix: "tack-bundle-check-" }),
+  // A payload can hold a read-only folder, which `makeTempDirectoryScoped` cannot remove.
+  const scratch = yield* Effect.acquireRelease(
+    fs.makeTempDirectory({ prefix: "tack-bundle-check-" }).pipe(Effect.flatMap(fs.realPath)),
+    (folder) => removePayloadFolder(folder).pipe(Effect.orDie),
   );
   const directory = path.join(scratch, "payload");
   yield* fs.makeDirectory(directory);

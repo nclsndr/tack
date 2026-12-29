@@ -1,10 +1,18 @@
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Path } from "effect";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { inspectBundle, runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
-import { agentText, bareSkillText, hookText } from "#test/support/source-tree.ts";
+import {
+  agentText,
+  bareSkillText,
+  declare,
+  hookText,
+  seedSource,
+} from "#test/support/source-tree.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
 /** Exports tools:ci to a fresh file and reports whether it was written and the findings. */
 const exportCi = (f: Effect.Success<typeof profileFixture>, name: string) =>
@@ -125,6 +133,53 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
           ["docs", "guide"],
         ]);
       }),
+  );
+
+  test.effect("an invalid docs entry refuses the export of another, as source check words it", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const beside = path.dirname(world.sourceDirectory);
+        const papers = yield* seedSource(path.join(beside, "papers"), {
+          "tack.yaml": declare(
+            "papers",
+            "docs: [{name: guide, path: guide}, {name: faq, path: faq}, {path: more}]",
+            "profiles: [{name: ci, path: ci.yaml}]",
+            `bundle-support: [${["guide", "faq"]
+              .map(
+                (name) =>
+                  `{kind: docs, name: ${name}, complete: true, files: [], prerequisites: []}`,
+              )
+              .join(", ")}]`,
+          ),
+          "ci.yaml": "version: 1\nname: ci\nmembers: [papers:docs:guide, papers:docs:faq]\n",
+          "guide/index.md": "# Guide\n",
+          "faq/index.md": "# FAQ\n",
+          "more/index.md": "# More\n",
+        });
+        yield* registerSource(world.options, { sourcePath: papers });
+        const reason = 'Missing key\n  at ["name"]';
+        const checked = yield* hostTack(world, ["source", "check", papers]);
+        expect(decodeEnvelope(checked.stdout).result).toMatchObject({
+          findings: [{ code: "declaration-invalid", message: reason }],
+        });
+
+        const file = path.join(beside, "papers.tar.gz");
+        const run = yield* hostTack(world, ["bundle", "export", "papers:ci", file, "--apply"]);
+        expect(run.exitCode).toBe(1);
+        const envelope = decodeEnvelope(run.stdout);
+        expect(envelope).toMatchObject({ classification: "domain", applied: null });
+        expect(envelope.plan).toMatchObject({
+          refused: true,
+          findings: [
+            {
+              code: "declaration-invalid",
+              message: `papers: repair the docs entry of tack.yaml that \`tack source check\` names. ${reason}`,
+            },
+          ],
+        });
+      }),
+    ),
   );
 
   test.effect("an agent or a hook exports with its file and an entry of its own kind", () =>

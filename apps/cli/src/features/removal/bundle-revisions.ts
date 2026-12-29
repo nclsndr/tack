@@ -33,8 +33,9 @@ const unlockFolders = (
   });
 
 /**
- * Removes a folder of payloads with everything in it. A payload keeps the permissions its archive
- * recorded, so when a read-only folder stops the removal, its folders are made writable first.
+ * Removes a folder of payloads, given by its real path, with everything in it. A payload keeps the
+ * permissions its archive recorded, so when a read-only folder stops the removal, its folders are
+ * made writable first.
  */
 export const removePayloadFolder = Effect.fnUntraced(function* (folder: string) {
   const fileSystem = yield* FileSystem.FileSystem;
