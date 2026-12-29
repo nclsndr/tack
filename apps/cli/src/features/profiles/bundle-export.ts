@@ -101,6 +101,7 @@ const planExport = Effect.fnUntraced(function* (options: StateOptions, reference
       source,
       key,
       selected,
+      quarantined: catalog.quarantined,
       direct,
       bindings,
       budget,

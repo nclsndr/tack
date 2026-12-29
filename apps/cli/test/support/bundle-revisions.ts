@@ -2,7 +2,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { bundleSourceLabel } from "../../src/domain/bundles/bundle-registration.ts";
 import { decodeState } from "../../src/domain/state/state-codec.ts";
 import { expectSuccess } from "./envelope.ts";
-import { declare, hookText, seedSource, skillText } from "./source-tree.ts";
+import { declare, hookText, seedSource, skillText, write } from "./source-tree.ts";
 import { hostTack, withTackWorld, type TackWorld } from "./tack-world.ts";
 
 /** The target of every fixed application here: the whole project `workspace`. */
@@ -16,17 +16,20 @@ export const target = (world: TackWorld) => [
 
 /**
  * Exports the profile `ci` of a source labelled `tools` as the bundle `name`.tar.gz beside the
- * world, with the named skills, and a hook when `hook` is true. The source is then forgotten, as on
- * a machine the bundle travels to.
+ * world, with the named skills, and a hook when `hook` is true. With `readOnlyFolder`, each skill has
+ * a folder `references` in mode 555 at the export. The source is then forgotten, as on a machine the
+ * bundle travels to.
  */
 export const exportRevision = Effect.fnUntraced(function* (
   world: TackWorld,
   name: string,
   skills: ReadonlyArray<string>,
-  hook = false,
+  { hook = false, readOnlyFolder = false } = {},
 ) {
+  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const beside = path.dirname(world.sourceDirectory);
+  const locked = readOnlyFolder ? skills : [];
   const source = yield* seedSource(path.join(beside, name), {
     "tack.yaml": declare(
       "tools",
@@ -44,11 +47,22 @@ export const exportRevision = Effect.fnUntraced(function* (
         skillText(skill, { tack: ["activation: opt-in"] }),
       ]),
     ),
+    ...Object.fromEntries(
+      locked.map((skill) => [`skills/${skill}/references/notes.md`, "# Notes\n"]),
+    ),
     ...(hook ? { "hooks/review-batches.json": hookText("tack-review") } : {}),
   });
+  /** Sets the mode of each `references` folder; the test can remove its files only in mode 755. */
+  const setMode = (mode: number) =>
+    Effect.forEach(locked, (skill) =>
+      fs.chmod(path.join(source, "skills", skill, "references"), mode),
+    );
   const file = path.join(beside, `${name}.tar.gz`);
   expectSuccess(yield* hostTack(world, ["source", "add", source, "--apply"]));
-  expectSuccess(yield* hostTack(world, ["bundle", "export", "tools:ci", file, "--apply"]));
+  yield* setMode(0o555);
+  const exported = yield* hostTack(world, ["bundle", "export", "tools:ci", file, "--apply"]);
+  yield* setMode(0o755);
+  expectSuccess(exported);
   expectSuccess(yield* hostTack(world, ["source", "remove", "tools", "--apply"]));
   return file;
 });
@@ -92,6 +106,21 @@ export const applyBundle = Effect.fnUntraced(function* (world: TackWorld, file: 
   return source?.bundle?.identity ?? "";
 });
 
+/** Replaces the project's bundle by a profile of the world's own source, which removes nothing. */
+export const supersedeByProfile = Effect.fnUntraced(function* (world: TackWorld) {
+  yield* write(
+    `${world.sourceDirectory}/tack.yaml`,
+    declare("source", "skills: [{path: skills}]", "profiles: [{name: own, path: own.yaml}]"),
+  );
+  yield* write(
+    `${world.sourceDirectory}/own.yaml`,
+    "version: 1\nname: own\nmembers: [source:skill:valid]\n",
+  );
+  expectSuccess(
+    yield* hostTack(world, ["profile", "apply", "source:own", ...target(world), "--apply"]),
+  );
+});
+
 /** The world with Claude Code on, and two bundles of `tools:ci`: the second dropped a skill. */
 export const withRevisions = <A, E, R>(
   use: (
@@ -103,7 +132,7 @@ export const withRevisions = <A, E, R>(
   withTackWorld((world) =>
     Effect.gen(function* () {
       expectSuccess(yield* hostTack(world, ["adapter", "enable", "claude", "--apply"]));
-      const first = yield* exportRevision(world, "first", ["keep", "target"], hook);
+      const first = yield* exportRevision(world, "first", ["keep", "target"], { hook });
       const second = yield* exportRevision(world, "second", ["keep"]);
       return yield* use(world, { first, second });
     }),

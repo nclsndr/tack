@@ -56,7 +56,8 @@ tack bundle export tools:ci /artifacts/ci.tar.gz
 members: their exact files, integrity facts, the provenance of imported skills and non-secret setup.
 `--apply` creates the archive and never overwrites an existing path. Scripts and docs need
 [bundle support](../profiles#bundle-support) entries in the source's `tack.yaml`; without them, a
-complete export is refused.
+complete export is refused. An export that holds docs is also refused, with `declaration-invalid`
+and the reason, while the same source has a `docs` entry with no `path` or no valid `name`.
 
 ## tack bundle inspect
 

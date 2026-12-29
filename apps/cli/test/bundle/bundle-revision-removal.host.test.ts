@@ -8,6 +8,7 @@ import {
   payloadOf,
   readDocument,
   revisionsKept,
+  supersedeByProfile,
   target,
   withRevisions,
 } from "#test/support/bundle-revisions.ts";
@@ -16,21 +17,6 @@ import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { declare, seedSource, skillText, write } from "#test/support/source-tree.ts";
 import { flat, hostTack, humanTack, type TackWorld } from "#test/support/tack-world.ts";
-
-/** Replaces the project's bundle by a profile of the world's own source, which removes nothing. */
-const supersedeByProfile = Effect.fnUntraced(function* (world: TackWorld) {
-  yield* write(
-    `${world.sourceDirectory}/tack.yaml`,
-    declare("source", "skills: [{path: skills}]", "profiles: [{name: own, path: own.yaml}]"),
-  );
-  yield* write(
-    `${world.sourceDirectory}/own.yaml`,
-    "version: 1\nname: own\nmembers: [source:skill:valid]\n",
-  );
-  expectSuccess(
-    yield* hostTack(world, ["profile", "apply", "source:own", ...target(world), "--apply"]),
-  );
-});
 
 it.layer(LiveTestLayer)("a bundle revision nothing refers to", (test) => {
   test.effect("goes with the bundle apply that supersedes it, after the preview names it", () =>
@@ -145,7 +131,7 @@ it.layer(LiveTestLayer)("a bundle revision nothing refers to", (test) => {
       (world, { first }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
-          const hooked = yield* exportRevision(world, "hooked", ["keep"], true);
+          const hooked = yield* exportRevision(world, "hooked", ["keep"], { hook: true });
           const superseded = yield* applyBundle(world, first);
           const later = yield* applyBundle(world, hooked);
           expect((yield* revisionsKept(world)).payloads).toEqual([later]);

@@ -50,6 +50,8 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
   readonly source: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>;
   readonly key: string;
   readonly selected: Catalog["entries"];
+  /** What the catalog refused, which holds the reason for each docs entry that does not decode. */
+  readonly quarantined: Catalog["quarantined"];
   readonly direct: ReadonlySet<string>;
   readonly bindings: Readonly<Record<string, string>>;
   readonly budget: BundleBudget;
@@ -58,7 +60,8 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
 }) {
   const { BundleSupportSchema, inspectBundleSupport, inspectReaderBundleSupport } =
     yield* Effect.promise(() => import("./bundle-support.ts"));
-  const { source, key, selected, direct, bindings, budget, defining, ambientSources } = request;
+  const { source, key, selected, quarantined, direct, bindings, budget, defining, ambientSources } =
+    request;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = source.registration.canonicalPath;
@@ -90,6 +93,25 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
       code: "profile-bundle-incomplete",
       message: `${source.label ?? key}: repair bundle-support entries (kind/name, complete: true, files, prerequisites, optional package: none).`,
     });
+  // The docs entries matter only to a projection that holds docs.
+  const docsDecoded = yield* Schema.decodeUnknownEffect(Schema.Array(docsEntrySchema))(
+    selected.some(({ address }) => address.kind === "docs") ? authored.docs : [],
+  ).pipe(Effect.option);
+  const authoredDocs = Option.getOrUndefined(docsDecoded) ?? [];
+  if (Option.isNone(docsDecoded))
+    findings.push(
+      ...quarantined
+        .filter(
+          ({ sourceRegistrationId, candidateKind, code }) =>
+            sourceRegistrationId === source.registration.id &&
+            candidateKind === "docs" &&
+            code === "declaration-invalid",
+        )
+        .map(({ code, message }) => ({
+          code,
+          message: `${source.label ?? key}: repair the docs entry of tack.yaml that \`tack source check\` names. ${message}`,
+        })),
+    );
   const resources: BundleContent["sources"][number]["resources"][number][] = [];
   const prerequisites = new Set<string>();
   const declarations: {
@@ -126,9 +148,7 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
       }),
     docs: (entry, relative) =>
       Effect.gen(function* () {
-        const declared = Schema.decodeUnknownSync(Schema.Array(docsEntrySchema))(
-          authored.docs,
-        ).find((item) => item.name === entry.address.name);
+        const declared = authoredDocs.find((item) => item.name === entry.address.name);
         declarations.docs.push({
           name: entry.address.name,
           path: relative === "" ? sourceFolderPath : relative,

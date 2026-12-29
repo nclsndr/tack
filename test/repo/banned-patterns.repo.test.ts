@@ -329,6 +329,29 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Use `parseExactJson` of `apps/cli/src/domain/identity/exact-json.ts`: Tack writes the file " +
       "back, and a rounded number changes the operator's value.",
   },
+  {
+    writes: "a scoped temporary folder in the bundle code (`makeTempDirectoryScoped(`)",
+    pattern: /\bmakeTempDirectoryScoped\(/g,
+    files: ["apps/cli/src/features/profiles/**/*.ts"],
+    allowed: {},
+    useInstead:
+      "Release the folder with `removePayloadFolder` of " +
+      "`apps/cli/src/features/removal/bundle-revisions.ts`: a bundle can hold a read-only folder, " +
+      "whose removal the scoped one fails after the command did its work.",
+  },
+  {
+    writes: "a decode that throws in a use case (`Schema.decodeUnknownSync(`)",
+    pattern: /\bdecodeUnknownSync\(/g,
+    files: ["apps/cli/src/features/**/*.ts"],
+    allowed: {
+      // Each runs inside a `try` that turns the throw into a finding or a typed error.
+      "apps/cli/src/features/profiles/bundle-support.ts": 1,
+      "apps/cli/src/features/sources/bundle-integrity.ts": 1,
+    },
+    useInstead:
+      "Use `Schema.decodeUnknownEffect` or `Schema.decodeUnknownResult` and report the failure: " +
+      "what an operator wrote can be invalid, and a throw ends the command in `internal-error`.",
+  },
 ];
 
 /** The line of each site where a row's pattern appears, by repository-relative file. */
