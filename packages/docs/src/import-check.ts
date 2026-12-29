@@ -12,14 +12,14 @@ import { errorText } from "./error-text.ts";
 import { failureText } from "./failure.ts";
 import { checkBrowserBuild, packageResolver, readerPackages, scanImports } from "./host.ts";
 
-/** Where a page imports something: its file, the line of the import, and the specifier. */
+/** Where a document imports something: its file, the line of the import, and the specifier. */
 type ImportPlace = {
   readonly file: string;
   readonly line: number;
   readonly specifier: string;
 };
 
-/** An import of a page, or of a fragment it includes, that is a module or a package. */
+/** An import of a document, or of a fragment it includes, that is a module or a package. */
 export type ModuleImport = ImportPlace & {
   /** The file a relative import resolved to; absent for a package. */
   readonly module?: string;
@@ -151,16 +151,13 @@ async function followImports(
 }
 
 /**
- * Packages the reader provides to pages and source modules, so a source never brings a second copy.
- * React DOM is among them so a source component can use a portal.
+ * The npm packages of which every page and source module takes the reader's installed copy: a second
+ * copy of React would break it. React DOM is among them so a source component can use a portal.
  */
-const providedPackages = [
-  "react",
-  "react-dom",
-  "@mdx-js/react",
-  "@tackup/docs",
-  "@rspress/core",
-] as const;
+export const sharedPackages = ["react", "react-dom", "@mdx-js/react"] as const;
+
+/** Packages the reader provides to documents and source modules, so a source installs none of them. */
+const providedPackages = [...sharedPackages, "@tackup/docs", "@rspress/core"] as const;
 const providedExternals = providedPackages.flatMap((name) => [name, `${name}/*`]);
 
 const isProvided = (specifier: string) =>
@@ -178,8 +175,11 @@ async function compiles(path: string): Promise<void> {
 /** Whether this run has what an import check needs. */
 export const canCheckImports = (): boolean => readerPackages.loader() !== undefined;
 
-/** Fails when a source module, or a module it imports, cannot be loaded in the browser. */
-export async function checkSourceModule(path: string, sourceRoot: string): Promise<void> {
+/**
+ * Fails when a module, or one it imports, cannot be loaded in the browser: a source module, or a
+ * module a document imports.
+ */
+export async function checkModule(path: string, sourceRoot: string): Promise<void> {
   if (canCheckImports() === false) return;
   await followImports(path, sourceRoot, new Set());
   await compiles(path);
@@ -214,7 +214,7 @@ export function createImportCheck(sourceRoot: string) {
         );
       }));
     await once(found, () =>
-      module === undefined ? compiles(found) : checkSourceModule(found, sourceRoot),
+      module === undefined ? compiles(found) : checkModule(found, sourceRoot),
     ).catch((error: unknown) => {
       throw unusableImport(entry, error);
     });

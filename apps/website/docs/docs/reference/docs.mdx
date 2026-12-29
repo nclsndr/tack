@@ -271,16 +271,18 @@ One load decides, so every command gives the same answer:
 | `tack source check` | The error `document-load`, in the file and on the line of the import. It exits `1`.       |
 
 A package is found as Node finds it, in a `node_modules` folder beside the document or above it; the
-reader provides React, React DOM and `@tackup/docs`. Tack installs no package for a source. While
-`tack docs serve` runs, a package you install brings its pages back at the next save in a source.
+reader provides React, React DOM, `@mdx-js/react` and `@tackup/docs`. Tack installs no package for a
+source. While `tack docs serve` runs, a package you install brings its pages back at the next save in
+a source.
 
 A module that compiles and only fails in the browser skips nothing: its documents stay in search,
 and the reader shows the error in place.
 
 The compiler and the package lookup come with `@tackup/docs`. When docs is on and that package is
-missing, only an import of a missing file or one outside the source is found: search and `tack docs`
-keep every other document, and `tack source check` warns with `document-imports-unchecked` at each
-docs entry. `tack doctor` names the command that installs the package.
+missing, only a relative import (`./card.tsx`) of a document is checked, for a file that is missing
+or outside the source: search and `tack docs` keep every other document, and `tack source check`
+warns with `document-imports-unchecked` at each docs entry. `tack doctor` names the command that
+installs the package.
 
 ## The reader
 

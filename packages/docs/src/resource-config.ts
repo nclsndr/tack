@@ -12,7 +12,7 @@ import {
   type InvalidReaderSettings,
 } from "./config.ts";
 import { errorText } from "./error-text.ts";
-import { allInOrder, checkSourceModule } from "./import-check.ts";
+import { allInOrder, checkModule } from "./import-check.ts";
 import type { ReaderResource, ReaderSettings } from "./types.ts";
 
 const decodeSourceDeclaration = Schema.decodeUnknownResult(
@@ -122,7 +122,7 @@ export async function resolveReaderResource(
   const modules = [settings.navigation, settings.layouts, settings.components].flatMap(
     ({ module }) => (module === undefined ? [] : [module]),
   );
-  await allInOrder([...new Set(modules)].map((module) => checkSourceModule(module, sourceRoot)));
+  await allInOrder([...new Set(modules)].map((module) => checkModule(module, sourceRoot)));
   return { resource: { ...resource, sourcePath: sourceRoot, directoryPath }, settings };
 }
 

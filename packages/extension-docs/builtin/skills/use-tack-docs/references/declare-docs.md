@@ -46,13 +46,13 @@ A `navigation`, `layouts` or `components` module that does not compile, or that 
 
 ## What documents import
 
-A document loads when the reader can load everything it imports, through the `.mdx` files it includes too: each file exists inside the source, each package is installed in a `node_modules` folder the document can reach, and each module compiles. One bad import skips that document alone; the other documents of the resource load. React, React DOM and `@tackup/docs` come from the reader; Tack installs no other package.
+A document loads when the reader can load everything it imports, through the `.mdx` files it includes too: each file exists inside the source, each package is installed in a `node_modules` folder the document can reach, and each module compiles. One bad import skips that document alone; the other documents of the resource load. React, React DOM, `@mdx-js/react` and `@tackup/docs` come from the reader; Tack installs no other package.
 
 - `tack source check SOURCE` reports it as the error `document-load`, in the file and on the line of the import. Fix that line, or the file it names, and check again.
 - `docs search` lists it under Coverage issues and `docs` under the documents that failed to load, and both exit 1. A skipped document gives no hit.
 - In `docs serve`, the page's own URL shows "Page skipped" and the reason, and the page comes back there once the cause is fixed. After you install a package, save any file of a source: the running reader does not watch `node_modules`.
 
-The warning `document-imports-unchecked` at a docs entry means `@tackup/docs` is not installed, so packages and modules were not checked, and search keeps their documents. A clean check does not then prove that the pages load: `tack doctor` names the command that installs the package.
+The warning `document-imports-unchecked` at a docs entry means `@tackup/docs` is not installed, so only relative imports were followed, to a file that must exist inside the source, and search keeps the other documents. A clean check does not then prove that the pages load: `tack doctor` names the command that installs the package.
 
 ## The source folder
 
