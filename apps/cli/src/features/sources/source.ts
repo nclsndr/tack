@@ -93,6 +93,13 @@ export class SourceStorageError extends Schema.TaggedError<SourceStorageError>()
   },
 ) {}
 
+/** Reports that this version's built-in copy cannot be made in `path`, the folder that holds the copies. */
+export class BuiltInCopyError extends Schema.TaggedError<BuiltInCopyError>()("BuiltInCopyError", {
+  code: Schema.Literal("builtin-copy-failed"),
+  message: Schema.String,
+  path: Schema.String,
+}) {}
+
 /** Reports an explicit relocation for an unknown registration identity. */
 export class SourceRegistrationNotFoundError extends Schema.TaggedError<SourceRegistrationNotFoundError>()(
   "SourceRegistrationNotFoundError",
@@ -477,7 +484,8 @@ export const validateDeclaration = Effect.fnUntraced(function* (
 });
 
 type SourceService = {
-  readonly builtInSources?: ReadonlyArray<SourceRegistration>;
+  /** The sources the running Tack ships, the core's first; reading them may make their copy. */
+  readonly builtInSources: Effect.Effect<ReadonlyArray<SourceRegistration>, BuiltInCopyError>;
   readonly nextRegistrationId: Effect.Effect<string>;
   /** Validates the source at `sourcePath`, known by `label` when that is not its `name`. */
   readonly validate: (
@@ -499,7 +507,7 @@ export const makeSourceService = (
   builtInSources: ReadonlyArray<SourceRegistration> = [],
 ): Source["Service"] =>
   Source.of({
-    builtInSources,
+    builtInSources: Effect.succeed(builtInSources),
     nextRegistrationId: random.uuidV4(),
     validate: (sourcePath, label) =>
       validateSource(sourcePath, label).pipe(
@@ -514,8 +522,10 @@ const registrationAt = (
   registrations: ReadonlyArray<SourceRegistration>,
   canonicalPath: string,
 ) =>
-  [...(sourceService.builtInSources ?? []), ...registrations].find(
-    (registration) => registration.canonicalPath === canonicalPath,
+  Effect.map(sourceService.builtInSources, (builtIns) =>
+    [...builtIns, ...registrations].find(
+      (registration) => registration.canonicalPath === canonicalPath,
+    ),
   );
 
 /** The registration, built-in or registered in `state`, that already holds `canonicalPath`, if any. */
@@ -523,7 +533,7 @@ export const registrationHolding = Effect.fnUntraced(function* (
   state: State,
   canonicalPath: string,
 ) {
-  return registrationAt(yield* Source, registrationsFrom(state), canonicalPath);
+  return yield* registrationAt(yield* Source, registrationsFrom(state), canonicalPath);
 });
 
 /**
@@ -538,7 +548,7 @@ export const planSourceRegistration = Effect.fnUntraced(function* (
   const source = yield* sourceService.validate(sourcePath);
   return {
     source,
-    existing: registrationAt(sourceService, registrationsFrom(state), source.canonicalPath),
+    existing: yield* registrationAt(sourceService, registrationsFrom(state), source.canonicalPath),
   };
 });
 
@@ -558,11 +568,11 @@ export const registerSource = Effect.fn("sources.registerSource")(function* (
   return yield* mutateState(stateOptions, (state) =>
     Effect.gen(function* (): Effect.fn.Return<
       StateMutation<SourceMutationResult>,
-      SourceStorageError | SourceValidationError
+      BuiltInCopyError | SourceStorageError | SourceValidationError
     > {
       const source = yield* sourceService.validate(options.sourcePath);
       const registrations = registrationsFrom(state);
-      const existing = registrationAt(sourceService, registrations, source.canonicalPath);
+      const existing = yield* registrationAt(sourceService, registrations, source.canonicalPath);
 
       if (existing !== undefined) {
         return {
@@ -605,6 +615,7 @@ export const relocateSource = Effect.fn("sources.relocateSource")(function* (
   return yield* mutateState(stateOptions, (state) =>
     Effect.gen(function* (): Effect.fn.Return<
       StateMutation<SourceRelocationResult>,
+      | BuiltInCopyError
       | SourcePathConflictError
       | SourceRegistrationNotFoundError
       | SourceStorageError
@@ -630,7 +641,7 @@ export const relocateSource = Effect.fn("sources.relocateSource")(function* (
             "Bundle-provided sources retain verified payload identity and cannot be relocated. Reapply the artifact in its dedicated context.",
         });
       const source = yield* sourceService.validate(options.sourcePath);
-      const conflicting = [...(sourceService.builtInSources ?? []), ...registrations].find(
+      const conflicting = [...(yield* sourceService.builtInSources), ...registrations].find(
         (registration) =>
           registration.id !== existing.id && registration.canonicalPath === source.canonicalPath,
       );
@@ -940,7 +951,7 @@ export const refuseSharedLabel = (
 export const inspectSources = Effect.fnUntraced(function* (state: State) {
   const sourceService = yield* Source;
   // An extension's built-in source joins the catalog only while the extension is on.
-  const builtInSources = (sourceService.builtInSources ?? []).filter((builtin) => {
+  const builtInSources = (yield* sourceService.builtInSources).filter((builtin) => {
     const extension = extensionOfBuiltinSource(builtin.id);
     return extension === undefined || state.data.enabledExtensions?.includes(extension) === true;
   });

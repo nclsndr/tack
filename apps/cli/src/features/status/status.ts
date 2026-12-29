@@ -647,6 +647,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   options: StatusOptions,
 ): Effect.fn.Return<
   StatusReport,
+  | import("../sources/source.ts").BuiltInCopyError
   | import("../projects/project.ts").ProjectNotFoundError
   | import("../projects/project.ts").ProjectStorageError
   | import("../projects/project.ts").ProjectValidationError

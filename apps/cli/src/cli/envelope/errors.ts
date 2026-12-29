@@ -41,6 +41,7 @@ import type {
   RemovalRootNotFoundError,
 } from "../../domain/reconciliation/removal-schema.ts";
 import type {
+  BuiltInCopyError,
   SourceNameTakenError,
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
@@ -90,6 +91,7 @@ export class ExplorerInterruptedError extends Schema.TaggedError<ExplorerInterru
 
 /** Every typed failure a command route can end with. */
 export type HostFailure =
+  | BuiltInCopyError
   | BundleError
   | FixedProfileError
   | AdapterDisablementValidationError
@@ -243,6 +245,7 @@ export const errorRegistry: ErrorRegistry = {
     next: (error) => [enableAdapters(error.adapters)],
   },
   AdapterDisablementRequiredError: { classification: "domain" },
+  BuiltInCopyError: { classification: "persistence" },
   ChoiceProjectNotFoundError: projectNotFound,
   FixedProfileError: { classification: "domain" },
   BundleError: {

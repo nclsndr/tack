@@ -35,7 +35,9 @@ const fixture = Effect.gen(function* () {
   };
   const source = yield* Source;
   const withBuiltins = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    effect.pipe(Effect.provideService(Source, { ...source, builtInSources: [builtin] }));
+    effect.pipe(
+      Effect.provideService(Source, { ...source, builtInSources: Effect.succeed([builtin]) }),
+    );
   const legacy = () =>
     current.write(
       "source/ci.yaml",

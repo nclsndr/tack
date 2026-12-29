@@ -86,6 +86,11 @@ TACK_BUILTINS_DIR=/tmp/short tack sync --user    # preview linking the copy's sk
 A copy is made once: delete its folder to take the files the running Tack ships again, such as after
 you change a checkout.
 
+When the running version has no complete copy and cannot make one, such as in a read-only home, each
+command that needs the copy stops before it writes anything. It exits `3` with `builtin-copy-failed`,
+which names the folder: make it one that Tack can write to, or set `TACK_BUILTINS_DIR` to another
+folder, then run the command again. `tack --version` and `tack --help` need no copy.
+
 Built-in skills are always delivered at user scope: `tack sync --user --apply` links each one into
 the user skill folder of every enabled adapter, such as `~/.claude/skills`. Tack needs them to
 work, so no pick or setting removes them. After an upgrade, the next sync, or `tack init`, relinks

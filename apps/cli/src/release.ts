@@ -130,7 +130,7 @@ const completeMarker = ".tack-complete";
  * Copies the shipped built-ins into `<root>/<version>` once, so harness links never point into a
  * package manager's cache that may be cleared. The copy is staged, marked complete, then renamed into
  * place; a copy without the marker is an interrupted one and is replaced. A complete copy is read as
- * it is, so an edit of it stays.
+ * it is, so an edit of it stays. Throws when the copy cannot be made, and leaves no staged one.
  */
 export const materializeBuiltIns = (
   shipped: BuiltInFolders,
@@ -142,19 +142,19 @@ export const materializeBuiltIns = (
   const staging = `${target}.staging-${process.pid}`;
   mkdirSync(root, { recursive: true });
   rmSync(staging, { recursive: true, force: true });
-  cpSync(shipped.core, staging, { recursive: true });
-  for (const id of extensionIds)
-    cpSync(shipped.extension(id), builtInFoldersAt(staging).extension(id), { recursive: true });
-  writeFileSync(join(staging, completeMarker), "");
-  // Another first run may have completed the copy meanwhile; only an interrupted copy is replaced.
-  if (existsSync(join(target, completeMarker)) === false)
-    rmSync(target, { recursive: true, force: true });
   try {
+    cpSync(shipped.core, staging, { recursive: true });
+    for (const id of extensionIds)
+      cpSync(shipped.extension(id), builtInFoldersAt(staging).extension(id), { recursive: true });
+    writeFileSync(join(staging, completeMarker), "");
+    // Another first run may have completed the copy meanwhile; only an interrupted copy is replaced.
+    if (existsSync(join(target, completeMarker)) === false)
+      rmSync(target, { recursive: true, force: true });
     renameSync(staging, target);
   } catch (error) {
     rmSync(staging, { recursive: true, force: true });
-    // Coverage skip: only a concurrent first run of the same version loses this rename.
-    /* v8 ignore next -- @preserve */
+    // Coverage skip: only a concurrent first run of the same version loses the rename to a complete copy.
+    /* v8 ignore else -- @preserve */
     if (existsSync(join(target, completeMarker)) === false) throw error;
   }
   return target;
@@ -284,13 +284,14 @@ export const locateBuiltIns = (
 
 /**
  * The stable identity and location of each built-in source: the core's first, then each extension's
- * by its manifest. The first call of a version copies them when the run keeps copies, so a script
- * worker, which never asks, copies nothing.
+ * by its manifest. The first call of a version copies them into `copies` when the run keeps copies,
+ * and throws when it cannot. A run that never asks, such as a script worker or `--version`, copies
+ * nothing.
  */
-export const builtInSources = () => {
+export const builtInSources = (copies = builtInCopies) => {
   const folders = locateBuiltIns(
     shippedBuiltIns(import.meta.url),
-    builtInCopies,
+    copies,
     currentVersionReport().stamp,
   );
   return [

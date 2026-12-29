@@ -48,7 +48,7 @@ export const readGuide = Effect.fn("guides.readGuide")(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const relative = path.join("skills", "use-tack", "references", `${topic}.md`);
-  const [builtIns, ...extensionBuiltIns] = (yield* Source).builtInSources ?? [];
+  const [builtIns, ...extensionBuiltIns] = yield* (yield* Source).builtInSources;
   if (builtIns === undefined)
     return yield* new GuideUnreadableError({
       path: relative,

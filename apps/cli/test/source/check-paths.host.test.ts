@@ -378,12 +378,12 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         }).pipe(
           Effect.provideService(Source, {
             ...source,
-            builtInSources: [
+            builtInSources: Effect.succeed([
               {
                 id: "22222222-2222-4222-8222-222222222222",
                 canonicalPath: f.path.resolve(import.meta.dirname, "../../src/builtins"),
               },
-            ],
+            ]),
           }),
         );
         expect(observed.outcome).toBe("warning");

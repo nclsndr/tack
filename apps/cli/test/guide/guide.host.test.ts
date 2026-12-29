@@ -51,7 +51,9 @@ const tack = (args: ReadonlyArray<string>, builtIns: string | null = builtInSour
     return yield* runHost({ args, git: outsideRepositoryGit, terminal: pipe }).pipe(
       Effect.provideService(Source, {
         ...source,
-        builtInSources: builtIns === null ? [] : [{ ...builtInSource, canonicalPath: builtIns }],
+        builtInSources: Effect.succeed(
+          builtIns === null ? [] : [{ ...builtInSource, canonicalPath: builtIns }],
+        ),
       }),
       Effect.provideService(StateStore, {
         ...store,
@@ -111,7 +113,7 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
         readGuide(topic, enabled).pipe(
           Effect.provideService(Source, {
             ...source,
-            builtInSources: builtInSources(),
+            builtInSources: Effect.sync(() => builtInSources()),
           }),
         );
       for (const topic of guideTopics) {

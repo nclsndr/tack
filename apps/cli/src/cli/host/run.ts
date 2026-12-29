@@ -18,6 +18,7 @@ import { withCheckoutHint } from "../../features/projects/checkout.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { makeStyle, type Style } from "../human/style.ts";
 import type { ReferenceIndex } from "../../features/sources/resource-reference.ts";
+import { Source } from "../../features/sources/source.ts";
 import {
   colorEnabled,
   jsonRequestInArguments,
@@ -248,8 +249,10 @@ export const runCli = Effect.fnUntraced(function* () {
                       );
                 const operation = stateOptions.pipe(
                   Effect.tap((options) => {
-                    if (readsState === true) output = { ...output, stateOptions: options };
-                    return Effect.void;
+                    if (readsState === false) return Effect.void;
+                    output = { ...output, stateOptions: options };
+                    // A run whose built-in copy cannot be made stops here, before it writes anything.
+                    return Effect.flatMap(Source, ({ builtInSources }) => builtInSources);
                   }),
                   Effect.flatMap((options) =>
                     route.run(invocation, options).pipe(
