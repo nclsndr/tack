@@ -5,16 +5,15 @@ import { createCorpusLoader } from "./corpus/loader.ts";
 import { buildCacheOf, readOnlyCorpusStore } from "./corpus/store.ts";
 import { FigureCheckError, ReaderSearchError } from "./corpus-errors.ts";
 import { checkFigures, type FigureCheckReport } from "./figures/check.ts";
-import { loadProjectCorpus } from "./project-corpus.ts";
-import { checkReaderResource, type ResourceRefusal } from "./resource-config.ts";
+import { checkReaderResource, loadProjectCorpus, type ResourceCheck } from "./project-corpus.ts";
 import type { ReaderProjectCorpus, ReaderProjectInput, ReaderResource } from "./types.ts";
 
-export type { ResourceRefusal };
+export type { ResourceCheck };
 
 /**
- * Loads a project's saved docs for search. Search reads plain Markdown, so a broken render module
- * must not hide a hit. Invalid reader settings, or another fault the project must fix, fail as
- * `configuration`, any other failure as `read`.
+ * Loads a project's saved docs for search: the same pages and issues a reader session serves.
+ * Invalid reader settings, or another fault the project must fix, fail as `configuration`, any
+ * other failure as `read`.
  *
  * @param cacheDirectory - The project's reader cache, which a reader session wrote: each page whose
  *   files did not change since is rebuilt from the facts kept there instead of analyzed. The load
@@ -27,7 +26,6 @@ export const loadProjectForSearch = (
   Effect.tryPromise({
     try: () =>
       loadProjectCorpus(input, {
-        renderModules: "skip",
         ...(cacheDirectory === undefined
           ? {}
           : {
@@ -68,10 +66,8 @@ export const checkFiguresIn = (
   });
 
 /**
- * Checks the reader settings of one docs resource with the rules a load applies, and loads no page.
- * It succeeds with why the reader refuses them, or `undefined` when it accepts them.
+ * Checks one docs resource with the reader's own load: why the reader refuses it, or which imports
+ * make it skip a page.
  */
-export const checkSettingsOf = (
-  resource: ReaderResource,
-): Effect.Effect<ResourceRefusal | undefined> =>
+export const checkResourceOf = (resource: ReaderResource): Effect.Effect<ResourceCheck> =>
   Effect.promise(() => checkReaderResource(resource));

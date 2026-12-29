@@ -53,7 +53,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
         const report = yield* doctorIn(fixture).pipe(
           Effect.provideService(ReaderCorpus, {
             checkFigures: () => Effect.die("the figure check is not used here"),
-            checkSettings: () => Effect.die("the settings check is not used here"),
+            checkResource: () => Effect.die("the resource check is not used here"),
             loadProject: () =>
               Effect.fail(new ReaderSearchError({ kind: "read", message: "corpus exploded" })),
           }),

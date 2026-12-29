@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageAt, pageRoute, servesRoute } from "./page-route.ts";
+import { pageAt, pageRoute, servesRoute, skippedPages } from "./page-route.ts";
 
 const pages = [
   { route: "/docs/personal-brain/tack/guide" },
@@ -41,6 +41,38 @@ describe("pageRoute", () => {
     const page = { route: pageRoute(resource, "specs/index.mdx") };
 
     expect(pageAt([page], "/docs/personal-brain/tack/specs/")).toBe(page);
+  });
+});
+
+describe("skippedPages", () => {
+  const tack = {
+    sourceRegistrationId: "personal-brain",
+    name: "tack",
+    directoryPath: "/Users/ada/brain/docs",
+  };
+  const issue = {
+    resource: { sourceRegistrationId: "personal-brain", name: "tack" },
+    sourcePath: "/Users/ada/brain",
+    code: "document-load",
+    path: "/Users/ada/brain/docs/specs/index.mdx",
+    message: "/Users/ada/brain/docs/specs/index.mdx:3: imported source ./gone.ts cannot be read.",
+  };
+
+  it("gives a skipped page the route it gets once it loads, with why it was skipped", () => {
+    const skipped = skippedPages([{ ...tack, name: "other" }, tack], [issue]);
+
+    expect(skipped).toEqual([
+      { path: issue.path, route: pageRoute(tack, "specs/index.mdx"), message: issue.message },
+    ]);
+    expect(pageAt(skipped, "/docs/personal-brain/tack/specs")).toBe(skipped[0]);
+  });
+
+  it("names no page for an unavailable resource, or one no resource holds", () => {
+    const { path: _path, ...unavailable } = issue;
+
+    expect(skippedPages([tack], [unavailable])).toEqual([]);
+    expect(skippedPages([], [issue])).toEqual([]);
+    expect(skippedPages([{ ...tack, directoryPath: "/Users/ada/brain/doc" }], [issue])).toEqual([]);
   });
 });
 

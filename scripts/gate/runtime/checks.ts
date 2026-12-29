@@ -329,6 +329,32 @@ const readerChecks = async ({ settings, world, tack: { run, succeed }, check }: 
       succeed(["sync", "--project", "gate", "--apply"]);
       searchFinds();
     });
+    await check("reader-imports", () => {
+      // The CLI's package holds no compiler: it takes the one of the reader's package beside it.
+      const source = join(world.scratch, "fixture/imports");
+      mkdirSync(join(source, "docs"), { recursive: true });
+      writeFileSync(
+        join(source, "tack.yaml"),
+        "version: 1\nname: imports\ndocs: [{name: notes, path: docs}]\n",
+      );
+      writeFileSync(
+        join(source, "docs/_card.tsx"),
+        'import { useState } from "react";\nexport const Card = () => <b>{useState<number>(1)[0]}</b>;\n',
+      );
+      writeFileSync(
+        join(source, "docs/healthy.mdx"),
+        '# Healthy\n\nimport { Card } from "./_card.tsx"\n\n<Card />\n',
+      );
+      writeFileSync(join(source, "docs/bad.mdx"), '# Bad\n\nimport "tack-missing-package"\n');
+      const { findings } = record(run(["source", "check", source])["result"]);
+      const found = (Array.isArray(findings) ? findings : []).map(record);
+      if (
+        found.length !== 1 ||
+        found[0]?.["code"] !== "document-load" ||
+        String(found[0]["file"]).endsWith("docs/bad.mdx") === false
+      )
+        throw new Error(`Expected the one bad import: ${JSON.stringify(findings)}`);
+    });
     await check("reader-http", () => readerServesPage(settings, world));
     // Search still finds the page once a reader session has written the project's reader cache.
     await check("reader-search-cached", searchFinds);

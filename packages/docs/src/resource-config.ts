@@ -12,6 +12,7 @@ import {
   type InvalidReaderSettings,
 } from "./config.ts";
 import { errorText } from "./error-text.ts";
+import { allInOrder, checkSourceModule } from "./import-check.ts";
 import type { ReaderResource, ReaderSettings } from "./types.ts";
 
 const decodeSourceDeclaration = Schema.decodeUnknownResult(
@@ -95,8 +96,8 @@ async function loadResourceSettings(resource: ReaderResource, source: string, di
 
 /**
  * Resolves the folders and the reader settings of one docs resource, or throws the reason the
- * reader refuses it. Every rule about settings is met here, so the reader, search and
- * `tack source check` accept and refuse the same ones.
+ * reader refuses it. Every rule about settings is met here, the source modules they name included,
+ * so the reader, search and `tack source check` accept and refuse the same ones.
  */
 export async function resolveReaderResource(
   resource: ReaderResource,
@@ -117,6 +118,11 @@ export async function resolveReaderResource(
   ) {
     throw new ReaderConfigurationError(outsideResource("archive folders"));
   }
+  // One module may supply more than one of them.
+  const modules = [settings.navigation, settings.layouts, settings.components].flatMap(
+    ({ module }) => (module === undefined ? [] : [module]),
+  );
+  await allInOrder([...new Set(modules)].map((module) => checkSourceModule(module, sourceRoot)));
   return { resource: { ...resource, sourcePath: sourceRoot, directoryPath }, settings };
 }
 
@@ -133,13 +139,3 @@ export const resourceRefusal = (error: unknown): ResourceRefusal => ({
     ? { invalidSettings: error.invalidSettings }
     : {}),
 });
-
-/**
- * Checks the reader settings of one docs resource without loading a page.
- *
- * @returns Why the reader refuses the resource, or `undefined` when it accepts it.
- */
-export const checkReaderResource = (
-  resource: ReaderResource,
-): Promise<ResourceRefusal | undefined> =>
-  resolveReaderResource(resource).then(() => undefined, resourceRefusal);

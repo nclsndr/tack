@@ -169,6 +169,46 @@ describe("reader layout", () => {
       renderToStaticMarkup(readerLayout({ boot: { ...boot, pages: [] }, sourceModules: {} })),
     ).toContain("No pages");
   });
+  it("says why at the address of a skipped page, also when no page loads", () => {
+    const message = "/repo/docs/oncall.mdx:3: imported source ./gone.ts cannot be read.";
+    const skipping: ReaderBoot = {
+      ...boot,
+      resources: [
+        {
+          sourceRegistrationId: "team",
+          name: "handbook",
+          sourcePath: "/repo",
+          directoryPath: "/repo/docs",
+        },
+      ],
+      issues: [
+        {
+          resource: { sourceRegistrationId: "team", name: "handbook" },
+          sourcePath: "/repo",
+          code: "document-load",
+          path: "/repo/docs/oncall.mdx",
+          message,
+        },
+      ],
+    };
+    const shown = (pathname: string, pages: ReaderBoot["pages"]) => {
+      route.pathname = pathname;
+      return renderToStaticMarkup(
+        readerLayout({ boot: { ...skipping, pages }, sourceModules: {} }),
+      );
+    };
+
+    [[page], []].forEach((pages) => {
+      const html = shown("/docs/team/handbook/oncall", pages);
+      expect(html).toContain("<h1>Page skipped</h1>");
+      expect(html).toContain(message);
+      expect(html).toMatch(/href="[a-z]+:\/\/file\/repo\/docs\/oncall\.mdx:1"/);
+      expect(html).not.toContain("Page not found");
+      expect(html).not.toContain("No pages</h1>");
+    });
+    expect(shown("/docs/team/handbook/other", [page])).toContain("Page not found");
+    expect(shown("/", [])).not.toContain("Page skipped");
+  });
   it("hands the folder navigation to a repository navigation module", () => {
     const html = renderToStaticMarkup(
       readerLayout({

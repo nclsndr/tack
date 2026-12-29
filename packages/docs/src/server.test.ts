@@ -877,6 +877,39 @@ describe("reader render changes", () => {
       await server.close();
     }
   }, 20000);
+  it("skips alone a page with a bad import, and serves it once the import is repaired", async () => {
+    const root = await fixture();
+    const page = join(root, "pages", "bad.mdx");
+    await writeFile(page, '# Bad\n\nimport { x } from "./gone.ts"\n');
+    const server = await startReader({
+      projectRoot: root,
+      port: 0,
+      open: false,
+      diagnostic: () => undefined,
+    });
+    const statusOf = async () =>
+      (await fetch(`${server.url}/docs/reader-fixture/docs/pages/bad`)).status;
+    try {
+      const boot = await (await fetch(server.url + "/__tack/boot")).json();
+      expect(boot.pages).toHaveLength(1);
+      expect(boot.issues).toMatchObject([
+        {
+          code: "document-load",
+          path: page,
+          message: expect.stringContaining(`${page}:3: imported source ./gone.ts cannot be read.`),
+        },
+      ]);
+      // The shell loads at the skipped page's address and says why; no page is served there.
+      expect(await statusOf()).toBe(404);
+
+      await writeFile(join(root, "pages", "gone.ts"), "export const x = 1;\n");
+
+      await expect.poll(statusOf, { timeout: 15000, interval: 150 }).toBe(200);
+      expect((await published(server.url)).corpus.issues).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  }, 30000);
   it("answers 404 with the reader shell at a route no page has, and 200 at every page", async () => {
     const root = await fixture();
     const server = await startReader({

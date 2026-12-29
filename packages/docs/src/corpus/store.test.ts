@@ -82,6 +82,7 @@ const storedEntry = (title: string): StoredEntry => {
     links: [],
     icons: [],
     checks: { icons: [], components: [], metadata: [] },
+    moduleImports: [],
   };
   return { digest: "digest", reads: [["/docs/part.ts", "/docs/part.ts", "part"]], facts };
 };

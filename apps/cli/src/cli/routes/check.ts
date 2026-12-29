@@ -32,7 +32,7 @@ const documentRulesOff = (extension: string, documents: ReadonlyArray<string>) =
     paths: [...documents],
     next: ["tack", "extension", "enable", extension],
   },
-  message: `The check found ${documents.length === 1 ? "a document" : `${documents.length} documents`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons, components and frontmatter, and any reader settings.`,
+  message: `The check found ${documents.length === 1 ? "a document" : `${documents.length} documents`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons, components, imports and frontmatter, and any reader settings.`,
   severity: "info" as const,
 });
 

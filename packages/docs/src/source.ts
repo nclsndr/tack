@@ -12,7 +12,15 @@ import {
   type AnalysisReads,
   type CorpusLoad,
 } from "./corpus/loader.ts";
+import { errorText } from "./error-text.ts";
 import { globMatcher } from "./host.ts";
+import {
+  allInOrder,
+  createImportCheck,
+  PageImportError,
+  unusableImport,
+  type ModuleImport,
+} from "./import-check.ts";
 import { checkDocumentIcons, documentIconUses } from "./icons/usage.ts";
 import { documentQuestions } from "./authoring/questions.ts";
 import { pageRoute } from "./model/page-route.ts";
@@ -102,22 +110,32 @@ function readableNode(node: RootContent): string {
   return "";
 }
 
+/** Every module a document's own text loads: its imports, those for side effects too, and re-exports. */
 function pageImports(path: string, tree: Root): PageImport[] {
   return tree.children.flatMap((node) => {
     if (node.type !== "mdxjsEsm") return [];
     return (
       node.data?.estree?.body.flatMap((declaration) => {
         if (
-          declaration.type !== "ImportDeclaration" ||
-          typeof declaration.source.value !== "string" ||
-          declaration.specifiers.length === 0
+          (declaration.type !== "ImportDeclaration" &&
+            declaration.type !== "ExportNamedDeclaration" &&
+            declaration.type !== "ExportAllDeclaration") ||
+          typeof declaration.source?.value !== "string"
         )
           return [];
+        const { startLine, endLine } = sourceReference(path, node);
         return [
           {
             specifier: declaration.source.value,
-            identifiers: declaration.specifiers.map((specifier) => specifier.local.name),
-            source: sourceReference(path, node),
+            identifiers:
+              declaration.type === "ImportDeclaration"
+                ? declaration.specifiers.map((specifier) => specifier.local.name)
+                : [],
+            source: {
+              path,
+              startLine: declaration.loc?.start.line ?? startLine,
+              endLine: declaration.loc?.end.line ?? endLine,
+            },
           },
         ];
       }) ?? []
@@ -405,6 +423,7 @@ function wholeFile(
 /**
  * The file an import of a page names, read through `reads`: each path it may resolve to is
  * probed in turn, and the first that exists inside the source root and can be read is the import.
+ * It fails with the reason alone: the caller knows which document or module holds the import.
  */
 async function localImport(
   path: string,
@@ -443,13 +462,13 @@ async function localImport(
       difference.startsWith(`..${sep}`) === true ||
       isAbsolute(difference) === true
     ) {
-      throw new ReaderConfigurationError(outsideSource(`${path}: imported source ${specifier}`));
+      throw new ReaderConfigurationError(outsideSource(`imported source ${specifier}`));
     }
     if (found.text !== undefined)
       return { path: found.real, source: found.text, implementationOnly: false };
   }
   throw new ReaderConfigurationError(
-    `${path}: imported source ${specifier} cannot be read. Install dependencies explicitly or fix the relative import.`,
+    `imported source ${specifier} cannot be read. Install dependencies explicitly or fix the relative import.`,
   );
 }
 
@@ -499,9 +518,16 @@ async function dataSources(
       /\b(?:import|export)\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?|[\w$]+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+[\w$]+))?)\s+from\s*["']([^"']+)["']/g,
     ),
   ].map((match) => match[1] ?? "");
-  const dependencies = await Promise.all(
+  const dependencies = await allInOrder(
     specifiers.map(async (specifier) => {
-      const source = await localImport(imported.path, specifier, context.sourceRoot, context.reads);
+      const source = await localImport(
+        imported.path,
+        specifier,
+        context.sourceRoot,
+        context.reads,
+      ).catch((error: unknown) => {
+        throw new ReaderConfigurationError(`${imported.path}: ${errorText(error)}`);
+      });
       return source === undefined || source.implementationOnly === true
         ? []
         : dataSources(source, visited, context);
@@ -512,6 +538,9 @@ async function dataSources(
     (source, index) => sources.findIndex((entry) => entry.path === source.path) === index,
   );
 }
+
+/** The files whose text an import includes in the document, instead of loading a module. */
+const fragmentExtensions = [".md", ".mdx"];
 
 async function contributorsFor(
   path: string,
@@ -524,25 +553,38 @@ async function contributorsFor(
   readable: string;
   /** The text of each file the blocks were cut from: this one and each fragment it includes. */
   texts: ReadonlyMap<string, string>;
+  /** Each module and package the document imports, then those of each fragment it includes. */
+  imports: readonly ModuleImport[];
 }> {
   const parsed = parseSource(path, source, context.trees);
-  const dependencies = await Promise.all(
+  const placeOfImport = ({ specifier, source: { startLine } }: PageImport) => ({
+    file: path,
+    line: startLine,
+    specifier,
+  });
+  const dependencies = await allInOrder(
     parsed.imports.map(async (entry) => ({
       entry,
-      imported: await localImport(path, entry.specifier, context.sourceRoot, context.reads),
+      imported: await localImport(path, entry.specifier, context.sourceRoot, context.reads).catch(
+        (error: unknown) => {
+          throw new PageImportError(placeOfImport(entry), errorText(error));
+        },
+      ),
     })),
   );
-  const resolved = await Promise.all(
+  const resolved = await allInOrder(
     dependencies.map(async ({ entry, imported }) => {
       if (imported === undefined || seen.has(imported.path) === true)
         return { entry, imported, fragment: undefined, dataFiles: [], readerReadable: undefined };
-      const fragment = [".md", ".mdx"].includes(extname(imported.path))
+      const fragment = fragmentExtensions.includes(extname(imported.path))
         ? await contributorsFor(
             imported.path,
             imported.source,
             new Set([...seen, imported.path]),
             context,
-          )
+          ).catch((error: unknown) => {
+            throw unusableImport(placeOfImport(entry), error);
+          })
         : undefined;
       const dataFiles =
         fragment === undefined &&
@@ -550,7 +592,9 @@ async function contributorsFor(
         parsed.blocks.some(
           (block) => entry.identifiers.some((identifier) => usedAsData(block, identifier)) === true,
         ) === true
-          ? await dataSources(imported, seen, context)
+          ? await dataSources(imported, seen, context).catch((error: unknown) => {
+              throw unusableImport(placeOfImport(entry), error);
+            })
           : [];
       return {
         entry,
@@ -648,6 +692,14 @@ async function contributorsFor(
       [path, source],
       ...resolved.flatMap(({ fragment }) => (fragment === undefined ? [] : [...fragment.texts])),
     ]),
+    imports: resolved.flatMap(({ entry, imported, fragment }): readonly ModuleImport[] => {
+      if (imported === undefined) return [placeOfImport(entry)];
+      if (fragmentExtensions.includes(extname(imported.path)) === true)
+        return fragment?.imports ?? [];
+      return imported.implementationOnly === true
+        ? []
+        : [{ ...placeOfImport(entry), module: imported.path }];
+    }),
   };
 }
 
@@ -726,6 +778,7 @@ export async function analyzeCorpusPage(
       page,
       analyzed.blocks.map((block) => block.readable.length),
       servedFacts(path, source, trees),
+      contributions.imports,
     ),
     source,
     texts: contributions.texts,
@@ -791,6 +844,8 @@ function loadPage(
 /**
  * Reads only explicitly included documents, walking the content roots on every call. Each selected
  * document loads on its own, so one bad document is reported without hiding its healthy siblings.
+ * A document loads when it can be analyzed and the reader can load everything it and its fragments
+ * import.
  * @param load - The load of a loader that may reuse a page analyzed before; without one, every
  *   page is analyzed.
  */
@@ -802,10 +857,15 @@ export async function loadCorpusReport(
   if (load === undefined)
     return createCorpusLoader().load((fresh) => loadCorpusReport(settings, options, fresh));
   const paths = await selectedFiles(settings, options.extensions ?? [".mdx"]);
+  const checkImports = createImportCheck(settings.sourceRoot);
   const results = await Promise.all(
     paths.map(async (path) => {
       try {
-        return { path, page: await loadPage(settings, options, path, load) };
+        const page = await loadPage(settings, options, path, load);
+        // Checked on every load, and never kept: installing a package changes the answer, and no
+        // file a page's analysis read.
+        await checkImports(load.factsFor(page).moduleImports);
+        return { path, page };
       } catch (cause) {
         return { path, cause };
       }

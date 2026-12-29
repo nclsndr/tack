@@ -5,7 +5,7 @@ import {
   checkBrowserBuild,
   globMatcher,
   readerProcesses,
-  resolveModule,
+  packageResolver,
   scanImports,
   transpile,
 } from "./host.ts";
@@ -87,11 +87,12 @@ describe("module tools", () => {
       "node_modules/widget/browser.js": "export default 1;\n",
       "docs/page.mdx": "# Page\n",
     });
+    const resolvePackage = packageResolver();
 
-    expect(await resolveModule("widget", join(root, "docs/page.mdx"))).toBe(
+    expect(await resolvePackage("widget", join(root, "docs/page.mdx"))).toBe(
       join(root, "node_modules/widget/browser.js"),
     );
-    await expect(resolveModule("missing-widget", join(root, "docs/page.mdx"))).rejects.toThrow();
+    await expect(resolvePackage("missing-widget", join(root, "docs/page.mdx"))).rejects.toThrow();
   });
 
   it("compiles a browser entry with its stylesheets and assets, and reports what fails to resolve", async () => {

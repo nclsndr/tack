@@ -33,7 +33,7 @@ const readerConfig = (content: string, components?: string) =>
 
 it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
   readerIt.effect(
-    "keeps healthy documents and resources searchable beside broken siblings and render modules",
+    "keeps healthy documents and resources searchable beside broken siblings and source modules",
     () =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
@@ -54,24 +54,33 @@ it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
               "  - name: broken",
               "    path: broken",
               "    reader: broken.reader.yaml",
+              "  - name: styled",
+              "    path: styled",
+              "    reader: styled.reader.yaml",
               "  - name: healthy",
               "    path: healthy",
               "",
             ].join("\n"),
           );
-          // A render-only module failure must not hide plain Markdown hits.
-          yield* write("guides.reader.yaml", readerConfig("guides", "components.tsx"));
+          yield* write("guides.reader.yaml", readerConfig("guides"));
+          // A source module that does not compile leaves only its resource unavailable.
+          yield* write("styled.reader.yaml", readerConfig("styled", "components.tsx"));
           yield* write("components.tsx", "export const components = {{{ not valid\n");
+          yield* write("styled/hidden.md", "# Hidden\n\nuniqueneedle styled\n");
           yield* write("guides/one.md", "# One\n\nuniqueneedle in one\n");
           yield* write("guides/two.md", "# Two\n\nuniqueneedle in two\n");
           yield* write("guides/three.mdx", "# Three\n\nuniqueneedle in three\n");
           yield* write("guides/bad-one.mdx", "# Bad\n\n<Unclosed>\n");
           yield* write("guides/bad-two.mdx", 'import Gone from "./missing.mdx"\n\n<Gone />\n');
+          yield* write(
+            "guides/bad-three.mdx",
+            'import { x } from "tack-missing-package"\n\nuniqueneedle in bad three {x}\n',
+          );
           // One broken reader configuration leaves only that resource unavailable.
           yield* write("broken.reader.yaml", "version: 1\ncontent: [unterminated\n");
           yield* write("broken/hidden.md", "# Hidden\n\nuniqueneedle hidden\n");
           yield* write("healthy/visible.md", "# Visible\n\nuniqueneedle visible\n");
-          for (const name of ["guides", "broken", "healthy"]) {
+          for (const name of ["guides", "broken", "styled", "healthy"]) {
             expectSuccess(
               yield* hostTack(fixture, ["docs", "attach", name, "--project", "workspace"]),
             );
@@ -99,12 +108,14 @@ it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
           const documentIssues = result.issues.filter((issue) => issue.code === "document-load");
           expect(documentIssues.map((issue) => path.basename(issue.path ?? "")).sort()).toEqual([
             "bad-one.mdx",
+            "bad-three.mdx",
             "bad-two.mdx",
           ]);
           for (const issue of documentIssues) expect(issue.message).toContain(issue.path);
           const resourceIssues = result.issues.filter((issue) => issue.code === "resource-load");
-          expect(resourceIssues.map((issue) => issue.resource.name)).toEqual(["broken"]);
+          expect(resourceIssues.map((issue) => issue.resource.name)).toEqual(["broken", "styled"]);
           expect(resourceIssues[0]?.message).not.toContain("at line");
+          expect(resourceIssues[1]?.message).toContain("components.tsx:1: ");
 
           const listed = expectPartial(
             yield* hostTack(fixture, ["docs", "list", "--project", "workspace"]),

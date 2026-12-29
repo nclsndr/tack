@@ -4,21 +4,29 @@
  * transpilation, import scanning, module resolution, a browser compile check and glob matching.
  */
 import { spawn as spawnChild } from "node:child_process";
-import { createRequire } from "node:module";
 import { dirname, resolve as resolvePath } from "node:path";
 import { Readable } from "node:stream";
 import { globOptions, patternGlob } from "@tackup/definitions";
 import { Parser } from "acorn";
 import type * as Esbuild from "esbuild";
 import picomatch from "picomatch";
+import { readerPackageLoader } from "./reader-files.ts";
+
+/** Where Rspack and esbuild load from. Tests replace `loader` to model a missing payload package. */
+export const readerPackages = { loader: readerPackageLoader };
+
+const readerPackage = (name: string): unknown => {
+  const load = readerPackages.loader();
+  if (load === undefined) throw new Error(`${name} needs @tackup/docs, which is not installed.`);
+  return load(name);
+};
 
 // Rspack's native binding and esbuild load on first use: most reader calls never need them.
-const require = createRequire(import.meta.url);
 const rspack = (): typeof import("@rspack/core").experiments =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `require` is untyped; the import type names the module it loads.
-  (require("@rspack/core") as typeof import("@rspack/core")).experiments;
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `require` is untyped; the import type names the module it loads.
-const esbuild = () => require("esbuild") as typeof Esbuild;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A loaded package is untyped; the import type names it.
+  (readerPackage("@rspack/core") as typeof import("@rspack/core")).experiments;
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A loaded package is untyped; the import type names it.
+const esbuild = () => readerPackage("esbuild") as typeof Esbuild;
 
 /** The parts of a child process the reader uses. */
 export type ReaderProcess = {
@@ -139,19 +147,23 @@ export const scanImports = (source: string, loader: ModuleLoader): ReadonlyArray
     Parser.parse(transpile(source, loader), { ecmaVersion: "latest", sourceType: "module" }),
   );
 
-let resolver: InstanceType<ReturnType<typeof rspack>["resolver"]["ResolverFactory"]> | undefined;
-
-/** Resolves a package the way a browser bundle would, from the file that imports it. */
-export const resolveModule = async (specifier: string, fromFile: string): Promise<string> => {
-  resolver ??= new (rspack().resolver.ResolverFactory)({
-    conditionNames: ["browser", "import", "module", "default"],
-    mainFields: ["browser", "module", "main"],
-    extensions: [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json"],
-  });
-  const result = await resolver.async(dirname(fromFile), specifier);
-  if (typeof result.path !== "string")
-    throw new Error(result.error ?? `Cannot resolve ${specifier}.`);
-  return result.path;
+/**
+ * Resolves packages the way a browser bundle would, each from the file that imports it. A resolver
+ * remembers what it did not find, so a caller that outlives an install takes a new one per load.
+ */
+export const packageResolver = () => {
+  let resolver: InstanceType<ReturnType<typeof rspack>["resolver"]["ResolverFactory"]> | undefined;
+  return async (specifier: string, fromFile: string): Promise<string> => {
+    resolver ??= new (rspack().resolver.ResolverFactory)({
+      conditionNames: ["browser", "import", "module", "default"],
+      mainFields: ["browser", "module", "main"],
+      extensions: [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json"],
+    });
+    const result = await resolver.async(dirname(fromFile), specifier);
+    if (typeof result.path !== "string")
+      throw new Error(result.error ?? `Cannot resolve ${specifier}.`);
+    return result.path;
+  };
 };
 
 /** The outcome of compiling one browser entry: its error messages when it fails. */

@@ -1,13 +1,40 @@
-import type { DocsResourceReference } from "../types.ts";
+import type { DocsResourceReference, ReaderResourceIssue } from "../types.ts";
 
 /**
  * The route the reader serves a page at: `/docs/`, its resource's source registration and name, and
- * its path inside the resource's directory without the `.md` or `.mdx` extension. `tack docs serve
- * --page` and `docs review wait` name a page that fails to load by the same route.
+ * its path inside the resource's directory without the `.md` or `.mdx` extension.
  * @param relativePath - The page's path from its resource's directory, with `/` separators.
  */
 export const pageRoute = (resource: DocsResourceReference, relativePath: string): string =>
   `/docs/${resource.sourceRegistrationId}/${resource.name}/${relativePath.replace(/\.mdx?$/, "")}`;
+
+/** A page a load skipped: its document, the route it gets once the document loads, and why. */
+export type SkippedPage = {
+  readonly path: string;
+  readonly route: string;
+  readonly message: string;
+};
+
+/**
+ * The pages `issues` say a load skipped. The reader shows the reason at the route, and `tack docs
+ * serve --page` and `docs review wait` name the page by it.
+ * @param resources - The loaded resources, whose directories the issues' paths lie in.
+ */
+export const skippedPages = (
+  resources: readonly (DocsResourceReference & { readonly directoryPath: string })[],
+  issues: readonly ReaderResourceIssue[],
+): readonly SkippedPage[] =>
+  issues.flatMap(({ path, resource, message }) => {
+    const directory = resources.find(
+      ({ sourceRegistrationId, name }) =>
+        sourceRegistrationId === resource.sourceRegistrationId && name === resource.name,
+    )?.directoryPath;
+    return path === undefined ||
+      directory === undefined ||
+      path.startsWith(`${directory}/`) === false
+      ? []
+      : [{ path, route: pageRoute(resource, path.slice(directory.length + 1)), message }];
+  });
 
 /** A route without a trailing `/index` or `/`: the reader serves `a/index` at `a/`, as Rspress does. */
 const folded = (path: string): string => path.replace(/\/index$/, "").replace(/\/$/, "");
