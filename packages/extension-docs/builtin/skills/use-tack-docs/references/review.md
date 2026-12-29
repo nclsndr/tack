@@ -36,5 +36,6 @@ The person's words review the page: they ask for changes to it, and anything wid
 
 - The reader says `The reader answers only to this machine.`: the page was opened under another host name, such as a tunnel's, where it loads and takes no review. Give the URL `tack docs serve` printed, to open on this machine.
 - `docs-review-unreadable`, a warning: a pending file is not a review this Tack reads, usually written by another version. The message names it and the wait goes past it. Ask before moving it away: it holds the person's words.
+- The page's URL shows "Page skipped": its document has an import the reader cannot load, or does not parse, so the page takes no review. The reason names the file and the line; run `tack source check PAGE`, fix it, and the page comes back at the same URL.
 - `docs-review-page`: `--page` of `docs serve` or `docs review wait` names no page of the project's docs, or several. Name the page by its document's path in its source, docs folder included.
 - `docs-review-folder`: the review folder in the state directory cannot be made or read.

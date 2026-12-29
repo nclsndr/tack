@@ -38,6 +38,7 @@ and logs any difference: a missed dependency shows there. Each load then costs a
 | `src/server.ts`                                 | `@tackup/docs/server`: `startReader`, which runs the engine in its own process over `ReaderEngineRpcs`     |
 | `src/search.ts`, `src/search-entry.ts`          | `@tackup/docs/search-core` (browser-safe matching, `resourceIdentity`) and `@tackup/docs/search` (loader)  |
 | `src/corpus-effects.ts`, `src/corpus-errors.ts` | `@tackup/docs/corpus` and `@tackup/docs/errors`: loading saved docs and checking figures, as Effects       |
+| `src/import-check.ts`                           | Whether the reader can load what a document or a source module imports; every corpus load applies it       |
 | `src/figures/`                                  | The figure components and their frame; `reference.ts` holds the contracts the skill reference is made from |
 | `src/icons/`                                    | The icon set: `catalog.generated.ts`, written from `curated.ts` and the installed `lucide-react`           |
 | `src/authoring/`                                | `Callout`, `Tabs`, `Term`, `Question` and `check.ts`, which finds each component misuse by line            |

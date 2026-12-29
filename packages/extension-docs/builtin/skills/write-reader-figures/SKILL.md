@@ -63,4 +63,4 @@ Check the source that holds the document, and repeat until clean. The path of th
 tack source check docs/architecture.mdx
 ```
 
-A path needs no registered state and no browser. It prints file:line findings from the reader's own figure, icon, component and frontmatter rules, such as `icon-unknown` and `component-issue`. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.
+A path needs no registered state and no browser. It prints file:line findings from the reader's own figure, icon, component, import and frontmatter rules, such as `icon-unknown`, `component-issue` and `document-load`, an import the reader cannot load, which skips the page. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.

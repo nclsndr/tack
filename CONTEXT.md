@@ -780,8 +780,10 @@ The attached docs resource a project selects as its default destination for new 
 _Avoid_: reader corpus, implicit project folder
 
 **Corpus**:
-The saved documents selected from a project's attached docs resources for reading and search.
-Resource issues can leave a corpus explicitly incomplete.
+The saved documents selected from a project's attached docs resources for reading and search. One
+load decides what is in it, for the reader, search, `tack docs` and `tack source check`: a document
+joins when it can be read and everything it imports can be loaded. Skipped documents and resource
+issues leave a corpus explicitly incomplete.
 _Avoid_: entire source tree, current working directory, copied documentation
 
 **Document**:
@@ -796,6 +798,12 @@ What the reader renders from one document, at its route `/docs/SOURCE_ID/NAME/PA
 the navigation, its URL, and the text a person reads, comments on and reviews there. The reader
 shows pages built from documents. Text about the reader, a route, a URL or a review says page.
 _Avoid_: document (for what the reader shows), view, screen
+
+**Skipped page**:
+The page of a document that a load left out of the corpus, alone, because the document does not parse
+or imports something the reader cannot load. It keeps its route, where the reader shows the reason,
+and it comes back once the cause is fixed. The reason is worked out by each load and never stored.
+_Avoid_: missing page, broken page, unavailable page
 
 **Block**:
 One top-level part of a document, as its page shows it: a paragraph, a heading, a list or a figure,
@@ -818,7 +826,8 @@ _Avoid_: reader configuration, reader config
 
 **Source module**:
 A module of a docs resource's own source that supplies the reader's Navigation, layouts or components
-for that resource's pages only. Reader settings name it.
+for that resource's pages only. Reader settings name it, so one that does not compile is a refused
+setting: its whole resource leaves the corpus. A module that a document imports is not one.
 _Avoid_: customization, theme, plugin
 
 **Reader session**:

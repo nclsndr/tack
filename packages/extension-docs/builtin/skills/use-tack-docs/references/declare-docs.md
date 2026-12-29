@@ -42,6 +42,18 @@ docs:
 
 The reader refuses any other key, an empty pattern, a pattern that starts with `!` or `/`, and a path that leaves the docs resource or the source: the docs resource then loads no document. While docs is on, `tack source check SOURCE` reports it as `reader-settings-invalid`, with the reader's reason and what to edit, and `tack docs --project PROJECT` lists the resource as unavailable. While docs is off, the settings are not checked and break nothing.
 
+A `navigation`, `layouts` or `components` module that does not compile, or that imports a file or a package that cannot be found, is refused the same way: its docs resource loads no document, in the reader, in `docs search` and in `docs`.
+
+## What documents import
+
+A document loads when the reader can load everything it imports, through the `.mdx` files it includes too: each file exists inside the source, each package is installed in a `node_modules` folder the document can reach, and each module compiles. One bad import skips that document alone; the other documents of the resource load. React, React DOM and `@tackup/docs` come from the reader; Tack installs no other package.
+
+- `tack source check SOURCE` reports it as the error `document-load`, in the file and on the line of the import. Fix that line, or the file it names, and check again.
+- `docs search` lists it under Coverage issues and `docs` under the documents that failed to load, and both exit 1. A skipped document gives no hit.
+- In `docs serve`, the page's own URL shows "Page skipped" and the reason, and the page comes back there once the cause is fixed. After you install a package, save any file of a source: the running reader does not watch `node_modules`.
+
+The warning `document-imports-unchecked` at a docs entry means `@tackup/docs` is not installed, so packages and modules were not checked, and search keeps their documents. A clean check does not then prove that the pages load: `tack doctor` names the command that installs the package.
+
 ## The source folder
 
 A `docs` entry `.` makes the whole source folder one docs resource, named by the entry's `name`. Like any `.` entry it declares that one kind: `tack source check` refuses each other resource key with `declaration-schema-invalid`.
