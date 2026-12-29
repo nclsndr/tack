@@ -83,13 +83,16 @@ export type SettingsEntryConflict = typeof SettingsEntryConflictSchema.Type;
 /**
  * A selected hook the harness does not get, as it cannot run it whole: the `events` it names that
  * the harness never runs, the `handlerTypes` it uses that the harness does not run, and the
- * `handlerKeys` of a handler it runs that it does not take. At least one is not empty.
+ * `handlerKeys` of a handler it runs that it does not take; or, as `hookFolder`, that it names its
+ * hook folder, a path of this machine, and the file is a shared hook file, which a team may commit.
+ * At least one holds.
  */
 const SkippedHookSchema = Schema.Struct({
   resource: HookAddressSchema,
   events: Schema.Array(Schema.String),
   handlerTypes: Schema.Array(Schema.String),
   handlerKeys: Schema.Array(Schema.String),
+  hookFolder: Schema.optionalKey(Schema.Literal(true)),
 });
 /** A selected hook the harness does not get, with what of it the harness cannot run. */
 export type SkippedHook = typeof SkippedHookSchema.Type;

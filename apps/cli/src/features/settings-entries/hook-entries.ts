@@ -13,12 +13,12 @@ import {
   documentAfter,
   planSettingsFile,
   recordsAfter,
+  selectedHookOf,
   unreadableConflictOf,
   type SelectedHook,
   type SettingsObservation,
 } from "../../domain/settings-entries/planning.ts";
 import {
-  hookEntriesOf,
   readSettingsDocument,
   settingsText,
 } from "../../domain/settings-entries/settings-document.ts";
@@ -166,9 +166,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
       const selected = (unit.delivers ? selectedDependencyAddresses(unit.resolution) : []).flatMap(
         (address): ReadonlyArray<SelectedHook> => {
           const hook = hooks.get(resourceAddressIdentity(address));
-          return hook === undefined || inScope(address) === false
-            ? []
-            : [{ resource: hook.address, entries: hookEntriesOf(hook.hooks) }];
+          return hook === undefined || inScope(address) === false ? [] : [selectedHookOf(hook)];
         },
       );
       const fileRecords = recordsOfFile(state.data.settingsEntries ?? [], unit.settingsPath);

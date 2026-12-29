@@ -15,6 +15,7 @@ import {
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { runSettingsHooks } from "#test/support/process.ts";
 import { declare, seedSource, skillText, write } from "#test/support/source-tree.ts";
 import { flat, hostTack, humanTack, type TackWorld } from "#test/support/tack-world.ts";
 
@@ -146,6 +147,32 @@ it.layer(LiveTestLayer)("a bundle revision nothing refers to", (test) => {
           });
         }),
       true,
+    ),
+  );
+
+  test.effect("goes with the script of its hook, whose entry then runs the later one", () =>
+    withRevisions((world) =>
+      Effect.gen(function* () {
+        const revision = (name: string) =>
+          exportRevision(world, name, ["keep"], {
+            hook: true,
+            script: `#!/bin/sh\necho ${name}\n`,
+          });
+        const early = yield* revision("early");
+        const late = yield* revision("late");
+        const printed = runSettingsHooks(
+          `${world.primaryRoot}/.claude/settings.local.json`,
+          world.primaryRoot,
+        );
+        yield* applyBundle(world, early);
+        expect(yield* printed).toEqual(["early"]);
+        const later = yield* applyBundle(world, late);
+        expect(yield* printed).toEqual(["late"]);
+        expect((yield* revisionsKept(world)).payloads).toEqual([later]);
+        // The entry of a removed project keeps running, and so the script it runs stays.
+        expectSuccess(yield* hostTack(world, ["project", "remove", "workspace", "--apply"]));
+        expect(yield* printed).toEqual(["late"]);
+      }),
     ),
   );
 

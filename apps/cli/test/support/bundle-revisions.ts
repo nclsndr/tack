@@ -17,14 +17,19 @@ export const target = (world: TackWorld) => [
 /**
  * Exports the profile `ci` of a source labelled `tools` as the bundle `name`.tar.gz beside the
  * world, with the named skills, and a hook when `hook` is true. With `readOnlyFolder`, each skill has
- * a folder `references` in mode 555 at the export. The source is then forgotten, as on a machine the
- * bundle travels to.
+ * a folder `references` in mode 555 at the export. With `script`, the hook starts the executable
+ * `review.sh` of that text beside its file. The source is then forgotten, as on a machine the bundle
+ * travels to.
  */
 export const exportRevision = Effect.fnUntraced(function* (
   world: TackWorld,
   name: string,
   skills: ReadonlyArray<string>,
-  { hook = false, readOnlyFolder = false } = {},
+  {
+    hook = false,
+    readOnlyFolder = false,
+    script,
+  }: { readonly hook?: boolean; readonly readOnlyFolder?: boolean; readonly script?: string } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -35,6 +40,11 @@ export const exportRevision = Effect.fnUntraced(function* (
       "tools",
       "skills: [{path: skills}]",
       ...(hook ? ["hooks: [{path: hooks}]"] : []),
+      ...(script === undefined
+        ? []
+        : [
+            "bundle-support: [{kind: hook, name: review-batches, complete: true, files: [], prerequisites: []}]",
+          ]),
       "profiles: [{name: ci, path: ci.yaml}]",
     ),
     "ci.yaml": `version: 1\nname: ci\nmembers: [${[
@@ -50,8 +60,16 @@ export const exportRevision = Effect.fnUntraced(function* (
     ...Object.fromEntries(
       locked.map((skill) => [`skills/${skill}/references/notes.md`, "# Notes\n"]),
     ),
-    ...(hook ? { "hooks/review-batches.json": hookText("tack-review") } : {}),
+    ...(hook
+      ? {
+          "hooks/review-batches.json": hookText(
+            script === undefined ? "tack-review" : "${TACK_HOOK_DIR}/review.sh",
+          ),
+        }
+      : {}),
+    ...(script === undefined ? {} : { "hooks/review.sh": script }),
   });
+  if (script !== undefined) yield* fs.chmod(path.join(source, "hooks", "review.sh"), 0o755);
   /** Sets the mode of each `references` folder; the test can remove its files only in mode 755. */
   const setMode = (mode: number) =>
     Effect.forEach(locked, (skill) =>

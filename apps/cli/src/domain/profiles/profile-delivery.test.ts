@@ -114,6 +114,27 @@ it("says where an adapter that takes a kind for the other target type skips it",
     `hook ${source}:review: claude → /work/demo/.claude/settings.local.json`,
     `hook ${source}:review: codex cannot run all of it, so Tack writes none of it`,
   ]);
+  // One that names its folder stays out of the file a team may commit, and goes to the user's own.
+  const beside = {
+    ...mixed,
+    hooks: { Stop: [{ hooks: [{ type: "command", command: "${TACK_HOOK_DIR}/review.sh" }] }] },
+  } satisfies HookCatalogEntry;
+  const shared = profileDelivery(application({ _tag: "project", projectName: "demo" }, [hook]), {
+    ...on(["claude", "codex"]),
+    projects: [{ name: "demo", projectHookAdapters: ["codex"] }],
+    hooks: [beside],
+  });
+  expect(shared.skipped).toEqual([
+    {
+      member: `hook ${source}:review`,
+      adapter: "codex",
+      reason: expect.stringContaining("from a file your team may commit"),
+    },
+  ]);
+  expect(
+    profileDelivery(application({ _tag: "user" }, [hook]), { ...on(["codex"]), hooks: [beside] })
+      .skipped,
+  ).toEqual([]);
 });
 
 it("skips a member for an adapter that cannot take its kind, without making delivery incomplete", () => {

@@ -5,11 +5,15 @@ import type {
   SettingsFilePlan,
   SkippedHook,
 } from "../../domain/settings-entries/plan-schema.ts";
-import { actionResource, unreadableConflictOf } from "../../domain/settings-entries/planning.ts";
+import {
+  actionResource,
+  hookFolderKeptOut,
+  unreadableConflictOf,
+} from "../../domain/settings-entries/planning.ts";
 import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
 import { orList } from "../../domain/word-lists.ts";
 import type { Style } from "./style.ts";
-import { wrapText } from "./text.ts";
+import { cell, flow, wrapText } from "./text.ts";
 import { plural } from "./view.ts";
 
 /** What the views say of a shared hook file, which a team may commit. */
@@ -126,7 +130,7 @@ const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyA
   }
 };
 
-/** Why a harness does not get a hook: what of it the harness does not run. */
+/** Why a harness does not get a hook: what of it the harness does not run, or its hook folder. */
 export const skipReason = (adapter: string, skipped: SkippedHook) =>
   [
     ...(skipped.events.length === 0 ? [] : [`runs no ${orList(skipped.events)} hook`]),
@@ -136,6 +140,7 @@ export const skipReason = (adapter: string, skipped: SkippedHook) =>
     ...(skipped.handlerKeys.length === 0
       ? []
       : [`runs no handler with ${orList(skipped.handlerKeys)}`]),
+    ...(skipped.hookFolder === true ? [hookFolderKeptOut] : []),
   ]
     .map((part) => `${adapter} ${part}`)
     .join("; ");
@@ -172,9 +177,16 @@ export const hookEntriesSection = (
                   .join("");
                 return `    ${entryActionWords[action._tag][written === true ? 1 : 0]}  ${actionResource(action).name}${style.dim(notes)}`;
               }),
-              ...plan.skipped.map(
-                (skipped) =>
-                  `    skip  ${skipped.resource.name}${style.dim(` · ${skipReason(plan.adapter, skipped)}`)}`,
+              ...plan.skipped.flatMap((skipped) =>
+                flow(
+                  [
+                    cell(`skip  ${skipped.resource.name}`),
+                    ...`· ${skipReason(plan.adapter, skipped)}`
+                      .split(" ")
+                      .map((word) => cell(word, style.dim)),
+                  ],
+                  { width: style.width, indent: 4, hang: 10 },
+                ),
               ),
             ];
           }),

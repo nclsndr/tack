@@ -1,12 +1,22 @@
 import { Schema } from "effect";
-import { deepStrictEqual, isPlainObject } from "../identity/portable.ts";
+import {
+  deepStrictEqual,
+  isPlainObject,
+  jsonRecordOf,
+  type JsonRecord,
+} from "../identity/portable.ts";
 import { orList } from "../word-lists.ts";
-import { HookGroupSchema, type HookEvents } from "../sources/catalog-schema.ts";
+import {
+  HookGroupSchema,
+  type HookCatalogEntry,
+  type HookEvents,
+} from "../sources/catalog-schema.ts";
+import { withHookFolder } from "./hook-folder.ts";
 
 /**
  * One entry Tack writes into a harness's settings file for a hook: one matcher group under one
- * event, exactly as the hook declares it. Tack finds it again by its whole content, so it adds no
- * marker of its own to what the harness reads.
+ * event, exactly as the hook declares it but for its hook folder, which is filled in. Tack finds it
+ * again by its whole content, so it adds no marker of its own to what the harness reads.
  */
 const HookEntrySchema = Schema.Struct({
   event: Schema.String.check(Schema.isMinLength(1)),
@@ -18,9 +28,17 @@ export type HookEntry = typeof HookEntrySchema.Type;
 /** The entries of one hook in one settings file: at least one, as every hook writes one. */
 export const HookEntriesSchema = Schema.Array(HookEntrySchema).check(Schema.isMinLength(1));
 
-/** The entries a hook writes: every matcher group of every event, in the order the hook lists them. */
-export const hookEntriesOf = (hooks: HookEvents): ReadonlyArray<HookEntry> =>
-  Object.entries(hooks).flatMap(([event, groups]) => groups.map((group) => ({ event, group })));
+/**
+ * The entries a hook writes: every matcher group of every event, in the order the hook lists them,
+ * with the folder that holds its file filled in where its commands name it.
+ */
+export const hookEntriesOf = ({
+  hooks,
+  directoryPath,
+}: Pick<HookCatalogEntry, "hooks" | "directoryPath">): ReadonlyArray<HookEntry> =>
+  Object.entries(hooks).flatMap(([event, groups]) =>
+    groups.map((group) => ({ event, group: withHookFolder(group, directoryPath) })),
+  );
 
 /**
  * The keys Claude Code keeps in a matcher group and in each type of handler, from its published
@@ -125,13 +143,6 @@ const groupsUnder = (hooks: SettingsHooks, event: string): ReadonlyArray<Schema.
  * and whose `hooks`, when present, lists the matcher groups of each event.
  */
 export type SettingsDocument = JsonRecord & { readonly hooks?: SettingsHooks };
-
-/** A JSON object, as a plain record type that spreads as one. */
-type JsonRecord = { readonly [key: string]: Schema.Json };
-
-/** A JSON value that is an object, as a record, or undefined for any other value. */
-const jsonRecordOf = (value: Schema.Json): JsonRecord | undefined =>
-  isPlainObject(value) ? value : undefined;
 
 /**
  * Reads a parsed settings file as a document that can take Tack's entries, or says why it cannot:

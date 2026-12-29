@@ -29,10 +29,19 @@ const theirs = { hooks: [{ type: "command", command: "say done" }] };
 
 describe("hook entries", () => {
   it("lists every matcher group of every event, in the order the hook lists them", () => {
-    expect(hookEntriesOf({ UserPromptSubmit: [review], PostToolUse: [lint, review] })).toEqual([
+    const hooks = { UserPromptSubmit: [review], PostToolUse: [lint, review] } as const;
+    expect(hookEntriesOf({ hooks, directoryPath: "/Users/ada/team/hooks" })).toEqual([
       { event: "UserPromptSubmit", group: review },
       { event: "PostToolUse", group: lint },
       { event: "PostToolUse", group: review },
+    ]);
+  });
+
+  it("fills the folder of the hook's file in where a command names it", () => {
+    const group = (command: string) => ({ hooks: [{ type: "command", command }] });
+    const hooks = { Stop: [group("${TACK_HOOK_DIR}/check.sh")] } as const;
+    expect(hookEntriesOf({ hooks, directoryPath: "/Users/ada/team/hooks" })).toEqual([
+      { event: "Stop", group: group("/Users/ada/team/hooks/check.sh") },
     ]);
   });
 
