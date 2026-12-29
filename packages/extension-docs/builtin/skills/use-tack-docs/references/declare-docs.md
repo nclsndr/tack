@@ -23,7 +23,24 @@ The docs references are `handbook` and `operations`. Projects attach them separa
 
 ## Reader settings
 
-A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes navigation and components (reader settings: https://tackup.dev/docs/reference/docs#reader-settings). Use its `content` settings to filter documents inside a docs resource, since the entry takes no patterns. A component module imports `Icon`, `Callout`, `Tabs`, `Tab` and `Term` from `@tackup/docs`; `Icon` names are typed, and written literally so the reader bundles them. Writing the documents themselves is the `write-reader-figures` skill.
+A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes navigation and components (reader settings: https://tackup.dev/docs/reference/docs#reader-settings). A component module imports `Icon`, `Callout`, `Tabs`, `Tab` and `Term` from `@tackup/docs`; `Icon` names are typed, and written literally so the reader bundles them. Writing the documents themselves is the `write-reader-figures` skill.
+
+Use its `content` setting to choose documents inside a docs resource, since the entry takes no patterns. Each `content` entry has a `root`, which resolves from the source folder, and optional `include` (every document when absent) and `exclude` lists, matched against paths relative to that `root`. The patterns follow the rules of `include` and `exclude` in the `tack.yaml` reference of `manage-tack-sources`: `drafts` covers everything below that folder, `*.md` only the top of `root`, and `exclude` always wins. To leave something out, name it in `exclude`. To leave out a folder but keep a part of it, add an entry for that part:
+
+```yaml
+version: 1
+name: team-knowledge
+docs:
+  - name: handbook
+    path: knowledge
+    reader:
+      content:
+        - root: knowledge
+          exclude: ["drafts", "archive"]
+        - root: knowledge/archive/decisions
+```
+
+An empty pattern, or one that starts with `!` or `/`, is an invalid setting: the docs resource does not load. `tack docs --project PROJECT` lists it as unavailable and names the key and what to write.
 
 ## The source folder
 
@@ -41,7 +58,7 @@ A docs walk passes over dot, underscore and `node_modules` names, so `_drafts/` 
 
 ## Overlap
 
-Docs overlap like any other entry. A `skills` entry with `exclude: ["handbook/**"]` may hold a docs entry `skills/handbook`, but a docs entry takes no `exclude`, so a docs folder that holds or equals another entry's path, a profile file included, is refused with it as `declaration-path-overlap`. Give the docs their own folder.
+Docs overlap like any other entry. A `skills` entry with `exclude: ["handbook"]` may hold a docs entry `skills/handbook`, but a docs entry takes no `exclude`, so a docs folder that holds or equals another entry's path, a profile file included, is refused with it as `declaration-path-overlap`. Give the docs their own folder.
 
 ## Issues
 

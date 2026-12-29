@@ -31,20 +31,20 @@ maintainers: [platform-team]
 depends-on: [base-skills, audit-tools]
 skills:
   - path: skills
-    include: ["delivery/**", "git"]
+    include: ["delivery", "git"]
     exclude: ["**/_*/**"]
   - path: vendor/skills
   - path: labs/one-off
 agents:
   - path: agents
     include: ["**/*.md"]
-    exclude: ["generated/**"]
+    exclude: ["generated"]
   - path: prompts/review.md
 ```
 
 The skill names are `review`, `git`, `format` and `one-off`. `delivery` is a group folder; it never prefixes `review`. Every skill's frontmatter name must match its folder. `references/checklist.md` is content delivered with `review`. A skill is a leaf: another `SKILL.md` inside `review` would remain content, not become a second skill.
 
-Patterns match paths relative to each declared folder. Under `skills`, `delivery/review` matches `delivery/**`; `delivery/_drafts/` matches the exclude and is not entered. `git` is included explicitly. Under `agents`, `reviewer.md` and `release.md` load and `generated/changelog.md` does not. The single-skill entry `labs/one-off` takes no patterns. The three skills paths are disjoint: do not also declare `skills/delivery`, because it overlaps `skills`, whose walk enters `delivery`. Only an `exclude` that prunes `delivery` on the `skills` entry would end that overlap; an `include` does not.
+Patterns match paths relative to each declared folder. Under `skills`, `delivery` covers everything below that folder, so `delivery/review` loads; `delivery/_drafts/` matches the exclude and is not entered. `git` covers the one skill `git`. Under `agents`, `reviewer.md` and `release.md` load and `generated/changelog.md` does not. The single-skill entry `labs/one-off` takes no patterns. The three skills paths are disjoint: do not also declare `skills/delivery/review`, because it overlaps `skills`, whose walk enters `delivery`. An `include` never ends that overlap; `exclude: ["delivery"]` on the `skills` entry does, and is how to leave out a group but keep one of its skills ([patterns](tack-yaml.md#entries)).
 
 The agent `review` and skill `review` coexist because they have different kinds.
 

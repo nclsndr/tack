@@ -55,7 +55,7 @@ A resource may carry Tack metadata in its `metadata.tack` YAML string: `activati
 4. With an existing `tack.yaml`, `tack source add /absolute/path` previews the registration: its name, counts and issues. `--apply` registers it, links its default resources in every project and for the user, and sets up state when Tack has none. `--config` on such a source fails with `declaration-exists`. A repository that is a source and a project takes both `source add` and `project add`: register the source from its main clone, never from a worktree.
 5. Run `tack catalog --details`, fix every issue and repeat. `doctor` and `status` show health. Deliver with `use-tack`.
 
-To add a folder such as `vendor/skills`, add `- path: vendor/skills` under its kind. Never declare a folder inside or around another declared folder unless the outer entry excludes it (`exclude: ["vendor/**"]`). Then run `tack catalog` and `tack source`, and suggest `sync` only when the catalog is clean.
+To add a folder such as `vendor/skills`, add `- path: vendor/skills` under its kind. Never declare a folder inside or around another declared folder unless the outer entry excludes it (`exclude: ["vendor"]`). Then run `tack catalog` and `tack source`, and suggest `sync` only when the catalog is clean.
 
 A moved source keeps its registration: `tack source relocate SOURCE /new/path`. A retired one leaves with `tack source remove SOURCE`, which previews first and never touches its files. Name a source by its folder path, registration ID or label. Register, relocate, remove, `sync` and `pick` only when the operator asks.
 
