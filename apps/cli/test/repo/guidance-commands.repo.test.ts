@@ -111,6 +111,11 @@ it("keeps every diagnostic code a skill, reference page or golden path names def
   expect(scanCodes("skill.md", "Fix `agent-name-gone` and `agent-name-mismatch`.", known)).toEqual([
     { file: "skill.md", line: 1, text: "agent-name-gone", rule: "code-unknown" },
   ]);
+  expect(
+    scanCodes("skill.md", "Fix `hook-script-gone` and `settings-entry-gone`.", known).map(
+      ({ text }) => text,
+    ),
+  ).toEqual(["hook-script-gone", "settings-entry-gone"]);
   expect(scanCodes("skill.md", "Use `opt-in` and `user-activation`.", known)).toEqual([]);
   // Every setup warning's family is checked: a misspelled one is caught.
   const misspelled = [...setupWarningCodes, "nested-source-not-read"].map((code) => `${code}x`);

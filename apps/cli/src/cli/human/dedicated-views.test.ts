@@ -2,7 +2,14 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { adapterIds } from "../../domain/adapters/adapter.ts";
 import { HelpPayloadSchema } from "../commands/index.ts";
-import { envelopeOf, flat, hintRecorder, humanFixture, plainStyle } from "./human.test-support.ts";
+import {
+  envelopeOf,
+  expectViewContract,
+  flat,
+  hintRecorder,
+  humanFixture,
+  plainStyle,
+} from "./human.test-support.ts";
 import { renderDedicated as renderWith } from "./render.ts";
 import type { HumanViewRegistry } from "./human-view.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
@@ -692,8 +699,8 @@ describe("sync view", () => {
     expect(drift).not.toContain("{");
   });
 
-  it("says what of a skipped hook the harness does not run", () => {
-    const skip = (name: string, parts: Record<string, ReadonlyArray<string>>) => ({
+  it("says why the harness does not get a skipped hook, within the width", () => {
+    const skip = (name: string, parts: Record<string, ReadonlyArray<string> | true>) => ({
       resource: {
         kind: "hook",
         name,
@@ -718,14 +725,17 @@ describe("sync view", () => {
           skipped: [
             skip("notify", { events: ["Notification", "Elicitation"] }),
             skip("check", { handlerTypes: ["prompt"], handlerKeys: ["asyncRewake", "shell"] }),
+            skip("guard", { hookFolder: true }),
           ],
         },
       ],
     };
-    const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
-    expect(preview).toContain(
+    const envelope = envelopeOf({ command: "sync", plan });
+    expect(flat(renderDedicated(envelope, plainStyle))).toContain(
       "skip notify · codex runs no Notification or Elicitation hook " +
-        "skip check · codex runs no prompt handler; codex runs no handler with asyncRewake or shell",
+        "skip check · codex runs no prompt handler; codex runs no handler with asyncRewake or shell " +
+        "skip guard · codex reads this project's hooks from a file your team may commit, and",
     );
+    expectViewContract(envelope);
   });
 });

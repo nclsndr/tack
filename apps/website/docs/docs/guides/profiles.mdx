@@ -347,7 +347,7 @@ it, and never over an existing file. The list of files is cut short here:
   output={exportOutput}
 />
 
-Docs and scripts travel only once the source says what they need: an entry under `bundle-support`
+Docs, scripts and hooks that run a script beside their file travel only once the source says what they need: an entry under `bundle-support`
 in `tack.yaml`. Without one, the preview stops with `profile-bundle-incomplete` and names the
 resource. Docs with no files outside their folder need an empty list:
 
@@ -445,8 +445,7 @@ before you apply: it says which command runs, and on which event.
 The preview also lists each hook a harness does not get:
 [Hooks](../reference/tack-yaml#hooks) says which ones reach Claude Code and Codex.
 
-A hook also travels in a bundle, but the program it calls does not: install that program on the
-other machine.
+A hook also travels in a bundle. A program it finds on `PATH` does not: install it on the other machine. A script it [runs beside its file](../reference/tack-yaml#run-a-script-beside-the-hook) does, once the hook has a [`bundle-support` entry](../reference/profiles#bundle-support).
 
 ## Next
 

@@ -1,7 +1,11 @@
 import { Schema } from "effect";
 import { projectHookAdaptersOf, type ProjectHooksIntent } from "../state/state-intent.ts";
-import { adapterRunsHook } from "../settings-entries/planning.ts";
-import { hookEntriesOf } from "../settings-entries/settings-document.ts";
+import {
+  adapterRunsHook,
+  hookFolderKeptOut,
+  keepsHookFolderOut,
+  selectedHookOf,
+} from "../settings-entries/planning.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
 import {
   deliversKindTo,
@@ -137,13 +141,12 @@ export const profileDelivery = (
           };
         }
         // A hook goes to a harness whole or not at all: one it cannot run is skipped there.
-        const hook = hooks.find(
-          (entry) => resourceAddressIdentity(entry.address) === resourceAddressIdentity(address),
-        );
-        if (
-          hook !== undefined &&
-          adapterRunsHook(adapter, { entries: hookEntriesOf(hook.hooks) }) === false
-        )
+        const [hook] = hooks
+          .filter(
+            (entry) => resourceAddressIdentity(entry.address) === resourceAddressIdentity(address),
+          )
+          .map(selectedHookOf);
+        if (hook !== undefined && adapterRunsHook(adapter, hook) === false)
           return {
             _tag: "skipped",
             skip: {
@@ -155,6 +158,15 @@ export const profileDelivery = (
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
           : hookSettingsPath(adapter, target, projectHookAdapters);
+        if (
+          hook !== undefined &&
+          destination !== undefined &&
+          keepsHookFolderOut({ settingsPath: destination, adapter, target }, hook)
+        )
+          return {
+            _tag: "skipped",
+            skip: { member: name, adapter, reason: `${adapter} ${hookFolderKeptOut}` },
+          };
         const shared =
           isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target)
             ? ", a file your team may commit"

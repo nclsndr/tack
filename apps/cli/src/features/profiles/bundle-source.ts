@@ -8,6 +8,7 @@ import type { DeclaredSourceInspection } from "../../domain/sources/source-inspe
 import {
   byEntryKind,
   entryRootPath,
+  isEntryOfKind,
   resourceAddressIdentity,
   type Catalog,
 } from "../../domain/sources/catalog-schema.ts";
@@ -23,6 +24,7 @@ import type { ProfilePlanFinding } from "../../domain/profiles/profile-schema.ts
 import { makeBundleFileCollector, type BundleBudget } from "./bundle-files.ts";
 import { decodeImportRecord } from "../../domain/imports/import-record.ts";
 import { docsEntrySchema } from "../sources/docs-discovery.ts";
+import { hookBundleNeeds } from "../sources/hook-scripts.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 
 /** What bundling needs from one kind beyond the resource's own path. */
@@ -186,7 +188,10 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
     const bundling = kindBundling[entry.address.kind];
     // A docs resource declared at `.` is the whole source folder, its complete support closure.
     const wholeSource = relative === "";
-    if (bundling.needsSupport === true && extra === undefined && wholeSource === false)
+    const beside = isEntryOfKind(entry, "hook") ? hookBundleNeeds(entry, path) : undefined;
+    // A hook that runs scripts beside its file needs what they read, which only its author knows.
+    const needsSupport = bundling.needsSupport || beside?.namesFolder === true;
+    if (needsSupport && extra === undefined && wholeSource === false)
       findings.push({
         code: "profile-bundle-incomplete",
         message: `${entry.address.kind} ${entry.address.name} has unknown support closure. Declare bundle-support with complete: true, files and non-secret prerequisites before export.`,
@@ -214,7 +219,7 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
     if (entry.declaredPath !== undefined) yield* checkDeclaredPath(entry.declaredPath);
     if (wholeSource === false) yield* include(relative);
     else yield* includeSourceFolder();
-    for (const file of extra?.files ?? []) yield* include(file);
+    for (const file of [...(beside?.files ?? []), ...(extra?.files ?? [])]) yield* include(file);
     let provenance: BundleContent["sources"][number]["resources"][number]["provenance"];
     if (
       resourceKinds[entry.address.kind].importable === true &&

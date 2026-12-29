@@ -215,6 +215,71 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
     }),
   );
 
+  test.effect("a hook that names its folder exports with its scripts, or says why not", () =>
+    Effect.gen(function* () {
+      const f = yield* profileFixture;
+      const hook = (command: string) => f.write("source/hooks/guard.json", hookText(command));
+      const declareHook = (support: string) =>
+        f.write(
+          "source/tack.yaml",
+          `version: 1\nname: tools\nhooks: [{path: hooks}]\nprofiles: [{name: ci, path: ci.yaml}]\n${support}`,
+        );
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:hook:guard]\n");
+      yield* f.write("source/hooks/lib.sh", "echo lib\n");
+      const script = yield* f.write("source/hooks/check.sh", '. "$(dirname "$0")/lib.sh"\n');
+      yield* f.fs.chmod(script, 0o755);
+      yield* hook("cd ${TACK_HOOK_DIR}/.. && ${TACK_HOOK_DIR}/check.sh");
+      yield* declareHook("");
+      expect(yield* exportCi(f, "undeclared")).toMatchObject({
+        exported: false,
+        findings: [
+          {
+            code: "profile-bundle-incomplete",
+            message: expect.stringMatching(/^hook guard has unknown support closure\./u),
+          },
+        ],
+      });
+
+      // The script its command names travels without being listed, and what the script reads is.
+      yield* declareHook(
+        "bundle-support: [{kind: hook, name: guard, complete: true, files: [hooks/lib.sh], prerequisites: []}]\n",
+      );
+      const exported = yield* exportCi(f, "declared");
+      expect(exported).toMatchObject({ exported: true, findings: [] });
+      const { entries } = yield* inspectBundle(exported.output);
+      expect(
+        entries.flatMap(({ kind, mode, path }) =>
+          kind === "file" && path.includes("/hooks/") ? [[path, mode & 0o111]] : [],
+        ),
+      ).toEqual([
+        ["sources/source-0/hooks/check.sh", 0o111],
+        ["sources/source-0/hooks/guard.json", 0],
+        ["sources/source-0/hooks/lib.sh", 0],
+      ]);
+
+      yield* hook("${TACK_HOOK_DIR}/gone.sh");
+      expect(yield* exportCi(f, "missing")).toMatchObject({
+        exported: false,
+        findings: [
+          {
+            code: "profile-bundle-incomplete",
+            message: expect.stringContaining("Required content hooks/gone.sh is"),
+          },
+        ],
+      });
+      yield* hook("${TACK_HOOK_DIR}/../../outside.sh");
+      expect(yield* exportCi(f, "outside")).toMatchObject({
+        exported: false,
+        findings: [
+          {
+            code: "profile-bundle-invalid",
+            message: "Unsafe relative bundle path: ../outside.sh",
+          },
+        ],
+      });
+    }),
+  );
+
   test.effect(
     "a docs entry at . exports with its folder, without tool state or nested sources",
     () =>

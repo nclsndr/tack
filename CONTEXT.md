@@ -397,6 +397,13 @@ program on every matching event without being invoked, so it is opt-in by defaul
 general sense of a place where code is called: that is a slot.
 _Avoid_: hook script, hook command as the kind's name
 
+**Hook folder**:
+The folder that holds a hook's file, which the hook's commands name as `${TACK_HOOK_DIR}` to run a
+script beside it. Tack fills its absolute path in when it writes the settings entries, quoted for the
+shell that reads it, in the `command` and `args` of a `command` handler only. The path exists on one
+machine, so Tack keeps such a hook out of a shared hook file, and the script stays in its source.
+_Avoid_: hook directory, hook path
+
 **Activation**:
 A skill, agent or hook's default selection policy for one namespace. Project and user
 activation are independent, and explicit choices and enabled profiles can override them. Metadata that
@@ -503,7 +510,8 @@ _Avoid_: shared hooks, sharing a project's hooks
 
 **Settings entry**:
 One part of a settings file that Tack wrote for a selected resource, such as one matcher group of a
-hook under one event. Tack writes it untranslated and adds no marker to it. It finds it again
+hook under one event. Tack writes it untranslated, with only the hook folder filled in, and adds no
+marker to it. It finds it again
 handler by handler: each handler under the same event, in a group of the same matcher, whatever the
 layout, the key order or the group that holds it now. A missing matcher, `""` and `"*"` are one
 matcher, as Claude Code reads them. Several hooks may record equal handlers: one copy in the file is

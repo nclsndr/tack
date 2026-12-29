@@ -24,7 +24,7 @@ Write it in a declared skills folder and run `tack source check SOURCE` (bare: t
 
 ## Turn a hook on or off
 
-A hook runs a program on its own each time its event happens. Before you pick one, read its file in the source and tell the person which command runs on which event. Then `tack pick include SOURCE:hook:NAME --project PROJECT` (or `--user`; it writes at once), and `tack sync` for the same scope: report the files under `Hook entries` and any harness that skips the hook; `--apply` after the yes. Only Claude Code and Codex take hooks, and the person must trust a new or changed one in Codex's `/hooks`. Off: `tack pick remove` of the same reference, or `pick exclude` for one that is on by default, then the same sync.
+A hook runs a program on its own each time its event happens. Before you pick one, read its file in the source and tell the person which command runs on which event; `${TACK_HOOK_DIR}` in a command is the folder of that file, so read the program it names there too. Then `tack pick include SOURCE:hook:NAME --project PROJECT` (or `--user`; it writes at once), and `tack sync` for the same scope: report the files under `Hook entries` and any harness that skips the hook; `--apply` after the yes. Only Claude Code and Codex take hooks, and the person must trust a new or changed one in Codex's `/hooks`. Off: `tack pick remove` of the same reference, or `pick exclude` for one that is on by default, then the same sync.
 
 ## Turn a profile on or off
 
@@ -32,7 +32,7 @@ A hook runs a program on its own each time its event happens. Before you pick on
 
 ## Turn a project's Codex hooks on or off
 
-Codex reads project hooks only from `.codex/hooks.json`, a file the team may commit, so Tack writes none there until the person asks. `tack project hooks` shows the setting of each project. `tack project hooks enable codex --project PROJECT` turns it on for one project and `tack project hooks disable codex --project PROJECT` turns it off; both write at once, so name the command and get the yes first. Enabling Codex never does it. Then `tack sync --project PROJECT` previews: report the file, which the preview marks as one the team may commit, and that every teammate who commits it runs the hooks. After `disable`, the next sync takes out only the entries Tack wrote there. Claude Code has no such file: its project hooks stay in each person's `.claude/settings.local.json`.
+Codex reads project hooks only from `.codex/hooks.json`, a file the team may commit, so Tack writes none there until the person asks. `tack project hooks` shows the setting of each project. `tack project hooks enable codex --project PROJECT` turns it on for one project and `tack project hooks disable codex --project PROJECT` turns it off; both write at once, so name the command and get the yes first. Enabling Codex never does it. Then `tack sync --project PROJECT` previews: report the file, which the preview marks as one the team may commit, and that every teammate who commits it runs the hooks. A hook with `${TACK_HOOK_DIR}` holds a path of this machine, so the preview skips it there: offer a pick with `--user` instead. After `disable`, the next sync takes out only the entries Tack wrote there. Claude Code has no such file: its project hooks stay in each person's `.claude/settings.local.json`.
 
 ## Turn an adapter on or off
 

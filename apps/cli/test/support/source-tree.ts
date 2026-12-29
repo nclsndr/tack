@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, type Schema } from "effect";
 import type { FileTree } from "@tackup/test-kit/folders";
 
 /** How a {@link skillText} differs from the default: `<name> skill`, no metadata, a heading body. */
@@ -40,6 +40,12 @@ export const bareSkillText = (name: string, options: SkillTextOptions = {}) =>
 export const agentText = (name: string, options: SkillTextOptions = {}) =>
   skillText(name, { description: `The ${name} agent`, body: `You are ${name}.\n`, ...options });
 
+/** A matcher group of one command handler, with the handler's other keys. */
+export const commandGroup = (
+  command: string,
+  fields: Readonly<Record<string, Schema.Json>> = {},
+) => ({ hooks: [{ type: "command", command, ...fields }] });
+
 /**
  * A hook file in Claude Code's hooks format: its description, one `UserPromptSubmit` matcher group
  * that runs `command`, and any other field given.
@@ -48,7 +54,7 @@ export const hookText = (command: string, fields: Readonly<Record<string, unknow
   `${JSON.stringify(
     {
       description: `Runs ${command} before each prompt.`,
-      hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command }] }] },
+      hooks: { UserPromptSubmit: [commandGroup(command)] },
       ...fields,
     },
     null,

@@ -48,7 +48,7 @@ A sync takes a hook out once nothing selects it. Some commands take hooks out th
 
 These warnings name the file and the hook, and `doctor` fails its `settings-entries` check on a conflict, a pending change or an owed removal:
 
-- `settings-entry-pending` (`status` only): a sync would write, rewrite or remove entries. Preview the sync it names.
+- `settings-entry-pending` (`status` only): a sync would write, rewrite or remove entries. Preview the sync it names. After `source relocate`, a hook that runs a script beside its file (`${TACK_HOOK_DIR}` in the source) fails until that sync is applied.
 - `settings-entry-drift`: a handler Tack wrote was changed, moved or removed, and Tack leaves it. Offer to update the hook in its source, or preview `tack sync --force`: it writes the hook again in place of each edited handler that still runs the same command, and beside any other. Its preview names each one; `--apply` only after a yes.
 - `settings-entry-foreign`: the file already holds a group of the hook that Tack has no record of. `--force` adopts it when it matches exactly.
 - `settings-entry-left`: Tack took a hook out, but an edited copy keeps running. The operator removes it by hand if they do not want it.

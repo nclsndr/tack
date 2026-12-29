@@ -8,7 +8,9 @@ import { Source, stageSourceLabels } from "./source.ts";
 import { checkProfileDeclarations } from "./profile-files.ts";
 import { declarationFileName } from "./declaration-file.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import { hookScriptFindings } from "./hook-scripts.ts";
 import {
+  isEntryOfKind,
   renamableGuidedSource,
   resourceNameTakenCode,
   resourceNameTakenMessage,
@@ -173,28 +175,36 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
     }),
   );
   const findings = [...generatedNames, ...resourceNames];
-  const entries = declaredRows(catalog, registrationId, declaration).map(
-    ({ row, field, holds }) => ({
-      kind: row.kind,
-      ...(row.path === undefined ? {} : { path: row.path }),
-      ...(row.name === undefined ? {} : { name: row.name }),
-      resources: catalog.entries
-        .filter(holds)
-        .map((entry) => entry.address.name)
-        .sort(compareCodeUnits),
-      findings: row.problems.map((problem): SourceFinding => ({
-        code: problem.code,
-        message: problem.message,
-        severity: "error",
-        field,
-        file:
-          problem.code.startsWith("declaration-") || row.kind === "docs"
-            ? declarationFile
-            : (problem.candidatePath ?? declarationFile),
-        ...(problem.candidatePath === undefined ? {} : { candidatePath: problem.candidatePath }),
-      })),
-    }),
-  );
+  const declared = declaredRows(catalog, registrationId, declaration);
+  const entries = yield* Effect.forEach(declared, ({ row, field, holds }) => {
+    const resources = catalog.entries.filter(holds);
+    const hooks = resources.filter((entry) => isEntryOfKind(entry, "hook"));
+    return Effect.map(
+      Effect.forEach(hooks, (hook) => hookScriptFindings(hook, field)),
+      (scripts) => ({
+        kind: row.kind,
+        ...(row.path === undefined ? {} : { path: row.path }),
+        ...(row.name === undefined ? {} : { name: row.name }),
+        resources: resources.map((entry) => entry.address.name).sort(compareCodeUnits),
+        findings: [
+          ...row.problems.map((problem): SourceFinding => ({
+            code: problem.code,
+            message: problem.message,
+            severity: "error",
+            field,
+            file:
+              problem.code.startsWith("declaration-") || row.kind === "docs"
+                ? declarationFile
+                : (problem.candidatePath ?? declarationFile),
+            ...(problem.candidatePath === undefined
+              ? {}
+              : { candidatePath: problem.candidatePath }),
+          })),
+          ...scripts.flat(),
+        ],
+      }),
+    );
+  });
   // The staged source holds no warning of its declaration, which the caller has: only those of
   // its resources in the catalog.
   const warnings =

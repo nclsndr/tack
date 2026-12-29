@@ -1,9 +1,9 @@
 /**
  * Pure replacements for the few Node built-ins that domain and feature modules used for plain
  * computation, so the command graph runs wherever Effect runs. Each one is tested against the Node
- * function it replaces.
+ * function it replaces. The checks for a plain JSON object, which one of them needs, sit beside them.
  */
-import { Effect, Path } from "effect";
+import { Effect, Path, type Schema } from "effect";
 import { isRawNumber } from "./exact-json.ts";
 
 /**
@@ -23,6 +23,13 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /** Whether a value is a plain JSON object: no array, and no number kept as its text. */
 export const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
   isRecord(value) && Array.isArray(value) === false && isRawNumber(value) === false;
+
+/** A JSON object, as a plain record type that spreads as one. */
+export type JsonRecord = { readonly [key: string]: Schema.Json };
+
+/** A JSON value that is an object, as a record, or undefined for any other value. */
+export const jsonRecordOf = (value: Schema.Json): JsonRecord | undefined =>
+  isPlainObject(value) ? value : undefined;
 
 /**
  * Node's `util.isDeepStrictEqual` for the plain data Tack compares (primitives, arrays and plain

@@ -1,7 +1,9 @@
 import { adapterDescriptor } from "../adapters/adapter.ts";
 import type { AdapterId } from "../adapters/adapter-schema.ts";
 import type { ManagedLinkTarget } from "../links/managed-link-schema.ts";
-import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
+import { resourceAddressIdentity, type HookCatalogEntry } from "../sources/catalog-schema.ts";
+import { sharedHookSettingsPath, type AdapterLayoutTarget } from "../adapters/adapter-layout.ts";
+import { namesHookFolder } from "./hook-folder.ts";
 import type {
   SettingsEntryAction,
   SettingsEntryConflict,
@@ -15,6 +17,7 @@ import {
   editedHandlers,
   handlersOf,
   holdsBeyond,
+  hookEntriesOf,
   withEntries,
   withoutHandlers,
   type HookEntry,
@@ -27,7 +30,16 @@ import {
 export type SelectedHook = {
   readonly resource: SettingsEntryRecord["resource"];
   readonly entries: SettingsEntryRecord["entries"];
+  /** Present when its entries hold the path of its hook folder, which exists on this machine only. */
+  readonly namesFolder?: true;
 };
+
+/** A hook of the catalog as a settings file's plan takes it. */
+export const selectedHookOf = (hook: HookCatalogEntry): SelectedHook => ({
+  resource: hook.address,
+  entries: hookEntriesOf(hook),
+  ...(namesHookFolder(hook.hooks) ? { namesFolder: true } : {}),
+});
 
 /** What Tack found at a settings file before planning it. */
 export type SettingsObservation =
@@ -69,7 +81,7 @@ const distinct = (values: ReadonlyArray<string>) => [...new Set(values)];
 const unrunParts = (
   hook: Pick<SelectedHook, "entries">,
   input: Pick<SettingsFileInput, "events" | "handlers">,
-): Omit<SkippedHook, "resource"> => {
+): Pick<SkippedHook, "events" | "handlerTypes" | "handlerKeys"> => {
   // A map, not the record: a handler's type such as `constructor` must not find an inherited member.
   const runs = input.handlers === undefined ? undefined : new Map(Object.entries(input.handlers));
   const handlers = handlersOf(hook.entries).map(({ handler }: { readonly handler: unknown }) =>
@@ -95,8 +107,27 @@ const unrunParts = (
 };
 
 /** Whether the harness runs every part of a hook as written. */
-const runsWhole = (parts: Omit<SkippedHook, "resource">) =>
+const runsWhole = (parts: Pick<SkippedHook, "events" | "handlerTypes" | "handlerKeys">) =>
   parts.events.length + parts.handlerTypes.length + parts.handlerKeys.length === 0;
+
+/**
+ * Whether a settings file is a shared hook file that must not take a hook, as the hook names its
+ * hook folder: a team may commit the file, and the path exists on this machine only.
+ */
+export const keepsHookFolderOut = (
+  {
+    settingsPath,
+    adapter,
+    target,
+  }: Pick<SettingsFileInput, "settingsPath" | "adapter"> & {
+    readonly target: AdapterLayoutTarget;
+  },
+  hook: Pick<SelectedHook, "namesFolder">,
+) => hook.namesFolder === true && settingsPath === sharedHookSettingsPath(adapter, target);
+
+/** Why {@link keepsHookFolderOut} keeps a hook out of a file, after the name of its adapter. */
+export const hookFolderKeptOut =
+  "reads this project's hooks from a file your team may commit, and this hook holds the path of its folder on this machine: pick it with --user instead";
 
 /**
  * Whether an adapter's harness runs every part of a hook as written, so the adapter gets it: a hook
@@ -255,11 +286,19 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     };
   const document = input.observation._tag === "document" ? input.observation.document : {};
   // A hook goes to a harness whole or not at all: part of it would run another hook than written.
-  const checked = input.selected.map((hook) => ({ hook, unrun: unrunParts(hook, input) }));
-  const skipped = checked.flatMap(({ hook, unrun }) =>
-    runsWhole(unrun) ? [] : [{ resource: hook.resource, ...unrun }],
-  );
-  const runnable = checked.flatMap(({ hook, unrun }) => (runsWhole(unrun) ? [hook] : []));
+  const checked = input.selected.map((hook) => {
+    const unrun = unrunParts(hook, input);
+    const keptOut = keepsHookFolderOut(input, hook);
+    return {
+      hook,
+      skips:
+        runsWhole(unrun) && keptOut === false
+          ? []
+          : [{ resource: hook.resource, ...unrun, ...(keptOut ? { hookFolder: true } : {}) }],
+    } satisfies { hook: SelectedHook; skips: ReadonlyArray<SkippedHook> };
+  });
+  const skipped = checked.flatMap(({ skips }) => skips);
+  const runnable = checked.flatMap(({ hook, skips }) => (skips.length === 0 ? [hook] : []));
   const recordOf = new Map(
     input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
   );

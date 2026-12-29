@@ -127,16 +127,17 @@ export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWor
 });
 
 /**
- * Registers a `team` source beside the world's own, declaring the folder `hooks` that holds
- * `review-batches.json`, which runs `tack-review`, with any files given added or put in its place,
- * and returns its folder.
+ * Registers a `team` source beside the world's own, in a folder of that name or of `folder`,
+ * declaring the folder `hooks` that holds `review-batches.json`, which runs `tack-review`, with any
+ * files given added or put in its place, and returns its folder.
  */
 export const addHookSource = Effect.fnUntraced(function* (
   fixture: TackWorld,
   files: Readonly<Record<string, string>> = {},
+  folder = "team",
 ) {
   const path = yield* Path.Path;
-  const team = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "team"), {
+  const team = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), folder), {
     "tack.yaml": declare("team", "hooks: [{path: hooks}]"),
     "hooks/review-batches.json": hookText("tack-review"),
     ...files,
