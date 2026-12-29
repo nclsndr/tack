@@ -420,14 +420,14 @@ describe("authored source provenance", () => {
     });
     await symlink(join(outside.directory, "reader/data.ts"), join(directory, "reader/missing.ts"));
     await expect(loadPages(config)).rejects.toThrow(
-      `${join(directory, "reader/page.mdx")}: imported source ./missing.ts resolves outside the registered source.`,
+      `${join(directory, "reader/page.mdx")}:5: imported source ./missing.ts resolves outside the registered source.`,
     );
   });
 
-  it("keeps unsupported external component imports discoverable by their host page", async () => {
+  it("gives a block no contributor for a component a package supplies", async () => {
     const { config } = await corpusFixture({
       "page.mdx":
-        '---\ntitle: External component host\n---\n\nimport External from "third-party-component"\n\n<External />\n',
+        '---\ntitle: External component host\n---\n\nimport { Portal as External } from "react-dom"\n\n<External />\n',
     });
     const corpus = await loadPages(config);
     expect(corpus[0]?.searchText).toContain("External component host");

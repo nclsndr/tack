@@ -5,14 +5,14 @@ import type { FileSystem, Path } from "effect";
 import type { ReaderCorpus } from "./services/reader-corpus.ts";
 import { docsMountRequests } from "./docs-links.ts";
 import { figureDetector } from "./reader/document-rules.ts";
-import { settingsRule } from "./reader/settings-rule.ts";
+import { resourceRule } from "./reader/resource-rule.ts";
 import { docsExplorer } from "./explorer.ts";
 import { docsCheck } from "./docs-doctor.ts";
 import { docsMountDirectory, docsMountPaths, mountPathOf } from "./docs-resource.ts";
 
 /**
  * What docs puts in the core's slots: the mounts of each project's attached docs, their folders in
- * the guidance skills, the mount folder in status, the document and settings rules of
+ * the guidance skills, the mount folder in status, the document and resource rules of
  * `tack source check`, the explorer rows, and the `docs` doctor check.
  */
 export const docsSlots: ExtensionSlots<
@@ -42,7 +42,7 @@ export const docsSlots: ExtensionSlots<
       ? {}
       : { docsDestination: docsMountDirectory(slice ?? {}) },
   checkRules: [figureDetector],
-  checkResourceRules: [settingsRule],
+  checkResourceRules: [resourceRule],
   explorer: docsExplorer,
   doctorChecks: (stateOptions, status, next) =>
     Effect.map(docsCheck(stateOptions, status, next), (check) => [check]),

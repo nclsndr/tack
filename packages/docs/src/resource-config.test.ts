@@ -4,7 +4,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import { checkReaderResource } from "./resource-config.ts";
+import { checkReaderResource } from "./project-corpus.ts";
 import type { ReaderProjectInput } from "./types.ts";
 
 async function fixture(reader: unknown) {
@@ -166,11 +166,12 @@ describe("source-owned YAML reader settings", () => {
       { resource: { name: "handbook" }, code: "resource-load" },
     ]);
     expect(corpus.pages.map((doc) => doc.title)).toEqual(["Guide", "Hidden"]);
-    // The check that loads no page refuses the same settings, with the same words.
+    // The check refuses the same settings, with the same words.
     const { message, invalidSettings } = corpus.issues[0] ?? {};
     expect(await checkReaderResource(entry)).toEqual({
-      message,
-      ...(invalidSettings === undefined ? {} : { invalidSettings }),
+      refusal: { message, ...(invalidSettings === undefined ? {} : { invalidSettings }) },
+      failedImports: [],
+      importsChecked: true,
     });
   });
 
@@ -178,7 +179,7 @@ describe("source-owned YAML reader settings", () => {
     const { entry, save } = await fixture(selection);
     for (const reader of [selection, {}, undefined]) {
       await save(reader);
-      expect(await checkReaderResource(entry)).toBeUndefined();
+      expect(await checkReaderResource(entry)).toEqual({ failedImports: [], importsChecked: true });
     }
   });
 

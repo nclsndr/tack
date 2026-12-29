@@ -1,6 +1,6 @@
 import { Context, type Effect } from "effect";
 import type { ReaderProjectInput } from "@tackup/docs/search-core";
-import type { ResourceRefusal } from "@tackup/docs/corpus";
+import type { ResourceCheck } from "@tackup/docs/corpus";
 import type { FigureCheckReport } from "@tackup/docs/figure-check";
 import type { FigureCheckError, ReaderSearchError } from "@tackup/docs/errors";
 
@@ -24,10 +24,10 @@ export type ReaderCorpusService = {
   readonly checkFigures: (
     paths: ReadonlyArray<string>,
   ) => Effect.Effect<FigureCheckReport, FigureCheckError>;
-  /** Why the reader refuses a docs resource for its settings, or `undefined` when it accepts them. */
-  readonly checkSettings: (
+  /** Why the reader refuses a docs resource, or which imports make it skip a document of it. */
+  readonly checkResource: (
     resource: ReaderProjectInput["resources"][number],
-  ) => Effect.Effect<ResourceRefusal | undefined>;
+  ) => Effect.Effect<ResourceCheck>;
 };
 
 /** Saved project documents load independently from the browser lifecycle. */

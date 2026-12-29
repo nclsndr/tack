@@ -27,7 +27,7 @@ export const readerLayer = (version: string) =>
       ),
   });
 
-/** Loads a project's saved docs for search, and checks figures and settings, through the reader. */
+/** Loads a project's saved docs for search, and checks figures and resources, through the reader. */
 export const ReaderCorpusLive = Layer.succeed(ReaderCorpus, {
   loadProject: (input, cacheDirectory) =>
     corpus.pipe(
@@ -35,6 +35,6 @@ export const ReaderCorpusLive = Layer.succeed(ReaderCorpus, {
     ),
   checkFigures: (paths) =>
     corpus.pipe(Effect.flatMap(({ checkFiguresIn }) => checkFiguresIn(paths))),
-  checkSettings: (resource) =>
-    corpus.pipe(Effect.flatMap(({ checkSettingsOf }) => checkSettingsOf(resource))),
+  checkResource: (resource) =>
+    corpus.pipe(Effect.flatMap(({ checkResourceOf }) => checkResourceOf(resource))),
 });

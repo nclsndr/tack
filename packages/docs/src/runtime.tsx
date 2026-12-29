@@ -36,7 +36,7 @@ import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 import { pageContentVersion } from "./content-version.ts";
-import { pageAt, servesRoute } from "./model/page-route.ts";
+import { pageAt, servesRoute, skippedPages, type SkippedPage } from "./model/page-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
   clampSidebarWidth,
@@ -172,6 +172,21 @@ function PausedNotice({ failure }: { failure: string }): ReactNode {
           this page and the others show once it compiles.
         </>
       )}
+    </div>
+  );
+}
+/** What the address of a skipped page shows: which document the reader cannot load, and why. */
+function SkippedPageNotice({ page }: { page: SkippedPage }): ReactNode {
+  return (
+    <div className="tack-skipped ml-(--tack-gutter) grid gap-4">
+      <h1>Page skipped</h1>
+      <p>
+        The reader cannot load <code title={page.path}>{lastSegment(page.path)}</code>. Fix the
+        cause and save the file; the page then shows here.
+      </p>
+      <p className="tack-skipped-reason rounded-md border border-red/35 bg-red-wash px-4 py-3 font-mono text-sm wrap-anywhere whitespace-pre-wrap text-red">
+        {page.message}
+      </p>
     </div>
   );
 }
@@ -382,6 +397,8 @@ export function ReaderLayout({
   const navigationType = useNavigationType();
   const current = pageAt(boot.pages, pathname);
   const found = servesRoute(boot.pages, pathname);
+  const skipped =
+    found === true ? undefined : pageAt(skippedPages(boot.resources, boot.issues ?? []), pathname);
   const article = useRef<HTMLElement>(null);
   const readerRoot = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -1048,8 +1065,10 @@ export function ReaderLayout({
                   {current === undefined ? (
                     found === true ? (
                       "Choose a page"
-                    ) : (
+                    ) : skipped === undefined ? (
                       "Page not found"
+                    ) : (
+                      "Page skipped"
                     )
                   ) : (
                     <>
@@ -1071,7 +1090,7 @@ export function ReaderLayout({
                   )}
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-md:w-full max-md:justify-between">
-                  <EditorControl path={current?.path} />
+                  <EditorControl path={current?.path ?? skipped?.path} />
                   <div className="tack-copybar flex shrink-0 items-center gap-1.5 border-l border-rule pl-2.5 max-md:border-0 max-md:pl-0">
                     <CopyControl
                       selectedBlocks={selectedBlocks}
@@ -1121,7 +1140,9 @@ export function ReaderLayout({
                   }}
                 >
                   {failure === "" ? null : <PausedNotice failure={failure} />}
-                  {current === undefined ? (
+                  {skipped !== undefined ? (
+                    <SkippedPageNotice page={skipped} />
+                  ) : current === undefined ? (
                     found === true || boot.pages.length === 0 ? (
                       <h1 className="ml-(--tack-gutter)">No pages</h1>
                     ) : (

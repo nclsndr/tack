@@ -111,11 +111,16 @@ export type DocumentRule<R = never> = {
   >;
 };
 
-/** One finding a resource rule of `tack source check` reports; the check finds the line of its field. */
-export type SlotResourceFinding = Omit<SlotFinding, "line"> & {
-  /** The key of `file` the finding is about, such as `docs[1].reader.navigation`. */
-  readonly field: string;
-};
+/**
+ * One finding a resource rule of `tack source check` reports: at a line of a file of the resource, or
+ * about a field of the file that declares it, whose line the check finds.
+ */
+export type SlotResourceFinding =
+  | SlotFinding
+  | (Omit<SlotFinding, "line"> & {
+      /** The key of `file` the finding is about, such as `docs[1].reader.navigation`. */
+      readonly field: string;
+    });
 
 /** A declared resource a check inspects, with where it is declared. */
 export type CheckedEntry = DeclaredEntry & {

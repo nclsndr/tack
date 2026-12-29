@@ -41,7 +41,10 @@ describe("in-memory stand-ins", () => {
 
   it.effect("reports no reader setting, since the figure check says the docs are not checked", () =>
     Effect.gen(function* () {
-      expect(yield* unavailableReaderCorpus.checkSettings()).toBeUndefined();
+      expect(yield* unavailableReaderCorpus.checkResource()).toEqual({
+        failedImports: [],
+        importsChecked: true,
+      });
     }),
   );
 

@@ -9,6 +9,7 @@ import { blockId, physicalSlice } from "../source-lines.ts";
 import type { ComponentFinding } from "../authoring/check.ts";
 import type { MetadataFinding } from "../authoring/frontmatter.ts";
 import type { IconFinding } from "../icons/usage.ts";
+import type { ModuleImport } from "../import-check.ts";
 import type { ReaderPage, ReaderPageResource, SourceBlock } from "../types.ts";
 
 /** The page fields a rebuild derives: from the texts, from where it sits, or from other facts. */
@@ -59,7 +60,14 @@ const served = ["links", "icons", "checks"] as const satisfies ReadonlyArray<key
  * serving it needs.
  */
 export type PageFacts = Omit<ReaderPage, (typeof rebuilt)[number] | "blocks"> &
-  ServedFacts & { readonly blocks: readonly BlockFacts[] };
+  ServedFacts & {
+    readonly blocks: readonly BlockFacts[];
+    /**
+     * Each module and package the page and its fragments import, which every load checks again.
+     * The page's own `imports` name only what its text says, unresolved.
+     */
+    readonly moduleImports: readonly ModuleImport[];
+  };
 
 /** Where a page sits: its absolute path, its path within its resource, and the resource. */
 export type PagePlace = {
@@ -77,9 +85,11 @@ export const factsOf = (
   page: ReaderPage,
   ownReadable: readonly number[],
   servedFacts: ServedFacts,
+  moduleImports: readonly ModuleImport[],
 ): PageFacts => ({
   ...Struct.omit(page, [...rebuilt, "blocks"]),
   ...servedFacts,
+  moduleImports,
   blocks: page.blocks.map((block, index) => ({
     ...Struct.omit(block, rebuiltOfBlock),
     ...(index < ownReadable.length ? { ownReadable: ownReadable[index] } : {}),
@@ -105,7 +115,7 @@ export function rebuildPage(
     block.ownReadable === undefined ? [] : [{ ...block, ownReadable: block.ownReadable }],
   );
   return {
-    ...Struct.omit(facts, [...served, "blocks"]),
+    ...Struct.omit(facts, [...served, "moduleImports", "blocks"]),
     id: place.path,
     path: place.path,
     relativePath: place.relativePath,

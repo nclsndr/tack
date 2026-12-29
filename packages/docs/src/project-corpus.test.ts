@@ -1,7 +1,7 @@
 import { stringify } from "yaml";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { testFolder } from "@tackup/test-kit/folders";
+import { seedFiles, testFolder } from "@tackup/test-kit/folders";
 import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { unified } from "unified";
@@ -13,7 +13,8 @@ import { folderBytes } from "./corpus/store.test-support.ts";
 import { loadProjectForSearch } from "./corpus-effects.ts";
 import { writeStamps } from "./engine-stamps.ts";
 import { corpusIconNames } from "./icons/collect.ts";
-import { loadProjectCorpus } from "./project-corpus.ts";
+import { readerPackages } from "./host.ts";
+import { checkReaderResource, loadProjectCorpus } from "./project-corpus.ts";
 import type { ReaderPage, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 async function resource() {
@@ -157,7 +158,7 @@ describe("project reader corpus", () => {
     expect(corpus.complete).toBe(false);
   });
 
-  it("skips render-module compilation for search while serving still checks it", async () => {
+  it("leaves a resource unavailable when a source module does not compile", async () => {
     const entry = await resource();
     await Promise.all([
       writeFile(join(entry.directoryPath, "plain.md"), "# Plain\n\nneedle prose\n"),
@@ -193,13 +194,14 @@ describe("project reader corpus", () => {
       issues: [],
     } satisfies ReaderProjectInput;
 
-    const searched = await loadProjectCorpus(input, { renderModules: "skip" });
-    expect(searched.pages.map((page) => page.title)).toEqual(["Plain"]);
-    expect(searched.complete).toBe(true);
-
-    const served = await loadProjectCorpus(input);
-    expect(served.pages).toEqual([]);
-    expect(served.issues[0]?.code).toBe("resource-load");
+    const corpus = await loadProjectCorpus(input);
+    expect(corpus.pages).toEqual([]);
+    expect(corpus.issues).toMatchObject([
+      {
+        code: "resource-load",
+        message: expect.stringContaining(`${join(entry.sourcePath, "components.tsx")}:1: `),
+      },
+    ]);
   });
 
   it("keeps the content of explicit reader settings inside its docs resource", async () => {
@@ -349,7 +351,8 @@ describe("project reader corpus", () => {
     expect(failed.pages.map((page) => page.title)).toEqual(["Healthy"]);
     expect(failed.issues[0]).toMatchObject({
       resource: { sourceRegistrationId: "source-b" },
-      code: "resource-load",
+      code: "document-load",
+      path: join(broken.directoryPath, "guide.mdx"),
     });
 
     await writeFile(join(broken.directoryPath, "missing.ts"), 'export const label = "Recovered"\n');
@@ -523,7 +526,7 @@ describe("project reader corpus", () => {
     });
 
     expect(corpus.issues).toMatchObject([
-      { code: "resource-load", message: expect.stringContaining(`${card}:2: `) },
+      { code: "document-load", message: expect.stringContaining(`${card}:2: `) },
     ]);
   });
 
@@ -549,7 +552,7 @@ describe("project reader corpus", () => {
     expect(corpus.pages).toEqual([]);
     expect(corpus.issues).toMatchObject([
       {
-        code: "resource-load",
+        code: "document-load",
         message: expect.stringContaining('Could not resolve "tack-reader-fixture-missing-library"'),
       },
     ]);
@@ -580,33 +583,169 @@ describe("project reader corpus", () => {
     expect(corpus.pages).toEqual([]);
     expect(corpus.issues).toMatchObject([
       {
-        code: "resource-load",
-        message: `${join(source.directoryPath, "card.tsx")}: imported source ./helper.ts resolves outside the registered source.`,
+        code: "document-load",
+        message: `${join(source.directoryPath, "guide.mdx")}:1: imported source ./card.tsx cannot be used: ${join(source.directoryPath, "card.tsx")}: imported source ./helper.ts resolves outside the registered source.`,
       },
     ]);
   });
 
-  it.each([
+  it("leaves a page that does not parse out of the failed imports", async () => {
+    const source = await resource();
+    await writeFile(join(source.directoryPath, "unclosed.mdx"), "# Unclosed\n\n<Note>\n");
+    const entry = { sourceRegistrationId: "imports", name: "docs", ...source };
+
+    expect(await checkReaderResource(entry)).toEqual({ failedImports: [], importsChecked: true });
+  });
+
+  it("loads every page it can read when the payload package is not installed", async () => {
+    const source = await resource();
+    await seedFiles(source.sourcePath, {
+      "tack.yaml": stringify({
+        version: 1,
+        docs: [{ name: "docs", path: "docs", reader: { components: { module: "broken.tsx" } } }],
+      }),
+      "broken.tsx": "export const components = {{{;\n",
+      "docs/guide.mdx": '# Guide\n\nimport { x } from "tack-missing-package"\n',
+      "docs/gone.mdx": '# Gone\n\nimport { x } from "./gone.ts"\n',
+    });
+    const entry = {
+      sourceRegistrationId: "imports",
+      name: "docs",
+      ...source,
+      readerConfig: { kind: "source" as const, path: join(source.sourcePath, "tack.yaml") },
+    };
+    const input = { project: { name: "Tack", root: "/project" }, resources: [entry], issues: [] };
+    const packages = vi.spyOn(readerPackages, "loader").mockReturnValue(undefined);
+    try {
+      const corpus = await loadProjectCorpus(input);
+
+      // A missing file needs no package to be seen.
+      expect(corpus.pages.map(({ title }) => title)).toEqual(["Guide"]);
+      expect(corpus.issues.map(({ path }) => path)).toEqual([
+        join(source.directoryPath, "gone.mdx"),
+      ]);
+      expect(await checkReaderResource(entry)).toMatchObject({ importsChecked: false });
+    } finally {
+      packages.mockRestore();
+    }
+    expect((await loadProjectCorpus(input)).pages).toEqual([]);
+  });
+
+  it.each<{
+    name: string;
+    imported: string;
+    files?: Record<string, string>;
+    file?: string;
+    line?: number;
+    reason: string;
+  }>([
     {
-      specifier: "/elsewhere/helper.ts",
-      ending: "imported source /elsewhere/helper.ts must stay relative to the registered source.",
+      name: "a file that is missing",
+      imported: 'import { helper } from "./gone.ts"',
+      reason:
+        "imported source ./gone.ts cannot be read. Install dependencies explicitly or fix the relative import.",
     },
     {
-      specifier: "tack-missing-package",
-      ending: "imported package tack-missing-package cannot be resolved from its source.",
+      name: "a file that is missing, for its side effects",
+      imported: 'import "./gone.css"',
+      reason:
+        "imported source ./gone.css cannot be read. Install dependencies explicitly or fix the relative import.",
     },
-  ])("rejects a page import of $specifier", async ({ specifier, ending }) => {
+    {
+      name: "an absolute path",
+      imported: 'import { helper } from "/elsewhere/helper.ts"',
+      reason: "imported source /elsewhere/helper.ts must stay relative to the registered source.",
+    },
+    {
+      name: "a package that is not installed",
+      imported: 'import { helper } from "tack-missing-package"',
+      reason: "imported package tack-missing-package cannot be resolved from its source.",
+    },
+    {
+      name: "a module that imports a missing file",
+      imported: 'import { helper } from "./helper.ts"',
+      files: { "helper.ts": 'export { helper } from "./gone.ts";\n' },
+      reason:
+        "imported source ./helper.ts cannot be used: DOCS/helper.ts: imported source ./gone.ts cannot be read.",
+    },
+    {
+      name: "a module that does not compile",
+      imported: 'import { helper } from "./helper.ts"',
+      files: { "helper.ts": "export const helper = {{{;\n" },
+      reason:
+        'imported source ./helper.ts cannot be used: DOCS/helper.ts:1: Expected identifier but found "{"',
+    },
+    {
+      name: "a fragment that does not parse",
+      imported: 'import Part from "./part.mdx"',
+      files: { "part.mdx": "<Unclosed>\n" },
+      reason:
+        "imported source ./part.mdx cannot be used: DOCS/part.mdx: cannot parse authored MDX: Expected a closing tag for `<Unclosed>` (1:1-1:11)",
+    },
+    {
+      name: "a fragment that imports a package that is not installed",
+      imported: 'import Part from "./part.mdx"',
+      files: { "part.mdx": 'Text.\n\nimport { x } from "tack-missing-package"\n' },
+      file: "part.mdx",
+      line: 3,
+      reason: "imported package tack-missing-package cannot be resolved from its source.",
+    },
+    {
+      name: "a package that is not installed and, first to fail, a file that is missing",
+      imported: 'import "tack-missing-package"\nimport "./gone.css"',
+      reason:
+        "imported source ./gone.css cannot be read. Install dependencies explicitly or fix the relative import.",
+      line: 4,
+    },
+  ])("skips alone a page that imports $name", async (row) => {
     const source = await resource();
     const page = join(source.directoryPath, "guide.mdx");
-    await writeFile(page, `import { helper } from "${specifier}"\n\n# Guide\n\n{helper}\n`);
+    // A fragment of the row is no page of its own: the content leaves it out.
+    const fragments = Object.keys(row.files ?? {}).filter((name) => name.endsWith(".mdx"));
+    const configPath = join(source.sourcePath, "tack.yaml");
+    await seedFiles(source.sourcePath, {
+      "tack.yaml": stringify({
+        version: 1,
+        docs: [
+          {
+            name: "docs",
+            path: "docs",
+            reader: { content: [{ root: "docs", exclude: fragments }] },
+          },
+        ],
+      }),
+      "docs/guide.mdx": `# Guide\n\n${row.imported}\n`,
+      "docs/healthy.md": "# Healthy\n",
+      ...Object.fromEntries(
+        Object.entries(row.files ?? {}).map(([name, text]) => [`docs/${name}`, text]),
+      ),
+    });
 
     const corpus = await loadProjectCorpus({
       project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "imports", name: "docs", ...source }],
+      resources: [
+        {
+          sourceRegistrationId: "imports",
+          name: "docs",
+          ...source,
+          readerConfig: { kind: "source", path: configPath },
+        },
+      ],
       issues: [],
     });
 
-    expect(corpus.issues).toMatchObject([{ code: "resource-load", message: `${page}: ${ending}` }]);
+    const place = `${join(source.directoryPath, row.file ?? "guide.mdx")}:${row.line ?? 3}`;
+    const reason = row.reason.replace("DOCS", source.directoryPath);
+    expect(corpus.pages.map(({ title }) => title)).toEqual(["Healthy"]);
+    expect(corpus.issues).toEqual([
+      {
+        resource: { sourceRegistrationId: "imports", name: "docs" },
+        sourcePath: source.sourcePath,
+        code: "document-load",
+        path: page,
+        message: `${row.file === undefined ? "" : `${page}: `}${place}: ${reason}`,
+      },
+    ]);
   });
 
   it("rejects a docs directory that a link resolves outside the registered source", async () => {
@@ -777,7 +916,6 @@ describe("parsing a project corpus", () => {
     const session = fileCorpusStore(buildCache);
     const served = await loadProjectCorpus(input, {
       loader: createCorpusLoader({ store: session }),
-      renderModules: "skip",
     });
     await session.flush();
     const kept = await folderBytes(cacheDirectory);
@@ -788,6 +926,40 @@ describe("parsing a project corpus", () => {
     expect(searched).toStrictEqual(served);
     expect(parses()).toEqual({ "guide.md": 0, "icons.mdx": 0, "shared.mdx": 0 });
     expect(await folderBytes(cacheDirectory)).toEqual(kept);
+  });
+
+  it("checks the imports of a page it reuses, and never keeps the answer", async () => {
+    const { docs, input, parse } = await parsedCorpus();
+    const cacheDirectory = join(docs.sourcePath, ".cache");
+    await claimBuildCache(buildCacheOf(cacheDirectory), readerCacheKey());
+    const session = fileCorpusStore(buildCacheOf(cacheDirectory));
+    const loader = createCorpusLoader({ store: session });
+    await seedFiles(docs.directoryPath, {
+      "guide.md": "# Guide\n",
+      "packaged.mdx": 'import { a } from "tack-late-package"\n\n# Packaged\n',
+    });
+    const packaged = join(docs.directoryPath, "packaged.mdx");
+    const skipped = async () =>
+      (await Effect.runPromise(loadProjectForSearch(input, cacheDirectory))).issues.map(
+        ({ path }) => path,
+      );
+
+    const served = await loadProjectCorpus(input, { loader });
+    await session.flush();
+    parse.mockClear();
+    expect(served.issues.map(({ path }) => path)).toEqual([packaged]);
+    expect(await skipped()).toEqual([packaged]);
+
+    await seedFiles(docs.sourcePath, {
+      "node_modules/tack-late-package/package.json": JSON.stringify({
+        name: "tack-late-package",
+        main: "index.js",
+      }),
+      "node_modules/tack-late-package/index.js": "export const a = 1;\n",
+    });
+    expect((await loadProjectCorpus(input, { loader })).issues).toEqual([]);
+    expect(await skipped()).toEqual([]);
+    expect(parse).not.toHaveBeenCalled();
   });
 
   it("parses every page on each load without a loader", async () => {

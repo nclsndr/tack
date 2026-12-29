@@ -1,5 +1,5 @@
 import type { ReaderPage, SourceBlock } from "./types.ts";
-export { pageRoute } from "./model/page-route.ts";
+export { skippedPages } from "./model/page-route.ts";
 export { resourceIdentity } from "./resource.ts";
 
 export type {

@@ -236,16 +236,53 @@ export function Callout() {
 export const components = { Callout };
 ```
 
-The reader checks configured modules and direct MDX imports before it serves them. A syntax error,
-an import it cannot resolve, or a dependency outside the source makes only that resource
-unavailable; a saved repair reloads it. CSS and local asset imports are checked too. A module that
-only fails in the browser is not run while documents load, so it stays searchable; the reader shows
-its error in place while other documents stay usable.
+Each module the settings name is compiled when the docs load, and never run. One that does not
+compile, imports a file or a package that cannot be found, or reaches outside the source makes that
+resource unavailable, in the reader, in search and in `tack docs`; the other docs stay. A saved
+repair brings it back.
 
 A source's modules and MDX are not scanned for Tailwind classes. The reader styles a published list
 of token classes instead: the color utilities `bg-`, `text-`, `border-`, `fill-` and `stroke-` with
 `paper`, `sheet`, `rule`, `ink`, `muted`, `pen`, `red` and their variants, `font-mono`, `font-sans`,
 the grounds and the figure tints. Any other class needs the source's own CSS.
+
+### Imports
+
+A document loads when the reader can load everything it imports. A document with an import it cannot
+load is skipped alone, with the reason, and the other documents of the resource still load. The
+reasons are:
+
+- A file that does not exist, or that is outside the source.
+- A package that is not installed where the source can find it.
+- A module that does not compile, or that itself imports one of these. CSS files and the local
+  assets they name count too.
+
+An import for its side effects (`import "./card.css"`), a re-export and the imports of an included
+`.mdx` file count like any other. An image written in Markdown is not an import: without its file,
+the document still loads, and its page [pauses updates](#the-reader) when you open it.
+
+One load decides, so every command gives the same answer:
+
+| Where               | What a skipped document gives                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `tack docs serve`   | Its address shows **Page skipped**, the file and the reason; the issue list names it too. |
+| `tack docs search`  | No hit, a `document-load` issue with the reason, and an incomplete result.                |
+| `tack docs`         | The document and the reason, under the documents that failed to load.                     |
+| `tack source check` | The error `document-load`, in the file and on the line of the import. It exits `1`.       |
+
+A package is found as Node finds it, in a `node_modules` folder beside the document or above it; the
+reader provides React, React DOM, `@mdx-js/react` and `@tackup/docs`. Tack installs no package for a
+source. While `tack docs serve` runs, a package you install brings its pages back at the next save in
+a source.
+
+A module that compiles and only fails in the browser skips nothing: its documents stay in search,
+and the reader shows the error in place.
+
+The compiler and the package lookup come with `@tackup/docs`. When docs is on and that package is
+missing, only a relative import (`./card.tsx`) of a document is checked, for a file that is missing
+or outside the source: search and `tack docs` keep every other document, and `tack source check`
+warns with `document-imports-unchecked` at each docs entry. `tack doctor` names the command that
+installs the package.
 
 ## The reader
 
@@ -262,9 +299,14 @@ reader starts in about two seconds whatever the size of the docs.
 A page you have opened that stops compiling, for example because it shows an image that does not
 exist yet, pauses saved changes to every page until it compiles again. The page then says
 **Updates paused** with the file, the line and the cause, and a notice says when updates resume;
-nothing needs a reload. A document that does not parse, or a component module that does not build,
-does not pause anything: its page, or its source's docs, leave the reader until you fix it, and the
-issue list in the bottom-right corner names the file and the line.
+nothing needs a reload.
+
+A document that does not parse, or that [imports something the reader cannot load](#imports), pauses
+nothing: its page alone leaves the reader until you fix it. Its address then shows **Page skipped**
+with the file and the reason, and **Open in** your editor opens the document. Once the cause is
+fixed and saved, the page comes back in the open tab. A [source module](#source-modules) that does
+not compile takes out every page of its resource: their addresses show **Page not found**. The issue
+list in the bottom-right corner names each file and the line.
 
 The reader listens on this machine only, and its live routes answer only to this machine's names:
 `127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
@@ -363,18 +405,22 @@ folder of Markdown in no source is refused with `check-not-a-source`. The rules:
 - [Frontmatter](#frontmatter) the reader ignores because it cannot read it is a `metadata-unreadable`
   warning by line.
 - [Reader settings](#reader-settings) the reader refuses are a `reader-settings-invalid` finding, and
-  exit `1`. The check verifies that a component, layout or navigation module exists inside the
-  source; `tack docs serve` compiles it.
+  exit `1`. The check compiles each component, layout or navigation module the settings name, and
+  refuses one that does not compile.
+- An [import](#imports) the reader cannot load is a `document-load` finding in the file and on the
+  line of the import, and exits `1`: the reader and search skip each document that needs it. An
+  import inside an included `.mdx` file is reported there, once.
 - A document whose body does not parse is a `check-docs-read` finding, and exits `1`: the reader
   skips it.
+- `document-imports-unchecked` is a warning at a docs entry whose packages and modules were not
+  checked, because `@tackup/docs` is not installed.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
-source. These rules come with the docs extension. Once docs is on, the check still runs them when the
-package `@tackup/docs` is missing, which only stops `tack docs serve`. While docs is off,
-`tack source check` lists the documents it finds and checks neither them nor the reader settings, so
-a `reader` block changes no result. It says so once
-with the info diagnostic `extension-needed`, which names the documents and
-`tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers the
+source. These rules come with the docs extension. Once docs is on, the check runs them also when the
+package `@tackup/docs` is missing, except for the packages and modules, which need it. While docs is
+off, `tack source check` lists the documents it finds and checks neither them nor the reader
+settings, so a `reader` block changes no result. It says so once with the info diagnostic
+`extension-needed`, which names the documents and `tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers the
 rest of `tack source check`.
 
 ## Next

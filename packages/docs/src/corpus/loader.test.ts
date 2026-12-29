@@ -108,8 +108,8 @@ const input = (): ReaderProjectInput => ({
 
 /** What a session's loader serves, and what a load that reuses nothing serves. */
 const loads = async (loader: CorpusLoader) => ({
-  reused: await loadProjectCorpus(input(), { loader, renderModules: "skip" }),
-  fresh: await loadProjectCorpus(input(), { renderModules: "skip" }),
+  reused: await loadProjectCorpus(input(), { loader }),
+  fresh: await loadProjectCorpus(input()),
 });
 
 /** Each change a saved file can bring to a session's corpus. */
@@ -380,7 +380,7 @@ const analyzedAt = (path: string, title: string, source: string) => {
     source,
   };
   const served = { links: [], icons: [], checks: { icons: [], components: [], metadata: [] } };
-  return { page: analyzed, facts: factsOf(analyzed, [], served), source };
+  return { page: analyzed, facts: factsOf(analyzed, [], served, []), source };
 };
 
 describe("one analysis's reads", () => {

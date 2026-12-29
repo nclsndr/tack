@@ -1,6 +1,6 @@
 import type { StateHandle } from "@tackup/definitions";
 import { Effect, FileSystem } from "effect";
-import { pageRoute, type ReaderProjectInput } from "@tackup/docs/search-core";
+import { skippedPages, type ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
 import { loadCachedProject } from "./reader-cache.ts";
 import { posixPath } from "./posix-path.ts";
@@ -13,22 +13,12 @@ type Page = { readonly path: string; readonly route: string };
  * that fails to load keeps the route it gets once it loads.
  */
 export const pagesOf = Effect.fnUntraced(function* (state: StateHandle, input: ReaderProjectInput) {
-  const { pages, issues } = yield* loadCachedProject(state, input);
-  const skipped = issues.flatMap(({ path, resource }): Page[] =>
-    path === undefined
-      ? []
-      : input.resources
-          .filter(
-            (declared) =>
-              declared.sourceRegistrationId === resource.sourceRegistrationId &&
-              declared.name === resource.name,
-          )
-          .map((declared) => ({
-            path,
-            route: pageRoute(resource, posixPath.relative(declared.directoryPath, path)),
-          })),
+  const { pages, resources, issues } = yield* loadCachedProject(state, input);
+  const skipped = skippedPages(
+    resources.map(({ resource }) => resource),
+    issues,
   );
-  return [...pages.map(({ path, route }) => ({ path, route })), ...skipped];
+  return [...pages, ...skipped].map(({ path, route }): Page => ({ path, route }));
 });
 
 /**

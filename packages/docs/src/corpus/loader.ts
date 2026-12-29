@@ -107,6 +107,8 @@ export type CorpusLoad = {
     analyze: Analyze,
     rebuild: Rebuild,
   ) => Promise<ReaderPage>;
+  /** The facts of a page the loader returned, the very object and not a copy. */
+  readonly factsFor: (page: ReaderPage) => PageFacts;
 };
 
 /** A loader one reader session keeps across its corpus loads. */
@@ -117,8 +119,7 @@ export type CorpusLoader = {
    * a store that writes, it then hands the store the entries of every key that changed.
    */
   readonly load: <T>(run: (load: CorpusLoad) => Promise<T>) => Promise<T>;
-  /** The facts of a page the loader returned, the very object and not a copy. */
-  readonly factsFor: (page: ReaderPage) => PageFacts;
+  readonly factsFor: CorpusLoad["factsFor"];
 };
 
 /**
@@ -239,6 +240,13 @@ export function createCorpusLoader(
     }
   }
 
+  const factsFor = (page: ReaderPage): PageFacts => {
+    const known = facts.get(page);
+    if (known === undefined)
+      throw new Error(`${page.path}: the corpus loader did not load this document.`);
+    return known;
+  };
+
   /** The entries of every key, by path, as a store keeps them. */
   const storedEntries = (): StoredEntries => {
     const byKey = new Map<string, Map<string, StoredEntry>>();
@@ -281,6 +289,7 @@ export function createCorpusLoader(
             changed.add(key);
             return entry.page;
           },
+          factsFor,
         });
       } finally {
         running.delete(used);
@@ -297,11 +306,6 @@ export function createCorpusLoader(
         }
       }
     },
-    factsFor: (page) => {
-      const known = facts.get(page);
-      if (known === undefined)
-        throw new Error(`${page.path}: the corpus loader did not load this document.`);
-      return known;
-    },
+    factsFor,
   } satisfies CorpusLoader;
 }

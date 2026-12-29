@@ -1,15 +1,10 @@
-import { readFile, realpath } from "node:fs/promises";
-import { dirname, extname, isAbsolute, resolve } from "node:path";
-import { inside, outsideSource, ReaderConfigurationError } from "./config.ts";
 import { errorText } from "./error-text.ts";
-import { checkBrowserBuild, resolveModule, scanImports } from "./host.ts";
 import { createCorpusLoader, type CorpusLoad, type CorpusLoader } from "./corpus/loader.ts";
-import { resolveReaderResource, resourceRefusal } from "./resource-config.ts";
+import { canCheckImports, PageImportError } from "./import-check.ts";
+import { resolveReaderResource, resourceRefusal, type ResourceRefusal } from "./resource-config.ts";
 import { loadCorpusReport, type CorpusDocumentFailure } from "./source.ts";
 import type {
   DocsResourceReference,
-  ReaderSettings,
-  ReaderPage,
   ReaderProjectCorpus,
   ReaderProjectInput,
   ReaderResource,
@@ -24,156 +19,8 @@ function resourceReference(resource: ReaderResource): DocsResourceReference {
   };
 }
 
-const moduleExtensions = [".ts", ".tsx", ".js", ".jsx", ".json"];
-const assetExtensions = [".css", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"];
-
-async function resolveLocalModule(path: string, specifier: string, sourceRoot: string) {
-  if (isAbsolute(specifier) === true || specifier.startsWith("file:") === true)
-    throw new ReaderConfigurationError(
-      `${path}: imported source ${specifier} must stay relative to the registered source.`,
-    );
-  if (specifier.startsWith(".") === false) return undefined;
-  const candidate = resolve(dirname(path), specifier);
-  const possibilities =
-    extname(candidate) === ""
-      ? [
-          candidate,
-          ...moduleExtensions.map((extension) => `${candidate}${extension}`),
-          ...assetExtensions.map((extension) => `${candidate}${extension}`),
-          ...moduleExtensions.map((extension) => resolve(candidate, `index${extension}`)),
-        ]
-      : [candidate];
-  for (const possibility of possibilities) {
-    try {
-      const actual = await realpath(possibility);
-      if (inside(sourceRoot, actual) === false) {
-        throw new ReaderConfigurationError(outsideSource(`${path}: imported source ${specifier}`));
-      }
-      return actual;
-    } catch (error) {
-      if (error instanceof ReaderConfigurationError) throw error;
-    }
-  }
-  throw new ReaderConfigurationError(`${path}: imported source ${specifier} cannot be read.`);
-}
-
-/** Transpiler loaders by module extension; any other module is plain JavaScript. */
-const transpilerLoaders: Readonly<Record<string, "ts" | "tsx" | "jsx">> = {
-  ".ts": "ts",
-  ".tsx": "tsx",
-  ".jsx": "jsx",
-};
-
-function importedSpecifiers(path: string, source: string) {
-  const loader = transpilerLoaders[extname(path)] ?? "js";
-  try {
-    return scanImports(source, loader);
-  } catch {
-    // A module that does not parse has no import to follow; the browser build check that runs
-    // next reports its error by file and line, where this scan would name neither.
-    return [];
-  }
-}
-
-function cssSpecifiers(source: string) {
-  const imports = [...source.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']/g)].map(
-    (match) => match[1] ?? "",
-  );
-  const assets = [...source.matchAll(/url\(\s*["']?([^\s)'";]+)["']?\s*\)/g)].map(
-    (match) => match[1] ?? "",
-  );
-  return [...imports, ...assets].filter((specifier) => specifier.startsWith(".") === true);
-}
-
-async function moduleTree(path: string, sourceRoot: string, seen: Set<string>): Promise<string[]> {
-  if (seen.has(path) === true) return [];
-  const extension = extname(path);
-  const unsupportedExtension = moduleExtensions.includes(extension) === false;
-  if ((unsupportedExtension || extension === ".json") && extension !== ".css") return [path];
-  const source = await readFile(path, "utf8");
-  const visited = new Set([...seen, path]);
-  const children = await Promise.all(
-    (extension === ".css" ? cssSpecifiers(source) : importedSpecifiers(path, source)).map(
-      async (specifier) => {
-        const imported = await resolveLocalModule(path, specifier, sourceRoot);
-        return imported === undefined ? [] : moduleTree(imported, sourceRoot, visited);
-      },
-    ),
-  );
-  return [path, ...children.flat()];
-}
-
-/** Transpiles source-defined React modules without evaluating them before a resource joins the corpus. */
-/**
- * Packages the reader provides to source modules, so a source never brings a second copy. React DOM
- * is among them so a source component can use a portal.
- */
-const providedPackages = ["react", "react-dom", "@tackup/docs", "@rspress/core"] as const;
-const providedExternals = providedPackages.flatMap((name) => [name, `${name}/*`]);
-
-async function preflightRenderModules(
-  sourceRoot: string,
-  settings: ReaderSettings,
-  pages: ReaderPage[],
-) {
-  const configured = [
-    settings.navigation.module,
-    settings.layouts.module,
-    settings.components.module,
-  ].flatMap((path) => (path === undefined ? [] : [path]));
-  const pageImports = await Promise.all(
-    pages.flatMap((page) =>
-      page.imports.map((entry) => resolveLocalModule(page.path, entry.specifier, sourceRoot)),
-    ),
-  );
-  const entries = [
-    ...configured,
-    ...pageImports.flatMap((entry) => (entry === undefined ? [] : [entry])),
-  ].filter((path) => [".md", ".mdx"].includes(extname(path)) === false);
-  const roots = entries.filter((entry, index, all) => all.indexOf(entry) === index);
-  await Promise.all(roots.map((entry) => moduleTree(entry, sourceRoot, new Set<string>())));
-  const pagePackages = await Promise.all(
-    pages.flatMap((page) =>
-      page.imports
-        .map((entry) => entry.specifier)
-        .filter(
-          (specifier) =>
-            specifier.startsWith(".") === false &&
-            providedPackages.some(
-              (external) => specifier === external || specifier.startsWith(`${external}/`),
-            ) === false,
-        )
-        .map(async (specifier) => {
-          try {
-            return await resolveModule(specifier, page.path);
-          } catch {
-            throw new ReaderConfigurationError(
-              `${page.path}: imported package ${specifier} cannot be resolved from its source.`,
-            );
-          }
-        }),
-    ),
-  );
-  const packageRoots = pagePackages.filter((entry, index, all) => all.indexOf(entry) === index);
-  const results = await Promise.all([
-    ...roots.map((entry) => checkBrowserBuild(entry, providedExternals)),
-    ...packageRoots.map((entry) => checkBrowserBuild(entry, providedExternals)),
-  ]);
-  const messages = results.flatMap((result) => result.messages);
-  if (results.some((result) => result.success === false)) {
-    throw new ReaderConfigurationError(
-      messages.join("\n") || "Source component compilation failed.",
-    );
-  }
-}
-
 /** Options for one project corpus load. */
 export type ProjectCorpusOptions = {
-  /**
-   * Whether to compile a resource's custom render modules before it joins the corpus. Serving
-   * needs them; search reads plain Markdown and does not, so a broken component never hides a hit.
-   */
-  readonly renderModules?: "check" | "skip";
   /** The loader of the session the load belongs to; without one, every page is analyzed. */
   readonly loader?: CorpusLoader;
 };
@@ -194,30 +41,69 @@ function documentIssue(
   };
 }
 
-async function loadResourceCorpus(
-  resource: ReaderResource,
-  options: ProjectCorpusOptions,
-  load: CorpusLoad,
-): Promise<ReaderResourceLoadResult> {
+/** Loads the pages of one resource, or fails with the reason the reader refuses it. */
+async function loadResource(resource: ReaderResource, load?: CorpusLoad) {
   const { resource: loaded, settings } = await resolveReaderResource(resource);
-  const { sourcePath, directoryPath } = loaded;
-  const { pages, failures } = await loadCorpusReport(
+  const report = await loadCorpusReport(
     settings,
     {
       extensions: [".md", ".mdx"],
-      relativeRoot: directoryPath,
-      resource: { ...resourceReference(loaded), sourcePath },
+      relativeRoot: loaded.directoryPath,
+      resource: { ...resourceReference(loaded), sourcePath: loaded.sourcePath },
     },
     load,
   );
-  if (options.renderModules !== "skip") await preflightRenderModules(sourcePath, settings, pages);
+  return { ...report, resource: loaded, settings };
+}
+
+async function loadResourceCorpus(
+  resource: ReaderResource,
+  load: CorpusLoad,
+): Promise<ReaderResourceLoadResult> {
+  const { resource: loaded, settings, pages, failures } = await loadResource(resource, load);
   return {
     resource: loaded,
     pages,
-    issues: failures.map((failure) => documentIssue(loaded, sourcePath, failure)),
+    issues: failures.map((failure) => documentIssue(loaded, loaded.sourcePath, failure)),
     settings,
   };
 }
+
+/** What keeps a docs resource, or pages of it, out of the reader. */
+export type ResourceCheck = {
+  /** Why the reader refuses the whole resource; absent when it accepts it. */
+  readonly refusal?: ResourceRefusal;
+  /** Each import that makes the reader skip a page, once however many pages need it. */
+  readonly failedImports: ReadonlyArray<Pick<PageImportError, "file" | "line" | "reason">>;
+  /** Whether packages and modules were checked too: not without the payload package. */
+  readonly importsChecked: boolean;
+};
+
+/**
+ * Checks one docs resource with the load the reader, search and `tack docs` run, so it finds what
+ * they skip. A page that cannot be parsed is not listed: the figure check reports it.
+ */
+export const checkReaderResource = (resource: ReaderResource): Promise<ResourceCheck> =>
+  loadResource(resource).then(
+    ({ failures }) => {
+      const failed = failures.flatMap(({ cause }) =>
+        cause instanceof PageImportError ? [[cause.message, cause] as const] : [],
+      );
+      return {
+        importsChecked: canCheckImports(),
+        failedImports: [...new Map(failed).values()].map(({ file, line, reason }) => ({
+          file,
+          line,
+          reason,
+        })),
+      };
+    },
+    (error: unknown) => ({
+      refusal: resourceRefusal(error),
+      failedImports: [],
+      importsChecked: canCheckImports(),
+    }),
+  );
 
 /**
  * Loads every selected docs resource independently so one saved-source error leaves healthy docs
@@ -234,7 +120,7 @@ export async function loadProjectCorpus(
     Promise.all(
       input.resources.map(async (resource): Promise<ReaderResourceLoadResult> => {
         try {
-          return await loadResourceCorpus(resource, options, load);
+          return await loadResourceCorpus(resource, load);
         } catch (error) {
           const issue: ReaderResourceIssue = {
             resource: resourceReference(resource),

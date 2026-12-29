@@ -38,6 +38,7 @@ import {
 } from "./engine-process.ts";
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
 import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
+import { sharedPackages } from "./import-check.ts";
 import { isolateReaderStylesheet } from "./postcss.ts";
 import { createCorpusLoader } from "./corpus/loader.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
@@ -157,9 +158,7 @@ function rsbuildConfig(
         "@rspress/core/theme": readerFile("app/theme.ts"),
         "@tackup/docs": readerFile("visuals.tsx"),
         // Pages live outside the reader's package: they take its React and MDX provider.
-        react: packageDirectory("react"),
-        "react-dom": packageDirectory("react-dom"),
-        "@mdx-js/react": packageDirectory("@mdx-js/react"),
+        ...Object.fromEntries(sharedPackages.map((name) => [name, packageDirectory(name)])),
         // The docs package installs no `effect`: its pages take the prebuilt copy it ships.
         ...(typeof __TACK_READER_EFFECT__ === "string"
           ? { effect$: readerFile(__TACK_READER_EFFECT__) }

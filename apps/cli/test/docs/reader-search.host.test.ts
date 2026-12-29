@@ -95,7 +95,7 @@ it.effect("searches the registered project corpus without Git discovery or reade
     const calls: string[] = [];
     const corpus = ReaderCorpus.of({
       checkFigures: () => Effect.die("the figure check is not used here"),
-      checkSettings: () => Effect.die("the settings check is not used here"),
+      checkResource: () => Effect.die("the resource check is not used here"),
       loadProject: (input) => {
         calls.push(input.project.name);
         return Effect.succeed({ pages: [], resources: [], issues: [], complete: true });
@@ -130,7 +130,7 @@ it.effect("loads search and list from the project's reader cache, which only a s
     const caches: Array<string | undefined> = [];
     const corpus = ReaderCorpus.of({
       checkFigures: () => Effect.die("the figure check is not used here"),
-      checkSettings: () => Effect.die("the settings check is not used here"),
+      checkResource: () => Effect.die("the resource check is not used here"),
       loadProject: (input, cacheDirectory) => {
         // The fixture's state folder is the project's root.
         caches.push(
@@ -168,7 +168,7 @@ it.effect("leaves the mount path out of a hit whose resource has none", () =>
     });
     const corpus = ReaderCorpus.of({
       checkFigures: () => Effect.die("the figure check is not used here"),
-      checkSettings: () => Effect.die("the settings check is not used here"),
+      checkResource: () => Effect.die("the resource check is not used here"),
       loadProject: () =>
         Effect.succeed({
           // One page has no resource, the other a resource whose source has no label.
@@ -197,7 +197,7 @@ it.effect(
       for (const kind of ["configuration", "read"] as const) {
         const corpus = ReaderCorpus.of({
           checkFigures: () => Effect.die("the figure check is not used here"),
-          checkSettings: () => Effect.die("the settings check is not used here"),
+          checkResource: () => Effect.die("the resource check is not used here"),
           loadProject: () =>
             Effect.fail(
               new ReaderSearchError({ kind, message: "Cannot load the declared corpus" }),
@@ -219,7 +219,7 @@ it.effect(
       }
       const unused = ReaderCorpus.of({
         checkFigures: () => Effect.die("the figure check is not used here"),
-        checkSettings: () => Effect.die("the settings check is not used here"),
+        checkResource: () => Effect.die("the resource check is not used here"),
         loadProject: () => Effect.die("Invalid query must not load corpus"),
       });
       const invalid = yield* runSearch(["docs", "search", " "], unused);

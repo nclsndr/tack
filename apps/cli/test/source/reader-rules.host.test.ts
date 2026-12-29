@@ -11,8 +11,8 @@ import { ExtensionModules } from "../../src/services/extension-modules.ts";
 import { Installation } from "../../src/services/installation.ts";
 
 /*
- * `tack source check` and the reader read a docs entry's settings and each page's frontmatter by one
- * set of rules. Each table here runs its inputs through both and compares what they say. The rest
+ * `tack source check` and the reader read a docs entry's settings, and each page's imports and
+ * frontmatter, by one set of rules. Each table here runs its inputs through both and compares what they say. The rest
  * says what a `reader` block does while docs is on, off, or on without the reader's package.
  */
 
@@ -105,6 +105,7 @@ const settings: ReadonlyArray<readonly [name: string, accepted: boolean, reader:
   ["content outside the source", false, JSON.stringify({ content: [{ root: "../" }] })],
   ["an archive outside the docs", false, JSON.stringify({ navigation: { archive: ["other"] } })],
   ["a missing module", false, JSON.stringify({ components: { module: "missing.tsx" } })],
+  ["a module that does not compile", false, JSON.stringify({ layouts: { module: "broken.tsx" } })],
   ["a missing linked file", false, "missing.yaml"],
   ["a linked file that is no YAML", false, "broken.yaml"],
   ["a linked file with the removed key", false, "metadata.yaml"],
@@ -114,7 +115,8 @@ const settings: ReadonlyArray<readonly [name: string, accepted: boolean, reader:
 const linkedFiles = {
   "reader.yaml": "content:\n  - root: docs\n",
   "broken.yaml": "content: [\n",
-  "metadata.yaml": "content:\n  - root: docs\nmetadata:\n  types: [guide]\n",
+  "broken.tsx": "export const layouts = {{{;\n",
+  "metadata.yaml": "content:\n  - root: docs\nmetadata:\n  types: [importing]\n",
 };
 
 /** One page's frontmatter, the metadata it gives, and the line and reason of what is ignored. */
@@ -159,6 +161,103 @@ const frontmatter: ReadonlyArray<FrontmatterRow> = [
     "title: One\ntitle: Two",
     { title: "Guide", tags: [] },
     [[3, /^the frontmatter cannot be read, so it is ignored: /]],
+  ],
+];
+
+/**
+ * The imports of a document beside a healthy one, the documents the reader skips for them, and the file and
+ * line of each import the check reports.
+ */
+type ImportRow = readonly [
+  name: string,
+  imports: string,
+  files: Readonly<Record<string, string>>,
+  skipped: ReadonlyArray<string>,
+  reported: ReadonlyArray<readonly [file: string, line: number]>,
+];
+
+const importing = "importing.mdx";
+const imports: ReadonlyArray<ImportRow> = [
+  ["no import", "", {}, [], []],
+  ["the reader's own components", 'import { Icon } from "@tackup/docs"', {}, [], []],
+  ["a package the reader provides", 'import { useMDXComponents } from "@mdx-js/react"', {}, [], []],
+  [
+    "a module and a stylesheet",
+    'import { a } from "./_a"\nimport "./_a.css"',
+    {
+      "_a.ts": 'import { b } from "./_b.ts";\nexport const a = b;\n',
+      "_b.ts": "export const b = 1;\n",
+      "_a.css": ".a {}\n",
+    },
+    [],
+    [],
+  ],
+  ["a missing file", 'import { a } from "./gone.ts"', {}, [importing], [[importing, 3]]],
+  ["a missing stylesheet", 'import "./gone.css"', {}, [importing], [[importing, 3]]],
+  ["a missing re-export", 'export { a } from "./gone.ts"', {}, [importing], [[importing, 3]]],
+  [
+    "a missing package",
+    'import { a } from "tack-missing-package"',
+    {},
+    [importing],
+    [[importing, 3]],
+  ],
+  ["an absolute path", 'import { a } from "/elsewhere/a.ts"', {}, [importing], [[importing, 3]]],
+  [
+    "a file outside the source",
+    'import { a } from "../../a.ts"',
+    { "../../a.ts": "export const a = 1;\n" },
+    [importing],
+    [[importing, 3]],
+  ],
+  [
+    "a module that does not compile, on the second line",
+    'import "./_a.css"\nimport { a } from "./_a.ts"',
+    { "_a.css": ".a {}\n", "_a.ts": "export const a = {{{;\n" },
+    [importing],
+    [[importing, 4]],
+  ],
+  [
+    "a module whose own import is missing",
+    'import { a } from "./_a.ts"',
+    { "_a.ts": 'export { a } from "./gone.ts";\n' },
+    [importing],
+    [[importing, 3]],
+  ],
+  [
+    "a fragment two documents include, with a missing package",
+    'import Part from "./_part.mdx"\n\n<Part />',
+    {
+      "_part.mdx": 'Part.\n\nimport { a } from "tack-missing-package"\n',
+      "other.mdx": 'import Part from "./_part.mdx"\n\n<Part />\n',
+    },
+    [importing, "other.mdx"],
+    [["_part.mdx", 3]],
+  ],
+  [
+    "a fragment with a missing file",
+    'import Part from "./_part.mdx"',
+    { "_part.mdx": 'Part.\n\nexport * from "./gone.ts"\n' },
+    [importing],
+    [["_part.mdx", 3]],
+  ],
+  [
+    "a module that imports an absolute path",
+    'import { a } from "./_a.ts"',
+    { "_a.ts": 'export { a } from "/elsewhere/a.ts";\n' },
+    [importing],
+    [[importing, 3]],
+  ],
+  [
+    "an installed package that does not compile",
+    'import { a } from "tack-broken-package"',
+    {
+      "../node_modules/tack-broken-package/package.json":
+        '{"name": "tack-broken-package", "main": "index.js"}',
+      "../node_modules/tack-broken-package/index.js": "export const a = {{{;\n",
+    },
+    [importing],
+    [[importing, 3]],
   ],
 ];
 
@@ -214,6 +313,84 @@ it.layer(LiveTestLayer)("the rules the source check and the reader share", (test
         })),
       );
     }),
+  );
+
+  test.effect.each(imports)(
+    "both leave out the same documents for %s, with one reason",
+    ([, imported, files, skipped, reported]) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { source } = yield* teamSource("", {
+          "docs/importing.mdx": `# Import\n\n${imported}\n`,
+          ...Object.fromEntries(
+            Object.entries(files).map(([name, text]) => [path.join("docs", name), text]),
+          ),
+        });
+        const docs = path.join(source, "docs");
+        const report = yield* checkWithDocs(source);
+        const corpus = yield* loadHandbook(source);
+
+        expect(corpus.issues.map(({ code, path: file }) => [code, file])).toEqual(
+          skipped.map((name) => ["document-load", path.join(docs, name)]),
+        );
+        expect(corpus.pages.map(({ relativePath }) => relativePath)).toEqual(
+          [
+            "guide.md",
+            importing,
+            ...(files["other.mdx"] === undefined ? [] : ["other.mdx"]),
+          ].filter((name) => skipped.includes(name) === false),
+        );
+        expect(
+          report.findings.map(({ code, severity, file, line }) => ({ code, severity, file, line })),
+        ).toEqual(
+          reported.map(([name, line]) => ({
+            code: "document-load",
+            severity: "error",
+            file: path.join(docs, name),
+            line,
+          })),
+        );
+        // The reader's reason ends on the check's, after the place of the import.
+        corpus.issues.forEach(({ message }) =>
+          expect(
+            report.findings.some((finding) =>
+              message.endsWith(`${finding.file}:${finding.line}: ${finding.message}`),
+            ),
+            message,
+          ).toBe(true),
+        );
+      }),
+  );
+
+  test.effect(
+    "without the docs package, the check reports a missing file and warns that the rest was not checked",
+    () =>
+      Effect.gen(function* () {
+        const { source, declaration } = yield* teamSource("", {
+          "docs/importing.mdx": '# Import\n\nimport { a } from "./gone.ts"\n',
+        });
+        const live = yield* ReaderCorpus;
+        const report = yield* checkWithDocs(source).pipe(
+          Effect.provideService(ReaderCorpus, {
+            ...live,
+            checkResource: (entry) =>
+              live
+                .checkResource(entry)
+                .pipe(Effect.map((check) => ({ ...check, importsChecked: false }))),
+          }),
+        );
+
+        const unchecked = { code: "document-imports-unchecked", severity: "warning" };
+        expect(report.findings).toHaveLength(3);
+        // One warning for each docs entry, at the line that declares it.
+        expect(report.findings).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ code: "document-load", severity: "error", line: 3 }),
+            expect.objectContaining({ ...unchecked, file: declaration, line: 8 }),
+            expect.objectContaining({ ...unchecked, file: declaration, line: 10 }),
+          ]),
+        );
+      }),
   );
 
   test.effect("the check places a refused setting at its line, in the file that holds it", () =>
@@ -310,7 +487,7 @@ it.layer(LiveTestLayer)("a reader block, by the state of the docs extension", (t
                 code: "extension-needed",
                 severity: "info",
                 message:
-                  "The check found 2 documents, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons, components and frontmatter, and any reader settings.",
+                  "The check found 2 documents, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons, components, imports and frontmatter, and any reader settings.",
               },
             ],
           });

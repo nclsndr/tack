@@ -57,6 +57,8 @@ const StoredFacts = Schema.declare(
     Array.isArray(value.links) === true &&
     "icons" in value &&
     Array.isArray(value.icons) === true &&
+    "moduleImports" in value &&
+    Array.isArray(value.moduleImports) === true &&
     "checks" in value &&
     typeof value.checks === "object" &&
     value.checks !== null,

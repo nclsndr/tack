@@ -16,7 +16,7 @@ Existing docs intent, like existing picks, needs `--force` on `profile apply` or
 
 ## Authoring
 
-A profile file inside a docs folder overlaps the docs entry and must move, since a docs entry takes no `exclude`. `tack source check` checks the docs figures and runs no reader module.
+A profile file inside a docs folder overlaps the docs entry and must move, since a docs entry takes no `exclude`. `tack source check` checks the docs figures, compiles the modules that documents and reader settings name, and runs none of them.
 
 ## Bundles
 
