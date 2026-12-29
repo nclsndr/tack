@@ -1,6 +1,6 @@
 // Coverage skip: this worker entrypoint runs only in the supervised child, invisible to parent coverage.
 /* v8 ignore start -- @preserve */
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, writeFileSync } from "node:fs";
 import { Socket } from "node:net";
 import { pathToFileURL } from "node:url";
 import { Schema } from "effect";
@@ -32,15 +32,21 @@ const input =
   currentRuntime() === "node"
     ? new Socket({ fd: 3, readable: true, writable: false })
     : createReadStream("", { fd: 3, autoClose: true });
-const output = createWriteStream("", { fd: 4, autoClose: true });
+/** The private pipe the worker reports to the supervisor on. */
+const reportPipe = 4;
 const decoder = new FrameDecoder();
 const abort = new AbortController();
 let runId: string | undefined;
 let state: "starting" | "loading" | "requirements" | "running" | "terminal" = "starting";
 let capabilities: ((frame: Frame) => void) | undefined;
+/**
+ * Reports one frame, written whole before this returns. The script can end the process at any
+ * moment with `process.exit`, which drops what a stream still holds: the stage the run entered, its
+ * log lines, or the command the supervisor must stop. Nothing may follow the terminal report.
+ */
 const send = (kind: Frame["kind"], payload: Schema.Json) => {
-  if (runId === undefined) throw new ProtocolFailure();
-  output.write(encodeFrame({ version: 1, runId, kind, payload }));
+  if (runId === undefined || state === "terminal") throw new ProtocolFailure();
+  writeFileSync(reportPipe, encodeFrame({ version: 1, runId, kind, payload }));
 };
 /**
  * The first error the script lets escape while `run` is pending: an unhandled rejection or an
@@ -55,11 +61,10 @@ const listenForUncaught = (listening: boolean) => {
     else process.off(event, hearUncaught);
 };
 const terminal = async (payload: Schema.Json) => {
-  state = "terminal";
   // After the terminal report the runtime's own handling of an uncaught error applies again.
   listenForUncaught(false);
   send("terminal", payload);
-  output.end();
+  state = "terminal";
   input.destroy();
 };
 const failure = (
@@ -180,7 +185,6 @@ input.on("data", (chunk: Buffer | string) => {
           .catch(() => {
             process.exitCode = 3;
             input.destroy();
-            output.destroy();
           });
       } else if (
         frame.kind === "capabilities" &&
@@ -196,7 +200,6 @@ input.on("data", (chunk: Buffer | string) => {
   } catch {
     process.exitCode = 3;
     input.destroy();
-    output.destroy();
   }
 });
 input.on("end", () => {

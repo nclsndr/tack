@@ -1,4 +1,4 @@
-import { access, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
@@ -307,6 +307,49 @@ describe("supervised worker streams and frames", () => {
         message: "The worker sent invalid terminal data.",
       });
       expect(result.result.core).toBeUndefined();
+    }));
+});
+
+describe("a script that calls process.exit", () => {
+  it("keeps the log lines before the exit and leaves no command of the script running", () =>
+    withScratchFolder(async (directory) => {
+      const entrypoint = join(directory, "script.ts");
+      const started = join(directory, "started");
+      // The script never yields between its first report and the exit, so a report that waits for
+      // the worker's event loop is never sent.
+      await writeFile(
+        entrypoint,
+        scriptText(
+          [
+            `const { existsSync } = await import("node:fs");`,
+            `context.log("first"); context.log("second");`,
+            `void context.exec("sh", ["-c", "echo group:$$ > started.tmp; mv started.tmp started; exec sleep 30"]);`,
+            `while (existsSync(${JSON.stringify(started)}) === false);`,
+            `process.exit(4);`,
+          ].join(" "),
+        ),
+      );
+      const { result } = await superviseWorker({
+        ...baseOptions(directory),
+        entrypoint,
+        signal: unused,
+      });
+      const [group] = pidsIn([{ content: await readFile(started, "utf8") }], "group");
+      try {
+        expect(result.outcome).toMatchObject({
+          stage: "execution",
+          code: "executed_defect",
+          details: { exitCode: 4 },
+        });
+        expect(result.logs.map((log) => [log.source, log.content])).toEqual([
+          ["script", "first"],
+          ["script", "second"],
+        ]);
+        expect(group).toBeGreaterThan(0);
+        expect(await groupDisappears(group ?? 0)).toBe(true);
+      } finally {
+        if (group !== undefined) killGroup(group);
+      }
     }));
 });
 
