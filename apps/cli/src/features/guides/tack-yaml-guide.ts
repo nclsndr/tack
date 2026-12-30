@@ -59,6 +59,15 @@ const keysOff = (enabled: ReadonlyArray<ExtensionId>): ReadonlySet<string> =>
   );
 
 /**
+ * `lead` and the keys the guides leave out while an extension is off, without naming them; empty
+ * while every extension is on.
+ */
+const keysOffPhrase = (lead: string, enabled: ReadonlyArray<ExtensionId>): string =>
+  keysOff(enabled).size === 0
+    ? ""
+    : `${lead} the keys of an extension that is off (\`tack extension\` lists them)`;
+
+/**
  * The entry shapes, each with the declaration keys that take it, what each of its keys takes and
  * an optional note under its table. A shape whose keys are all off is left out.
  */
@@ -72,7 +81,7 @@ const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
         fields: GuidanceEntrySchema.fields,
         described: {
           when: "When the entry applies, as one trigger line, such as `Before you read or use any runbook.`",
-          body: "The guidance, as Markdown addressed to agents. All bodies of a source together keep to about 2 KB: past that the skill keeps each `when` and `tack source check` warns.",
+          body: `The guidance, as Markdown addressed to agents. Past ${guidanceBodyLimit} bytes for one body, or ${guidanceBodiesLimit} for all bodies of a source together, \`tack source check\` warns; the skill still carries every body whole.`,
         } satisfies Described<typeof GuidanceEntrySchema.fields>,
       },
       {
@@ -207,7 +216,7 @@ export const tackYamlGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds
   [
     "# Write a tack.yaml",
     "",
-    "A source's `tack.yaml` declares what Tack reads from it. This guide is built from the schemas `tack source check` validates a declaration with, so it lists every key this release takes.",
+    `A source's \`tack.yaml\` declares what Tack reads from it. This guide is built from the schemas \`tack source check\` validates a declaration with, so it lists every key this release takes${keysOffPhrase(", except", enabled)}.`,
     "",
     "For a folder without a `tack.yaml`, pass the declaration as JSON, with the same keys and values, to `tack source add PATH --config '<json>'`, or pipe it to `--config -`. The preview reports every issue with its field and line, then shows the `tack.yaml` that `--apply` writes. Edit an existing `tack.yaml` by hand, then run `tack source check PATH`.",
     "",
@@ -329,7 +338,7 @@ export const tackYamlSchemaGuide = (enabled: ReadonlyArray<ExtensionId> = extens
     "",
     "## JSON Schema",
     "",
-    "The whole shape, for a JSON Schema validator or an editor, built from the same entry schemas. It cannot state the rules that need the folder, such as a path that must exist, nor that a `.` entry leaves no other resource key, so `tack source add --config` and `tack source check` remain the check.",
+    `The shape an author writes, for a JSON Schema validator or an editor, built from the same entry schemas. It refuses a \`tack.yaml\` that holds a key it leaves out: \`imports\`, which \`tack import add\` writes${keysOffPhrase(", and", enabled)}. It cannot state the rules that need the folder, such as a path that must exist, nor that a \`.\` entry leaves no other resource key, so \`tack source add --config\` and \`tack source check\` remain the check.`,
     "",
     "```json",
     compactJson(authoringSchemaFor(enabled)),

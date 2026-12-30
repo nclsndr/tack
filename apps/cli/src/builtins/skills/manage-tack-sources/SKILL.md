@@ -17,7 +17,7 @@ A source is a directory that holds resources. It is the only grouping Tack has: 
 Read its `maintainers` and `guidance` and follow them: a linked source with guidance has its own generated `LABEL-guidance-tk` skill that holds both, and `tack source --json` gives them for any source. `maintainers` is descriptive contact information, not an edit permission or a resource grouping. Work within the operator's requested scope. Tack's own built-in source stays as shipped.
 
 ```sh
-tack source            # each source: label, guidance, maintainers, path, health, declarations
+tack source            # each source: label, maintainers, path, health, declarations; --json adds guidance
 tack catalog --details # resources, the declared path that found each, and issues to fix
 ```
 
