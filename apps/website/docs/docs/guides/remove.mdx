@@ -228,10 +228,10 @@ installed the docs reader.
 
 An edited copy of a hook keeps running: the warning `settings-entry-left` names it, and you remove it
 by hand. When Tack cannot read or write a settings
-file, the reset keeps the records of its hooks: repair the file and run the reset again. Two more
+file, the reset keeps the records of its hooks: repair the file and run the reset again. Three more
 things stay.
-`~/.tack/.env` keeps the script secrets you put there: delete it yourself. The
-agent harness folders Tack created, such as an empty `~/.agents/skills`, stay too, and a later
+`~/.tack/.env` keeps the script secrets you put there, and `~/.tack/builtins` the copies of Tack's own
+skills: delete `~/.tack` yourself to remove both. The agent harness folders Tack created, such as an empty `~/.agents/skills`, stay too, and a later
 `tack init` treats a folder like `~/.agents` as a sign that the harness is installed.
 
 ## When a link cannot be removed

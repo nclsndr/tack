@@ -71,7 +71,7 @@ export const sourceAdd = defineCommand({
       summary: "preview registering a source, and any tack.yaml it needs; --apply writes",
     },
     description:
-      "Preview registering a source folder, what it holds and its name; --apply registers it. A folder without a tack.yaml takes its declaration as JSON from --config: source add checks it as tack source check would, previews the tack.yaml, and --apply writes it, never over an existing one, then registers the source",
+      "Preview registering a source folder, what it holds, its name and the links it makes; --apply registers it, then links its resources in every project and for the user. A folder without a tack.yaml takes its declaration as JSON from --config: source add checks it as tack source check would, previews the tack.yaml, and --apply writes it, never over an existing one, then registers and links the source",
     examples: [
       { command: "tack source add ~/code/agent-setup --apply" },
       {

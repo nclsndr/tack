@@ -140,7 +140,9 @@ path or the linked file does not work.
 Each `content` entry selects the documents below its `root` whose path, relative to that `root`,
 matches an `include` pattern (every document when `include` is absent) and no `exclude` pattern. The
 patterns follow the rules of [tack.yaml](./tack-yaml#patterns): `drafts` covers everything below
-that folder, `*.md` only the files at the top of `root`, and `exclude` always wins. To leave out a
+that folder, `*.md` only the files at the top of `root`, and `exclude` always wins. One rule differs:
+a wildcard in `exclude` leaves out only the names at its own level, so `drafts/*` keeps
+`drafts/old/plan.md`; write `drafts` or `drafts/**` to leave out everything below. To leave out a
 folder but keep a part of it, add an entry for that part:
 
 ```yaml

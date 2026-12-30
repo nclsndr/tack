@@ -24,7 +24,7 @@ export const showOutput = [
   "",
   "  Script       todo-report",
   "  Description  List the TODO comments in the project.",
-  "  File         /Users/ada/agent-setup/scripts/todo-report.ts",
+  "  File         ~/agent-setup/scripts/todo-report.ts",
   "",
   "Arguments",
   "  --tag <string>    default TODO  The marker to look for",
@@ -227,7 +227,10 @@ TACK_ISSUE_TOKEN=example-token-123 tack script run todo-report --project app
 ## 6. Run it
 
 Pass the script's arguments after `--`. The script's log lines come first, on standard error, then
-the result. The token shows as `<redacted>` in logs, results and history:
+the result. This script writes the token with `log`, so it shows as `<redacted>`, in the history too.
+Tack masks a secret only in the script's `log` lines, its result and its failure messages. What the
+script prints with `console.log`, and the output of a command it runs with `exec`, show and are kept
+in plain text:
 
 <Terminal
   commands={["tack script run todo-report --project app -- --limit 1"]}

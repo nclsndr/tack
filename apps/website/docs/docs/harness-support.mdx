@@ -65,7 +65,8 @@ What to know about each:
   hooks you turned on with
   [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable), and never a hook that
   [runs a script beside its file](./reference/tack-yaml#run-a-script-beside-the-hook). The `tack sync` preview names the harnesses a selected
-  hook does not reach, and `tack status` lists it as undelivered there. The other adapters read no
+  hook does not reach, and lists a hook Codex cannot take as `skip`, with the reason. `tack status`
+  lists a hook as undelivered only where the adapter writes no hooks, not one that Codex skips. The other adapters read no
   hooks from a settings file Tack writes: OpenCode, for example, runs hooks only as plugins.
 - **Pi** reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust
@@ -73,8 +74,8 @@ What to know about each:
 - **Cursor** also reads `.agents/skills`, and, when its _Include Third-Party Plugins, Skills, and
   Other Configs_ setting is on, `.claude/skills` and `.codex/skills`. Cursor 3.17 and later lists a
   skill it reaches through several of these folders once.
-- **Another harness's folder.** In a project and in your home, Cursor and OpenCode also read
-  `.claude/skills` and `.agents/skills`, and Pi, Gemini CLI and Copilot CLI read `.agents/skills`.
+- **Another harness's folder.** In a project and in your home, OpenCode also reads
+  `.claude/skills` and `.agents/skills`, as Cursor does with the setting above, and Pi, Gemini CLI and Copilot CLI read `.agents/skills`.
   In a project only, Copilot CLI and Cline also read `.claude/skills`: neither reads
   `~/.claude/skills`. Because each link points at the same skill folder, these harnesses list the
   skill once, but Gemini CLI warns of a skill conflict when the Codex and Gemini CLI adapters both

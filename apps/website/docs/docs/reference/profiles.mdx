@@ -57,9 +57,11 @@ facts, the provenance of imported skills and non-secret setup.
 ### Bundle support
 
 Scripts and docs in a bundle need `bundle-support` entries in the source's `tack.yaml`, each with the
-resource's `kind` and `name`, `complete: true`, `files` and `prerequisites`. A script that imports no
-package declares `package: none`; one that does needs its package and lock files included and its
-setup stated. An unknown helper, reader module or asset, or a computed import, refuses a complete
+resource's `kind` and `name`, `complete: true`, `files` and `prerequisites`. A script needs the
+`package.json` and lock file of the packages it imports in `files`, and each package named in
+`prerequisites`. Export counts `@tackup/cli` as such a package, so it refuses `package: none` for a
+script that uses `defineScript`: list `@tackup/cli` in that `package.json`. With that file in the
+source, `tack script run` fails with `dependency_unavailable` until its packages are installed. An unknown helper, reader module or asset, or a computed import, refuses a complete
 export. The built-in `author-tack-profiles` skill has worked examples.
 
 A hook whose commands find their program on `PATH` needs no entry: its file travels, but not the program, which the other machine must have. Add one only to name that program in `prerequisites`.

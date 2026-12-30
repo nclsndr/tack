@@ -14,7 +14,7 @@ takes a line of its own, whole, so a copy works.
 ## Stable payloads
 
 The payload inside the JSON envelope is a stable, schema-backed contract only for the commands
-programs parse: `tack status`, `tack sync` and `tack init` (preview and apply), `tack doctor`,
+programs parse: `tack status`, `tack sync` (preview and apply), `tack init`, `tack doctor`,
 `tack upgrade`, `tack docs review wait` and `tack --version`. Every other command still prints
 JSON with `--json`, but its payload has no schema and no stability promise: do not build automation
 on it.
@@ -58,7 +58,8 @@ for the commands above.
 
 `next` lists the commands the text view prints under `Next`, as exact command strings with source
 labels, never registration IDs: a source without a usable label is named by its folder. It is empty
-when nothing is suggested. Run them as written. `tack doctor` gives each check its own `next` as an
+when nothing is suggested. Run them as written, with one exception: most commands leave out the
+`--state-dir` you passed, so add it again. `tack doctor` gives each check its own `next` as an
 argv array.
 
 `status` is `success`, `partial` or `failure`. `partial` means the command ran and something needs
@@ -138,15 +139,16 @@ reports each mount's outcome, with the `blocked` tag when the mount stays owed.
 diagnostic, in preview and apply alike, with the link's `resource` and `destinationPath` in
 `details.subject`:
 
-| Code                        | Cause                                                                      |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `docs-destination-occupied` | An entry sits where the link would go; it is never adopted or overwritten. |
-| `docs-destination-modified` | The recorded link was changed, so Tack may not remove it.                  |
-| `docs-parent-not-directory` | A parent of the destination is not an ordinary directory.                  |
-| `docs-parent-redirected`    | A parent of the destination has been redirected.                           |
-| `docs-parent-unreadable`    | A parent could not be inspected.                                           |
-| `docs-root-moved`           | The registered project root has moved.                                     |
-| `docs-destination-escape`   | The destination is outside its registered root.                            |
+| Code                        | Cause                                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs-destination-occupied` | An entry sits where the link would go; it is never adopted or overwritten.                                                                                |
+| `docs-destination-modified` | The recorded link was changed, so Tack may not remove it.                                                                                                 |
+| `docs-parent-not-directory` | A parent of the destination is not an ordinary directory.                                                                                                 |
+| `docs-parent-redirected`    | A parent of the destination has been redirected.                                                                                                          |
+| `docs-parent-unreadable`    | A parent could not be inspected.                                                                                                                          |
+| `docs-root-moved`           | The registered project root has moved.                                                                                                                    |
+| `docs-destination-escape`   | The destination is outside its registered root.                                                                                                           |
+| `docs-source-unlabeled`     | The source has no usable label, as when another source declares the same one, so the resource has no mount path. The diagnostic has no `destinationPath`. |
 
 **Sources that cannot supply resources.** An unhealthy source carries its code, such as
 `declaration-resources-undeclared`, in `issue.code` of `tack status` and `tack source`, in the
@@ -160,7 +162,11 @@ entry in `tack source` and `tack status`, and in the `sources` check of `tack do
 skill or agent whose name another holds is the error `resource-name-taken`, classification
 `invalid-configuration`, one diagnostic for each, with the resource in `details.subject` and its
 holder in `details.holder`: `{ "_tag": "generated", "generatedFor": … }` for a skill Tack
-generates, or `{ "_tag": "resource", "resource": … }` for another source's skill or agent. A source
+generates, or `{ "_tag": "resource", "resource": … }` for another source's skill or agent. That is
+the classification of a command that refuses. For a clash that stands already, `tack status`,
+`tack source` and `tack catalog` carry the same diagnostic and classify the run as `partial`;
+`tack doctor` fails its `sources` check and `tack source check` lists the clash in the `findings` of
+its report, both classified `domain`. A source
 skill named like a skill Tack generates, such as `tack-user-resources` or `<label>-guidance-tk`
 after a registered source with guidance, fails every command that links, and the read-only
 commands report it and exit 1 ([Generated skill names](./selection#generated-skill-names)).

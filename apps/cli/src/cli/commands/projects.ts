@@ -124,10 +124,10 @@ export const projectRefresh = defineCommand({
     row: {
       group: "maintain",
       usage: "project refresh",
-      summary: "update a project's worktree roots and their links",
+      summary: "update a project's worktree roots; sync then links an added one",
     },
     description:
-      "Preview a project's worktree root changes and the links they change; --apply writes them. Bare selects the containing project; --all selects every project",
+      "Preview a project's worktree root changes and the links of each dropped root; --apply writes them, and tack sync then links an added root. Bare selects the containing project; --all selects every project",
     examples: [
       { command: "tack project refresh" },
       { command: "tack project refresh --project demo --apply" },
@@ -229,7 +229,7 @@ export const projectHooksEnable = defineCommand({
   help: {
     row: projectHooksSwitchRow,
     description:
-      "Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first",
+      "Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first, and skips a hook that runs a script beside its file",
     examples: [{ command: "tack project hooks enable codex --project demo" }],
   },
 });

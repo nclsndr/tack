@@ -35,7 +35,7 @@ export const sourceCheck = defineCommand({
   help: {
     row: checkRow,
     description:
-      "Check each source's tack.yaml, resources, dependency edges, profiles and, with an extension on, its documents. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs",
+      "Check each source's tack.yaml, resources, the scripts its hooks name beside their file, dependency edges, profiles and, with an extension on, its documents. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs",
     examples: [{ command: "tack source check" }, { command: "tack source check tools ../helpers" }],
   },
 });

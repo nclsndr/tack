@@ -86,7 +86,6 @@ cannot be resolved names the input to change, and the outcome `details` carry it
 
 | Code                         | Cause                                                               | Details                |
 | ---------------------------- | ------------------------------------------------------------------- | ---------------------- |
-| `state_not_initialized`      | The state directory has no state; run `tack state init` first.      | `stateDirectory`       |
 | `run_project_not_registered` | `--project NAME` names no registered project.                       | `projectName`          |
 | `run_cwd_not_registered`     | The current directory or `--cwd` is outside every active root.      | `cwd`                  |
 | `run_cwd_unavailable`        | The current directory or `--cwd` is not an accessible directory.    | `cwd`                  |
@@ -111,14 +110,16 @@ worker to stop. The result keeps the reason and whether cleanup completed.
 Each run gets a fresh worker and only the secrets the script declares. Put a declared secret's value
 under `TACK_NAME`, such as `TACK_API_TOKEN`, in the state directory's `.env` or in the environment
 of the command. An environment value wins, including an empty one, which makes the secret missing.
-Secret values travel as private data, never as worker environment variables, and Tack replaces each
-value with `<redacted>` in logs, results and messages. A value a script writes to a file or passes to
+Secret values travel as private data, never as worker environment variables. Tack replaces each value
+with `<redacted>` in the script's own `log` lines, its returned value, and its failure and error
+messages. It does not mask what the script prints with `console.log`, nor the output of a command it
+runs with `exec`: both show the plain value in the terminal, in the result and in the history. A value a script writes to a file or passes to
 a command is its author's responsibility. `exec` takes an executable and an argument list without
 shell parsing, and throws on a non-zero exit unless the script passes `allowFailure`.
 
 ### Output
 
-Standard output holds one JSON envelope. The script's captured output, logs and `exec` output are
+Standard output holds the text view, or one JSON envelope with `--json`. The script's captured output, logs and `exec` output are
 mirrored to standard error in the order they came, within bounds. `--quiet` stops the mirroring and
 keeps the logs, and any truncation, in the result and history. Outcomes name their stage and code:
 arguments, expected failures, secrets, cleanup, timeout, worker or history. `fail(message, details)`
@@ -247,9 +248,10 @@ tack script history clear
 tack script history clear --apply
 ```
 
-Tack reads the state before it writes history, so a run against a directory without state returns
-`state_not_initialized` and creates no file. Otherwise every run creates a pending history record
-before it resolves the target and the script, reads input or imports the module. If that first write
+Without state, the scripts extension is off, so a run fails with `extension-disabled` and creates no
+file. A `--project` that names no registered project and a script name Tack cannot find are refused
+without a record. Every other run creates a pending history record before it resolves the target
+folder, reads input or imports the module. If that first write
 fails, the script does not run. If the final write fails, the pending record stays visibly
 incomplete and the run reports the failure beside its outcome. History stores the original input
 within bounds, the encoded values when available, logs, the outcome and its cleanup. It lives in the

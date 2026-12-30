@@ -49,7 +49,7 @@ Pass an explicit selector: `--project PROJECT` for a registered project (its nam
 
 Without a selector, `sync`, `status`, `state clean` and `project refresh` select the project containing the current directory or `--cwd PATH`. Outside a project a bare request fails: do not add `--all` in response; follow its Next (`project refresh --apply` in a new worktree, `project add NAME` in an unregistered repository), pass `--project PROJECT`, or report the failure. `--all` selects every project and the user target; use it only when the operator asks for every project by name or number, such as "every project and my user links".
 
-A source is named by its folder path, its registration ID or its label, and `label:name` names what it holds ([naming a source](references/maintenance.md#naming-a-source)).
+Name a source by its folder path, registration ID or label; `SOURCE:NAME` names its profile or imported skill ([naming a source](references/maintenance.md#naming-a-source)).
 
 An agent harness adapter is machine-wide: `adapter enable` and `adapter disable` change the user target and every project, and nothing (`sync --adapter`, `state clean`, `pick exclude`) limits one to a project. State that scope before you apply, and ask first when the request names one project.
 

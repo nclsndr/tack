@@ -6,7 +6,7 @@ The `scripts` key of a source's `tack.yaml`, the rules of its entries and the ca
 
 A source may declare `scripts` alone. Each entry has `name`, `path` to one `.ts` file and a non-empty `description`, and takes no patterns: `include` or `exclude` is an unknown key, and the entry is quarantined with `declaration-entry-invalid`. Names use lowercase letters, digits and single hyphens; a script's reference is its declared `name`, not its file name, qualified with `source:` when ambiguous. Two scripts with one name in one source are both quarantined.
 
-The module default-exports a `defineScript` definition imported from `@tackup/cli`, which the running Tack provides: never install it. Read [script API](script-api.md) before writing one. `catalog` never imports or runs a script, so only `script run` finds a broken one. Scripts are run by reference, never selected or linked.
+The module default-exports a `defineScript` definition imported from `@tackup/cli`, which the running Tack provides: never install it. Read [script API](script-api.md) before writing one. `catalog` never imports or runs a script, so only `script show` and `script run` find one that does not load. Scripts are run by reference, never selected or linked.
 
 ## Paths and overlap
 

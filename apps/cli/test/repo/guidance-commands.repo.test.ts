@@ -143,6 +143,10 @@ it("keeps the stable JSON paragraph in step with the commands that publish paylo
     for (const name of ["status", "sync", "init", "doctor", "upgrade", "--version"])
       expect(text, `${file} names ${name} as stable`).toContain(`\`${name}\``);
   }
+  // The root help names the same commands in one sentence.
+  const sentence =
+    /payload is stable only for .*/.exec(read("apps/cli/src/cli/human/help.ts"))?.[0] ?? "";
+  for (const name of stable) expect(sentence, "the root help").toContain(name);
 });
 
 it("documents the adapter table in the selection reference row for row", () => {

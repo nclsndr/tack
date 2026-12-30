@@ -4,6 +4,7 @@ import { Effect, Record } from "effect";
 import {
   InvocationError,
   commandPathOf,
+  describeHelp,
   type Invocation,
   parseInvocation as parseInvocationEffect,
 } from "../../src/cli/commands/index.ts";
@@ -1087,6 +1088,31 @@ const families = {
   profile: profileRows,
   machine: machineRows,
 };
+
+it.effect.each([
+  [["pick", "include"], ["tools:skill:alpha"]],
+  [["pick", "exclude"], ["tools:skill:alpha"]],
+  [["pick", "remove"], ["tools:skill:alpha"]],
+  [["profile", "enable"], ["tools:ci"]],
+  [["profile", "disable"], ["tools:ci"]],
+  [
+    ["profile", "apply"],
+    ["tools:ci", "--target-root", "/repo"],
+  ],
+  [
+    ["bundle", "apply"],
+    ["/artifacts/ci.tar.gz", "--target-root", "/repo"],
+  ],
+] as const)("refuses a bare `%j`, and its --project help says so", ([path, operands]) =>
+  Effect.gen(function* () {
+    const refusal = yield* Effect.flip(parseInvocation([...path, ...operands]));
+    expect(refusal).toMatchObject({ code: "invalid-selector" });
+    const { flags } = yield* describeHelp(path);
+    const help = flags.find(({ name }) => name === "project")?.description;
+    expect(help).toContain("--user");
+    expect(help).not.toContain("leave this out");
+  }).pipe(Effect.provide(BunServices.layer)),
+);
 
 /** Labels each row with its command line, which names the generated test. */
 const labelled = <Row extends readonly [ReadonlyArray<string>, ...ReadonlyArray<unknown>]>(

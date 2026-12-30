@@ -102,7 +102,8 @@ _Avoid_: rules, policy, contribution guide, source instructions
 **Guidance skill**:
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
 that declares guidance and has a label of its own, in each namespace where an enabled adapter
-delivers a resource of it, a hook it writes included, or, for a project, that mounts its docs:
+links a skill or agent of it, or takes hooks while one of its hooks is selected, a hook the sync
+skips included, or, for a project, that mounts its docs:
 `<label>-guidance-tk`, such as `tack-guidance-tk`. Each sync records the source of each guidance
 skill it plans, so `source remove` unlinks it, and drops its excludes, whatever that source reads
 since; it keeps an exclude whose source it cannot tell. A source whose `<label>-guidance-tk` passes the 64
@@ -220,7 +221,7 @@ _Avoid_: qualified name, path
 The operand that names one source, read by its spelling before any lookup. A word that holds `/`,
 starts with `.` or `~`, or ends in `.yaml`, `.yml`, `.md`, `.mdx` or `.tar.gz` is a path; a source
 registration ID names that registration; any other word is a source label, and `label:name` names
-what the source holds, such as the profile `tools:ci`. A label or an ID reads the registrations,
+a profile or an imported skill the source holds, such as `tools:ci`. A label or an ID reads the registrations,
 read-only; a path reads no registration. A one-word label that no registration carries falls back to the
 folder of that name in the current folder.
 _Avoid_: source selector (a selector chooses the project or the user), source path
@@ -663,7 +664,8 @@ _Avoid_: namespace (one registered project or the user), noun, subcommand
 The read-only authoring loop of one command group: it reads files on disk, never writes, never runs
 authored code, and reports file:line findings; errors exit 1. A check whose every target is a path
 needs no state, so it runs in CI before any registration; a source check still reads the
-registered sources of a state that exists, for the names of the skills Tack generates for them.
+registered sources of a state that exists, for their labels, the names of their skills and agents,
+and the names of the skills Tack generates for them.
 `import check` is not one: it compares imported skills with their upstream online and reports an
 upstream change.
 _Avoid_: lint, validate, doctor check (the machine-wide health of `doctor`)

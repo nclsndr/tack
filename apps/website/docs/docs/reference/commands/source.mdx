@@ -53,7 +53,7 @@ registration, as [Built-in skills](../setup#built-in-skills) says.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source add. */}
 
-Preview registering a source folder, what it holds and its name; `--apply` registers it. A folder without a `tack.yaml` takes its declaration as JSON from `--config`: source add checks it as tack source check would, previews the `tack.yaml`, and `--apply` writes it, never over an existing one, then registers the source.
+Preview registering a source folder, what it holds, its name and the links it makes; `--apply` registers it, then links its resources in every project and for the user. A folder without a `tack.yaml` takes its declaration as JSON from `--config`: source add checks it as tack source check would, previews the `tack.yaml`, and `--apply` writes it, never over an existing one, then registers and links the source.
 
 ```text
 tack source add [flags] <source-path>
@@ -118,7 +118,7 @@ checks the config again, creates the file without overwriting, and registers the
 - `--config` on a source that has `tack.yaml` fails with `declaration-exists`: edit that file.
 - A bare `tack source add` on a folder without one fails with `declaration-config-required` and
   suggests a declaration read from the folder's top: a skills entry `.` when skill folders sit
-  there, with a `commands` or `docs` folder beside them as a source of its own, or else one entry per
+  there, with an `agents` or `docs` folder beside them as a source of its own, or else one entry per
   folder named after a kind.
 - A `tack.yaml` inside a registered source's declared folder would take the folder out of that
   source, so `tack source add` refuses it with `declaration-inside-source` until that source
@@ -147,7 +147,7 @@ check` does.
 - When every entry has a problem and finds no resource, the preview is partial with
   `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with that code.
 
-With no adapter enabled, the source is registered and nothing is linked: `--apply` succeeds (exit 0)
+With no adapter enabled and a resource selected, the source is registered and nothing is linked: `--apply` succeeds (exit 0)
 with the warning `no-adapters-enabled`, and its `Next` names `tack adapter enable`. The preview is
 partial with the same warning, as `tack sync` is. On a machine without state, `tack source add` sets
 the state up first, as [Where the state lives](../setup#where-the-state-lives) says. A healthy source
@@ -162,7 +162,7 @@ again. A link never crosses kinds: a skill is linked as a skill, an agent as an 
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source check. */}
 
-Check each source's `tack.yaml`, resources, dependency edges, profiles and, with an extension on, its documents. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs.
+Check each source's `tack.yaml`, resources, the scripts its hooks name beside their file, dependency edges, profiles and, with an extension on, its documents. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs.
 
 ```text
 tack source check [flags] [<target...>]
@@ -279,7 +279,7 @@ tack source relocate ~/old/agent-setup ~/code/agent-setup
 {/* End of the generated part. */}
 
 ```sh
-tack source relocate /path/to/my-source /path/to/moved-source   # by its old folder, its label or its ID
+tack source relocate /path/to/my-source /path/to/moved-source   # by its old folder or its ID; by its label only while the old folder is there
 ```
 
 `tack source relocate` changes the registration at once and keeps its registration ID, so the

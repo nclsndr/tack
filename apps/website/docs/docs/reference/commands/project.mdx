@@ -79,8 +79,8 @@ tack project
 `tack project add` previews and writes nothing: the registration it would make, with its anchor
 and roots, and under `Delivery` the links and docs mounts its `--apply` makes, as
 `tack sync --project tack` plans them. `--apply` registers the project, then syncs it as
-`tack sync --project NAME --apply` does. With no adapter enabled the result is partial with
-`no-adapters-enabled`, as `tack sync` is. On a project registered already, the preview shows what is
+`tack sync --project NAME --apply` does. With no adapter enabled and a resource
+selected, the result is partial with `no-adapters-enabled`, as `tack sync` is. On a project registered already, the preview shows what is
 left to link. `tack project remove` undoes both.
 
 It also lists the hand-made entries in the project's agent harness folders: the files, folders and
@@ -136,8 +136,9 @@ tack project rename demo app --apply
 ```
 
 The project keeps its worktree roots, picks, enabled profiles, fixed profile application, project
-hooks setting, docs settings, and docs reviews that no agent has received, and Tack keeps owning the links in its roots: the
-links on disk do not hold the name, so none changes. `--apply` renames the project, then syncs it
+hooks setting, docs settings, and docs reviews that no agent has received, and Tack keeps owning the links in its roots. Only
+the links of its generated skills change, as they point into a folder that holds the project's name:
+the preview lists them. `--apply` renames the project, then syncs it
 under the new name, as `tack project add` does: that writes its generated skills in the folder of
 the new name. From then on `--project` selectors take the new name.
 
@@ -188,7 +189,7 @@ setting too.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project hooks enable. */}
 
-Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first.
+Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first, and skips a hook that runs a script beside its file.
 
 ```text
 tack project hooks enable [flags] <adapter>
@@ -286,7 +287,7 @@ tack sync --project app --apply
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project refresh. */}
 
-Preview a project's worktree root changes and the links they change; `--apply` writes them. Bare selects the containing project; `--all` selects every project.
+Preview a project's worktree root changes and the links of each dropped root; `--apply` writes them, and tack sync then links an added root. Bare selects the containing project; `--all` selects every project.
 
 ```text
 tack project refresh [flags]
@@ -325,8 +326,10 @@ tack project refresh --project tack --apply
 ```
 
 A bare `tack project refresh` finds the project from the current directory, also from the Git folder
-of a worktree it does not know yet. The preview lists the roots it adds and drops, and the links and
-docs mounts they change; `--details` lists every cleanup action. A dropped root also loses the
+of a worktree it does not know yet. The preview lists the roots it adds and drops, the docs mounts
+they change and the links of each dropped root; `--details` lists every cleanup action. An added
+worktree gets no skill, agent or hook until the `tack sync --project NAME --apply` that `Next`
+names. A dropped root also loses the
 [hook entries](../tack-yaml#hooks) Tack wrote in its settings files, which the preview lists per file. A settings file Tack cannot change keeps the root in removal until `tack state clean --pending` settles it. A docs conflict after the roots
 change is a partial result with the applied changes. While the docs extension is off, refresh neither
 creates nor removes docs mounts.

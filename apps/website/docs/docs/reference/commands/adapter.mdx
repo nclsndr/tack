@@ -25,7 +25,7 @@ tack adapter disable cursor --apply
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack adapter. */}
 
-Enable and disable the adapters that link resources into agent harnesses; bare, list the enabled ones.
+Enable and disable the adapters that link resources into agent harnesses; bare, list the enabled ones and those not enabled.
 
 ```text
 tack adapter <subcommand> [flags]
@@ -45,7 +45,7 @@ tack adapter
 
 {/* End of the generated part. */}
 
-`tack adapter` lists the enabled adapters, not every known one.
+`tack adapter` lists the enabled adapters, then the ones that are not enabled. With `--json`, it holds the enabled ones only.
 
 ## tack adapter enable
 

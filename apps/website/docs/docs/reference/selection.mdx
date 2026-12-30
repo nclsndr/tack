@@ -82,7 +82,8 @@ a command that would use it again refuses with `profile-bundle-name-taken`.
 [tack bundle apply](./commands/bundle#tack-bundle-apply) lists each use.
 
 A `git pull` or an edit can still bring the same kind and name into two sources: a name clash. It
-is the error `resource-name-taken`, naming both resources, their sources and the one to rename:
+is the error `resource-name-taken`, naming both resources and their sources, and the one to rename
+when the other is built in:
 `tack source check` of either source, `tack source`, `tack catalog`, `tack status` and
 `tack doctor` report it and exit 1, and no summary calls the sources healthy while it stands.
 Both stay healthy resources in the catalog, and renaming one settles it for everyone. Until then, a pick reference
@@ -162,7 +163,8 @@ the `links` check of `tack doctor` fails on it.
 
 Each source that declares `guidance` gets a skill of its own, `<label>-guidance-tk`, such as
 `team-handbook-guidance-tk`, in each namespace where an enabled adapter links one of its skills or
-agents or writes one of its hooks, or, for a project, that mounts its docs. `tack-user-resources`
+agents, or takes hooks while one of its hooks is selected, or, for a project, that mounts its docs.
+A selected hook counts also when the sync skips it, as Codex's does for a hook it cannot run whole. `tack-user-resources`
 likewise lists only what an enabled adapter links for you: an agent where only Codex is on is not
 listed. A project leaves out a skill or agent that it leaves to the user's link
 ([How links are written](#how-links-are-written)), so a source linked only for the user gets its
@@ -191,7 +193,7 @@ holds:
 - the source's `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;
 - in a project, each of its docs mounts by name and path, such as
-  `.tack/docs/<registration-id>/runbooks`, and how to search them: `find -type f`, `grep -r` and
+  `.tack/docs/team-handbook/runbooks`, and how to search them: `find -type f`, `grep -r` and
   `git ls-files` do not enter these symbolic links;
 - a Skills and agents section: every skill and agent of the source, by kind, in the order of its
   `tack.yaml`, so the full list is there when the description says `and N more`;

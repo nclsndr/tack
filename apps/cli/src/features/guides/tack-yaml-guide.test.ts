@@ -175,6 +175,11 @@ it.each([
   expect(text.includes('"docs": [{'), "example").toBe(listed);
   expect(/\bdocs\b/i.test(text), "any word").toBe(listed);
   const schema = tackYamlSchemaGuide(enabled);
+  // A guide that leaves keys out says so.
+  for (const printed of [text, schema])
+    expect(printed.includes("the keys of an extension that is off"), "exception").toBe(
+      listed === false,
+    );
   expect(schema.includes('"docs":'), "schema key").toBe(listed);
   expect(schema.includes('"DocsEntry"'), "schema definition").toBe(listed);
   expect(schema.includes('"ScriptEntry"'), "a key that stays").toBe(true);

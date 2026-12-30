@@ -71,10 +71,10 @@ tack pick <subcommand> [flags]
 
 **Mode** `(read)` changes nothing.
 
-| Flag               | Description                                                     |
-| ------------------ | --------------------------------------------------------------- |
-| `--project <name>` | Select a registered project by name; inside it, leave this out. |
-| `--user`           | Select the user namespace.                                      |
+| Flag               | Description                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; include, exclude and remove need this or `--user`. |
+| `--user`           | Select the user namespace.                                                              |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
 
@@ -113,10 +113,10 @@ tack pick include [flags] <reference...>
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `<reference>...` | Resource as source:kind:name, where kind is skill, agent, or hook; tack catalog prints each reference; repeatable. |
 
-| Flag               | Description                                                     |
-| ------------------ | --------------------------------------------------------------- |
-| `--project <name>` | Select a registered project by name; inside it, leave this out. |
-| `--user`           | Select the user namespace.                                      |
+| Flag               | Description                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; include, exclude and remove need this or `--user`. |
+| `--user`           | Select the user namespace.                                                              |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
 
@@ -171,10 +171,10 @@ tack pick exclude [flags] <reference...>
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `<reference>...` | Resource as source:kind:name, where kind is skill, agent, or hook; tack catalog prints each reference; repeatable. |
 
-| Flag               | Description                                                     |
-| ------------------ | --------------------------------------------------------------- |
-| `--project <name>` | Select a registered project by name; inside it, leave this out. |
-| `--user`           | Select the user namespace.                                      |
+| Flag               | Description                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; include, exclude and remove need this or `--user`. |
+| `--user`           | Select the user namespace.                                                              |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
 
@@ -197,7 +197,8 @@ exclude of a resource the user namespace links is refused with `project-exclude-
 project's agent harness also loads the user's resources. Its Next names the user exclude, such as
 `tack pick exclude quality-tools:skill:review --user`.
 
-Only an exclude takes the source part `generated`, which names the skills Tack generates:
+Only `tack pick exclude`, and the `tack pick remove` that forgets the exclude, take the source part
+`generated`, which names the skills Tack generates:
 `tack pick exclude generated:skill:team-handbook-guidance-tk --project NAME` turns the project's
 guidance skill of `team-handbook` off, and `tack pick exclude generated:skill:tack-user-resources --user`
 the user's resources skill, as [Generated skills](../selection#generated-skills) says.
@@ -218,10 +219,10 @@ tack pick remove [flags] <reference...>
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `<reference>...` | Resource as source:kind:name, where kind is skill, agent, or hook; tack catalog prints each reference; repeatable. |
 
-| Flag               | Description                                                     |
-| ------------------ | --------------------------------------------------------------- |
-| `--project <name>` | Select a registered project by name; inside it, leave this out. |
-| `--user`           | Select the user namespace.                                      |
+| Flag               | Description                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; include, exclude and remove need this or `--user`. |
+| `--user`           | Select the user namespace.                                                              |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
 

@@ -141,7 +141,7 @@ tack bundle apply [flags] <file>
 
 | Flag                     | Description                                                         |
 | ------------------------ | ------------------------------------------------------------------- |
-| `--project <name>`       | Select a registered project by name; inside it, leave this out.     |
+| `--project <name>`       | Select a registered project by name; this or `--user` is required.  |
 | `--user`                 | Select the user namespace.                                          |
 | `--target-root <string>` | A root of the project; repeat for every root.                       |
 | `--target-home <string>` | Bind an isolated user HOME and the state directory inside it.       |
@@ -167,7 +167,7 @@ machine needs no original source, no earlier sync and no `--force`. Existing int
 incomplete one, still needs `--force`, and files Tack did not make stay protected. A bundle never
 falls back to its original sources, and its defaults never reach other projects.
 
-A bundle carries skills, agents, scripts and docs, but no guidance skill. The `tack.yaml` it writes
+A bundle carries skills, agents, hooks, scripts and docs, but no guidance skill. The `tack.yaml` it writes
 for each source declares only those resources, without the source's `description` or `guidance`, so
 a source the bundle registers declares no guidance and gets no `<label>-guidance-tk`. Its `bundle-`
 label, which comes from a digest, would also make that name pass the 64 characters of a skill name.

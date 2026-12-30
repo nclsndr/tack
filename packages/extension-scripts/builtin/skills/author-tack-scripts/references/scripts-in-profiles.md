@@ -27,9 +27,10 @@ bundle-support:
     name: report
     complete: true
     files: [tools/helpers.ts, package.json, bun.lock]
-    prerequisites: [Bun runtime, Install the declared package versions explicitly before script run]
+    prerequisites:
+      [Bun runtime, Install the packages of package.json (@tackup/cli) before script run]
 ```
 
-A script with no package dependencies declares `package: none` in its `bundle-support` entry. Otherwise include `package.json` and lock information, or export reports `profile-bundle-incomplete`, and name the packages in the prerequisites.
+Export counts the `@tackup/cli` import as a package like any other, so it refuses `package: none` for a script that uses `defineScript`. Include in `files` a `package.json` that lists `@tackup/cli` and every other package the script imports, with its lock file, and name each package in the prerequisites; otherwise export reports `profile-bundle-incomplete`. This is the one reason to add a `package.json` for `@tackup/cli`: with it, `tack script run` fails with `dependency_unavailable` in the source too until the packages are installed.
 
 `bundle inspect` and `bundle check` never run scripts, and no package hook runs. The recipient installs the declared packages before `tack script run`.

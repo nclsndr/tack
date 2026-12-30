@@ -17,7 +17,8 @@ state directory must be on a local machine: writer lock recovery uses process ID
 support a home directory shared across machines.
 
 [tack state init](./commands/state#tack-state-init) creates the state directory, a `state.json`
-file and an operator-owned `.env` file, and nothing else; `tack init` runs it first.
+file and an operator-owned `.env` file; an installed Tack also keeps its copy of the built-in skills
+in `~/.tack/builtins`, whatever the state directory. `tack init` runs it first.
 
 On a machine without state, the first command that registers something, such as `tack source add` or
 `tack project add`, initializes the default state itself and enables the adapters of the agent
@@ -25,8 +26,10 @@ harnesses it finds in the home, as a first `tack init` does. Its `state-initiali
 them. `tack source add` links only the source's own resources and `tack project add` only the
 project's, so run `tack init` to link the built-in skills. A `tack source add` or `tack project add`
 preview writes nothing and says what its `--apply` initializes. `tack adapter enable --apply`
-enables only the adapters it names. With `--state-dir` or `TACK_STATE_DIR`, absent state is refused
-with `state-not-initialized`, so a mistyped directory is never created.
+enables only the adapters it names. With `--state-dir` or `TACK_STATE_DIR`, the
+`--apply` of these commands refuses absent state with `state-not-initialized`, so a mistyped
+directory is never created. The previews of `tack source add` and `tack project add` do not warn of
+it; the preview of `tack adapter enable` is refused too.
 
 ## State format
 
@@ -37,7 +40,9 @@ says a newer Tack most likely wrote the file and asks you to upgrade. Every pick
 registration: there is no pick without a source. `tack source relocate` changes the registration at
 once, while existing links keep their recorded source until the next sync replaces them. If a
 release rejects valid state because it cannot read its format or does not support a recorded
-adapter or resource kind, use a compatible release. A release older than the `agent` kind reports a
+adapter or resource kind, use a compatible release. Once this release has linked something, Tack
+0.2.0 and older report the state as `state-corrupt` and suggest moving the file aside: upgrade Tack
+on that machine instead. A release older than the `agent` kind reports a
 state that records an agent as `state-corrupt` and suggests moving the file aside: upgrade that
 machine instead. A release older than the `hook` kind does the same for a state that holds a hook pick, and
 reports one that records only a hook's entries as written by a newer Tack. Do not reset valid state or remove ownership evidence to make an older release
