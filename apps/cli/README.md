@@ -1,5 +1,10 @@
 # @tackup/cli
 
+> [!WARNING]
+> Tack is in alpha. Commands, file formats and the script API change often, and a minor version can
+> break your setup. Read the [release notes](https://github.com/nclsndr/tack/releases) before you
+> upgrade.
+
 The `tack` executable. It publishes to npm as `@tackup/cli`; its `bin` is `dist/main.js`. The
 documentation for using Tack is on [tackup.dev](https://tackup.dev/docs/): start with
 [Get started](https://tackup.dev/docs/getting-started), then the

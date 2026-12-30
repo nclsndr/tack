@@ -29,6 +29,11 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+> [!WARNING]
+> Tack is in alpha. Commands, file formats and the script API change often, and a minor version can
+> break your setup. Read the [release notes](https://github.com/nclsndr/tack/releases) before you
+> upgrade.
+
 ## Why Tack
 
 A team's skills end up copied into each repository, each worktree and each laptop, and never reach
