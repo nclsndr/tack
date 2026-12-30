@@ -74,8 +74,8 @@ What to know about each:
 - **Cursor** also reads `.agents/skills`, and, when its _Include Third-Party Plugins, Skills, and
   Other Configs_ setting is on, `.claude/skills` and `.codex/skills`. Cursor 3.17 and later lists a
   skill it reaches through several of these folders once.
-- **Another harness's folder.** In a project and in your home, Cursor and OpenCode also read
-  `.claude/skills` and `.agents/skills`, and Pi, Gemini CLI and Copilot CLI read `.agents/skills`.
+- **Another harness's folder.** In a project and in your home, OpenCode also reads
+  `.claude/skills` and `.agents/skills`, as Cursor does with the setting above, and Pi, Gemini CLI and Copilot CLI read `.agents/skills`.
   In a project only, Copilot CLI and Cline also read `.claude/skills`: neither reads
   `~/.claude/skills`. Because each link points at the same skill folder, these harnesses list the
   skill once, but Gemini CLI warns of a skill conflict when the Codex and Gemini CLI adapters both

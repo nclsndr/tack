@@ -324,8 +324,8 @@ them: see [Tell agents how to use a source](./source-guidance).
 A skill name is unique across your sources: `tack source add` refuses a source that holds a skill
 named like one of another source, with `resource-name-taken`. A `git pull` or an edit can still
 bring a second one, such as the team's `review` beside a teammate's own. `tack source check`,
-`tack catalog`, `tack status` and `tack doctor` then report `resource-name-taken` and exit with code
-`1` until one is renamed, its folder and its `name`. Until then, Tack tells them apart by their
+`tack catalog` and `tack status` then report `resource-name-taken`, `tack doctor` fails its
+`sources` check, and each exits with code `1` until one is renamed, its folder and its `name`. Until then, Tack tells them apart by their
 reference, `acme:skill:review` and `ada:skill:review`, and `tack catalog` prints both.
 
 **In one project.** When both are on by default in the same project, Tack links neither, and a sync
@@ -343,7 +343,7 @@ tack sync --project app --apply
 ```
 
 `tack pick include` on the one you want links it too. Either pick only decides what is linked:
-`tack status` and `tack doctor` report `resource-name-taken` until one is renamed.
+`tack status` and `tack doctor` report the shared name until one is renamed.
 
 **Prefer the team's with a profile.** A member of an enabled profile wins over a skill of its name
 that is only on by default, so a team profile can choose the linked one without an exclude. The team
@@ -390,8 +390,7 @@ own `review` wins over the member.
 into the project, Tack links both: the agent harness sees two skills named `review`. `tack sync`,
 `tack status` and `tack doctor` warn with `resource-shadowed` and say what each harness does with the
 pair by its own documentation, or that its documentation does not say. `tack sync` still exits with
-code `0`; `tack status` and `tack doctor` exit with code `1` for the shared name,
-`resource-name-taken`.
+code `0`; `tack status` and `tack doctor` exit with code `1` for the shared name.
 A profile enabled for the project does not change this.
 Keep one of them. Exclude the project's from
 the project, such as `tack pick exclude acme:skill:review --project app`, or yours from your user

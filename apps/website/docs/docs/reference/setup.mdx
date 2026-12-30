@@ -18,7 +18,7 @@ support a home directory shared across machines.
 
 [tack state init](./commands/state#tack-state-init) creates the state directory, a `state.json`
 file and an operator-owned `.env` file; an installed Tack also keeps its copy of the built-in skills
-there, in `builtins/`. `tack init` runs it first.
+in `~/.tack/builtins`, whatever the state directory. `tack init` runs it first.
 
 On a machine without state, the first command that registers something, such as `tack source add` or
 `tack project add`, initializes the default state itself and enables the adapters of the agent
@@ -28,7 +28,8 @@ project's, so run `tack init` to link the built-in skills. A `tack source add` o
 preview writes nothing and says what its `--apply` initializes. `tack adapter enable --apply`
 enables only the adapters it names. With `--state-dir` or `TACK_STATE_DIR`, the
 `--apply` of these commands refuses absent state with `state-not-initialized`, so a mistyped
-directory is never created. The preview does not warn of it.
+directory is never created. The previews of `tack source add` and `tack project add` do not warn of
+it; the preview of `tack adapter enable` is refused too.
 
 ## State format
 

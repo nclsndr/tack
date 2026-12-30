@@ -105,8 +105,8 @@ Without `--adapter`, `tack init` finds an agent harness by its home folder: `~/.
 `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.copilot`, `~/.cursor`,
 `~/.gemini`, `~/.config/opencode` and `~/.pi`.
 
-Several agent harnesses also read another harness's folder. Cursor and OpenCode read `.claude/skills`
-and `.agents/skills`; Pi, Gemini CLI and Copilot CLI read `.agents/skills`; in a project, Copilot CLI
+Several agent harnesses also read another harness's folder. OpenCode reads `.claude/skills` and
+`.agents/skills`, and Cursor does too, `.claude/skills` only with its third-party setting on; Pi, Gemini CLI and Copilot CLI read `.agents/skills`; in a project, Copilot CLI
 and Cline also read `.claude/skills`. Each link points at the same skill folder, so these harnesses
 list the skill once, but Gemini CLI warns of a skill conflict when the Codex and Gemini CLI adapters
 both link it: see [harness support](./harness-support). An open agent session can need a restart, or `/reload` in Pi, to see a new link.
