@@ -325,7 +325,7 @@ export const previewFigure = {
   command: "tack sync --project app",
   output: `tack sync · project app · ✓ success
 
-Nothing was written. 6 changes planned.
+Nothing was written. 7 changes planned.
 
 claude → app · 2 to link
   create  .claude/skills/                         directory
@@ -474,7 +474,7 @@ export const lenses = [
       },
       {
         title: "Finds the harnesses you have.",
-        text: "`tack init` enables the adapter of each harness whose folder exists in your home: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.copilot`, `~/.cursor`, `~/.gemini`, `~/.config/opencode`, `~/.pi`.",
+        text: "A first `tack init` enables the adapter of each harness whose folder exists in your home: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.copilot`, `~/.cursor`, `~/.gemini`, `~/.config/opencode`, `~/.pi`.",
       },
       {
         title: "For you, or for one project.",
@@ -525,7 +525,7 @@ export const lenses = [
       },
       {
         title: "Visible everywhere.",
-        text: "`tack status` and `tack doctor` show the profiles a project has on, or the one applied to it, with its links.",
+        text: "`tack status` shows the profiles a project has on, or the one applied to it, with its links; `tack doctor` reports one that no longer resolves.",
       },
     ],
   },
@@ -594,8 +594,8 @@ export const lenses = [
         command: "tack script show report",
       },
       {
-        title: "Secrets stay redacted.",
-        text: "Secret values come from `TACK_<NAME>` in Tack's `.env` or your environment. Logs and results show `<redacted>`.",
+        title: "Logged secrets stay redacted.",
+        text: "Secret values come from `TACK_<NAME>` in Tack's `.env` or your environment. The script's `log` lines and its result show `<redacted>`; what it prints with `console.log`, or a command it runs prints, is not masked.",
       },
       {
         title: "Every run, on record.",
@@ -615,7 +615,7 @@ export const lenses = [
       {
         title: "A run that stops on time.",
         text: "`--timeout` interrupts a run and waits for its cleanup.",
-        command: "tack script run report --project app --timeout 30000",
+        command: "tack script run report --project app --timeout 30",
       },
     ],
   },

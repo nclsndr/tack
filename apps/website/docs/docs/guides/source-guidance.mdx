@@ -52,7 +52,7 @@ export const staleOutput = [
 export const rewriteOutput = [
   "tack sync · project app · ✓ success",
   "",
-  "Nothing was applied: no change was planned.",
+  "No link changed; 1 other change applied.",
   "",
   "claude → app · 1 linked for the user",
   "  skip  skill review  linked for the user",
@@ -67,7 +67,7 @@ export const longGuidanceOutput = [
   "Checks 1 · errors 0 · warnings 1",
   "",
   "source ~/code/team-handbook",
-  "  skill: 1",
+  "  skill: 2",
   "  agent: 0",
   "  hook: 0",
   "  script: 0",
@@ -231,7 +231,7 @@ and skips `review`, which is linked for you:
 - Tack's built-in source appears there too. It declares guidance, so you also get `tack-guidance-tk`:
   do not edit the built-in skills, because the next upgrade replaces them.
 - With the docs extension on, the guidance skill of a source with docs also names each docs mount,
-  such as `.tack/docs/<registration-id>/runbooks`, and how to search it: `find -type f`, `grep -r`
+  such as `.tack/docs/team-handbook/runbooks`, and how to search it: `find -type f`, `grep -r`
   and `git ls-files` do not enter these symbolic links.
 
 <details>

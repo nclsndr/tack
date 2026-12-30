@@ -34,7 +34,8 @@ tack state init
 {/* End of the generated part. */}
 
 `tack state init` creates the state directory, a `state.json` file and an operator-owned `.env`
-file, and nothing else; `tack init` runs it first. It never overwrites existing state or `.env`
+file; an installed Tack also keeps its copy of the built-in skills there, in `builtins/`.
+`tack init` runs it first. It never overwrites existing state or `.env`
 files.
 
 ## tack state clean

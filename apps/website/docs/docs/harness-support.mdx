@@ -65,7 +65,8 @@ What to know about each:
   hooks you turned on with
   [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable), and never a hook that
   [runs a script beside its file](./reference/tack-yaml#run-a-script-beside-the-hook). The `tack sync` preview names the harnesses a selected
-  hook does not reach, and `tack status` lists it as undelivered there. The other adapters read no
+  hook does not reach, and lists a hook Codex cannot take as `skip`, with the reason. `tack status`
+  lists a hook as undelivered only where the adapter writes no hooks, not one that Codex skips. The other adapters read no
   hooks from a settings file Tack writes: OpenCode, for example, runs hooks only as plugins.
 - **Pi** reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust

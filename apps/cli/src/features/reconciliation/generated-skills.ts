@@ -109,12 +109,12 @@ type NamespaceLinks = {
 /**
  * What one namespace links: each selected skill and agent that an enabled adapter delivers there,
  * and as sources, those of the selected hooks where an enabled adapter takes hooks, one the sync
- * skips included, and for a project the source of each folder it mounts. A resource no enabled adapter delivers, such as an agent where only
- * Codex is on, is not linked, while one that a single adapter delivers is. A project leaves out a
- * resource that every adapter leaves to the user's link, as the planner does, so a source linked
- * only for the user is the user's alone. A fixed user profile's inventory never holds the built-in
- * sources' resources, and a sync under it neither links nor unlinks them, so the user links those
- * whose link is still in place, and no other.
+ * skips included, and for a project the source of each folder it mounts. A resource no enabled
+ * adapter delivers, such as an agent where only Codex is on, is not linked, while one that a single
+ * adapter delivers is. A project leaves out a resource that every adapter leaves to the user's
+ * link, as the planner does, so a source linked only for the user is the user's alone. A fixed user
+ * profile's inventory never holds the built-in sources' resources, and a sync under it neither links
+ * nor unlinks them, so the user links those whose link is still in place, and no other.
  */
 const namespaceLinksOf = (
   input: LinkedSourcesInput,

@@ -197,7 +197,8 @@ exclude of a resource the user namespace links is refused with `project-exclude-
 project's agent harness also loads the user's resources. Its Next names the user exclude, such as
 `tack pick exclude quality-tools:skill:review --user`.
 
-Only an exclude takes the source part `generated`, which names the skills Tack generates:
+Only `tack pick exclude`, and the `tack pick remove` that forgets the exclude, take the source part
+`generated`, which names the skills Tack generates:
 `tack pick exclude generated:skill:team-handbook-guidance-tk --project NAME` turns the project's
 guidance skill of `team-handbook` off, and `tack pick exclude generated:skill:tack-user-resources --user`
 the user's resources skill, as [Generated skills](../selection#generated-skills) says.

@@ -52,15 +52,15 @@ const stepOf = (command: string, occurrence = 0) => {
 const recorded = {
   npm: "added 1 package in 2s\n",
   guide: [
-    "tack guide · onboarding · ✓ success",
+    "tack guide · onboarding · tack 0.2.0+gc7d72b1d7a6a · ✓ success",
     "",
-    "Read all 54 lines of this guide before you act. If your tool shortened this",
+    "Read all 51 lines of this guide before you act. If your tool shortened this",
     "output, print the lines you missed:",
     "  tack guide onboarding | sed -n 'FIRST,LASTp'",
     "",
     "# Onboard a machine to Tack",
     "",
-    "Follow this when Tack was just installed or someone asks you to set it up. Do the steps in order. Skip a step whose outcome already holds: `tack init` and `tack status` show what holds. The guide has three parts, and each ends with the command for the next: steps 1 and 2 here.",
+    "Follow this when Tack was just installed or someone asks you to set it up. Do the steps in order, and skip a step whose outcome already holds. This part holds steps 1 and 2; each part ends with the command for the next.",
     "",
   ].join("\n"),
   docsCheck: [
@@ -82,7 +82,7 @@ const recorded = {
     "Notes",
     "  i The check found 2 documents, which the docs extension checks, and it is off",
     "    on this machine. Run tack extension enable docs to check their figures,",
-    "    icons, components and frontmatter, and any reader settings.",
+    "    icons, components, imports and frontmatter, and any reader settings.",
     "",
   ].join("\n"),
 };

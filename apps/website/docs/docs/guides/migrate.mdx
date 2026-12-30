@@ -89,7 +89,7 @@ export const sourceOutput = [
 export const userSyncOutput = [
   "tack sync · user · ✓ success",
   "",
-  "Nothing was written. 6 changes planned.",
+  "Nothing was written. 7 changes planned.",
   "",
   "claude → user · 3 to link",
   "  create  .claude/skills/pr-review            skill agent-setup:pr-review",
@@ -124,15 +124,7 @@ export const projectAddOutput = [
   "  roots   ~/code/app",
   "",
   "Delivery",
-  "What --apply links in this project:",
-  "",
-  "claude → app · 2 linked for the user",
-  "  skip  skill pr-review  linked for the user",
-  "  skip  skill standup    linked for the user",
-  "",
-  "cursor → app · 2 linked for the user",
-  "  skip  skill pr-review  linked for the user",
-  "  skip  skill standup    linked for the user",
+  "Nothing to link: no enabled adapter takes a selected resource in this project.",
   "",
   "Hand-made, left untouched",
   "  ~/code/app/.claude/skills/app-conventions  folder · claude skill",
@@ -162,6 +154,7 @@ export const repoSourceOutput = [
   "  create  .claude/skills/app-conventions  skill app:app-conventions",
   "",
   "cursor → app · 1 to link",
+  "  create  .cursor/skills/                 directory",
   "  create  .cursor/skills/app-conventions  skill app:app-conventions",
   "",
   "Run the same command again with --apply to write tack.yaml and register the",
@@ -190,7 +183,10 @@ Claude Code's agents folder as written. No other agent harness gets agents.
 Hooks you keep in `~/.claude/settings.json` can move too: write each one as a file in Claude Code's
 plugin hooks format, as [Hooks](../reference/tack-yaml#hooks) shows, declare the folder under `hooks`
 and pick the hook. The sync then reports your copy as `settings-entry-foreign`, and
-`tack sync --force --apply` adopts it when it is exactly the same.
+`tack sync --force --apply` adopts it when it is exactly the same. When you also move the script a
+hook runs [beside its file](../reference/tack-yaml#run-a-script-beside-the-hook), its command
+changes: Tack writes the hook beside your old entry, so remove that entry from the settings file
+yourself.
 
 ## 1. See what you have
 
@@ -257,11 +253,11 @@ metadata, as [Write a skill](./write-a-skill#3-choose-who-gets-it) shows.
 
 A skill committed in a repository's `.claude/skills` serves only Claude Code. The project's preview
 lists it, and leaves it where it is. The skills you picked for yourself reach the project through
-your user folders, so the preview skips them:
+your user folders, so there is nothing to link yet:
 
 <Terminal commands={["tack project add app"]} output={projectAddOutput} />
 
-Run the same command with `--apply` to register the project and make those links.
+Run the same command with `--apply` to register the project.
 
 Make the repository a source of its own. Move the skill to a folder no agent harness reads, such
 as `.ai/skills`, with Git so its history follows:
