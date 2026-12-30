@@ -229,7 +229,7 @@ export const projectHooksEnable = defineCommand({
   help: {
     row: projectHooksSwitchRow,
     description:
-      "Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first",
+      "Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first, and skips a hook that runs a script beside its file",
     examples: [{ command: "tack project hooks enable codex --project demo" }],
   },
 });

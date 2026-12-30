@@ -45,7 +45,7 @@ Projects are Git repositories: registration records the repository and its reach
 
 `tack adapter enable claude codex cursor` previews adding adapters and linking them on every target; `--apply` enables, then links. Use `adapter disable` to remove an adapter and its managed links, except those in a folder another enabled adapter's agent harness reads, which stay.
 
-Move a registered source with `tack source relocate SOURCE /absolute/path/to/new/location`: it keeps its registration identity. Reconcile affected links afterward with the `tack sync --all` its Next names: links into the old folder, and a guidance skill under an old label, stay until then.
+Move a registered source with `tack source relocate SOURCE /absolute/path/to/new/location`: it keeps its registration identity. Reconcile affected links afterward with the `tack sync --all` its Next names: links into the old folder, hook entries that name it, and a guidance skill under an old label stay until then, and such a hook fails meanwhile.
 
 Rename a project with `tack project rename PROJECT NEW_NAME`, never by removing and adding it again, which drops its picks and settings. The preview shows the new name, the extension folders that move, such as its docs reviews, and the sync its `--apply` runs; `--apply` keeps its roots, picks, profiles, docs settings and the links Tack made, then syncs it under the new name. `--project` takes the new name from then on. It refuses a name another project has (`project-name-taken`) and a folder the new name already holds (`project-folder-taken`), changing nothing.
 
