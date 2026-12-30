@@ -1,6 +1,6 @@
 ---
 name: maintain-tack
-description: Keep the built-in skills, the website docs and the READMEs in step with the code. Use before opening a PR that changes the Tack CLI (commands, flags, aliases, output, diagnostic codes, adapters, release or upgrade), the source format (tack.yaml, discovery, skill metadata, dependencies) or the reader's figure components; names what to update and what to compare.
+description: Keep all content - built-in and repo skills, website docs, copy and demo, printed guides, command help, READMEs, CONTEXT.md - true to what Tack does. Use at two moments of every PR that changes behavior, bug fixes included - when the implementation is finished, to align the content, then before calling the PR ready, to review the diff against the content. Names what to update and what to compare.
 ---
 
 # Maintain Tack's guidance
@@ -50,9 +50,11 @@ The core's skills are in `apps/cli/src/builtins/skills`, those of the extensions
 
 `apps/cli/src/builtins/tack.yaml` declares the core's built-in skills, and `packages/extension-ID/builtin/tack.yaml` those of an extension, which join the catalog while it is on. Add a skill there only on purpose: every built-in skill is installed for the user by default.
 
-## Docs and READMEs
+## Website, help and READMEs
 
 - The website docs in `apps/website/docs/docs`, published on https://tackup.dev/docs/, are the one home of the user documentation, for people and agents: a guide per task, a `reference/commands/` page per command group, and a `reference/` page for every file format, code and payload. Skills summarize them and must agree. A change to user-facing behavior updates the page that owns it in the same PR; add a page to the sidebar in `apps/website/rspress.config.ts` when none fits. Each command's usage, flags, output and examples come from the CLI grammar: after a change to a command or its help, run `bun run commands:reference`, and give a new command a section on its group page in `apps/website/components/command-groups.ts`; a website test fails until both are done. Many diagnostic codes are not documented yet: give a code you add or change its line in the page that owns it.
+- The landing and features pages take their copy and sample output from `apps/website/components/{landing,features-page}`, and the demo from `apps/website/demo`. Samples such as `recorded` in `agent-walkthrough.ts` are typed in by hand: compare them with a run.
+- Command help is in the command specs and `cli/human/help-map.ts`; hints and errors sit beside the code that prints them.
 - `CONTEXT.md` is the glossary.
 - READMEs never restate the docs. The root README says what Tack is and how to install it, and links to tackup.dev. A package README says what the package is, how to run, build and test it locally and where its code lives, then links to the docs. Move product or reference text found in a README to the docs page that owns it.
 
@@ -70,8 +72,8 @@ Run these against your change and read the code, not the skill, to decide what i
 | Docs conflict reasons, mounts, search | `packages/extension-docs/src` (`docs-links.ts`), the code table of `reference/automation.mdx` and the `use-tack-docs` references. Update every name, not one. |
 | Adapters, delivery paths, which kinds an adapter delivers | `domain/adapters/adapter.ts`, the adapter table and the Hooks section in `selection.md`, and the tables of `harness-support.mdx` and `features.mdx`. |
 | A resource kind: its traits, a kind added or removed | `domain/resources/kinds.ts`. Every page and skill that lists kinds: search for the other kinds' names, the website copy in `apps/website/components` included. |
-| Hooks: the hook file, its folder placeholder and script checks, settings files, entries, drift, `--force`, what a removal leaves | `domain/settings-entries`, `features/sources/hook-scripts.ts`, `features/settings-entries/hook-entries.ts`, `features/choices/project-hooks.ts`, the hook fields of `adapter.ts`, `reference/tack-yaml.mdx#hooks`, `guides/remove.mdx`, `guides/check-health.mdx`, and `use-tack` with its `selection` and `maintenance` references. |
-| Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. The pattern rules are in `packages/definitions/src/shared/patterns.ts`, also for the reader's `content` setting: compare the Patterns text of `tack-yaml.md`, `declare-docs.md`, `reference/tack-yaml.mdx` and `reference/docs.mdx`. |
+| Hooks: the hook file, its folder placeholder and script checks, settings files, entries, drift, `--force`, what a removal leaves | `domain/settings-entries`, `features/sources/hook-scripts.ts`, `features/settings-entries/hook-entries.ts`, `features/choices/project-hooks.ts`, the hook fields of `adapter.ts`, `reference/tack-yaml.mdx#hooks`, `guides/remove.mdx`, `guides/check-health.mdx`, `guides/profiles.mdx`, `harness-support.mdx`, and `use-tack` with its `selection` and `maintenance` references. |
+| Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. The pattern rules are in `packages/definitions/src/shared/patterns.ts`, also for the reader's `content` setting: compare the Patterns text of `tack-yaml.md`, `declare-docs.md`, `reference/tack-yaml.mdx` and `reference/docs.mdx`. Only the pattern grammar is shared: discovery does not enter an excluded folder, while the reader matches each document on its own, so a wildcard in `exclude` such as `git/*` leaves out more in a declaration. |
 | Skill, agent or hook metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
 | Source or project health, `doctor` checks | `features/doctor`, `source-schema.ts` warnings, and `manage-tack-sources/references/catalog-issues.md`. |
 | The generated skills: each `<label>-guidance-tk` and `tack-user-resources` (names, descriptions, bodies, the names they hold) | `domain/generated/` and `features/reconciliation/generated-skills.ts`; then the routing line of `use-tack/SKILL.md`, the generated skills paragraph of `use-tack/references/selection.md`, `manage-tack-sources/references/tack-yaml.md`, `guides/source-guidance.mdx`, `reference/selection.mdx#generated-skills`, `reference/tack-yaml.mdx#description-and-guidance`, the `Generated skill` entries of `CONTEXT.md` and the sample outputs that list a namespace's generated skills. |
@@ -89,18 +91,33 @@ Run these against your change and read the code, not the skill, to decide what i
 
 ## Procedure
 
+Two steps, in this order, for every PR that changes behavior. When the code changes again after either one, run both again for that change.
+
+### Align: the last step of the implementation
+
+Start when the behavior is final.
+
 1. List what the change makes true, false or new for an agent or an author, removed behavior included: deleted flags, renamed codes, retired layouts. For a new resource kind or write surface, also run the lifecycle sweep of the `tack-cli-architecture` skill and put its table in the PR body.
-2. Search for every name involved: `grep -rn "NAME" apps/cli/src/builtins packages/extension-*/builtin .ai/skills apps/website/docs/docs CONTEXT.md`, and the READMEs. Fix each hit, and add what is new where the skill that owns the topic teaches it.
-3. Exercise the claim, do not trust the prose: run the command the skill tells an agent to run, on a source built from the skill's own example, with a throwaway `HOME` and an explicit `--state-dir` under `mktemp -d`. Never use the real `~/.tack`.
+2. Search all content for every name involved, and for the plain words a page would use for the behavior, since most stale sentences name no flag or code: `git grep -nIi "WORDS" -- '*.md' '*.mdx' '*tack.yaml' apps/website apps/cli/src packages/definitions/src packages/extension-*/src ':!*.test.ts*'`. For a common word such as `hook`, count the hits per file with `-c` first, then read file by file, prose before code. Fix each statement that is no longer true, and add what is new where the page or skill that owns the topic teaches it.
+3. Exercise the claim, do not trust the prose: run the command the skill tells an agent to run, on a source built from the skill's own example, with a throwaway `HOME` and an explicit `--state-dir` under `mktemp -d`. Never use the real `~/.tack`. When a command registers or syncs a project, run `apps/cli/src/main.ts` by its absolute path from a folder outside the repository, since `bun tack` runs in the checkout.
 4. Run `bun --bun vitest run apps/cli/test/repo/guidance-commands.repo.test.ts apps/cli/test/repo/guidance-drift.repo.test.ts apps/cli/test/repo/builtin-skill-size.repo.test.ts apps/cli/test/repo/builtin-skill-guidance.repo.test.ts`. A new adapter, declaration key or code is picked up automatically; a new family of codes needs its prefix in `scripts/guidance/drift.ts`.
 5. Run `bun run check`, then re-read the diff of the skills as an agent who has only that text.
+
+### Review: the diff against the content
+
+A second look before the PR is ready, best done by a fresh reader who did not write the change, such as a subagent given only the branch and this skill.
+
+1. Read the full diff, `git diff origin/main...HEAD`, and list each behavior it changes, as before and after, with what a command the diff does not touch now does differently. Build the list from the code, not from the PR body or the list of the align step.
+2. For each behavior, search as in step 2 of Align and read every statement found, above all the ones the diff does not touch. Compare each with the code or with a run, as in step 3 of Align.
+3. Fix what is wrong about these behaviors, a sentence that was wrong before the change included, then review the fix the same way. The review is done when every behavior on the list has been searched and a pass finds nothing wrong.
+4. Say briefly in the PR body what was checked, or that no content is affected.
 
 ## What the tests catch, and what they do not
 
 - `guidance-commands.repo.test.ts` fails when a built-in skill, a reference page, `AGENTS.md`, `CONTRIBUTING.md` or a golden path names a command, flag or diagnostic code the executable no longer has, when the stable-JSON set or the adapter table drifts, or when the source skill misses a declaration key or quarantine code. It decodes fenced `version: 1` declarations and worked frontmatter and metadata examples with the real decoders: keep examples fenced as `yaml` or `markdown`, and keep the worked-source reference's three declarations.
 - `guidance-drift.repo.test.ts` fails on a resource tier Tack removed, the retired folder-based layout, and retired resource groupings and source labels.
 - `builtin-skill-guidance.repo.test.ts` fails when the `use-tack` skills leave a command of the tree undocumented or lose a sentence it pins, and checks the shape of `manage-tack-sources`, `prepare-tack-checkout` and the printed guides. `builtin-skill-size.repo.test.ts` enforces the budgets below.
-- None catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "agents reach every harness" are behavior claims: read the handler and run the command.
+- None catches a wrong sentence or a stale sample output; the review step does. "Requires `--project`", "plans only docs mounts", "agents reach every harness" are behavior claims: read the handler and run the command.
 
 ## Writing rules for the skills
 

@@ -13,6 +13,10 @@ Two skills in `.ai/skills` hold the rules for code. Read the one that fits befor
 - `repo-code-quality`: code and test rules, reusing helpers, guards, and the questions to answer
   before a change is ready.
 
+A PR that changes behavior ends with two steps from the `maintain-tack` skill: align all content
+(skills, website, docs, help) once the implementation is finished, then review the diff against the
+content before the PR is ready.
+
 ## Install Tack and deliver this repository's skills
 
 The root `tack.yaml` declares the skills in `.ai/skills` as the source `tack-repo`. Deliver them with
