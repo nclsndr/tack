@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { pageHead, siteOrigin, siteUrl } from "./site.ts";
+import { alphaNotice, pageHead, siteOrigin, siteUrl } from "./site.ts";
 
 describe("siteUrl", () => {
   it.each([
@@ -23,6 +23,14 @@ describe("pageHead", () => {
       ["link", { rel: "canonical", href: url }],
       ["meta", { property: "og:url", content: url }],
     ]);
+  });
+});
+
+describe("alphaNotice", () => {
+  const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
+
+  it("is the notice of the root README", () => {
+    expect(readme.replaceAll(/\n> /gu, " ")).toContain(alphaNotice);
   });
 });
 

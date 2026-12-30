@@ -58,14 +58,16 @@
         "docs/**/*.tsx",
         "components/audience.tsx",
         "components/guide-video.tsx",
-        "functions/**/*.ts"
+        "functions/**/*.ts",
+        "theme/index.tsx"
       ],
       "project": [
         "*.ts",
         "components/**/*.{ts,tsx}",
         "demo/**/*.ts",
         "docs/**/*.tsx",
-        "functions/**/*.ts"
+        "functions/**/*.ts",
+        "theme/**/*.tsx"
       ],
       "ignoreDependencies": ["@fontsource-variable/jetbrains-mono", "@fontsource-variable/manrope"]
     }

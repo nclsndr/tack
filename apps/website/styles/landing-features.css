@@ -117,13 +117,13 @@
   height: 340vh;
 }
 
-/* Pinned frames hold below the sticky header. */
+/* Pinned frames hold below the alpha bar and the sticky header. */
 .story-sticky {
   position: sticky;
-  top: var(--landing-header-height);
+  top: var(--landing-top-height);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--landing-header-height));
+  height: calc(100vh - var(--landing-top-height));
   min-height: 640px;
   padding-top: clamp(32px, 6vh, 64px);
   overflow: hidden;
@@ -132,7 +132,7 @@
 .story-figure {
   position: relative;
   flex: none;
-  width: min(100%, calc((100vh - var(--landing-header-height) - 280px) * 2.334));
+  width: min(100%, calc((100vh - var(--landing-top-height) - 280px) * 2.334));
   min-width: min(100%, 720px);
   margin: auto;
   aspect-ratio: 1916 / 821;

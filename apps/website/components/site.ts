@@ -4,6 +4,12 @@ export const siteOrigin = "https://tackup.dev";
 /** The public repository, for the footer and the structured data. */
 export const repositoryUrl = "https://github.com/nclsndr/tack";
 
+/** The release notes, which the alpha notice sends the reader to. */
+export const releasesUrl = `${repositoryUrl}/releases`;
+
+/** The alpha notice of the READMEs, in Markdown, for the Markdown twins. */
+export const alphaNotice = `Tack is in alpha. Commands, file formats and the script API change often, and a minor version can break your setup. Read the [release notes](${releasesUrl}) before you upgrade.`;
+
 /**
  * A path of the site as an absolute address, for text an agent may keep without the page it came
  * from: a Markdown twin, `llms.txt`.

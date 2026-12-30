@@ -1,0 +1,27 @@
+/* The alpha bar at the top of every page, on the brand tokens in place of Rspress's gradient. Rspress
+   gives it its height and keeps it in view, and `--rp-banner-height` tells the page how much room it
+   takes. */
+.alpha-bar.rp-banner {
+  padding: 0 12px;
+  border-bottom: 1px solid var(--tack-border);
+  background: var(--tack-human-wash);
+  color: var(--tack-text);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.alpha-bar p {
+  margin: 0;
+}
+
+.alpha-bar a {
+  color: var(--tack-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.alpha-bar a:hover {
+  color: var(--tack-accent-strong);
+}

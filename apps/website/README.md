@@ -24,6 +24,7 @@ bun run website:build   # static site in apps/website/dist
 | `components/command-groups.ts`    | The command reference's pages and the commands each one documents          |
 | `components/command-reference.ts` | The parts of each command's section written from the CLI grammar           |
 | `styles/tokens.css`               | Brand tokens: the only file to change for a new palette, type or corners   |
+| `theme/index.tsx`                 | The alpha bar above every page, and the notice in each Markdown twin       |
 | `functions/_middleware.ts`        | The Cloudflare Pages Function for `Accept: text/markdown`                  |
 
 ## Writing docs for people and agents
