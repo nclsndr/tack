@@ -1,4 +1,4 @@
-import { defineCommand, defineGroup, type HelpRow } from "@tackup/definitions";
+import { defineCommand, defineGroup, projectNameFlag, type HelpRow } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Argument } from "effect/cli";
 import {
@@ -8,13 +8,21 @@ import {
 } from "../../features/choices/choice.ts";
 import { selectableKindChoice } from "../../features/sources/resource-reference.ts";
 import { inspectListRow } from "./help-rows.ts";
-import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
+import { namespaceFrom, userFlag } from "./target-selector.ts";
 
-/** The `pick` group: its parent owns the namespace selector its commands share. */
+/**
+ * The `pick` group: its parent owns the namespace selector its commands share. None of them takes
+ * the project from the current directory, so its `--project` has its own help.
+ */
 const pickGroup = defineGroup({
   name: "pick",
   owner: "core",
-  shared: { projectName: projectFlag, user: userFlag },
+  shared: {
+    projectName: projectNameFlag(
+      "Select a registered project by name; include, exclude and remove need this or --user",
+    ),
+    user: userFlag,
+  },
 });
 
 /** One or more resource references, each naming its source, its kind and its name. */

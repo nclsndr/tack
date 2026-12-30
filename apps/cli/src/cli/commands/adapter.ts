@@ -52,7 +52,7 @@ export const adapterList = defineCommand({
   help: {
     row: registeredListRow,
     description:
-      "Enable and disable the adapters that link resources into agent harnesses; bare, list the enabled ones",
+      "Enable and disable the adapters that link resources into agent harnesses; bare, list the enabled ones and those not enabled",
     examples: [{ command: "tack adapter" }],
   },
 });

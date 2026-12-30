@@ -116,7 +116,7 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
         "Target",
         [
           cell(
-            "--project <name> takes a registered project name, not a path; --user and --all widen it. Without them the project containing the current directory is used.",
+            "--project <name> takes a registered project name, not a path; --user and --all widen it. Without them, most commands use the project containing the current directory; pick include, exclude and remove, profile enable, disable and apply, and bundle apply need --project or --user.",
           ),
         ],
       ],
@@ -124,7 +124,7 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
         "Source",
         [
           cell(
-            "a source is named by its folder path, its registration ID or its label; label:name names what it holds, such as tools:ci. A word spelled like a path is a path.",
+            "a source is named by its folder path, its registration ID or its label; label:name names a profile or an imported skill it holds, such as tools:ci. A word spelled like a path is a path.",
           ),
         ],
       ],
@@ -132,7 +132,7 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
         "Output",
         [
           cell(
-            "text by default. --json prints one envelope for programs; its payload is stable only for status, sync, doctor, upgrade and --version.",
+            `text by default. --json prints one envelope for programs; its payload is stable only for init, status, sync, doctor, upgrade${available.has("docs") ? ", docs review wait" : ""} and --version.`,
           ),
         ],
       ],

@@ -124,10 +124,10 @@ export const projectRefresh = defineCommand({
     row: {
       group: "maintain",
       usage: "project refresh",
-      summary: "update a project's worktree roots and their links",
+      summary: "update a project's worktree roots; sync then links an added one",
     },
     description:
-      "Preview a project's worktree root changes and the links they change; --apply writes them. Bare selects the containing project; --all selects every project",
+      "Preview a project's worktree root changes, their docs mounts and the links of each dropped root; --apply writes them, and tack sync then links an added root. Bare selects the containing project; --all selects every project",
     examples: [
       { command: "tack project refresh" },
       { command: "tack project refresh --project demo --apply" },

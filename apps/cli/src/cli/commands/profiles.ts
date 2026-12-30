@@ -7,6 +7,7 @@ import {
   booleanFlag,
   optionalFlag,
   optionalStringFlag,
+  projectNameFlag,
 } from "@tackup/definitions";
 import { Effect, Option } from "effect";
 import { Argument, Flag } from "effect/cli";
@@ -45,10 +46,15 @@ const profileArgument = Argument.String("profile").pipe(
   Argument.withDescription("SOURCE:PROFILE, as tack profile lists it"),
 );
 
+/** The `--project` flag of a command that never takes the project from the current directory. */
+const requiredNamespaceProjectFlag = projectNameFlag(
+  "Select a registered project by name; this or --user is required",
+);
+
 /** The grammar of a command that changes one profile layer: a reference in one namespace. */
 const layerGrammar = {
   reference: profileArgument,
-  projectName: projectFlag,
+  projectName: requiredNamespaceProjectFlag,
   user: userFlag,
 };
 
@@ -118,7 +124,7 @@ export const profileDisable = defineCommand({
 
 /** The flags of a command that applies a fixed inventory at one complete explicit target. */
 export const explicitTargetFlags = {
-  projectName: projectFlag,
+  projectName: requiredNamespaceProjectFlag,
   user: userFlag,
   targetRoots: Flag.String("target-root").pipe(
     Flag.atLeast(0),
