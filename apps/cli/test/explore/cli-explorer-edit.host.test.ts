@@ -155,7 +155,8 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
           path.join(sourcePath, "ci.yaml"),
           "version: 1\nname: ci\nmembers: [tools:skill:review]\n",
         );
-        expect((yield* opened.editor.apply([])).entries).toBeUndefined();
+        const stale = yield* opened.editor.apply([]);
+        expect(stale).toMatchObject({ entries: undefined, stopped: true });
         yield* fs.writeFileString(
           path.join(sourcePath, "ci.yaml"),
           "version: 99\nname: ci\nmembers: []\n",
@@ -213,10 +214,12 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         const pending = [{ kind: "member", address: external, included: true }] as const;
         const collision =
           "agent audit needs distinct portable names for its external sources. Repair duplicate or reserved names in tack.yaml; registration IDs are not portable qualifiers.";
-        expect(yield* opened.editor.preview(pending)).toEqual([collision]);
+        const refused = yield* Effect.flip(opened.editor.preview(pending));
+        expect(refused.join(" ")).toBe(`${collision} error profile-copy-source-name`);
         expect(yield* opened.editor.apply(pending)).toEqual({
-          lines: [`Cannot save profile: ${collision}`],
+          lines: refused,
           entries: undefined,
+          stopped: true,
         });
         expect(yield* fs.exists(path.join(sourcePath, "profiles/ci.yaml"))).toBe(false);
         for (const directory of ["one", "two"])
@@ -777,7 +780,9 @@ it.layer(LiveTestLayer)("built-in browse write boundary", (test) => {
           { kind: "choice", address: { ...address, name: "ordinary" }, decision: "include" },
           { kind: "choice", address, decision: "exclude" },
         ] as const;
-        expect((yield* editor.preview(pending)).join("\n")).toContain("managed by the release");
+        expect((yield* Effect.flip(editor.preview(pending))).join("\n")).toContain(
+          "managed by the release",
+        );
         expect((yield* editor.apply(pending)).lines.join("\n")).toContain("managed by the release");
         expect(yield* readState(options)).toEqual(before);
         expect(yield* fs.exists(userLink)).toBe(false);

@@ -6,7 +6,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Option, Queue, Ref, Terminal } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { unwatchedTerminalSize } from "#test/support/explorer.ts";
-import { renderExplorerFrame } from "../../src/cli/explorer/frame.ts";
+import { failureLines } from "../../src/cli/explorer/editor.ts";
+import { frameWidth, renderExplorerFrame } from "../../src/cli/explorer/frame.ts";
 import { runExplorer } from "../../src/cli/explorer/session.ts";
 import {
   initialExplorerState,
@@ -88,6 +89,24 @@ it("matches the fixed edit, review and result reference frames", () => {
     if (process.env["UPDATE_EXPLORER_FRAMES"] === "1") writeFileSync(file, actual);
     expect(actual).toBe(readFileSync(file, "utf8"));
   }
+});
+
+it("shows the whole of a reason wrapped to the frame's width", () => {
+  // The text fills its line, so a frame one column narrower would cut the last character.
+  const reason = `${"x".repeat(frameWidth(size.columns) - 1)}.`;
+  const wrapped = makeStyle({
+    color: false,
+    homeDirectory: undefined,
+    width: frameWidth(size.columns),
+  });
+  const refused = withReview(staged(), {
+    phase: "result",
+    title: "Cannot preview: user",
+    lines: failureLines(`${reason} ${reason}`, wrapped),
+  });
+  expect(plainFrame(renderExplorerFrame(refused, size, wrapped))).toContain(
+    `\n${reason}\n${reason}\n`,
+  );
 });
 
 it("keeps review and result content reachable across small, narrow and large sizes", () => {

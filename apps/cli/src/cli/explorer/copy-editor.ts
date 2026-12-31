@@ -125,7 +125,7 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
     apply: (pending) => {
       const next = staged(pending);
       if (next.findings.length > 0)
-        return Effect.succeed({ lines: linesFor(pending), entries: undefined });
+        return Effect.succeed({ lines: linesFor(pending), stopped: true, entries: undefined });
       return Effect.succeed({
         lines: [],
         entries: undefined,

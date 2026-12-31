@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { InvocationError } from "../commands/index.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import { makeExplorerEditor, loadExplorer } from "../explorer/editor.ts";
+import { frameWidth } from "../explorer/frame.ts";
 import { initialExplorerState } from "../explorer/model.ts";
 import { makeExplorerDestinations } from "../explorer/profile-editor.ts";
 import { runExplorer } from "../explorer/session.ts";
@@ -47,7 +48,7 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
     color: colorEnabled(terminal),
     homeDirectory: terminal.environment["HOME"],
     canonicalHome: yield* canonicalHome(terminal.environment["HOME"]),
-    width: terminal.columns,
+    width: frameWidth(terminal.columns),
   });
   const edit = options.destination ?? (yield* containingProject(stateOptions, options.cwd));
   const { report, entries, fixedBy, profiles } = yield* loadExplorer(stateOptions, plain, edit);

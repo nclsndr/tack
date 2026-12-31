@@ -29,6 +29,10 @@ import {
 } from "./model.ts";
 
 const minimum = { columns: 40, rows: 8 } as const;
+
+/** The width of a frame's lines, which leave the last column of the terminal free. */
+export const frameWidth = (columns: number): number => Math.max(1, columns - 1);
+
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const characters = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
 const cells = (text: string): number =>
@@ -286,7 +290,7 @@ export const renderExplorerFrame = (
   size: { readonly rows: number; readonly columns: number },
   style: Style,
 ): string => {
-  const columns = Math.max(1, size.columns - 1);
+  const columns = frameWidth(size.columns);
   if (size.columns < minimum.columns || size.rows < minimum.rows)
     return `\u001b[H\u001b[2J${fit("Enlarge the terminal to browse. Press q to quit.", columns)}`;
   const height = size.rows - 4;
