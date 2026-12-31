@@ -612,22 +612,24 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
     ),
   );
 
-  hookIt.effect("a retry of the links a reset still owes never deletes a record left", () =>
-    withTackWorld((world) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const settings = yield* deliverHook(world);
-        const link = path.join(world.homeDirectory, ".claude", "skills", "use-tack");
-        yield* fs.remove(link, { force: true });
-        yield* write(link, "mine");
-        yield* write(settings.userCodex, "{ broken");
-        expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
-        yield* fs.remove(link);
-        expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", "--user", "--apply"]));
-        expect(yield* recordedFiles(world)).toEqual([settings.userCodex]);
-      }),
-    ),
+  hookIt.effect.each([{ target: "--user" }, { target: "--all" }])(
+    "a $target retry of the links a reset still owes never deletes a record left",
+    ({ target }) =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const settings = yield* deliverHook(world);
+          const link = path.join(world.homeDirectory, ".claude", "skills", "use-tack");
+          yield* fs.remove(link, { force: true });
+          yield* write(link, "mine");
+          yield* write(settings.userCodex, "{ broken");
+          expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
+          yield* fs.remove(link);
+          expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", target, "--apply"]));
+          expect(yield* recordedFiles(world)).toEqual([settings.userCodex]);
+        }),
+      ),
   );
 
   /**

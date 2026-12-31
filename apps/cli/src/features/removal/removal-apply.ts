@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
+import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import {
   type StateCheckpointWriter,
@@ -100,24 +101,30 @@ const transitionProjectForRemoval = (state: State, plan: RemovalPlan): State => 
 const settingsEntryRecordsOf = (state: State) => state.data.settingsEntries ?? [];
 
 /**
- * Seeds durable evidence and applies the owning lifecycle transition before filesystem mutation. A
- * reset keeps the settings entry records still there, whose file it could not change: forgetting
- * them would leave their hooks running with no Tack that knows them. It keeps the sources bundles
- * provided too, whose payloads are still on disk, until their removal settles.
+ * What a reset keeps of a state until its cleanup settles: the removals owed, the settings entry
+ * records still there, whose file it could not change, since forgetting them would leave their hooks
+ * running with no Tack that knows them, and the sources bundles provided, whose payloads are still
+ * on disk.
  */
-export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
-  const seeded = seedPendingWithPath(state, plan);
-  if (plan.scope._tag !== "reset") return transitionProjectForRemoval(seeded, plan);
-  const settingsEntries = settingsEntryRecordsOf(seeded);
+const recoveryStateOf = (state: State): State => {
+  const settingsEntries = settingsEntryRecordsOf(state);
   return {
     data: {
       ...emptyState().data,
-      sources: seeded.data.sources.filter(({ bundle }) => bundle !== undefined),
-      links: onlyOwedRemovals(seeded.data.links),
+      sources: state.data.sources.filter(({ bundle }) => bundle !== undefined),
+      links: onlyOwedRemovals(state.data.links),
       ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     },
-    format: seeded.format,
+    format: state.format,
   };
+};
+
+/** Seeds durable evidence and applies the owning lifecycle transition before filesystem mutation. */
+export const prepareRemovalState = (state: State, plan: RemovalPlan): State => {
+  const seeded = seedPendingWithPath(state, plan);
+  return plan.scope._tag === "reset"
+    ? recoveryStateOf(seeded)
+    : transitionProjectForRemoval(seeded, plan);
 };
 
 /** Finalizes projects whose selected cleanup obligations have all settled. */
@@ -198,21 +205,11 @@ export const planWithBundleRevisions = (state: State, plan: RemovalPlan): Remova
 };
 
 /**
- * Checks whether reset has reduced state to link records that only owe a removal, and the sources
- * of the bundle revisions they refer to.
+ * Checks whether a state holds removals owed and nothing a reset would drop, as an unfinished reset
+ * leaves it: settling the last one then leaves nothing to keep.
  */
-export const isMinimalRecoveryState = (state: State) => {
-  const data = state.data;
-  return (
-    data.enabledAdapters.length === 0 &&
-    data.sources.every(({ bundle }) => bundle !== undefined) &&
-    data.projects.length === 0 &&
-    data.userChoices.length === 0 &&
-    data.journal === undefined &&
-    data.links.length > 0 &&
-    data.links.every((record) => record.pendingOnly === true)
-  );
-};
+export const isMinimalRecoveryState = (state: State) =>
+  state.data.links.length > 0 && deepStrictEqual(state, recoveryStateOf(state));
 
 // Application
 
@@ -313,7 +310,8 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   const prepare = (state: State) => prepareRemovalState(transitionState(state), plan);
   const terminalCleanup =
     plan.scope._tag === "reset" ||
-    (plan.scope._tag === "retry-targets" && isMinimalRecoveryState(prepare(writer.current())));
+    ((plan.scope._tag === "retry-targets" || plan.scope._tag === "maintenance") &&
+      isMinimalRecoveryState(prepare(writer.current())));
   let finalized = false;
   let bundleRevisions: ReadonlyArray<BundleRevisionOutcome> = [];
   const linksBefore = writer.current().data.links;

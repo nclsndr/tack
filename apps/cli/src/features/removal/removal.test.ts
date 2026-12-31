@@ -794,7 +794,8 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
 
         const execution = yield* retryPendingRemovals(options, { apply: true });
         expect(execution.applied?.actions[0]?._tag).toBe("applied");
-        expect(pendingRemovalsOf((yield* readState(options)).data.links)).toEqual([]);
+        // Nothing else was in the state, so settling the last removal deletes it.
+        expect(execution.applied).toMatchObject({ pendingRemovals: [], stateDeleted: true });
       }),
     ),
   );
