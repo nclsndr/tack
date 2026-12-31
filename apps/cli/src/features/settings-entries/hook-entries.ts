@@ -1,6 +1,10 @@
 import { Effect, FileSystem, Path } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
+import {
+  hookSettingsPath,
+  sharedHookFileIssue,
+  sharedHookSettingsPath,
+} from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import {
@@ -41,7 +45,7 @@ import {
 import type { State } from "../../domain/state/state-schema.ts";
 import { projectHookAdaptersOf, unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
-import { writeFileStaged } from "../file-access.ts";
+import { canonicalHome, writeFileStaged } from "../file-access.ts";
 
 /** Reads a settings file: absent, a document Tack can write into, or the issue that stops it. */
 const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
@@ -82,6 +86,8 @@ export type HookEntryOptions = {
   readonly sourceRegistrationId?: string;
   /** Write again a selected hook's groups that were changed, and adopt identical ones. */
   readonly force: boolean;
+  /** The operator's home folder, whose hook files no project takes, or undefined when unknown. */
+  readonly home: string | undefined;
 };
 
 /** Whether a settings file's plan has something to write or record. */
@@ -99,6 +105,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
   plan: ReconciliationPlan,
   options: HookEntryOptions,
 ) {
+  const home = yield* canonicalHome(options.home);
   const inScope = (address: { readonly sourceRegistrationId: string }) =>
     options.sourceRegistrationId === undefined ||
     address.sourceRegistrationId === options.sourceRegistrationId;
@@ -144,8 +151,8 @@ export const planHookEntries = Effect.fnUntraced(function* (
       ...left.map((path) => ({ ...unitFile, settingsPath: path, delivers: false })),
     ];
   });
-  // Two targets never own one file. A shared hook file that another target writes too, as the user's
-  // own file is for a project rooted at the home folder, is left as it is.
+  // Two targets never own one file: a shared hook file that another target writes too, or recorded
+  // entries in, is left to it.
   const ownersOf = (settingsPath: string) =>
     new Set(
       [...units, ...(state.data.settingsEntries ?? [])]
@@ -156,12 +163,18 @@ export const planHookEntries = Effect.fnUntraced(function* (
         )
         .map((each) => managedLinkTargetIdentity(each.target)),
     );
-  const owned = units.filter(
-    (unit) =>
-      unit.settingsPath !== sharedHookSettingsPath(unit.adapter, unit.target) ||
-      ownersOf(unit.settingsPath).size === 1,
-  );
-  const plans = yield* Effect.forEach(owned, (unit) =>
+  // The rule `project hooks enable` refuses by holds in every sync, as a root can join the project
+  // later: a project's plan changes nothing in the user's own hook file, and writes no hook into one
+  // it cannot tell from it. The user's plan covers every record of the user's file, so it alone takes
+  // out what a project recorded there.
+  const planned = units.flatMap((unit) => {
+    const isShared = unit.settingsPath === sharedHookSettingsPath(unit.adapter, unit.target);
+    const issue = isShared ? sharedHookFileIssue(unit.adapter, unit.settingsPath, home) : undefined;
+    const sharedFile = unit.delivers ? issue : undefined;
+    const isOthers = isShared && (issue === "user-file" || ownersOf(unit.settingsPath).size > 1);
+    return isOthers && sharedFile === undefined ? [] : [{ ...unit, sharedFile }];
+  });
+  const plans = yield* Effect.forEach(planned, (unit) =>
     Effect.gen(function* () {
       const selected = (unit.delivers ? selectedDependencyAddresses(unit.resolution) : []).flatMap(
         (address): ReadonlyArray<SelectedHook> => {
@@ -170,15 +183,24 @@ export const planHookEntries = Effect.fnUntraced(function* (
         },
       );
       const fileRecords = recordsOfFile(state.data.settingsEntries ?? [], unit.settingsPath);
-      const { observation } = yield* observeSettings(unit.settingsPath);
+      const records =
+        unit.sharedFile === undefined
+          ? fileRecords.filter(({ resource }) => inScope(resource))
+          : [];
+      // A file this plan changes nothing in is not read, so its issues stay its owner's.
+      const { observation } =
+        unit.sharedFile === undefined
+          ? yield* observeSettings(unit.settingsPath)
+          : { observation: { _tag: "absent" } as const };
       return planSettingsFile({
         settingsPath: unit.settingsPath,
         adapter: unit.adapter,
         target: unit.target,
         selected,
-        records: fileRecords.filter((record) => inScope(record.resource)),
+        records,
         fileRecords,
         observation,
+        ...(unit.sharedFile === undefined ? {} : { sharedFile: unit.sharedFile }),
         ...(unit.events === undefined ? {} : { events: unit.events }),
         ...(unit.handlers === undefined ? {} : { handlers: unit.handlers }),
         force: options.force,

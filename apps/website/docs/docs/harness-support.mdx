@@ -63,7 +63,7 @@ What to know about each:
   whole, and runs it once you trust it in Codex's `/hooks`. It reads a project's hooks only from
   `.codex/hooks.json`, a file your team may commit, so Tack writes there only for a project whose
   hooks you turned on with
-  [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable), and never a hook that
+  [`tack project hooks enable codex --project NAME`](./reference/commands/project#tack-project-hooks-enable), never in a root at your home folder, where the file is your own, and never a hook that
   [runs a script beside its file](./reference/tack-yaml#run-a-script-beside-the-hook). The `tack sync` preview names the harnesses a selected
   hook does not reach, and lists a hook Codex cannot take as `skip`, with the reason. `tack status`
   lists a hook as undelivered only where the adapter writes no hooks, not one that Codex skips. The other adapters read no

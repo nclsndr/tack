@@ -424,8 +424,8 @@ each harness that reads hooks, and records what it wrote:
 
 Codex reads project hooks only from `.codex/hooks.json`, which a team may commit, so Tack writes
 there only for a project whose hooks you turned on with
-[`tack project hooks enable codex`](./commands/project#tack-project-hooks-enable); enabling Codex
-never does. The
+[`tack project hooks enable codex --project NAME`](./commands/project#tack-project-hooks-enable), and
+never in a root at your home folder, where the file is your own; enabling Codex never turns them on. The
 preview marks that file as one your team may commit. Tack never writes Claude Code's committed
 `.claude/settings.json`. Codex gets a hook only when
 it runs all of it: every event the hook names, and every handler, which must be a `command` handler

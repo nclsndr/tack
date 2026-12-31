@@ -184,7 +184,9 @@ export const projectCommands = [
     view: projectHooksListView,
     run: (invocation, { stateOptions, outcome }) =>
       readInvocationSnapshot(stateOptions).pipe(
-        Effect.flatMap(({ state }) => listProjectHooks(state, invocation.projectName)),
+        Effect.flatMap(({ state }) =>
+          listProjectHooks(state, invocation.projectName, stateOptions.homeDirectory),
+        ),
         Effect.map((settings) => outcome.result({ settings })),
       ),
   }),
@@ -202,7 +204,10 @@ export const projectCommands = [
     view: projectHooksChangeView,
     run: (invocation, { stateOptions, outcome }) =>
       withCommandWriter(stateOptions, (writer) =>
-        setProjectHooks(writer, invocation, { enabled: false }).pipe(Effect.map(outcome.applied)),
+        setProjectHooks(writer, invocation, {
+          enabled: false,
+          home: stateOptions.homeDirectory,
+        }).pipe(Effect.map(outcome.applied)),
       ),
   }),
   implement(projectRename, {

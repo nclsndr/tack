@@ -54,7 +54,7 @@ Everything a profile brings, members and their required dependencies, must hold 
 
 A hook runs a program on every matching agent event, so it is opt-in: a profile is how a configuration carries one. List it as a member, such as `team:hook:review-batches`. Before anything is written, show the operator what each harness gets: `tack sync --project PROJECT` after `profile enable` lists each settings file under `Hook entries`, and `tack profile apply` without `--apply` names the file beside the member. Both list each harness that skips the hook, and neither shows what it runs: read the hook's file in the source, and each script it names with `${TACK_HOOK_DIR}`, the folder of that file, then name its events and commands. Apply only once they agree.
 
-Claude Code gets every hook. Codex gets one it can run whole, and in a project only while `tack project hooks` shows them on and the hook does not use `${TACK_HOOK_DIR}`; no other harness gets any. The `use-tack` skill owns that switch, Codex's trust step and the `settings-entry-*` warnings. `tack profile disable` and a sync take the hooks out again; ending a fixed target with `project remove` or `source remove` does not.
+Claude Code gets every hook. Codex gets one it can run whole, and in a project only while `tack project hooks` shows them on, the root is not the home folder and the hook does not use `${TACK_HOOK_DIR}`; no other harness gets any. The `use-tack` skill owns that switch, Codex's trust step and the `settings-entry-*` warnings. `tack profile disable` and a sync take the hooks out again; ending a fixed target with `project remove` or `source remove` does not.
 
 ## Apply a fixed profile
 

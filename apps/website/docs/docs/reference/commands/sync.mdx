@@ -126,8 +126,9 @@ Hook entries
     skip  ask · codex runs no prompt handler
 ```
 
-A `skip` is a hook the harness cannot run whole, or one that
-[names its folder](../tack-yaml#run-a-script-beside-the-hook) where the file is one your team may commit; it is no problem and changes no exit code. `--force`
+A `skip` is a hook the harness cannot run whole, one that
+[names its folder](../tack-yaml#run-a-script-beside-the-hook) where the file is one your team may commit, or a project's hook where the file is
+[your own Codex hook file](./project#tack-project-hooks-enable), or may be while `HOME` is unset or empty; it is no problem and changes no exit code. `--force`
 acts on hook entries only: it writes again a hook whose entries were changed outside Tack, as
 [Hooks](../tack-yaml#hooks) says, and never replaces a link, a file or a folder. In JSON, the plan and
 the result carry `settingsEntries`, as [Automation](../automation#diagnostics) describes.

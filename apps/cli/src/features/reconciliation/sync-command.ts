@@ -158,6 +158,7 @@ export const planSync = Effect.fnUntraced(function* (
     settingsEntries: linksPlanned
       ? yield* planHookEntries(snapshot.state, yield* snapshot.catalog, prepared.plan, {
           force: options.force === true,
+          home: stateOptions.homeDirectory,
           ...(prepared.sourceRegistrationId === undefined
             ? {}
             : { sourceRegistrationId: prepared.sourceRegistrationId }),

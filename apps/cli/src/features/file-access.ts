@@ -19,6 +19,16 @@ export const writeFileStaged = Effect.fnUntraced(function* (
   }).pipe(Effect.onError(() => fileSystem.remove(staging, { force: true }).pipe(Effect.ignore)));
 });
 
+/**
+ * The operator's home folder with its symbolic links resolved, as project roots are, so the two
+ * compare. An empty `HOME` names no folder, so it is as unknown as an unset one.
+ */
+export const canonicalHome = Effect.fnUntraced(function* (home: string | undefined) {
+  if (home === undefined || home.length === 0) return undefined;
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.realPath(home).pipe(Effect.orElseSucceed(() => home));
+});
+
 /** What one failed filesystem call touched and why it failed, in terms an operator can act on. */
 export type FileAccessFailure = {
   /** The path the call named, or the caller's own path when the call reported none. */

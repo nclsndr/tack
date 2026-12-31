@@ -54,6 +54,7 @@ import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
 import { isLinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
 import { refuseTakenGeneratedNames } from "../sources/catalog.ts";
+import { canonicalHome } from "../file-access.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
 export type ReconcileCommandOptions = {
@@ -172,12 +173,14 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const enabledAdapters = yield* resolveEffectiveAdapters(state.data.enabledAdapters, {
     ...(options.adapterOverride === undefined ? {} : { adapterOverride: options.adapterOverride }),
   });
+  const home = yield* canonicalHome(stateOptions.homeDirectory);
   const deliveryCauses = selectedNamespaces.flatMap((selected): ReadonlyArray<PartialCause> => {
     if (selected.application === undefined) return [];
     const delivery = profileDelivery(selected.application, {
       enabledAdapters,
       enabledExtensions: state.data.enabledExtensions,
       projects: state.data.projects,
+      home,
     });
     return delivery.incomplete === true
       ? [

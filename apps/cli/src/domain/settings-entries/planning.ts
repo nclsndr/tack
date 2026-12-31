@@ -2,7 +2,11 @@ import { adapterDescriptor } from "../adapters/adapter.ts";
 import type { AdapterId } from "../adapters/adapter-schema.ts";
 import type { ManagedLinkTarget } from "../links/managed-link-schema.ts";
 import { resourceAddressIdentity, type HookCatalogEntry } from "../sources/catalog-schema.ts";
-import { sharedHookSettingsPath, type AdapterLayoutTarget } from "../adapters/adapter-layout.ts";
+import {
+  sharedHookSettingsPath,
+  type AdapterLayoutTarget,
+  type SharedHookFileIssue,
+} from "../adapters/adapter-layout.ts";
 import { namesHookFolder } from "./hook-folder.ts";
 import type {
   SettingsEntryAction,
@@ -66,6 +70,8 @@ export type SettingsFileInput = {
    */
   readonly handlers?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly observation: SettingsObservation;
+  /** Why the file, a project's shared hook file, takes none of the selected hooks. */
+  readonly sharedFile?: SharedHookFileIssue;
   /** Write again a selected hook's groups that were changed, and adopt identical ones. */
   readonly force: boolean;
 };
@@ -128,6 +134,14 @@ export const keepsHookFolderOut = (
 /** Why {@link keepsHookFolderOut} keeps a hook out of a file, after the name of its adapter. */
 export const hookFolderKeptOut =
   "reads this project's hooks from a file your team may commit, and this hook holds the path of its folder on this machine: pick it with --user instead";
+
+/** Why a shared hook file takes none of a project's hooks, after the name of its adapter. */
+export const sharedFileKeptOut: Readonly<Record<SharedHookFileIssue, string>> = {
+  "user-file":
+    "reads your own hooks from this project's root at your home folder, so Tack writes none of the project's there: pick it with --user instead",
+  "home-unknown":
+    "may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME, then sync again",
+};
 
 /**
  * Whether an adapter's harness runs every part of a hook as written, so the adapter gets it: a hook
@@ -288,13 +302,21 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
   // A hook goes to a harness whole or not at all: part of it would run another hook than written.
   const checked = input.selected.map((hook) => {
     const unrun = unrunParts(hook, input);
-    const keptOut = keepsHookFolderOut(input, hook);
+    const { sharedFile } = input;
+    const keptOut = sharedFile === undefined && keepsHookFolderOut(input, hook);
     return {
       hook,
       skips:
-        runsWhole(unrun) && keptOut === false
+        runsWhole(unrun) && keptOut === false && sharedFile === undefined
           ? []
-          : [{ resource: hook.resource, ...unrun, ...(keptOut ? { hookFolder: true } : {}) }],
+          : [
+              {
+                resource: hook.resource,
+                ...unrun,
+                ...(keptOut ? { hookFolder: true } : {}),
+                ...(sharedFile === undefined ? {} : { sharedFile }),
+              },
+            ],
     } satisfies { hook: SelectedHook; skips: ReadonlyArray<SkippedHook> };
   });
   const skipped = checked.flatMap(({ skips }) => skips);

@@ -728,6 +728,15 @@ describe("sync view", () => {
             skip("guard", { hookFolder: true }),
           ],
         },
+        // The user's own file, as a project rooted at the home folder sees it, is no file a team commits.
+        {
+          settingsPath: "/Users/ada/.codex/hooks.json",
+          adapter: "codex",
+          target: { _tag: "project-root", canonicalPath: "/Users/ada", projectName: "home" },
+          actions: [],
+          conflicts: [],
+          skipped: [{ ...skip("audit", {}), sharedFile: "user-file" }],
+        },
       ],
     };
     const envelope = envelopeOf({ command: "sync", plan });
@@ -735,6 +744,9 @@ describe("sync view", () => {
       "skip notify · codex runs no Notification or Elicitation hook " +
         "skip check · codex runs no prompt handler; codex runs no handler with asyncRewake or shell " +
         "skip guard · codex reads this project's hooks from a file your team may commit, and",
+    );
+    expect(flat(renderDedicated(envelope, plainStyle))).toContain(
+      "hooks.json · codex skip audit · codex reads your own hooks from this project's root at your home folder",
     );
     expectViewContract(envelope);
   });

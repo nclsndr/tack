@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { sharedHookFileIssues } from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
@@ -84,8 +85,9 @@ export type SettingsEntryConflict = typeof SettingsEntryConflictSchema.Type;
  * A selected hook the harness does not get, as it cannot run it whole: the `events` it names that
  * the harness never runs, the `handlerTypes` it uses that the harness does not run, and the
  * `handlerKeys` of a handler it runs that it does not take; or, as `hookFolder`, that it names its
- * hook folder, a path of this machine, and the file is a shared hook file, which a team may commit.
- * At least one holds.
+ * hook folder, a path of this machine, and the file is a shared hook file, which a team may commit;
+ * or, as `sharedFile`, that the shared hook file is the user's own or may be, as the home folder is
+ * unknown. At least one holds.
  */
 const SkippedHookSchema = Schema.Struct({
   resource: HookAddressSchema,
@@ -93,8 +95,9 @@ const SkippedHookSchema = Schema.Struct({
   handlerTypes: Schema.Array(Schema.String),
   handlerKeys: Schema.Array(Schema.String),
   hookFolder: Schema.optionalKey(Schema.Literal(true)),
+  sharedFile: Schema.optionalKey(Schema.Literals(sharedHookFileIssues)),
 });
-/** A selected hook the harness does not get, with what of it the harness cannot run. */
+/** A selected hook the harness does not get, with the reason. */
 export type SkippedHook = typeof SkippedHookSchema.Type;
 
 /**

@@ -8,6 +8,7 @@ import type {
 import {
   actionResource,
   hookFolderKeptOut,
+  sharedFileKeptOut,
   unreadableConflictOf,
 } from "../../domain/settings-entries/planning.ts";
 import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
@@ -130,7 +131,10 @@ const entryActionNotes = (action: SettingsEntryAction, done: boolean): ReadonlyA
   }
 };
 
-/** Why a harness does not get a hook: what of it the harness does not run, or its hook folder. */
+/**
+ * Why a harness does not get a hook: what of it the harness does not run, its hook folder, or whose
+ * file it would go to.
+ */
 export const skipReason = (adapter: string, skipped: SkippedHook) =>
   [
     ...(skipped.events.length === 0 ? [] : [`runs no ${orList(skipped.events)} hook`]),
@@ -141,6 +145,7 @@ export const skipReason = (adapter: string, skipped: SkippedHook) =>
       ? []
       : [`runs no handler with ${orList(skipped.handlerKeys)}`]),
     ...(skipped.hookFolder === true ? [hookFolderKeptOut] : []),
+    ...(skipped.sharedFile === undefined ? [] : [sharedFileKeptOut[skipped.sharedFile]]),
   ]
     .map((part) => `${adapter} ${part}`)
     .join("; ");
@@ -148,7 +153,7 @@ export const skipReason = (adapter: string, skipped: SkippedHook) =>
 /**
  * The hook entries a sync writes into harness settings files: each file with an action, and under
  * it each hook it writes, rewrites, adopts or removes, then each selected hook the harness does not
- * get, with what of it the harness does not run. A file applying left unwritten says so, and keeps its actions
+ * get, with the reason. A file applying left unwritten says so, and keeps its actions
  * in the words of a preview. Conflicts are the sync's warnings.
  */
 export const hookEntriesSection = (
@@ -166,7 +171,8 @@ export const hookEntriesSection = (
             const written = fileApplied(plan, applied);
             return [
               `  ${style.path(plan.settingsPath)}${style.dim(` · ${plan.adapter}${written === false ? " · not written" : ""}`)}`,
-              ...(plan.settingsPath === sharedHookSettingsPath(plan.adapter, plan.target)
+              ...(plan.settingsPath === sharedHookSettingsPath(plan.adapter, plan.target) &&
+              plan.skipped.every(({ sharedFile }) => sharedFile === undefined)
                 ? wrapText(sharedHookFileNote, style.width - 4).map(
                     (line) => `    ${style.yellow(line)}`,
                   )
