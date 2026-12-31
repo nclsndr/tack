@@ -137,7 +137,10 @@ that cleanup and deletes the state only after the cleanup settles, with the file
 keep in the state directory's `extensions` folder, such as the script run history, whether they are
 on or off, and the skills Tack generated in its `generated` folder, which the preview's scope names.
 While a removal is still owed,
-the state stays, and so does each generated skill a link that removal concerns points at. A fixed
+the state stays, and so does each generated skill a link that removal concerns points at. A second
+`tack state reset --apply` retries all of it and deletes the state once it settles. When only links
+and docs mounts are owed, `tack state clean --pending --all --apply` does the same; hook entries need
+the second reset. A fixed
 profile application also ends with a reset, and the content of each applied
 [bundle](./bundle#when-a-revision-goes) goes with it: the preview lists each bundle revision. One that
 a removal still owed or a hook entry refers to stays with the state.
