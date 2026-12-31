@@ -1,10 +1,11 @@
-import { skillText } from "#test/support/source-tree.ts";
+import { declare, hookText, seedSource, skillText } from "#test/support/source-tree.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { fakeGit, outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { inDirectory, runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { hintsIn } from "#test/support/hints.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { ExecutionPlatformLive } from "../../src/bootstrap/execution-platform.ts";
@@ -406,6 +407,39 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         ]);
       }
     }),
+  );
+
+  hintIt.effect.each([
+    { command: ["project", "add", "workspace"] },
+    { command: ["project", "rename", "workspace", "workspace"] },
+  ])("names the --apply of $command while only a hook entry is pending", ({ command }) =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
+        // Nothing is left to link, so there is nothing to apply.
+        expect(expectSuccess(yield* hostTack(fixture, command)).next).toEqual([]);
+        yield* seedSource(fixture.sourceDirectory, {
+          "tack.yaml": declare(
+            "source",
+            "guidance:",
+            "  - when: Before you edit any skill of this source.",
+            "    body: Branch first.",
+            "skills: [{path: skills}]",
+            "hooks: [{path: hooks}]",
+          ),
+          "hooks/hello.json": hookText("echo hello", {
+            metadata: { tack: "version: 1\nactivation: default\n" },
+          }),
+        });
+
+        const { next, plan } = expectSuccess(yield* hostTack(fixture, command));
+
+        expect(plan).toMatchObject({
+          delivery: { settingsEntries: [{ actions: [{ _tag: "entry-add" }] }] },
+        });
+        expect(next).toEqual([`tack ${command.join(" ")} --apply`]);
+      }),
+    ),
   );
 
   hintIt.effect("refuses a folder of Markdown alone: pages are checked through their source", () =>

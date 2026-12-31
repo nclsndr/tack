@@ -50,10 +50,11 @@ export const deliveryOf = (cwd: string, projectName: string) => ({
   selector: { _tag: "project", projectName } as const,
 });
 
-/** Whether applying a sync plan would change a link, a docs mount or a guidance skill. */
+/** Whether applying a sync plan would change a link, a docs mount, a hook entry or a guidance skill. */
 export const changes = (plan: SyncPlan) =>
   (plan.resources?.plan.units ?? []).some((unit) => unit.actions.length > 0) ||
   plan.mounts.some((mount) => mount.actions.length > 0) ||
+  plan.settingsEntries.some((file) => file.actions.length > 0) ||
   plan.generatedSkills.some((report) => report.state !== "current") ||
   plan.pendingRemovals.length > 0;
 
