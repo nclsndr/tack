@@ -4,6 +4,8 @@
   /* The header's height. It stays at the top of the screen, so the pinned frames hold below it and
      in-page jumps land below it. */
   --landing-header-height: 80px;
+  /* The room the alpha bar and the header take together, from the top of the screen. */
+  --landing-top-height: calc(var(--rp-banner-height, 0px) + var(--landing-header-height));
 
   min-height: 100vh;
   background: var(--tack-bg);
@@ -72,7 +74,7 @@
 
 .landing-skip:focus {
   left: 16px;
-  top: 16px;
+  top: calc(var(--rp-banner-height, 0px) + 16px);
   z-index: 70;
   padding: 8px 12px;
   background: var(--tack-surface);
@@ -115,7 +117,7 @@
     0 16px 36px -16px rgb(1 10 20 / 0.7);
 
   position: sticky;
-  top: 0;
+  top: var(--rp-banner-height, 0px);
   z-index: 60;
   pointer-events: none;
 }
@@ -186,9 +188,9 @@
   visibility: hidden;
 }
 
-/* In-page jumps, and the skip link, land below the header. */
+/* In-page jumps, and the skip link, land below the alpha bar and the header. */
 .landing [id] {
-  scroll-margin-top: var(--landing-header-height);
+  scroll-margin-top: var(--landing-top-height);
 }
 
 .landing-wordmark {
@@ -549,8 +551,8 @@ html:has(.landing) {
 
 @media (min-width: 1100px) {
   .landing-hero {
-    min-height: 100vh;
-    min-height: 100svh;
+    min-height: calc(100vh - var(--rp-banner-height, 0px));
+    min-height: calc(100svh - var(--rp-banner-height, 0px));
   }
 
   .landing-hero-grid {

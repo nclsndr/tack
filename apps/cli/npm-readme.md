@@ -8,6 +8,8 @@
 
 Tack is an open-source CLI that combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.
 
+> ⚠️ **Tack is in alpha.** Commands, file formats and the script API change often, and a minor version can break your setup. Read the [release notes](https://github.com/nclsndr/tack/releases) before you upgrade.
+
 ```sh
 npm install --global @tackup/cli
 tack init
