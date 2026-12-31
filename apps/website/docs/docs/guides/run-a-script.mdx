@@ -207,7 +207,7 @@ secrets:
 ## 5. Give it its secret
 
 A declared secret comes from `TACK_<NAME>`: the environment of the command, or else the `.env` file
-in Tack's state folder, `~/.tack/.env`. Without it the run stops before the script starts:
+in Tack's state folder, `~/.tack/.env`. Without it the run stops before the `run` function starts:
 
 <Terminal commands={["tack script run todo-report --project app"]} output={missingOutput} />
 

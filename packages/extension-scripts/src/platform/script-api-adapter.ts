@@ -4,7 +4,7 @@ import picomatch from "picomatch";
 import { Effect, Schema } from "effect";
 import { describeError } from "./error-report.ts";
 import { ScriptError, type ScriptProgram } from "./script-run.ts";
-import { scrubSecrets } from "./secrets.ts";
+import { secretScrubber } from "./secrets.ts";
 import type { ShellService } from "./shell.ts";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
 import {
@@ -331,7 +331,7 @@ export const adaptScript = (
           return value === undefined ? [] : [[name, value]];
         }),
       );
-      const scrub = (text: string) => scrubSecrets(text, Object.values(secrets));
+      const scrub = secretScrubber(Object.values(secrets)).text;
       const defect = (error: unknown) => {
         const report = describeError(error, { sourcePath, scrub });
         return new ScriptError(report.message, report);

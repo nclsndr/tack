@@ -2,7 +2,7 @@ import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
 import { Data, Effect } from "effect";
 import { executionLimits } from "@tackup/definitions";
-import { scrubStream } from "./secrets.ts";
+import { secretScrubber } from "./secrets.ts";
 
 /** One command a script runs: an executable and its arguments, never a shell command line. */
 export type ShellCommand = {
@@ -46,9 +46,9 @@ export const signalCommandTree = (pid: number, signal: NodeJS.Signals): void => 
 };
 
 /** Decodes one output stream of a command into the text a run shows, its secret values replaced. */
-const shownOutput = (secrets: ReadonlyArray<string>) => {
+const shownOutput = (scrubber: ReturnType<typeof secretScrubber>) => {
   const decoder = new StringDecoder("utf8");
-  const stream = scrubStream(secrets);
+  const stream = scrubber.stream();
   return {
     push: (chunk: Buffer) => stream.push(decoder.write(chunk)),
     end: () => stream.push(decoder.end()) + stream.end(),
@@ -79,8 +79,9 @@ export const makeLiveShell = (options: {
           });
           const pid = child.pid;
           if (pid !== undefined) options.onStart(pid);
-          const shownStdout = shownOutput(options.secrets);
-          const shownStderr = shownOutput(options.secrets);
+          const scrubber = secretScrubber(options.secrets);
+          const shownStdout = shownOutput(scrubber);
+          const shownStderr = shownOutput(scrubber);
           const show = (text: string) => {
             if (text.length > 0) options.onOutput(text);
           };

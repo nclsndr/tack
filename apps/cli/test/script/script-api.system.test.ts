@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Schema } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RunResultSchema } from "@tackup/definitions";
+import { scriptText } from "@tackup/test-kit/texts";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
@@ -45,24 +46,17 @@ export default defineScript({
   run: ({ secrets }) => { throw new Error(\`Upstream refused \${secrets.API_TOKEN}\`); },
 });
 `,
-  shows: `import { defineScript } from "@tackup/cli";
-export default defineScript({
-  secrets: ["API_TOKEN"],
-  run: async ({ secrets, log, exec }) => {
-    const token = secrets.API_TOKEN;
-    log("logged", { token });
+  shows: scriptText(
+    `const token = context.secrets.API_TOKEN;
+    context.log("logged", { token });
     const both = ['printf "out %s\\\\n" "$1"; printf "err %s\\\\n" "$1" >&2', "sh", token];
-    const { stdout, stderr } = await exec("sh", ["-c", ...both]);
-    return { token, raw: stdout === \`out \${token}\\n\` && stderr === \`err \${token}\\n\` };
-  },
-});
-`,
-  prints: `import { defineScript } from "@tackup/cli";
-export default defineScript({
-  secrets: ["API_TOKEN"],
-  run: ({ secrets }) => console.log("printed", secrets.API_TOKEN),
-});
-`,
+    const { stdout, stderr } = await context.exec("sh", ["-c", ...both]);
+    return { token, raw: stdout === "out " + token + "\\n" && stderr === "err " + token + "\\n" };`,
+    { declarations: 'secrets: ["API_TOKEN"],' },
+  ),
+  prints: scriptText('console.log("printed", context.secrets.API_TOKEN);', {
+    declarations: 'secrets: ["API_TOKEN"],',
+  }),
   "exec-fails": `import { defineScript } from "@tackup/cli";
 export default defineScript({ run: ({ exec }) => exec("sh", ["-c", "echo nope >&2; exit 3"]) });
 `,

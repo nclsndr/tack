@@ -266,6 +266,9 @@ describe("the adapted script's program", () => {
         return values(secrets["API_TOKEN"]);
       },
     });
+    const refused = await runWith({
+      run: ({ secrets }) => ({ [secrets["API_TOKEN"] ?? ""]: new Date(0) }),
+    });
     const failed = await runWith({
       run: ({ secrets, fail }) => fail("Refused.", values(secrets["API_TOKEN"])),
     });
@@ -274,6 +277,9 @@ describe("the adapted script's program", () => {
     expect(failed.outcome.primary).toMatchObject({
       code: "expected_failure",
       encoded: { message: "Refused.", details: hidden },
+    });
+    expect(refused.outcome.primary).toMatchObject({
+      message: "result.<redacted> is a Date (use .toISOString()); return JSON data.",
     });
     expect(returned.logs).toHaveLength(1);
     expect(returned.logs[0]).toContain('sent {"<redacted>":[{"token":"Bearer <redacted>"}]');

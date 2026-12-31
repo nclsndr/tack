@@ -107,7 +107,7 @@ worker to stop. The result keeps the reason and whether cleanup completed.
 
 ### Secrets
 
-Each run gets a fresh worker, and the values of the secrets its script declares, of no other. They travel as private data, never as environment variables of the worker.
+Each run gets a fresh worker and the values of only the secrets its script declares. They travel as private data, never as environment variables of the worker.
 
 #### Where a value comes from
 
@@ -116,13 +116,13 @@ The value of a declared secret such as `API_TOKEN` is stored under `TACK_API_TOK
 1. The environment of the `tack script run` command. It wins over the file.
 2. The `.env` file of the state directory, `~/.tack/.env` by default. `tack init` creates it, readable by your user only.
 
-An empty value in the environment wins too, and makes the secret missing. A run whose script declares a missing secret stops with `secret_missing` before the script starts.
+An empty value in the environment wins too, and makes the secret missing. A run whose script declares a missing secret stops with `secret_missing` before its `run` function starts.
 
 All registered sources share this one set of values: two scripts that declare `API_TOKEN` get the same one, whichever sources they come from.
 
 #### Who can read them
 
-**A script you run can read every secret in Tack's `.env`, so only run scripts from sources you trust.** A script and the commands it runs have your user's rights, so they can open that file as any of your programs can. Declaring a secret says what the script needs; it does not limit what the script can read, and Tack asks for no approval.
+**A script you run can read every secret in Tack's `.env`, so only run scripts from sources you trust.** A script and the commands it runs have your user's rights, so they can open that file as any of your programs can. Declaring a secret says what the script needs; it does not limit what the script can read, and Tack asks for no approval. `tack script show` loads the file too, so the code at its top level runs.
 
 #### What Tack masks
 
@@ -131,7 +131,7 @@ Tack replaces each declared value with `<redacted>` on screen, in the JSON resul
 - the lines the script writes with `log`
 - the value it returns
 - the message and details it passes to `fail`
-- the errors it throws, with the report of where
+- the errors it throws, and the report of where it threw them
 - the output of the commands it runs with `exec`
 
 The script itself still receives the real output of `exec`.
@@ -142,6 +142,7 @@ The rest is the script author's responsibility:
 
 - **`console.log` and other direct writes to the terminal.** The plain value shows on screen and stays in the result and the history. Use `log` instead.
 - **Files, and what the script passes to a command or sends elsewhere.**
+- **A secret the script does not declare**, such as one it reads from `.env` itself.
 - **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it.
 - **Arguments.** The history keeps them as typed, so declare a secret instead of passing it as an argument.
 

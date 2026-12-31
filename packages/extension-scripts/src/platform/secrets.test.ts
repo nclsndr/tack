@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scrubSecrets, scrubStream } from "./secrets.ts";
+import { secretScrubber } from "./secrets.ts";
 
 describe("secret values in a text", () => {
   it.each([
@@ -11,11 +11,11 @@ describe("secret values in a text", () => {
       ['p"\n.*$&', "k"],
     ],
   ])("replaces %s", (_, text, values) => {
-    expect(scrubSecrets(text, values)).toBe("a <redacted>, <redacted>, <redacted>");
+    expect(secretScrubber(values).text(text)).toBe("a <redacted>, <redacted>, <redacted>");
   });
 
   it("leaves a text alone when there is no value to look for", () => {
-    expect(scrubSecrets("a s3cret", [""])).toBe("a s3cret");
+    expect(secretScrubber([""]).text("a s3cret")).toBe("a s3cret");
   });
 });
 
@@ -26,17 +26,19 @@ describe("secret values in a stream", () => {
     ['abcde-q"\nq', "<redacted>de-<redacted>"],
     ["ababcab", "ab<redacted>ab"],
     ['xq"\n-bcx', 'xq"\n-<redacted>'],
-  ])("scrubs %j the same way wherever it is cut into chunks", (text, expected) => {
+  ])("scrubs %j as in the whole text, wherever it is cut into chunks", (text, expected) => {
+    const scrubber = secretScrubber(["abc", "abcdef", "bcx", 'q"\nq']);
+    expect(scrubber.text(text)).toBe(expected);
     for (let first = 0; first <= text.length; first += 1)
       for (let second = first; second <= text.length; second += 1) {
-        const stream = scrubStream(["abc", "abcdef", "bcx", 'q"\nq']);
+        const stream = scrubber.stream();
         const parts = [text.slice(0, first), text.slice(first, second), text.slice(second)];
         expect(parts.map((part) => stream.push(part)).join("") + stream.end()).toBe(expected);
       }
   });
 
   it("holds back only an ending that may start a value, and releases it once it does not", () => {
-    const stream = scrubStream(["s3cret"]);
+    const stream = secretScrubber(["s3cret"]).stream();
     expect(stream.push("done\n")).toBe("done\n");
     expect(stream.push("a s3c")).toBe("a ");
     expect(stream.push("ond s3cre")).toBe("s3cond ");
