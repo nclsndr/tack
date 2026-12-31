@@ -1,6 +1,7 @@
 import { Config, ConfigProvider, Effect, Option } from "effect";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { literalPattern } from "./literal-pattern.ts";
 
 /** Only execution essentials are inherited by a worker; secrets travel privately. */
 export const minimalWorkerEnvironment = (environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
@@ -73,6 +74,64 @@ export const prepareSecretLookup = async (
       return secrets;
     },
   };
+};
+
+/** Matches each secret value; the longest first, so one that starts with another is matched whole. */
+const secretPattern = (values: ReadonlyArray<string>) =>
+  values.length === 0
+    ? /(?!)/g
+    : new RegExp(
+        [...values]
+          .sort((left, right) => right.length - left.length)
+          .map(literalPattern)
+          .join("|"),
+        "g",
+      );
+
+/**
+ * Replaces the declared secret values in a text that arrives in chunks. `push` returns the text
+ * that is safe to show: it holds back only an ending that may start a value, always shorter than
+ * the longest value, until the next chunk or `end` settles it.
+ */
+export const scrubStream = (secrets: ReadonlyArray<string>) => {
+  const values = secrets.filter((value) => value.length > 0);
+  const pattern = secretPattern(values);
+  const longest = Math.max(0, ...values.map((value) => value.length));
+  const scrubbed = (text: string) => text.replace(pattern, "<redacted>");
+  /** Where, from an index on, the text ends with the start of a value; its length when it does not. */
+  const openEnding = (text: string, from: number) => {
+    for (let index = Math.max(from, text.length - longest + 1); index < text.length; index += 1) {
+      const ending = text.slice(index);
+      if (values.some((value) => value.length > ending.length && value.startsWith(ending)))
+        return index;
+    }
+    return text.length;
+  };
+  let held = "";
+  return {
+    push: (chunk: string): string => {
+      const text = held + chunk;
+      let open = openEnding(text, 0);
+      // An ending that overlaps a complete value is part of that value, not the start of another.
+      for (const match of text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        if (match.index < open && end > open) open = openEnding(text, end);
+      }
+      held = text.slice(open);
+      return scrubbed(text.slice(0, open));
+    },
+    end: (): string => {
+      const rest = scrubbed(held);
+      held = "";
+      return rest;
+    },
+  };
+};
+
+/** Replaces every declared secret value in a text with `<redacted>`. */
+export const scrubSecrets = (text: string, secrets: ReadonlyArray<string>): string => {
+  const stream = scrubStream(secrets);
+  return stream.push(text) + stream.end();
 };
 
 /** Redacts only diagnostics owned by Tack, retaining intentional script data separately. */

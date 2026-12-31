@@ -45,4 +45,4 @@ tack script run report --project PROJECT -- --name Ada
 tack script history
 ```
 
-Do only what the request names. `script run` executes the script at once: it has no preview, so confirm the target and the input with the operator first unless the request already gives them. `script history clear` previews; add `--apply` only within the request. Report a run's outcome code and its result, not the raw logs, unless the person asks for them.
+Do only what the request names. `script run` executes the script at once: it has no preview, so confirm the target and the input with the operator first unless the request already gives them. A script can read every secret in Tack's `.env`, so only run one from a source the operator trusts. `script history clear` previews; add `--apply` only within the request. Report a run's outcome code and its result, not the raw logs, unless the person asks for them.

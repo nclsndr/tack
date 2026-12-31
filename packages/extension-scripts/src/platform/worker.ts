@@ -150,6 +150,7 @@ const execute = async (frame: Frame) => {
     shell: makeLiveShell({
       cwd: start.cwd,
       environment: process.env,
+      secrets: Object.values(supplied.secrets),
       onOutput: (content) => send("log", { source: "shell", content }),
       onStart: (pid) => send("shell-start", { pid }),
       onEnd: (pid) => send("shell-end", { pid }),

@@ -13,7 +13,6 @@ import {
   inputFromWords,
   parseArguments,
   prepareScript,
-  scrubSecrets,
 } from "./script-api-adapter.ts";
 import { runProgram } from "./script-run.ts";
 import type { ShellCommand } from "./shell.ts";
@@ -80,13 +79,7 @@ describe("argument parsing", () => {
   });
 });
 
-describe("result and message checks", () => {
-  it("replaces every declared secret value and ignores empty ones", () => {
-    expect(scrubSecrets("a s3cret and k3y, s3cret", ["s3cret", "k3y", ""])).toBe(
-      "a <redacted> and <redacted>, <redacted>",
-    );
-  });
-
+describe("result checks", () => {
   it("accepts JSON data and names the first value that is not", () => {
     expect(
       jsonProblem({ list: [1, "a", true, null], nested: Object.create(null) }),
@@ -146,12 +139,16 @@ describe("file tools", () => {
 
 describe("exec", () => {
   const recorded: ShellCommand[] = [];
-  const exec = makeExec(async (command) => {
-    recorded.push(command);
-    return command.executable === "false"
-      ? { stdout: "", stderr: "", exitCode: 1 }
-      : { stdout: "out\n", stderr: "warn\n", exitCode: command.executable === "fail" ? 2 : 0 };
-  }, "/work");
+  const exec = makeExec(
+    async (command) => {
+      recorded.push(command);
+      return command.executable === "false"
+        ? { stdout: "", stderr: "", exitCode: 1 }
+        : { stdout: "out\n", stderr: "warn\n", exitCode: command.executable === "fail" ? 2 : 0 };
+    },
+    "/work",
+    (text) => text,
+  );
 
   it("runs one executable from the script's directory, or a directory relative to it", async () => {
     expect(await exec("git", ["status"], { cwd: "repo", env: { A: "1" } })).toEqual({
@@ -174,6 +171,24 @@ describe("exec", () => {
       'exec runs one executable without a shell. Write exec("git", ["status"]).',
     );
   });
+
+  it("hides a secret in the error it throws before cutting it, never in the output it returns", async () => {
+    const stderr = `${"x".repeat(1995)}s3cret`;
+    const failing = makeExec(
+      async () => ({ stdout: "s3cret", stderr, exitCode: 1 }),
+      "/work",
+      (text) => text.replaceAll("s3cret", "<redacted>"),
+    );
+
+    await expect(failing("deploy")).rejects.toThrow(
+      new Error(`deploy exited with 1: ${"x".repeat(1995)}<reda`),
+    );
+    expect(await failing("deploy", [], { allowFailure: true })).toEqual({
+      stdout: "s3cret",
+      stderr,
+      exitCode: 1,
+    });
+  });
 });
 
 describe("the adapted script's program", () => {
@@ -190,11 +205,12 @@ describe("the adapted script's program", () => {
     script: ReturnType<typeof adaptScript>,
     signal = new AbortController().signal,
     uncaught = new Promise<unknown>(() => undefined),
+    token = "s3cret",
   ) => {
     const logs: string[] = [];
     const outcome = await runProgram(
       script.program({
-        secrets: { API_TOKEN: "s3cret", UNDECLARED: "kept out" },
+        secrets: { API_TOKEN: token, UNDECLARED: "kept out" },
         shell,
         uncaught,
       }),
@@ -233,6 +249,34 @@ describe("the adapted script's program", () => {
     });
     expect(logs).toContain('token <redacted> {"cwd":"/project"}');
     expect(logs).toEqual(expect.arrayContaining(["warn", "error"]));
+  });
+
+  it.each([
+    ["quotes and line breaks", 'pa"ss\\word\nnext'],
+    ["only digits", "42"],
+  ])("scrubs a secret of %s from logged, returned and failed JSON values", async (_, token) => {
+    const values = (secret = "") => ({ [secret]: [{ token: `Bearer ${secret}` }], count: 42 });
+    const hidden = { "<redacted>": [{ token: "Bearer <redacted>" }], count: 42 };
+    const runWith = (options: Parameters<typeof defineScript>[0]) =>
+      run(adapted({ secrets: ["API_TOKEN"], ...options }), undefined, undefined, token);
+
+    const returned = await runWith({
+      run: ({ secrets, log }) => {
+        log("sent", values(secrets["API_TOKEN"]), undefined);
+        return values(secrets["API_TOKEN"]);
+      },
+    });
+    const failed = await runWith({
+      run: ({ secrets, fail }) => fail("Refused.", values(secrets["API_TOKEN"])),
+    });
+
+    expect(returned.outcome.primary).toMatchObject({ code: "success", encoded: hidden });
+    expect(failed.outcome.primary).toMatchObject({
+      code: "expected_failure",
+      encoded: { message: "Refused.", details: hidden },
+    });
+    expect(returned.logs).toHaveLength(1);
+    expect(returned.logs[0]).toContain('sent {"<redacted>":[{"token":"Bearer <redacted>"}]');
   });
 
   it("turns fail(), a throw, a non-Error throw and a non-JSON result into readable outcomes", async () => {

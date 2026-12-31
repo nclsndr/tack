@@ -218,6 +218,8 @@ only you can read it:
 TACK_ISSUE_TOKEN=example-token-123
 ```
 
+A script you run can read every secret in that file, so only run scripts from sources you trust. [Secrets](../reference/commands/script#secrets) says who can read a value and where Tack masks it.
+
 For one run, or on a CI runner, set it in the environment instead. A value there wins over the file:
 
 ```sh
@@ -226,11 +228,7 @@ TACK_ISSUE_TOKEN=example-token-123 tack script run todo-report --project app
 
 ## 6. Run it
 
-Pass the script's arguments after `--`. The script's log lines come first, on standard error, then
-the result. This script writes the token with `log`, so it shows as `<redacted>`, in the history too.
-Tack masks a secret only in the script's `log` lines, its result and its failure messages. What the
-script prints with `console.log`, and the output of a command it runs with `exec`, show and are kept
-in plain text:
+Pass the script's arguments after `--`. The script's log lines come first, on standard error, then the result. This script writes the token with `log`, so it shows as `<redacted>`, in the history too. Tack masks a declared secret in the script's `log` lines, its result, its failure and error messages, and the output of the commands it runs with `exec`. What the script prints with `console.log` shows and stays in the history in plain text:
 
 <Terminal
   commands={["tack script run todo-report --project app -- --limit 1"]}

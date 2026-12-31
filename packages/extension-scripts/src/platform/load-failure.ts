@@ -13,6 +13,7 @@ import {
   textProperty,
   type ReportContext,
 } from "./error-report.ts";
+import { literalPattern } from "./literal-pattern.ts";
 import type { WorkerFailure } from "./protocol.ts";
 import { pathInside, pathOfPlace } from "./source-path.ts";
 
@@ -116,8 +117,6 @@ const packageOf = (written: string) => {
   return first.startsWith("@") === true && second !== undefined ? `${first}/${second}` : first;
 };
 
-const escaped = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /**
  * Where a file imports a specifier: the first import, export or require line that names it in
  * quotes, or names a path that starts with it when `orBelow` (a package and a path inside it).
@@ -129,7 +128,7 @@ const importLocation = (
   { sourcePath }: ReportContext,
 ): ErrorLocation | undefined => {
   const quoted = new RegExp(
-    `(["'])${escaped(written)}${orBelow === true ? "(?:/[^\"']*)?" : ""}\\1`,
+    `(["'])${literalPattern(written)}${orBelow === true ? "(?:/[^\"']*)?" : ""}\\1`,
   );
   try {
     const lines = readFileSync(referrer, "utf8").split("\n");
