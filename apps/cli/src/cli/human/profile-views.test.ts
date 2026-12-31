@@ -578,7 +578,7 @@ const savePlan = (overrides: Record<string, unknown> = {}) => ({
   declarationAfter: "profiles: [daily]",
   added: [skill("review")],
   removed: [agent("ship")],
-  findings: [{ code: "profile-copy-note", message: "One member is opt-in." }],
+  findings: [{ code: "profile-copy-note", severity: "warning", message: "One member is opt-in." }],
   ...overrides,
 });
 
@@ -611,7 +611,7 @@ describe("profile save view", () => {
         "profiles: [daily]",
         "",
         "One member is opt-in.",
-        "profile-copy-note",
+        "warning profile-copy-note",
         "",
         "Save changes only the source profile/declaration. Daily choices and links remain independent.",
         "",

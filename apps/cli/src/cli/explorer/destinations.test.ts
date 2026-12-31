@@ -227,7 +227,7 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
         "Required closure is blocked. Repair missing/ambiguous dependencies before saving.",
       );
       expect(finding).toBeGreaterThan(0);
-      expect(preview[finding + 1]).toBe("profile-copy-required");
+      expect(preview[finding + 1]).toBe("error profile-copy-required");
       const applied = yield* opened.editor.apply(pending);
       expect(applied.nextState).toBeUndefined();
       expect(applied.lines).toEqual(preview);
