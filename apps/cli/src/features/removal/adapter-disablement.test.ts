@@ -352,9 +352,13 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
           expect(yield* fileSystem.exists(keptDestination)).toBe(true);
           expect(managedLinksOf((yield* readState(options)).data.links)).toEqual([kept]);
 
-          // The adapter is off now: disabling it again keeps nothing it did not keep before.
+          // The adapter is off now: disabling it again changes nothing and names what is still kept.
           const again = yield* disableAdapter(options, "claude", { apply: false });
-          expect(again.plan.kept).toBeUndefined();
+          expect(again.plan.removal.actions).toEqual([]);
+          expect(again.plan.kept).toEqual(disabled.plan.kept);
+          // Cursor reads the folder too, but it is off: it names its own kept links, never another's.
+          const unrelated = yield* disableAdapter(options, "cursor", { apply: false });
+          expect(unrelated.plan.kept).toBeUndefined();
         }),
       ),
   );

@@ -59,6 +59,22 @@ describe("status view", () => {
     );
   });
 
+  it("counts the links kept for a disabled adapter and names the adapters that read them", () => {
+    const link = (adapter: "claude" | "cursor", name: string) => ({
+      _tag: "matching" as const,
+      adapter,
+      address: { kind: "skill" as const, name, sourceRegistrationId: sourceId },
+      destinationPath: `${root}/.${adapter}/skills/${name}`,
+      target: { _tag: "project-root" as const, canonicalPath: root, projectName: "demo" },
+      targetHealth: "healthy" as const,
+    });
+    const destinations = [link("claude", "lint"), link("claude", "review"), link("cursor", "lint")];
+    const kept = render({ destinations, enabledAdapters: ["copilot", "cursor"], keptMounts: [] });
+    expect(kept.flatText).toContain("Kept 2 links of claude, read by copilot, cursor");
+    const on = render({ destinations, enabledAdapters: ["claude", "cursor"], keptMounts: [] });
+    expect(on.flatText).not.toContain("Kept");
+  });
+
   it("always lists the hook entries no sync plans, with why and what takes them out", () => {
     const file = (reason: "root-handed-off" | "root-unregistered" | "adapter-disabled") => ({
       settingsPath: `${root}/.claude/settings.local.json`,

@@ -8,7 +8,9 @@ import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.
 import { layerOverrides } from "../../domain/choices/selection.ts";
 import { declaresNothing } from "../../domain/sources/source-inspection.ts";
 import { labelClashCode } from "../../domain/sources/source-schema.ts";
+import { isKeptLink, keptAdapters } from "../../domain/adapters/adapter-layout.ts";
 import {
+  isLinkableAddress,
   resourceAddressIdentity,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
@@ -35,6 +37,7 @@ import {
   needAttention,
   plural,
   profileText,
+  readByText,
   sections,
   sourceErrorCounts,
   withoutPayload,
@@ -314,22 +317,33 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
   ),
 ];
 
-/** How many mounts the extensions that are off keep; none shows no row. */
+/** `2 links of claude, read by cursor`: the healthy links kept for each adapter that is off. */
+const keptLinkTexts = ({ destinations, enabledAdapters }: StatusPayload) => {
+  const links = destinations.flatMap(({ _tag, adapter, address, target }) =>
+    _tag === "matching" && address !== undefined && isLinkableAddress(address)
+      ? [{ adapter, address, target }]
+      : [],
+  );
+  return keptAdapters(links, enabledAdapters).map(({ adapter, by }) => {
+    const kept = links.filter(
+      (link) => link.adapter === adapter && isKeptLink(link, enabledAdapters),
+    );
+    return `${plural(kept.length, "link")} of ${adapter}, ${readByText(by)}`;
+  });
+};
+
+/** How many mounts the extensions that are off keep, and links the adapters; none shows no row. */
 const keptFacts = (report: StatusPayload) => {
-  const kept = report.keptMounts ?? [];
-  const broken = kept.filter(({ state }) => state !== "linked").length;
-  return kept.length === 0
-    ? []
-    : [
-        [
-          "Kept",
-          [
-            cell(
-              `${plural(kept.length, "mount")} of ${[...new Set(kept.map(({ owner }) => owner))].join(", ")}, off on this machine${broken === 0 ? "" : `, ${broken} gone or changed`}`,
-            ),
-          ],
-        ] as const,
-      ];
+  const mounts = report.keptMounts ?? [];
+  const broken = mounts.filter(({ state }) => state !== "linked").length;
+  return [
+    ...(mounts.length === 0
+      ? []
+      : [
+          `${plural(mounts.length, "mount")} of ${[...new Set(mounts.map(({ owner }) => owner))].join(", ")}, off on this machine${broken === 0 ? "" : `, ${broken} gone or changed`}`,
+        ]),
+    ...keptLinkTexts(report),
+  ].map((text, index) => [index === 0 ? "Kept" : "", [cell(text)]] as const);
 };
 
 /**

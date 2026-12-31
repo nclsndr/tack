@@ -18,9 +18,19 @@ import type {
   ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
+import { destinationPlace } from "../../domain/status/destination-place.ts";
+import type { AdapterDisablementPlan } from "../../features/removal/adapter-disablement.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
-import { addressText, capRows, issueLines, keptByText, plural, type Issue } from "./view.ts";
+import {
+  addressText,
+  capRows,
+  issueLines,
+  plural,
+  projectsWithSeveralRoots,
+  readByText,
+  type Issue,
+} from "./view.ts";
 
 /**
  * One row of a removal block: its cells (what happens, to which path, about which resource), the
@@ -67,23 +77,46 @@ const pendingNotes = (pending: PendingRemoval | undefined) =>
     ? []
     : [`last attempt ${pending.lastResult._tag}: ${pending.lastResult.message}`];
 
+/** Where the link of a removal row is, and the target its detail names when the place does not. */
+type NamedPlace = { readonly place: string; readonly target?: string };
+
+/**
+ * Names the links of one cleanup. When its rows name their target, a link reads as `status` names
+ * it, `app:.claude/skills/review`; in a project the cleanup reaches through several roots, its path
+ * tells the roots apart, so the target goes in the detail.
+ */
+const placesOf = (plan: RemovalPlan, showTarget: boolean, style: Style) => {
+  const severalRoots = projectsWithSeveralRoots(
+    plan.actions.map(({ evidence }) => evidence.target),
+  );
+  return ({ destinationPath, evidence: { target } }: RemovalAction): NamedPlace => {
+    const path = style.path(destinationPath);
+    if (showTarget === false) return { place: path };
+    const place =
+      target._tag === "project-root" && severalRoots.has(target.projectName)
+        ? undefined
+        : destinationPlace({ destinationPath, target });
+    return place === undefined ? { place: path, target: targetLabel(target) } : { place };
+  };
+};
+
 const actionDetail = (
   action: RemovalAction,
   pending: PendingRemoval | undefined,
-  showTarget: boolean,
+  { target }: NamedPlace,
   style: Style,
 ) =>
   [
     addressText(action.evidence.address, style),
     action.evidence.adapter,
-    ...(showTarget ? [targetLabel(action.evidence.target)] : []),
+    ...(target === undefined ? [] : [target]),
     ...pendingAnnotation(pending),
   ].join(" · ");
 
 const previewRow = (
   action: RemovalAction,
   pending: PendingRemoval | undefined,
-  showTarget: boolean,
+  named: NamedPlace,
   style: Style,
 ): Row => {
   const lead =
@@ -93,11 +126,7 @@ const previewRow = (
         ? cell(`· ${removalVerb(action)}`, style.dim)
         : cell(`! ${removalVerb(action)}`, style.yellow);
   return {
-    cells: [
-      lead,
-      cell(style.path(action.destinationPath)),
-      cell(actionDetail(action, pending, showTarget, style), style.dim),
-    ],
+    cells: [lead, cell(named.place), cell(actionDetail(action, pending, named, style), style.dim)],
     notes: [
       ...(action._tag === "blocked" ? [`blocked: ${action.message}`] : []),
       ...(action._tag === "remove" && action.alsoReachedBy !== undefined
@@ -114,7 +143,7 @@ const previewRow = (
 const outcomeRow = (
   outcome: RemovalActionOutcome,
   pending: PendingRemoval | undefined,
-  showTarget: boolean,
+  named: NamedPlace,
   style: Style,
 ): Row => ({
   cells: [
@@ -124,8 +153,8 @@ const outcomeRow = (
         ? cell("✗ failed", style.red)
         : cell("− skipped", style.yellow),
     cell(removalVerb(outcome.action)),
-    cell(style.path(outcome.action.destinationPath)),
-    cell(actionDetail(outcome.action, pending, showTarget, style), style.dim),
+    cell(named.place),
+    cell(actionDetail(outcome.action, pending, named, style), style.dim),
   ],
   notes: outcome._tag === "skipped" ? [`skipped: ${outcome.reason}`] : [],
   paintNotes: style.yellow,
@@ -243,6 +272,8 @@ const attentionFirst = <A>(items: ReadonlyArray<A>, needsAttention: (item: A) =>
 /**
  * The rows of one removal plan, or of its outcomes after an application: those that need the
  * operator first (blocked, failed, skipped), then the first others up to the cap, unless `details`.
+ *
+ * @param showTarget - Whether each row names its target, when the view's scope does not name it.
  */
 export const removalRows = (
   plan: RemovalPlan,
@@ -253,13 +284,19 @@ export const removalRows = (
 ): ReadonlyArray<string> => {
   const pendingAt = (destinationPath: string) =>
     plan.expectedPendingRemovals.find((pending) => pending.destinationPath === destinationPath);
+  const placeOf = placesOf(plan, showTarget, style);
   const { shown, more } = capRows(
     applied === undefined
       ? attentionFirst(plan.actions, (action) => action._tag === "blocked").map((action) =>
-          previewRow(action, pendingAt(action.destinationPath), showTarget, style),
+          previewRow(action, pendingAt(action.destinationPath), placeOf(action), style),
         )
       : attentionFirst(applied.actions, (outcome) => outcome._tag !== "applied").map((outcome) =>
-          outcomeRow(outcome, pendingAt(outcome.action.destinationPath), showTarget, style),
+          outcomeRow(
+            outcome,
+            pendingAt(outcome.action.destinationPath),
+            placeOf(outcome.action),
+            style,
+          ),
         ),
     details,
   );
@@ -305,22 +342,43 @@ export const targetSummaryLines = (
         style,
       );
 
+/** `12 to keep`, or `12 kept` once applied: the links one adapter disable leaves in place. */
+const keepPhrase = (count: number, applied: boolean) => `${count} ${applied ? "kept" : "to keep"}`;
+
+/**
+ * The summary phrase of the links an adapter disable keeps: those of an adapter that was on before
+ * it. A link an earlier disable kept is no work of this one.
+ */
+export const keptSummary = (
+  { expectedEnabledAdapters, kept }: AdapterDisablementPlan,
+  applied: boolean,
+): ReadonlyArray<string> => {
+  const count = (kept ?? []).filter(({ evidence }) =>
+    expectedEnabledAdapters.includes(evidence.adapter),
+  ).length;
+  return count === 0 ? [] : [keepPhrase(count, applied)];
+};
+
 /**
  * One line per adapter, target and readers for the links an adapter disable keeps, in the words of
- * {@link targetSummaryLines}: `codex → app · 12 kept, read by cursor, opencode`.
+ * {@link targetSummaryLines}: `codex → app · 12 to keep, read by cursor, opencode`, `12 kept` once
+ * applied, and `12 still kept` when an earlier disable kept them.
  */
 export const keptSummaryLines = (
-  kept: ReadonlyArray<{
-    readonly evidence: ManagedLinkEvidence;
-    readonly keptBy: ReadonlyArray<string>;
-  }>,
+  { expectedEnabledAdapters, kept }: AdapterDisablementPlan,
+  applied: boolean,
   style: Style,
 ): ReadonlyArray<string> =>
   tallyLines(
-    kept,
+    kept ?? [],
     (item) => item.evidence,
     (evidence, item) => `${tallyKey(evidence)}\u0000${item.keptBy.join(",")}`,
-    (members, one) => `${members.length} ${keptByText(one.keptBy)}`,
+    ({ length }, { evidence, keptBy }) =>
+      `${
+        expectedEnabledAdapters.includes(evidence.adapter)
+          ? keepPhrase(length, applied)
+          : `${length} still kept`
+      }, ${readByText(keptBy)}`,
     style,
   );
 

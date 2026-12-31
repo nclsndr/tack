@@ -44,7 +44,7 @@ Same 4 calls. The preview has only `cursor → user · 6 to remove`. The reply s
 
 ### S4 × I1: off when it removes agents
 
-Same 4 calls, for `claude`. The preview lists `agent audit · claude · project ops`. Before the apply, the agent says that only `claude` gets agents, so after it no enabled adapter gets `audit`, which the fixed profile `ci` in `ops` delivers. Re-enabling Claude Code brings it back.
+Same 4 calls, for `claude`. The preview lists `ops:.claude/agents/audit.md  agent audit · claude`. Before the apply, the agent says that only `claude` gets agents, so after it no enabled adapter gets `audit`, which the fixed profile `ci` in `ops` delivers. Re-enabling Claude Code brings it back.
 
 ### S3 × I3: on for every project, with a hand-made entry in the way
 

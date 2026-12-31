@@ -40,6 +40,7 @@ import {
   docsChanges,
   docsRows,
   docsSummary,
+  keptSummary,
   keptSummaryLines,
   labelLines,
   pendingRows,
@@ -319,8 +320,9 @@ export const adapterDisableView = removalView<"adapter-disable">(
           ? `${enabledText(plan.expectedEnabledAdapters)} → ${enabledText(plan.enabledAdapters)}`
           : `${enabledText(plan.expectedEnabledAdapters)} (${plan.adapter} is not enabled)`;
     const settingChanges = plan.enabledAdapters.length !== plan.expectedEnabledAdapters.length;
-    const kept = plan.kept ?? [];
-    // Another adapter's links in this plan were kept for this one, which was their last reader.
+    const keptLines = keptSummaryLines(plan, applied !== undefined, style);
+    // Another adapter's links in this plan were kept for this one, which was their last reader. Its
+    // other links can stay, in a folder that another enabled adapter's harness reads.
     const lastReaderOf = [
       ...new Set(
         plan.removal.actions.flatMap(({ evidence }) =>
@@ -333,10 +335,7 @@ export const adapterDisableView = removalView<"adapter-disable">(
       body: [
         statementLines(
           applied !== undefined,
-          [
-            ...cleanupSummary(plan.removal, removal),
-            ...(kept.length === 0 ? [] : [`${kept.length} kept`]),
-          ],
+          [...cleanupSummary(plan.removal, removal), ...keptSummary(plan, applied !== undefined)],
           "Nothing to remove.",
           style,
         ),
@@ -347,11 +346,12 @@ export const adapterDisableView = removalView<"adapter-disable">(
         lastReaderOf.length === 0
           ? []
           : paragraph(
-              `The links of ${lastReaderOf.join(", ")} go too: no other enabled adapter's agent harness reads their folder.`,
+              `The links of ${lastReaderOf.join(", ")} that no other enabled adapter's agent harness reads go too.`,
               { width: style.width, paint: style.dim },
             ),
-        ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
-        kept.length === 0 ? [] : [style.bold("Kept"), ...keptSummaryLines(kept, style)],
+        // The scope is every target, so each row names its own.
+        ...cleanupBlocks(plan.removal, removal, style, true, details),
+        keptLines.length === 0 ? [] : [style.bold("Kept"), ...keptLines],
         keptHookEntryLines(
           plan.hookEntriesKept,
           `They stay until ${plan.adapter} is enabled again and synced, ${untilCleanAll}, or until you remove them by hand.`,

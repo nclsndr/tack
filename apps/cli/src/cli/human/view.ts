@@ -1,5 +1,6 @@
 import { Predicate } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
+import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { isSourceLengthCode, labelClashCode } from "../../domain/sources/source-schema.ts";
@@ -62,8 +63,24 @@ export const sourceErrorCounts = (labelClashes: number, takenNames: number) => [
   ...(takenNames === 0 ? [] : [plural(takenNames, "taken name")]),
 ];
 
-/** `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder. */
-export const keptByText = (keptBy: ReadonlyArray<string>) => `kept, read by ${keptBy.join(", ")}`;
+/** `read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder. */
+export const readByText = (keptBy: ReadonlyArray<string>) => `read by ${keptBy.join(", ")}`;
+
+/** `kept, read by cursor, opencode`: a folder sync maintains for the adapters of {@link readByText}. */
+export const keptByText = (keptBy: ReadonlyArray<string>) => `kept, ${readByText(keptBy)}`;
+
+/** The projects that a list of targets reaches through more than one root (worktrees). */
+export const projectsWithSeveralRoots = (targets: ReadonlyArray<ManagedLinkTarget>) => {
+  const roots = Map.groupBy(
+    targets.flatMap((target) => (target._tag === "project-root" ? [target] : [])),
+    (target) => target.projectName,
+  );
+  return new Set(
+    [...roots].flatMap(([projectName, ofProject]) =>
+      new Set(ofProject.map((target) => target.canonicalPath)).size > 1 ? [projectName] : [],
+    ),
+  );
+};
 
 /** `1 needs attention`, `2 items need attention`: a count, optionally of a noun, with its verb agreed. */
 export const needAttention = (count: number, noun?: string) =>

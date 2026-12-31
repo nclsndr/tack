@@ -121,14 +121,19 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
 
   // Cline and Copilot CLI read `.claude/skills` in a project but not in the home, so Claude Code's
   // project folder stays kept while its home folder goes: the reader's own user link still counts.
-  keptIt.effect.each(["cline", "copilot"] as const)(
-    "leaves a user pick out of a project folder that %s keeps and links for the user",
-    (reader) =>
+  // Cursor reads both, so its disable is the one that takes the home folder of an adapter already off.
+  keptIt.effect.each([
+    { reader: "cline", enabled: ["claude", "cline"], disabled: ["claude"] },
+    { reader: "copilot", enabled: ["claude", "copilot"], disabled: ["claude"] },
+    { reader: "copilot", enabled: ["claude", "copilot", "cursor"], disabled: ["claude", "cursor"] },
+  ] as const)(
+    "leaves a user pick out of a project folder that $reader keeps and links for the user, once $disabled are off",
+    ({ disabled, enabled, reader }) =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          yield* enableAdapters(fixture.options, ["claude", reader]);
+          yield* enableAdapters(fixture.options, enabled);
           yield* seedSource(fixture.sourceDirectory, {
             "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
           });
@@ -145,7 +150,12 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
             yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
           );
           expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
-          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "claude", "--apply"]));
+          const homeLink = path.join(fixture.homeDirectory, ".claude", "skills", "valid");
+          for (const adapter of disabled) {
+            expect(yield* fileSystem.exists(homeLink)).toBe(true);
+            expectSuccess(yield* hostTack(fixture, ["adapter", "disable", adapter, "--apply"]));
+          }
+          expect(yield* fileSystem.exists(homeLink)).toBe(false);
 
           const status = expectSuccess(yield* hostTack(fixture, ["status", "--all"]));
           expect(

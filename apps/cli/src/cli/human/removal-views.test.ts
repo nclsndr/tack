@@ -623,9 +623,10 @@ describe("reset", () => {
       expect(rows.filter((row) => /^ {2}[−·] (remove|forget)/.test(row)).length).toBe(3);
       expect(rows).toContain("claude → demo · 1 to remove, 1 to forget");
       expect(rows).toContain("codex → user · 1 to remove");
-      expect(output).toContain("/home/me/.agents/skills/review");
+      expect(output).toContain("user:.agents/skills/review");
+      expect(output).toContain("demo:.claude/skills/stale");
       expect(rowsOf(output).join(" ")).toContain(
-        `skill ${sourceRegistrationId}:stale · claude · project demo · pending (clean)`,
+        `skill ${sourceRegistrationId}:stale · claude · pending (clean)`,
       );
       expect(output).toContain("last attempt interrupted: Cleanup was interrupted.");
       expect(hintsIn(output)).toEqual(["tack state reset --apply"]);
@@ -843,7 +844,10 @@ describe("adapter disable", () => {
       expect(rows[0]).toBe("tack adapter disable · adapter cursor · ✓ success");
       expect(statementOf(output)).toBe("Preview only: nothing was written. 1 to remove.");
       expect(rows).toContain("Enabled adapters  claude, codex, cursor → claude, codex");
-      expect(output).toContain("/home/me/demo/.cursor/skills/review");
+      expectRow(
+        output,
+        `− remove demo:.cursor/skills/review skill ${sourceRegistrationId}:review · cursor`,
+      );
       expect(hintsIn(output)).toEqual(["tack adapter disable cursor --apply"]);
       expect(yield* parseHintsIn(output)).toEqual(["adapter disable"]);
     }),
@@ -945,6 +949,17 @@ describe("adapter disable", () => {
     expect(rows.indexOf("cursor → user · 2 to remove")).toBeLessThan(rows.indexOf("Actions"));
   });
 
+  it("names a link by its target and place, and by its path where a project has several roots", () => {
+    const output = flat(
+      renderView(adapterEnvelope(adapterPlan(wide)), { details: true, views, width: 160 }),
+    );
+    const resource = (name: string) => `skill ${sourceRegistrationId}:${name} · cursor`;
+    expect(output).toContain(`− remove user:.cursor/skills/u1 ${resource("u1")} −`);
+    expect(output).toContain(
+      `− remove /home/me/demo-fix/.cursor/skills/a1 ${resource("a1")} · project demo`,
+    );
+  });
+
   it("lists the first 10 actions, the rest only with --details", () => {
     const output = render(adapterEnvelope(adapterPlan(wide)));
     expect(actionRowsOf(output)).toHaveLength(10);
@@ -1001,7 +1016,7 @@ describe("adapter disable", () => {
     version: 1,
   });
 
-  it("says why the last reader's disable removes another adapter's links", () => {
+  it("says why the last reader's disable removes another adapter's links, not that all go", () => {
     const codexLink = evidence("review", demoRoot, "codex");
     const plan = adapterPlan(
       removalPlan(
@@ -1015,7 +1030,7 @@ describe("adapter disable", () => {
     );
     const output = render(adapterEnvelope(plan));
     expect(flat(output)).toContain(
-      "The links of codex go too: no other enabled adapter's agent harness reads their folder.",
+      "The links of codex that no other enabled adapter's agent harness reads go too.",
     );
     expect(flat(render(adapterEnvelope(adapterPlan(removal))))).not.toContain("go too");
   });
@@ -1024,18 +1039,59 @@ describe("adapter disable", () => {
     Effect.gen(function* () {
       const output = render(adapterEnvelope(codexKeeps));
       const rows = lines(output);
-      expect(statementOf(output)).toBe("Preview only: nothing was written. 3 kept.");
+      expect(statementOf(output)).toBe("Preview only: nothing was written. 3 to keep.");
       expect(rows).toContain("Kept");
-      expect(rows).toContain("codex → user · 1 kept, read by cursor, opencode");
-      expect(rows).toContain("codex → demo · 2 kept, read by cursor, opencode");
-      expect(rows.indexOf("codex → user · 1 kept, read by cursor, opencode")).toBeLessThan(
-        rows.indexOf("codex → demo · 2 kept, read by cursor, opencode"),
+      expect(rows).toContain("codex → user · 1 to keep, read by cursor, opencode");
+      expect(rows).toContain("codex → demo · 2 to keep, read by cursor, opencode");
+      expect(rows.indexOf("codex → user · 1 to keep, read by cursor, opencode")).toBeLessThan(
+        rows.indexOf("codex → demo · 2 to keep, read by cursor, opencode"),
       );
       expect(hintsIn(output)).toEqual(["tack adapter disable codex --apply"]);
       expect(yield* parseHintsIn(output)).toEqual(["adapter disable"]);
       expectViewContract(adapterEnvelope(codexKeeps), { views });
+
+      const applied = render(
+        adapterEnvelope(codexKeeps, {
+          ...adapterResult(removalResult([])),
+          adapter: "codex",
+          enabledAdapters: codexKeeps.enabledAdapters,
+        }),
+      );
+      expect(statementOf(applied)).toBe("Applied: 3 kept.");
+      expect(lines(applied)).toContain("codex → demo · 2 kept, read by cursor, opencode");
     }),
   );
+
+  it("counts a link an earlier disable kept as still kept, never among what this one does", () => {
+    const later = Schema.decodeUnknownSync(AdapterDisablementPlanSchema)({
+      ...adapterPlan(removal, ["cursor", "opencode"]),
+      kept: [{ evidence: evidence("lint", demoRoot, "codex"), keptBy: ["opencode"] }],
+    });
+    const preview = render(adapterEnvelope(later));
+    expect(statementOf(preview)).toBe("Preview only: nothing was written. 1 to remove.");
+    expect(lines(preview)).toContain("codex → demo · 1 still kept, read by opencode");
+    const applied = render(
+      adapterEnvelope(
+        later,
+        adapterResult(removalResult([appliedOutcomeOf(removeOf(cursorLink))])),
+      ),
+    );
+    expect(statementOf(applied)).toBe("Applied: 1 removed.");
+    expect(lines(applied)).toContain("codex → demo · 1 still kept, read by opencode");
+
+    // Codex is off already: disabling it again changes nothing, and still says what is kept.
+    const again = render(
+      adapterEnvelope(
+        Schema.decodeUnknownSync(AdapterDisablementPlanSchema)({
+          ...codexKeeps,
+          expectedEnabledAdapters: codexKeeps.enabledAdapters,
+        }),
+      ),
+    );
+    expect(statementOf(again)).toBe("Preview only: nothing was written. Nothing to remove.");
+    expect(lines(again)).toContain("codex → demo · 2 still kept, read by cursor, opencode");
+    expect(hintsIn(again)).toEqual([]);
+  });
 });
 
 // source remove, project remove
@@ -1264,10 +1320,10 @@ describe("source remove", () => {
     expect(rows).toContain("claude → demo · 11 to remove");
     expect(rows).toContain("codex → user · 1 to remove");
     expect(rows).toContain("  2 more; use --details");
-    expect(output).not.toContain("/home/me/demo/.claude/skills/s9");
+    expect(output).not.toContain("demo:.claude/skills/s9");
     const detailed = renderView(registrationEnvelope("source remove", plan), { details: true });
     expect(detailed).not.toContain("more; use --details");
-    expect(detailed).toContain("/home/me/demo/.claude/skills/s9");
+    expect(detailed).toContain("demo:.claude/skills/s9");
   });
 });
 

@@ -232,8 +232,10 @@ keep it from the model; it still counts for the others. In JSON, each adapter ha
 each selected resource: `yours`, `default`, `dependency` or the profile. In JSON, a namespace carries
 `layers`, a decision of reason `profile` lists its `profiles`, and so does an `exclude` or
 `superseded` decision that keeps a member out. While an extension that is off still has mounts in
-the reported projects, status counts them, lists each under `--details` and in `keptMounts`. Under
-`--details` it also says which projects have their
+the reported projects, status counts them, lists each under `--details` and in `keptMounts`. The same
+`Kept` line counts the healthy links [kept](./adapter#tack-adapter-disable) for each disabled adapter,
+such as `2 links of codex, read by cursor`; in JSON, they are the `matching` destinations whose
+`adapter` is not in `enabledAdapters`. Under `--details` it also says which projects have their
 [project hooks](./project#tack-project-hooks) on; in JSON, such a project lists the adapters in
 `projectHookAdapters`. The [status payload](../automation#the-status-payload) describes the JSON.
 
