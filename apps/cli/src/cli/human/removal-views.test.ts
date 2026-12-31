@@ -950,14 +950,26 @@ describe("adapter disable", () => {
   });
 
   it("names a link by its target and place, and by its path where a project has several roots", () => {
-    const output = flat(
-      renderView(adapterEnvelope(adapterPlan(wide)), { details: true, views, width: 160 }),
-    );
+    const result = adapterResult(removalResult(wideActions.map(appliedOutcomeOf)));
     const resource = (name: string) => `skill ${sourceRegistrationId}:${name} · cursor`;
-    expect(output).toContain(`− remove user:.cursor/skills/u1 ${resource("u1")} −`);
-    expect(output).toContain(
-      `− remove /home/me/demo-fix/.cursor/skills/a1 ${resource("a1")} · project demo`,
-    );
+    for (const [lead, applied] of [
+      ["− remove", undefined],
+      ["✓ applied remove", result],
+    ] as const) {
+      const output = flat(
+        renderView(adapterEnvelope(adapterPlan(wide), applied), {
+          details: true,
+          views,
+          width: 160,
+        }),
+      );
+      expect(output).toContain(
+        `${lead} user:.cursor/skills/u1 ${resource("u1")} ${lead} user:.cursor/skills/u2`,
+      );
+      expect(output).toContain(
+        `${lead} /home/me/demo-fix/.cursor/skills/a1 ${resource("a1")} · project demo`,
+      );
+    }
   });
 
   it("lists the first 10 actions, the rest only with --details", () => {

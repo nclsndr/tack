@@ -25,7 +25,7 @@ package. Read it before writing a helper.
 - `docsChanges` in `apps/cli/src/cli/human/removal-rows.ts`: The number of docs links a docs report would create or remove.
 - `docsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for a preview, or for an application aligned with the actions the plan chose.
 - `docsSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`.
-- `keptSummary` in `apps/cli/src/cli/human/removal-rows.ts`: The summary phrase of the links an adapter disable keeps: those of an adapter that was on before it.
+- `keptSummary` in `apps/cli/src/cli/human/removal-rows.ts`: The summary phrase of the links an adapter disable keeps.
 - `keptSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter, target and readers for the links an adapter disable keeps, in the words of {@link targetSummaryLines}: `codex → app · 12 to keep, read by cursor, opencode`, `12 kept` once applied, and `12 still kept` when an earlier disable kept them.
 - `labelLines` in `apps/cli/src/cli/human/removal-rows.ts`: A block-level `Label text` line, such as `Scope` or `Enabled adapters`.
 - `pendingRows` in `apps/cli/src/cli/human/removal-rows.ts`: Retained obligations after an application, harness links then docs mounts: what is still pending, and why.

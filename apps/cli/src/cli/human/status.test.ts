@@ -60,17 +60,41 @@ describe("status view", () => {
   });
 
   it("counts the links kept for a disabled adapter and names the adapters that read them", () => {
-    const link = (adapter: "claude" | "cursor", name: string) => ({
+    const project = { _tag: "project-root", canonicalPath: root, projectName: "demo" } as const;
+    const user = { _tag: "user", canonicalPath: "/fx/home" } as const;
+    const link = (
+      adapter: "claude" | "cursor",
+      name: string,
+      target: typeof project | typeof user = project,
+    ) => ({
       _tag: "matching" as const,
       adapter,
       address: { kind: "skill" as const, name, sourceRegistrationId: sourceId },
-      destinationPath: `${root}/.${adapter}/skills/${name}`,
-      target: { _tag: "project-root" as const, canonicalPath: root, projectName: "demo" },
+      destinationPath: `${target.canonicalPath}/.${adapter}/skills/${name}`,
+      target,
       targetHealth: "healthy" as const,
     });
-    const destinations = [link("claude", "lint"), link("claude", "review"), link("cursor", "lint")];
+    // Copilot CLI reads `.claude/skills` in a project only, so it reads none of the user's link.
+    const destinations = [
+      link("claude", "notes", user),
+      link("claude", "lint"),
+      link("claude", "review"),
+      link("cursor", "lint"),
+    ];
     const kept = render({ destinations, enabledAdapters: ["copilot", "cursor"], keptMounts: [] });
-    expect(kept.flatText).toContain("Kept 2 links of claude, read by copilot, cursor");
+    expect(kept.flatText).toContain(
+      "Kept 1 link of claude, read by cursor 2 links of claude, read by copilot, cursor State",
+    );
+    const mount = {
+      destinationPath: `${root}/.tack/docs/a`,
+      owner: "docs" as const,
+      projectName: "demo",
+      state: "linked" as const,
+    };
+    const both = render({ destinations, enabledAdapters: ["cursor"], keptMounts: [mount] });
+    expect(both.flatText).toContain(
+      "Kept 1 mount of docs, off on this machine 3 links of claude, read by cursor State",
+    );
     const on = render({ destinations, enabledAdapters: ["claude", "cursor"], keptMounts: [] });
     expect(on.flatText).not.toContain("Kept");
   });

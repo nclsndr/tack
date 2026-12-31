@@ -8,7 +8,7 @@ import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.
 import { layerOverrides } from "../../domain/choices/selection.ts";
 import { declaresNothing } from "../../domain/sources/source-inspection.ts";
 import { labelClashCode } from "../../domain/sources/source-schema.ts";
-import { isKeptLink, keptAdapters } from "../../domain/adapters/adapter-layout.ts";
+import { keptAdapters } from "../../domain/adapters/adapter-layout.ts";
 import {
   isLinkableAddress,
   resourceAddressIdentity,
@@ -317,19 +317,19 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
   ),
 ];
 
-/** `2 links of claude, read by cursor`: the healthy links kept for each adapter that is off. */
+/**
+ * `2 links of claude, read by cursor`: the healthy links kept for an adapter that is off, one text
+ * per adapter and readers, since a harness can read a folder in a project and not in the home.
+ */
 const keptLinkTexts = ({ destinations, enabledAdapters }: StatusPayload) => {
-  const links = destinations.flatMap(({ _tag, adapter, address, target }) =>
+  const kept = destinations.flatMap(({ _tag, adapter, address, target }) =>
     _tag === "matching" && address !== undefined && isLinkableAddress(address)
-      ? [{ adapter, address, target }]
+      ? keptAdapters([{ adapter, address, target }], enabledAdapters)
       : [],
   );
-  return keptAdapters(links, enabledAdapters).map(({ adapter, by }) => {
-    const kept = links.filter(
-      (link) => link.adapter === adapter && isKeptLink(link, enabledAdapters),
-    );
-    return `${plural(kept.length, "link")} of ${adapter}, ${readByText(by)}`;
-  });
+  return [...Map.groupBy(kept, ({ adapter, by }) => `${adapter}, ${readByText(by)}`)].map(
+    ([text, links]) => `${plural(links.length, "link")} of ${text}`,
+  );
 };
 
 /** How many mounts the extensions that are off keep, and links the adapters; none shows no row. */

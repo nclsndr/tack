@@ -345,16 +345,20 @@ export const targetSummaryLines = (
 /** `12 to keep`, or `12 kept` once applied: the links one adapter disable leaves in place. */
 const keepPhrase = (count: number, applied: boolean) => `${count} ${applied ? "kept" : "to keep"}`;
 
+/** Whether an earlier disable already kept a link: its adapter was off before this one. */
+const keptEarlier = (plan: AdapterDisablementPlan, { adapter }: ManagedLinkEvidence) =>
+  plan.expectedEnabledAdapters.includes(adapter) === false;
+
 /**
- * The summary phrase of the links an adapter disable keeps: those of an adapter that was on before
- * it. A link an earlier disable kept is no work of this one.
+ * The summary phrase of the links an adapter disable keeps. A link an earlier disable kept is no
+ * work of this one, so it does not count.
  */
 export const keptSummary = (
-  { expectedEnabledAdapters, kept }: AdapterDisablementPlan,
+  plan: AdapterDisablementPlan,
   applied: boolean,
 ): ReadonlyArray<string> => {
-  const count = (kept ?? []).filter(({ evidence }) =>
-    expectedEnabledAdapters.includes(evidence.adapter),
+  const count = (plan.kept ?? []).filter(
+    ({ evidence }) => keptEarlier(plan, evidence) === false,
   ).length;
   return count === 0 ? [] : [keepPhrase(count, applied)];
 };
@@ -365,19 +369,17 @@ export const keptSummary = (
  * applied, and `12 still kept` when an earlier disable kept them.
  */
 export const keptSummaryLines = (
-  { expectedEnabledAdapters, kept }: AdapterDisablementPlan,
+  plan: AdapterDisablementPlan,
   applied: boolean,
   style: Style,
 ): ReadonlyArray<string> =>
   tallyLines(
-    kept ?? [],
+    plan.kept ?? [],
     (item) => item.evidence,
     (evidence, item) => `${tallyKey(evidence)}\u0000${item.keptBy.join(",")}`,
     ({ length }, { evidence, keptBy }) =>
       `${
-        expectedEnabledAdapters.includes(evidence.adapter)
-          ? keepPhrase(length, applied)
-          : `${length} still kept`
+        keptEarlier(plan, evidence) ? `${length} still kept` : keepPhrase(length, applied)
       }, ${readByText(keptBy)}`,
     style,
   );
