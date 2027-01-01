@@ -23,13 +23,14 @@ const application = (
 const on = (enabledAdapters: ReadonlyArray<AdapterId>) => ({
   enabledAdapters,
   enabledExtensions: extensionIds,
+  home: "/home/ada",
 });
 
 it("keeps the members of an extension that is off, and says nothing uses them", () => {
   const docs = { kind: "docs", name: "guide", sourceRegistrationId: source } as const;
   const script = { kind: "script", name: "report", sourceRegistrationId: source } as const;
   const project = application({ _tag: "project", projectName: "demo" }, [docs, script]);
-  expect(profileDelivery(project, { enabledAdapters: ["codex"] })).toEqual({
+  expect(profileDelivery(project, { enabledAdapters: ["codex"], home: undefined })).toEqual({
     issues: [],
     notes: [
       `docs ${source}:guide: kept in the profile, unused while the docs extension is off`,
@@ -82,6 +83,24 @@ it("says where an adapter that takes a kind for the other target type skips it",
   expect(turnedOn.notes).toContain(
     `hook ${source}:review: codex → /work/demo/.codex/hooks.json, a file your team may commit`,
   );
+  // A root at the home folder has the user's own file, which no project takes; an unknown home folder
+  // could be any root.
+  const kept = ([home, reason]: readonly [string | undefined, string]) => {
+    const delivery = profileDelivery(
+      application({ _tag: "project", projectName: "demo" }, [hook]),
+      { ...on(["codex"]), projects: [{ name: "demo", projectHookAdapters: ["codex"] }], home },
+    );
+    expect(delivery.skipped).toEqual([
+      {
+        member: `hook ${source}:review`,
+        adapter: "codex",
+        reason: expect.stringContaining(reason),
+      },
+    ]);
+    expect(delivery.notes.join("\n")).not.toContain("→");
+  };
+  kept(["/work/demo", "codex reads your own hooks from this project's root at your home folder"]);
+  kept([undefined, "Tack cannot tell without your home folder"]);
   // A hook with an event Codex never runs goes to Claude Code, and is skipped for Codex.
   const mixed = {
     activation: "opt-in",

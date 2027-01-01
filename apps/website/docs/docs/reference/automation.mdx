@@ -112,10 +112,14 @@ plan or result per owner and project, each with its `owner` and its actions. `ta
 `owner`, `projectName`, `destinationPath` and `state` (`linked`, `absent` or `changed`).
 
 **Hook entries.** The `tack sync` plan and `tack status` carry `settingsEntries` while a harness's
-settings file has something to report: one plan per file, with its `settingsPath`, `adapter` and
-`target`, its `actions`, its `conflicts` and the `skipped` hooks: those the harness cannot run whole, and, with
-`hookFolder: true`, those that [name their folder](./tack-yaml#run-a-script-beside-the-hook) and would land in a file a team may commit. In the
-result of `tack sync --apply`, each file is `applied` or `failed` with its `issue`. A conflict is also a diagnostic of its
+settings file has something to report: one plan per file and target, with its `settingsPath`, `adapter` and
+`target`, its `actions`, its `conflicts` and the `skipped` hooks: those the harness cannot run whole, with
+`hookFolder: true`, those that [name their folder](./tack-yaml#run-a-script-beside-the-hook) and would land in a file a team may commit, and, with
+`sharedFile`, a project's hooks that Tack keeps out of [your own Codex hook file](./commands/project#tack-project-hooks-enable): `user-file` for a
+root at your home folder, `home-unknown` while `HOME` is unset or empty. Such a plan can also carry
+`staying`: the same `sharedFile`, and as `resources` the hooks Tack recorded there for the project that no
+longer belong there and keep running. In the result of `tack sync --apply`, each file with a change
+is `applied` or `failed` with its `issue`; its `settingsPath` and `target` name its plan. A conflict is also a diagnostic of its
 own code, `settings-entry-drift`, `settings-entry-foreign` or `settings-file-unreadable`. Status
 and sync report `settings-entry-left`; only status reports a change still to make, as
 `settings-entry-pending`, and only a command that writes the file reports `settings-file-unwritable`.

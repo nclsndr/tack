@@ -1365,6 +1365,29 @@ describe("project remove", () => {
       "Hook entries stay in /home/me/demo/.claude/settings.local.json and keep running: fmt, guard. They stay until project demo is registered again, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.",
     );
   });
+
+  it("names the user's sync for the entries in the user's own file, and not the project", () => {
+    const own = { ...keptHooks("/home/me/.codex/hooks.json"), sharedFile: "user-file" } as const;
+    const leaves =
+      "Hook entries stay in /home/me/.codex/hooks.json and keep running: fmt, guard. They stay until `tack sync --user --apply` or `tack sync --all --apply` takes them out, except those of a hook you also picked for yourself.";
+    const alone = flat(
+      render(registrationEnvelope("project remove", projectPlan([], { hookEntriesKept: [own] }))),
+    );
+    expect(alone).toContain(leaves);
+    expect(alone).not.toContain("is registered again");
+    const both = flat(
+      render(
+        registrationEnvelope(
+          "project remove",
+          projectPlan([], {
+            hookEntriesKept: [keptHooks("/home/me/demo/.claude/settings.local.json"), own],
+          }),
+        ),
+      ),
+    );
+    expect(both).toContain("They stay until project demo is registered again");
+    expect(both).toContain(leaves);
+  });
 });
 
 // sync

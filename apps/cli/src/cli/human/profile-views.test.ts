@@ -277,7 +277,7 @@ describe("profile apply view", () => {
           kind: "profile-apply-application",
           resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
           mounts: [],
-          settingsEntries: [{ _tag: "applied", settingsPath }],
+          settingsEntries: [{ _tag: "applied", settingsPath, target: projectTarget }],
         }),
       ).toContain(
         "Hook entries ~/project/.claude/settings.local.json · claude wrote review-batches",

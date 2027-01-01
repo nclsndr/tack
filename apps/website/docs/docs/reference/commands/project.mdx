@@ -181,7 +181,8 @@ tack project hooks --project demo
 
 Codex reads a project's hooks only from `.codex/hooks.json` in the project root, a file a team may
 commit. Tack writes nothing there until you turn the project's hooks on. `tack project hooks` shows
-each project with the setting, on or off, and the file in each root; `--project NAME` shows one.
+each project with the setting, on or off, and the file in each root, except a root at your home
+folder, where the file is your own; `--project NAME` shows one.
 `tack project`, `tack status --details` and the `project-hooks` check of `tack doctor` show the
 setting too.
 
@@ -189,7 +190,7 @@ setting too.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project hooks enable. */}
 
-Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first, and skips a hook that runs a script beside its file.
+Let each sync write a project's hooks for an adapter into the project hook file its team may commit, such as Codex's .codex/hooks.json, which Tack otherwise never writes. Every teammate who commits the file runs the hooks; sync previews them first, and skips a hook that runs a script beside its file, and a root at your home folder.
 
 ```text
 tack project hooks enable [flags] <adapter>
@@ -227,7 +228,7 @@ tack sync --project app --apply
 ```
 
 From then on, each sync writes the project's selected [hooks](../tack-yaml#hooks) for Codex into
-that file in every root of the project. Enabling Codex never turns them on. Tack writes only its own
+that file in every root of the project but your home folder. Enabling Codex never turns them on. Tack writes only its own
 handlers, beside the team's, and finds them again handler by handler as it does in every settings
 file: an edited handler is `settings-entry-drift`, `--force` replaces only a handler that still runs
 Tack's command, and the team's own hooks are never removed. Whoever commits the file gives those
@@ -242,6 +243,18 @@ Claude Code has no such file Tack writes: `tack project hooks enable claude` is 
 folder: that root's `.codex/hooks.json` is your own Codex hook file, and the command is refused with
 `project-hooks-user-file`. When `HOME` is empty, Tack cannot tell whether a root is your home
 folder, and refuses with `project-hooks-home-unknown`.
+
+Every sync follows the same rule. When your home folder joins the project after you turned the hooks
+on, such as with [`tack project refresh`](#tack-project-refresh), the project's other roots keep
+their hooks and Tack writes none of them into your own file: the preview lists them there as `skip`,
+and the next `tack sync --user` or `tack sync --all` takes out any that the project had written. Until
+then `tack sync --project NAME` lists each of those as `stays`, with that command under `Next`. To run such a hook in
+Codex yourself, pick it with `--user`.
+
+While the project's hooks are on and `HOME` is unset or empty, `tack sync --project NAME` writes no
+Codex hook in any root and takes none out. It lists the selected hooks as `skip` and those no longer
+selected as `stays`. The entries already written keep running and no longer follow their source, so
+the sync says that the hooks were not delivered: set `HOME`, then sync again.
 
 ## tack project hooks disable
 
@@ -282,6 +295,9 @@ keeps everything else there:
 tack project hooks disable codex --project app
 tack sync --project app --apply
 ```
+
+In a root at your home folder the file is your own, so only `tack sync --user` or `tack sync --all`
+takes out what the project had written there.
 
 ## tack project refresh
 

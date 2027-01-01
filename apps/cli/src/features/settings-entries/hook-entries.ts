@@ -1,8 +1,16 @@
 import { Effect, FileSystem, Path } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
+import {
+  hookSettingsPath,
+  sharedHookFileIssue,
+  sharedHookSettingsPath,
+  type SharedHookFileIssue,
+} from "../../domain/adapters/adapter-layout.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
+import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
 import {
   UnsyncedHookEntriesSchema,
   type SettingsFileApplication,
@@ -10,6 +18,7 @@ import {
   type UnsyncedHookEntries,
 } from "../../domain/settings-entries/plan-schema.ts";
 import {
+  adapterRunsHook,
   documentAfter,
   planSettingsFile,
   recordsAfter,
@@ -41,7 +50,7 @@ import {
 import type { State } from "../../domain/state/state-schema.ts";
 import { projectHookAdaptersOf, unsyncedReasonOf } from "../../domain/state/state-intent.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
-import { writeFileStaged } from "../file-access.ts";
+import { canonicalHome, resolvedFolder, writeFileStaged } from "../file-access.ts";
 
 /** Reads a settings file: absent, a document Tack can write into, or the issue that stops it. */
 const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
@@ -68,13 +77,37 @@ const observeSettings = Effect.fnUntraced(function* (settingsPath: string) {
   return { observation, text: read.text };
 });
 
-/** Tack's records of one settings file, whichever target, adapter or source they are for. */
-const recordsOfFile = (records: ReadonlyArray<SettingsEntryRecord>, settingsPath: string) =>
-  records.filter(
-    (record) =>
-      physicalDestinationIdentity(record.settingsPath) ===
-      physicalDestinationIdentity(settingsPath),
+/** What places a settings file: its path, and the target whose folder it is in. */
+type SettingsFilePlace = Pick<SettingsEntryRecord, "settingsPath" | "target">;
+
+/**
+ * The identity of a settings file, with the symbolic links of its target's folder resolved: a `HOME`
+ * that is a link names the same file as a project rooted at the home folder it links to.
+ */
+const settingsFileIdentity = ({ settingsPath, target }: SettingsFilePlace) =>
+  resolvedFolder(target.canonicalPath).pipe(
+    Effect.map((folder) =>
+      physicalDestinationIdentity(`${folder}${settingsPath.slice(target.canonicalPath.length)}`),
+    ),
   );
+
+/** A settings file place with the identity of its file. */
+type Identified<Place extends SettingsFilePlace> = {
+  readonly place: Place;
+  readonly file: string;
+};
+
+/** Each settings file place with the identity of its file. */
+const identified = <Place extends SettingsFilePlace>(places: ReadonlyArray<Place>) =>
+  Effect.forEach(places, (place) =>
+    settingsFileIdentity(place).pipe(Effect.map((file): Identified<Place> => ({ place, file }))),
+  );
+
+/** Tack's records of one settings file, whichever target, adapter or source they are for. */
+const recordsOfFile = (
+  records: ReadonlyArray<Identified<SettingsEntryRecord>>,
+  settingsFile: string,
+) => records.flatMap(({ place, file }) => (file === settingsFile ? [place] : []));
 
 /** Planning options a sync passes through. */
 export type HookEntryOptions = {
@@ -82,6 +115,10 @@ export type HookEntryOptions = {
   readonly sourceRegistrationId?: string;
   /** Write again a selected hook's groups that were changed, and adopt identical ones. */
   readonly force: boolean;
+  /** The operator's home folder, whose hook files no project takes, or undefined when unknown. */
+  readonly home: string | undefined;
+  /** The enabled profile layers as their sources declare them now. */
+  readonly layers: ReadonlyArray<ResolvedProfileLayer>;
 };
 
 /** Whether a settings file's plan has something to write or record. */
@@ -90,15 +127,16 @@ const hasActions = (plan: SettingsFilePlan) => plan.actions.length > 0;
 /**
  * Plans the settings entries of every unit of a reconciliation plan whose adapter writes hooks: for
  * its settings file, the hooks its namespace selects against Tack's records of that file. A file
- * with nothing to do and no conflict is left out, and so is a unit whose namespace has no
- * resolution: Tack removes nothing it cannot decide about.
+ * with nothing to do or to report is left out, and so is a unit whose namespace has no resolution:
+ * Tack removes nothing it cannot decide about.
  */
 export const planHookEntries = Effect.fnUntraced(function* (
   state: State,
-  catalog: Pick<Catalog, "entries">,
+  catalog: Catalog,
   plan: ReconciliationPlan,
   options: HookEntryOptions,
 ) {
+  const home = yield* canonicalHome(options.home);
   const inScope = (address: { readonly sourceRegistrationId: string }) =>
     options.sourceRegistrationId === undefined ||
     address.sourceRegistrationId === options.sourceRegistrationId;
@@ -144,24 +182,67 @@ export const planHookEntries = Effect.fnUntraced(function* (
       ...left.map((path) => ({ ...unitFile, settingsPath: path, delivers: false })),
     ];
   });
-  // Two targets never own one file. A shared hook file that another target writes too, as the user's
-  // own file is for a project rooted at the home folder, is left as it is.
-  const ownersOf = (settingsPath: string) =>
+  const identifiedUnits = yield* identified(units);
+  const identifiedRecords = yield* identified(state.data.settingsEntries ?? []);
+  // Two targets never own one file: a shared hook file that another target writes too, or recorded
+  // entries in, is left to it.
+  const ownersOf = (settingsFile: string) =>
     new Set(
-      [...units, ...(state.data.settingsEntries ?? [])]
-        .filter(
-          (each) =>
-            physicalDestinationIdentity(each.settingsPath) ===
-            physicalDestinationIdentity(settingsPath),
-        )
-        .map((each) => managedLinkTargetIdentity(each.target)),
+      [...identifiedUnits, ...identifiedRecords]
+        .filter(({ file }) => file === settingsFile)
+        .map(({ place }) => managedLinkTargetIdentity(place.target)),
     );
-  const owned = units.filter(
-    (unit) =>
-      unit.settingsPath !== sharedHookSettingsPath(unit.adapter, unit.target) ||
-      ownersOf(unit.settingsPath).size === 1,
-  );
-  const plans = yield* Effect.forEach(owned, (unit) =>
+  // The rule `project hooks enable` refuses by holds in every sync, as a root can join the project
+  // later: a project's plan changes nothing in the user's own hook file, and writes no hook into one
+  // it cannot tell from it. The user's plan covers every record of the user's file, so it alone takes
+  // out what a project recorded there.
+  const planned = identifiedUnits.flatMap(({ place: unit, file }) => {
+    const isShared = unit.settingsPath === sharedHookSettingsPath(unit.adapter, unit.target);
+    const issue = isShared ? sharedHookFileIssue(unit.adapter, unit.settingsPath, home) : undefined;
+    const sharedFile = issue === "home-unknown" && unit.delivers === false ? undefined : issue;
+    return sharedFile === undefined && isShared && ownersOf(file).size > 1
+      ? []
+      : [{ ...unit, file, sharedFile }];
+  });
+  const plansUser = (adapter: AdapterId) =>
+    units.some((unit) => unit.adapter === adapter && unit.target._tag === "user");
+  /**
+   * The records of a unit's target that stay in a file the unit may not change, though its project
+   * no longer has the hook there: in the user's own file, those that the next sync of the user takes
+   * out, unless this sync plans the user too; in a file it cannot tell, those no longer selected.
+   */
+  const stayingOf = (
+    unit: (typeof planned)[number],
+    sharedFile: SharedHookFileIssue,
+    fileRecords: ReadonlyArray<SettingsEntryRecord>,
+  ) => {
+    if (sharedFile === "user-file" && plansUser(unit.adapter)) return [];
+    const resolution =
+      sharedFile === "user-file"
+        ? resolveContextSelection(state, catalog, options.layers, { _tag: "user" }).resolution
+        : unit.resolution;
+    // The user's sync also takes out a hook the user selects that the harness does not run whole.
+    const kept = new Set(
+      selectedDependencyAddresses(resolution)
+        .map(resourceAddressIdentity)
+        .filter((identity) => {
+          const hook = hooks.get(identity);
+          return (
+            hook !== undefined &&
+            (sharedFile === "home-unknown" || adapterRunsHook(unit.adapter, selectedHookOf(hook)))
+          );
+        }),
+    );
+    return fileRecords.flatMap(({ adapter, resource, target }) =>
+      adapter === unit.adapter &&
+      managedLinkTargetIdentity(target) === managedLinkTargetIdentity(unit.target) &&
+      inScope(resource) &&
+      kept.has(resourceAddressIdentity(resource)) === false
+        ? [resource]
+        : [],
+    );
+  };
+  const plans = yield* Effect.forEach(planned, (unit) =>
     Effect.gen(function* () {
       const selected = (unit.delivers ? selectedDependencyAddresses(unit.resolution) : []).flatMap(
         (address): ReadonlyArray<SelectedHook> => {
@@ -169,24 +250,45 @@ export const planHookEntries = Effect.fnUntraced(function* (
           return hook === undefined || inScope(address) === false ? [] : [selectedHookOf(hook)];
         },
       );
-      const fileRecords = recordsOfFile(state.data.settingsEntries ?? [], unit.settingsPath);
-      const { observation } = yield* observeSettings(unit.settingsPath);
-      return planSettingsFile({
+      const fileRecords = recordsOfFile(identifiedRecords, unit.file);
+      const records =
+        unit.sharedFile === undefined
+          ? fileRecords.filter(({ resource }) => inScope(resource))
+          : [];
+      const staying =
+        unit.sharedFile === undefined ? [] : stayingOf(unit, unit.sharedFile, fileRecords);
+      // A file this plan changes nothing in is not read, so its issues stay its owner's.
+      const { observation } =
+        unit.sharedFile === undefined
+          ? yield* observeSettings(unit.settingsPath)
+          : { observation: { _tag: "absent" } as const };
+      const filePlan = planSettingsFile({
         settingsPath: unit.settingsPath,
         adapter: unit.adapter,
         target: unit.target,
         selected,
-        records: fileRecords.filter((record) => inScope(record.resource)),
+        records,
         fileRecords,
         observation,
+        ...(unit.sharedFile === undefined ? {} : { sharedFile: unit.sharedFile }),
         ...(unit.events === undefined ? {} : { events: unit.events }),
         ...(unit.handlers === undefined ? {} : { handlers: unit.handlers }),
         force: options.force,
       });
+      return unit.sharedFile === undefined || staying.length === 0
+        ? filePlan
+        : {
+            ...filePlan,
+            staying: { sharedFile: unit.sharedFile, resources: staying },
+          };
     }),
   );
   return plans.filter(
-    (file) => hasActions(file) || file.conflicts.length > 0 || file.skipped.length > 0,
+    (file: SettingsFilePlan) =>
+      hasActions(file) ||
+      file.conflicts.length > 0 ||
+      file.skipped.length > 0 ||
+      file.staying !== undefined,
   );
 });
 
@@ -201,25 +303,29 @@ export const planHookEntryRemoval = (
   records: ReadonlyArray<SettingsEntryRecord>,
   taken: (record: SettingsEntryRecord) => boolean,
 ) =>
-  Effect.forEach(
-    sortAndDedupeBy(records.filter(taken), ({ settingsPath }) =>
-      physicalDestinationIdentity(settingsPath),
-    ),
-    Effect.fnUntraced(function* ({ settingsPath, adapter, target }) {
-      const fileRecords = recordsOfFile(records, settingsPath);
-      const { observation } = yield* observeSettings(settingsPath);
-      return planSettingsFile({
-        settingsPath,
-        adapter,
-        target,
-        selected: [],
-        records: fileRecords.filter(taken),
-        fileRecords,
-        observation,
-        force: false,
-      });
-    }),
-  );
+  Effect.gen(function* () {
+    const identifiedRecords = yield* identified(records);
+    return yield* Effect.forEach(
+      sortAndDedupeBy(
+        identifiedRecords.filter(({ place }) => taken(place)),
+        ({ file }) => file,
+      ),
+      Effect.fnUntraced(function* ({ place: { settingsPath, adapter, target }, file }) {
+        const fileRecords = recordsOfFile(identifiedRecords, file);
+        const { observation } = yield* observeSettings(settingsPath);
+        return planSettingsFile({
+          settingsPath,
+          adapter,
+          target,
+          selected: [],
+          records: fileRecords.filter(taken),
+          fileRecords,
+          observation,
+          force: false,
+        });
+      }),
+    );
+  });
 
 /**
  * The recorded hook entries that no sync plans and that their settings file still holds, or that it
@@ -232,21 +338,25 @@ export const observeUnsyncedHookEntries = Effect.fnUntraced(function* (
   state: State,
   included: (target: SettingsEntryRecord["target"]) => boolean,
 ) {
-  const records = (state.data.settingsEntries ?? []).filter(({ target }) => included(target));
+  const records = yield* identified(
+    (state.data.settingsEntries ?? []).filter(({ target }) => included(target)),
+  );
   const reasonOf = (record: SettingsEntryRecord) => unsyncedReasonOf(state.data, record);
-  const files = yield* planHookEntryRemoval(
-    state.data.settingsEntries ?? [],
-    (record) => included(record.target) && reasonOf(record) !== undefined,
+  const files = yield* identified(
+    yield* planHookEntryRemoval(
+      state.data.settingsEntries ?? [],
+      (record) => included(record.target) && reasonOf(record) !== undefined,
+    ),
   );
   return UnsyncedHookEntriesSchema.fields.reason.literals.flatMap((reason) =>
-    files.flatMap((file): ReadonlyArray<UnsyncedHookEntries> => {
+    files.flatMap(({ place: file, file: settingsFile }): ReadonlyArray<UnsyncedHookEntries> => {
       const unreadable = unreadableConflictOf(file);
       const left = (
         unreadable === undefined
           ? file.actions.flatMap((action) =>
               action._tag === "entry-remove" ? [action.record] : [],
             )
-          : recordsOfFile(records, file.settingsPath)
+          : recordsOfFile(records, settingsFile)
       ).filter((record) => reasonOf(record) === reason);
       const issue = unreadable === undefined ? {} : { issue: unreadable.issue };
       return left.slice(0, 1).map(({ settingsPath, adapter, target }) => ({
@@ -312,13 +422,17 @@ const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan
       return {
         _tag: "failed",
         settingsPath: plan.settingsPath,
+        target: plan.target,
         issue: observation.issue,
       } satisfies SettingsFileApplication;
     const document = observation._tag === "document" ? observation.document : {};
     const after = documentAfter(
       document,
       plan.actions,
-      recordsOfFile(writer.current().data.settingsEntries ?? [], plan.settingsPath),
+      recordsOfFile(
+        yield* identified(writer.current().data.settingsEntries ?? []),
+        yield* settingsFileIdentity(plan),
+      ),
     );
     const unchanged =
       observation._tag === "absent"
@@ -328,12 +442,17 @@ const applySettingsFile = (writer: StateCheckpointWriter, plan: SettingsFilePlan
     yield* writer.checkpoint((state) =>
       Effect.succeed({ state: withHookEntryRecords(state, [plan]), value: undefined }),
     );
-    return { _tag: "applied", settingsPath: plan.settingsPath } satisfies SettingsFileApplication;
+    return {
+      _tag: "applied",
+      settingsPath: plan.settingsPath,
+      target: plan.target,
+    } satisfies SettingsFileApplication;
   }).pipe(
     Effect.catchTag("PlatformError", () =>
       Effect.succeed({
         _tag: "failed",
         settingsPath: plan.settingsPath,
+        target: plan.target,
         issue: "cannot-write",
       } satisfies SettingsFileApplication),
     ),

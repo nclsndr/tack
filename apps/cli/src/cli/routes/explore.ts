@@ -10,6 +10,7 @@ import { makeStyle, withReferences } from "../human/style.ts";
 import { colorEnabled, interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { ExplorerInterruptedError } from "../envelope/errors.ts";
+import { canonicalHome } from "../../features/file-access.ts";
 import { resolveContainingRoot } from "../../features/projects/project.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
@@ -45,6 +46,7 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
   const plain = makeStyle({
     color: colorEnabled(terminal),
     homeDirectory: terminal.environment["HOME"],
+    canonicalHome: yield* canonicalHome(terminal.environment["HOME"]),
     width: terminal.columns,
   });
   const edit = options.destination ?? (yield* containingProject(stateOptions, options.cwd));

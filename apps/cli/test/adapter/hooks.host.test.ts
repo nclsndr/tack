@@ -5,7 +5,7 @@ import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { runGit } from "#test/support/git.ts";
-import { declare, write } from "#test/support/source-tree.ts";
+import { declare, hookText, write } from "#test/support/source-tree.ts";
 import {
   addHookSource,
   flat,
@@ -707,6 +707,231 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
               hooks: { UserPromptSubmit: [reviewGroup] },
             });
           }
+        }),
+      ),
+  );
+
+  hookIt.effect(
+    "keeps a project's hooks out of the user's own Codex hook file when the home folder joins the project later",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          // The home folder is a worktree of the project, which holds it only once refreshed.
+          yield* runGit(world.primaryRoot, [
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            world.homeDirectory,
+          ]);
+          const team = yield* addHookSource(world, { "hooks/guard.json": hookText("lab-guard") });
+          expectSuccess(yield* hostTack(world, ["adapter", "enable", "codex", "--apply"]));
+          const project = ["--project", "workspace"];
+          expectSuccess(
+            yield* hostTack(world, ["project", "hooks", "enable", "codex", ...project]),
+          );
+          expectSuccess(
+            yield* hostTack(world, ["pick", "include", "team:hook:review-batches", ...project]),
+          );
+          expectSuccess(yield* hostTack(world, ["project", "refresh", ...project, "--apply"]));
+
+          const shared = path.join(world.primaryRoot, ".codex", "hooks.json");
+          const userFile = path.join(world.homeDirectory, ".codex", "hooks.json");
+          const statePath = path.join(world.stateDirectory, "state.json");
+          const skipped =
+            "~/.codex/hooks.json · codex · project workspace skip review-batches · codex reads your own hooks from this project's root at your home folder";
+          const preview = flat(yield* humanTack(world, ["sync", ...project]));
+          expect(preview).toContain(skipped);
+          expect(preview).toContain(
+            `${shared} · codex Your team may commit this file: the hooks Tack writes there reach every teammate who commits it. write review-batches`,
+          );
+          expect(flat(yield* humanTack(world, ["sync", "--all"]))).toContain(skipped);
+
+          // An earlier Tack wrote the project's hook there: only a sync that covers the user, whose
+          // file it is, takes it out.
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          const [sharedRecord] = JSON.parse(yield* fs.readFileString(statePath)).data
+            .settingsEntries;
+          const own = { hooks: { Stop: [theirGroup] } };
+          const both = { hooks: { ...own.hooks, UserPromptSubmit: [reviewGroup] } };
+          const writtenByEarlierTack = Effect.fnUntraced(function* () {
+            const document = JSON.parse(yield* fs.readFileString(statePath));
+            document.data.settingsEntries = [
+              ...(document.data.settingsEntries ?? []),
+              {
+                ...sharedRecord,
+                settingsPath: userFile,
+                target: { ...sharedRecord.target, canonicalPath: world.homeDirectory },
+              },
+            ];
+            yield* fs.writeFileString(statePath, JSON.stringify(document));
+            yield* write(userFile, JSON.stringify(both));
+          });
+          yield* writtenByEarlierTack();
+          const takesOut = "tack sync --user --apply";
+          const left = "stays review-batches · recorded for this project";
+          const upToDate = flat(yield* humanTack(world, ["sync", ...project, "--apply"]));
+          expect(upToDate).toContain(left);
+          expect(upToDate).toContain(takesOut);
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+          const again = flat(yield* humanTack(world, ["sync", ...project]));
+          expect(again).toContain("Nothing was written. No change is planned.");
+          expect(again).not.toContain("Everything is up to date");
+          // A sync of another source says nothing of it, as the command it names would not help.
+          expect(
+            flat(yield* humanTack(world, ["sync", ...project, "--source", "source"])),
+          ).not.toContain(left);
+          // A sync that takes it out itself has nothing to suggest.
+          const everywhere = flat(yield* humanTack(world, ["sync", "--all"]));
+          expect(everywhere).toContain("remove review-batches");
+          expect(everywhere).not.toContain(left);
+          expect(everywhere).not.toContain(takesOut);
+          expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+
+          // A HOME spelled through a symbolic link names the same file, so its records are found.
+          yield* writtenByEarlierTack();
+          const linkedHome = path.join(path.dirname(world.homeDirectory), "linked-home");
+          yield* fs.symlink(world.homeDirectory, linkedHome);
+          const linked = { ...world, homeDirectory: linkedHome };
+          // The project's row names the file as the user's rows do, not by the link's target.
+          expect(flat(yield* humanTack(linked, ["sync", ...project]))).toContain(skipped);
+          expectSuccess(yield* hostTack(linked, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+          expectSuccess(yield* hostTack(linked, ["sync", "--user", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+          expect(JSON.parse(yield* fs.readFileString(statePath)).data.settingsEntries).toEqual([
+            sharedRecord,
+          ]);
+
+          // A file the project's sync only skips is not read: its faults are for the user's sync.
+          yield* fs.writeFileString(userFile, "{ not json");
+          const codesOf = (scope: ReadonlyArray<string>) =>
+            hostTack(world, ["sync", ...scope]).pipe(
+              Effect.map((run) => decodeEnvelope(run.stdout).diagnostics.map(({ code }) => code)),
+            );
+          expect(yield* codesOf(project)).not.toContain("settings-file-unreadable");
+          expect(yield* codesOf(["--user"])).toContain("settings-file-unreadable");
+          yield* fs.writeFileString(userFile, JSON.stringify(own));
+
+          // From then on, syncs of any scope and in any order change nothing.
+          const settled = yield* fs.readFileString(statePath);
+          for (const scope of [["--all"], project, ["--user"], ["--all"], project]) {
+            expectSuccess(yield* hostTack(world, ["sync", ...scope, "--apply"]));
+            expect(JSON.parse(yield* fs.readFileString(userFile)), scope.join(" ")).toEqual(own);
+            expect(yield* fs.readFileString(statePath), scope.join(" ")).toBe(settled);
+          }
+          expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
+          // The list names only the files Tack writes the project's hooks into.
+          expect(
+            expectSuccess(yield* hostTack(world, ["project", "hooks", ...project])).result,
+          ).toMatchObject({ settings: [{ enabled: true, files: [shared] }] });
+
+          // Once the user picks the hook, the entry stays through every sync.
+          yield* writtenByEarlierTack();
+          const user = ["team:hook:review-batches", "--user"];
+          expectSuccess(yield* hostTack(world, ["pick", "include", ...user]));
+          for (const scope of [["--user"], project, ["--all"], project]) {
+            expectSuccess(yield* hostTack(world, ["sync", ...scope, "--apply"]));
+            expect(JSON.parse(yield* fs.readFileString(userFile)), scope.join(" ")).toEqual(both);
+          }
+          // It is the user's now, so the project's sync does not offer to take it out.
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).not.toContain(takesOut);
+          // Edited by the user, it is drift to the user's sync, and still nothing to the project's.
+          const edited = {
+            hooks: { ...own.hooks, UserPromptSubmit: [{ ...reviewGroup, matcher: "edited" }] },
+          };
+          yield* write(userFile, JSON.stringify(edited));
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(edited);
+          yield* write(userFile, JSON.stringify(both));
+          // A pick of a hook Codex no longer runs whole does not keep the entry: the user's sync
+          // takes it out, so the project's sync says so.
+          const hookFile = path.join(team, "hooks", "review-batches.json");
+          const whole = yield* fs.readFileString(hookFile);
+          yield* fs.writeFileString(
+            hookFile,
+            JSON.stringify({
+              description: "Reviews each batch.",
+              hooks: { UserPromptSubmit: [reviewGroup], Notification: [reviewGroup] },
+            }),
+          );
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).toContain(left);
+          expect(flat(yield* humanTack(world, ["sync", "--user"]))).toContain(
+            "remove review-batches",
+          );
+          yield* fs.writeFileString(hookFile, whole);
+          expectSuccess(yield* hostTack(world, ["pick", "remove", ...user]));
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+
+          // Without a home folder to compare with, no root's file is written or cleaned.
+          const homeless = { ...world, homeDirectory: "" };
+          const undelivered =
+            "Project hooks were not delivered to codex, because HOME is not set: those already written stay as they are. Set HOME, then sync again.";
+          const unknownHome = flat(yield* humanTack(homeless, ["sync", ...project]));
+          expect(unknownHome).toContain(
+            `${shared} · codex · project workspace skip review-batches · codex may read your own hooks from this project's root, which Tack cannot tell without your home folder`,
+          );
+          // The hook is still picked and its entry still runs, but it no longer follows its source.
+          expect(unknownHome).toContain(
+            `Nothing was written. No change is planned. ${undelivered}`,
+          );
+          expect(unknownHome).not.toContain("Everything is up to date");
+          expect(flat(yield* humanTack(homeless, ["sync", ...project, "--apply"]))).toContain(
+            `Nothing was applied: no change was planned. ${undelivered}`,
+          );
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).not.toContain(undelivered);
+          expectSuccess(
+            yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", ...project]),
+          );
+          // The cost of not knowing: a hook no longer picked stays, and the preview says what to do.
+          expect(flat(yield* humanTack(homeless, ["sync", ...project]))).toContain(
+            "stays review-batches · no longer selected, but codex may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME, then sync again",
+          );
+          expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({
+            hooks: { UserPromptSubmit: [reviewGroup] },
+          });
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({});
+
+          // With the project's hooks off, the user's file is still the user's sync's alone.
+          yield* writtenByEarlierTack();
+          expectSuccess(
+            yield* hostTack(world, ["project", "hooks", "disable", "codex", ...project]),
+          );
+          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+
+          // Nor does an unknown home folder then keep a project from taking out what it recorded.
+          yield* writtenByEarlierTack();
+          expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+          // A file that holds the user's entries too is left as it is.
+          expectSuccess(yield* hostTack(world, ["pick", "include", "team:hook:guard", "--user"]));
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          yield* writtenByEarlierTack();
+          expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+
+          // Removing the project leaves that entry to the user's sync, as its preview says.
+          const remove = ["project", "remove", "workspace"];
+          expect(flat(yield* humanTack(world, remove))).toContain(
+            "Hook entries stay in ~/.codex/hooks.json and keep running: review-batches. They stay until `tack sync --user --apply` or `tack sync --all --apply` takes them out",
+          );
+          expectSuccess(yield* hostTack(world, [...remove, "--apply"]));
+          yield* hostTack(world, ["sync", "--user", "--apply"]);
+          expect(JSON.parse(yield* fs.readFileString(userFile)).hooks).not.toHaveProperty(
+            "UserPromptSubmit",
+            [reviewGroup],
+          );
         }),
       ),
   );

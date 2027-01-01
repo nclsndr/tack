@@ -1,6 +1,11 @@
 import { Option } from "effect";
 import { frameView } from "./frame.ts";
-import { hookEntriesSection, settingsEntryCounts } from "./hook-entries.ts";
+import {
+  hookEntriesSection,
+  settingsEntryCounts,
+  stayingHints,
+  undeliveredNote,
+} from "./hook-entries.ts";
 import type { HumanView } from "./human-view.ts";
 import { attentionOf, renderPlan, unitSections, workOf } from "./plan.ts";
 import { docsSyncPart, type DocsSyncPart } from "./removal-views.ts";
@@ -174,10 +179,12 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
           ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
           ...docsSections(parts, true, style),
         ],
-        hints,
+        hints: [...hints, ...stayingHints(plan.settingsEntries ?? [])],
         // Each generated skill the sync writes is a change, as each hook entry is.
         pending: hookCounts.pending + writtenSkills(plan.generatedSkills ?? []).length,
         attention: hookCounts.attention,
+        staying: (plan.settingsEntries ?? []).some(({ staying }) => staying !== undefined),
+        undelivered: undeliveredNote(plan.settingsEntries ?? []),
       },
     );
   }

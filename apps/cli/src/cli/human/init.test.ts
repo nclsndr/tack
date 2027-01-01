@@ -186,7 +186,10 @@ describe("init view", () => {
         plan: { ...plan, user: { ...plan.user, settingsEntries: [hookFile] } },
         applied: {
           ...done,
-          user: { ...done.user, settingsEntries: [{ settingsPath, ...file }] },
+          user: {
+            ...done.user,
+            settingsEntries: [{ settingsPath, target: hookFile.target, ...file }],
+          },
         },
       }).flatText;
     const written = rendered({ _tag: "applied" });

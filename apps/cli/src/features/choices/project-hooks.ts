@@ -1,5 +1,8 @@
-import { Effect, FileSystem, Schema } from "effect";
-import { hookSettingsPath, sharedHookSettingsPath } from "../../domain/adapters/adapter-layout.ts";
+import { Effect, Schema } from "effect";
+import {
+  sharedHookFileIssue,
+  sharedHookSettingsPath,
+} from "../../domain/adapters/adapter-layout.ts";
 import { adapterDescriptor, sharedHookAdapters } from "../../domain/adapters/adapter.ts";
 import {
   AdapterIdSchema,
@@ -10,6 +13,7 @@ import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
 import { projectHookAdaptersOf, withProjectHookAdapters } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
+import { canonicalHome } from "../file-access.ts";
 import { requireChoiceNamespace, requireRegisteredProject } from "./choice.ts";
 
 /** Whether one project's hooks for one adapter go to its shared hook file, and that file per root. */
@@ -19,7 +23,7 @@ const ProjectHooksSettingSchema = Schema.Struct({
   enabled: Schema.Boolean,
   /** Whether the adapter is enabled: until it is, no sync writes the file. */
   adapterEnabled: Schema.Boolean,
-  /** The shared hook file in each root of the project. */
+  /** The shared hook file in each root of the project, except the user's own. */
   files: Schema.Array(CanonicalPathSchema),
 });
 type ProjectHooksSetting = typeof ProjectHooksSettingSchema.Type;
@@ -67,12 +71,10 @@ export type ProjectHooksRequest = {
 };
 
 /**
- * Turning the hooks on, with the operator's home folder, whose hook file no project may take: an
- * unknown or empty home is refused, never taken as no conflict. Turning them off needs no home.
+ * Turning the hooks on or off, with the operator's home folder, whose hook file no project may take.
+ * To turn them on, an unknown or empty home is refused, never taken as no conflict.
  */
-export type ProjectHooksSwitch =
-  | { readonly enabled: true; readonly home: string | undefined }
-  | { readonly enabled: false };
+export type ProjectHooksSwitch = { readonly enabled: boolean; readonly home: string | undefined };
 
 /** The project's own hook file for an adapter without a shared one, named in the refusal. */
 const privateFileText = (descriptor: AdapterDescriptor) =>
@@ -80,10 +82,29 @@ const privateFileText = (descriptor: AdapterDescriptor) =>
     ? `Tack writes no hook for ${descriptor.id} in a project.`
     : `Its hooks for a project go to each root's ${descriptor.projectHookSettings.join("/")}, which stays out of commits.`;
 
-/** One project's setting for one adapter, read from a state. */
+/** The shared hook file in each root of a project, with why the project may not have hooks there. */
+const sharedHookFilesOf = (
+  state: State,
+  { projectName, adapter }: ProjectHooksRequest,
+  home: string | undefined,
+) =>
+  state.data.projects
+    .filter(({ name }) => name === projectName)
+    .flatMap(({ roots }) => roots)
+    .map((canonicalPath) =>
+      sharedHookSettingsPath(adapter, { _tag: "project-root", canonicalPath }),
+    )
+    .filter((file) => file !== undefined)
+    .map((file) => ({ file, issue: sharedHookFileIssue(adapter, file, home) }));
+
+/**
+ * One project's setting for one adapter, read from a state. A root at the home folder has the user's
+ * own hook file, which no sync writes or cleans for the project, so it is not listed.
+ */
 const settingOf = (
   state: State,
   { projectName, adapter }: ProjectHooksRequest,
+  home: string | undefined,
 ): ProjectHooksSetting => ({
   projectName,
   adapter,
@@ -91,13 +112,9 @@ const settingOf = (
     adapter,
   ),
   adapterEnabled: state.data.enabledAdapters.includes(adapter),
-  files: state.data.projects
-    .filter(({ name }) => name === projectName)
-    .flatMap(({ roots }) => roots)
-    .map((canonicalPath) =>
-      sharedHookSettingsPath(adapter, { _tag: "project-root", canonicalPath }),
-    )
-    .filter((file) => file !== undefined),
+  files: sharedHookFilesOf(state, { projectName, adapter }, home)
+    .filter(({ issue }) => issue !== "user-file")
+    .map(({ file }) => file),
 });
 
 /**
@@ -107,13 +124,15 @@ const settingOf = (
 export const listProjectHooks = Effect.fn("choices.listProjectHooks")(function* (
   state: State,
   projectName: string | undefined,
+  operatorHome: string | undefined,
 ) {
+  const home = yield* canonicalHome(operatorHome);
   const names =
     projectName === undefined
       ? state.data.projects.map(({ name }) => name)
       : [(yield* requireRegisteredProject(state, projectName)).name];
   return names.flatMap((name) =>
-    sharedHookAdapters.map((adapter) => settingOf(state, { projectName: name, adapter })),
+    sharedHookAdapters.map((adapter) => settingOf(state, { projectName: name, adapter }, home)),
   );
 });
 
@@ -133,18 +152,19 @@ const requireSharedHookFile = Effect.fnUntraced(function* (
       message: `${adapter} has no hook file a team commits that Tack writes. ${privateFileText(adapterDescriptor(adapter))}`,
     });
   if (change.enabled === false) return undefined;
-  if (change.home === undefined)
-    return yield* new ProjectHooksError({
-      code: "project-hooks-home-unknown",
-      message: `Tack does not know your home folder, so it cannot tell whether project ${projectName} has a root there, whose ${adapter} hook file is your own. Set HOME, then try again.`,
-    });
-  const userFile = hookSettingsPath(adapter, { _tag: "user", canonicalPath: change.home });
-  if (settingOf(state, { projectName, adapter }).files.some((file) => file === userFile))
-    return yield* new ProjectHooksError({
-      code: "project-hooks-user-file",
-      message: `${userFile} is your own ${adapter} hook file, not one a team commits: project ${projectName} has a root at your home folder, so Tack cannot write its hooks there.`,
-    });
-  return undefined;
+  const refused = sharedHookFilesOf(state, { projectName, adapter }, change.home).find(
+    ({ issue }) => issue !== undefined,
+  );
+  if (refused === undefined) return undefined;
+  return yield* refused.issue === "home-unknown"
+    ? new ProjectHooksError({
+        code: "project-hooks-home-unknown",
+        message: `Tack does not know your home folder, so it cannot tell whether project ${projectName} has a root there, whose ${adapter} hook file is your own. Set HOME, then try again.`,
+      })
+    : new ProjectHooksError({
+        code: "project-hooks-user-file",
+        message: `${refused.file} is your own ${adapter} hook file, not one a team commits: project ${projectName} has a root at your home folder, so Tack cannot write its hooks there.`,
+      });
 });
 
 /**
@@ -159,24 +179,10 @@ export const setProjectHooks = Effect.fn("choices.setProjectHooks")(function* (
 ) {
   const { projectName, adapter } = request;
   const { enabled } = change;
-  // Project roots are canonical, so the home folder is compared as one. An empty HOME names no
-  // folder, so it is as unknown as an unset one.
-  const fileSystem = yield* FileSystem.FileSystem;
-  const canonical: ProjectHooksSwitch =
-    change.enabled === false
-      ? change
-      : {
-          enabled: true,
-          home:
-            change.home === undefined || change.home.length === 0
-              ? undefined
-              : yield* fileSystem
-                  .realPath(change.home)
-                  .pipe(Effect.orElseSucceed(() => change.home)),
-        };
+  const home = yield* canonicalHome(change.home);
   return yield* writer.checkpoint((state) =>
     Effect.gen(function* () {
-      yield* requireSharedHookFile(state, request, canonical);
+      yield* requireSharedHookFile(state, request, { enabled, home });
       const current = projectHookAdaptersOf(state.data, { _tag: "project-root", projectName });
       const changed = current.includes(adapter) !== enabled;
       const next = changed
@@ -186,7 +192,7 @@ export const setProjectHooks = Effect.fn("choices.setProjectHooks")(function* (
             enabled ? [...current, adapter] : current.filter((each) => each !== adapter),
           )
         : state;
-      return { state: next, value: { ...settingOf(next, request), changed } };
+      return { state: next, value: { ...settingOf(next, request, home), changed } };
     }),
   );
 });

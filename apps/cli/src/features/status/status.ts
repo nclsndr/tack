@@ -111,6 +111,7 @@ import {
   type StatusSource,
 } from "../../domain/status/status-schema.ts";
 import { slotProjectOf } from "../extensions/slot-input.ts";
+import { canonicalHome } from "../file-access.ts";
 
 /**
  * What status says about imports: the totals, and each problem that needs a look. A missing
@@ -235,6 +236,7 @@ const statusNamespace = (
   project: ProjectRecord | undefined,
   actualTargets: ReadonlyArray<string>,
   userLinks: ReadonlyArray<UserLink>,
+  home: string | undefined,
 ): StatusNamespace => {
   const choices = allChoices(state)
     .filter(
@@ -283,7 +285,7 @@ const statusNamespace = (
           profile: {
             application,
             issues: retained.issues,
-            delivery: profileDelivery(application, state.data),
+            delivery: profileDelivery(application, { ...state.data, home }),
           },
         }),
     desired,
@@ -721,6 +723,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
           ];
   const userTarget = selected.targets.find((target) => target._tag === "user")?.canonicalPath;
   const userLinks = userLinksOf(state, catalog, layers);
+  const home = yield* canonicalHome(stateOptions.homeDirectory);
   const namespaces = namespaceInputs
     .map(({ namespace, project }) =>
       statusNamespace(
@@ -731,6 +734,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
         project,
         project?.roots ?? (userTarget === undefined ? [] : [userTarget]),
         userLinks,
+        home,
       ),
     )
     .sort((left, right) =>
@@ -769,7 +773,11 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     observeGeneratedSkill,
   );
   // The hook entries a sync of the same targets would write, planned without writing.
-  const settingsEntries = yield* planHookEntries(state, catalog, plan, { force: false });
+  const settingsEntries = yield* planHookEntries(state, catalog, plan, {
+    force: false,
+    home: stateOptions.homeDirectory,
+    layers,
+  });
   const unsyncedHookEntries = yield* observeUnsyncedHookEntries(state, (target) =>
     scopeIncludesTarget(scope, target),
   );

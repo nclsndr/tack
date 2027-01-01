@@ -284,11 +284,11 @@ const selectedRemovalView = (command: SelectedCommand) =>
  * what takes them out.
  */
 const keptHookEntryLines = (
-  kept: KeptHookEntries | undefined,
+  kept: KeptHookEntries = [],
   until: string,
   style: Style,
 ): ReadonlyArray<string> =>
-  kept === undefined
+  kept.length === 0
     ? []
     : [
         ...kept.flatMap(({ settingsPath, hooks }) =>
@@ -652,8 +652,14 @@ export const projectRemoveView = removalView<"project-remove">(
           : labelLines("Fixed profile application", `${application.profileName}, dropped`, style),
         applied === undefined ? finalizeLines(plan.removal, style) : [],
         keptHookEntryLines(
-          plan.hookEntriesKept,
+          plan.hookEntriesKept?.filter(({ sharedFile }) => sharedFile === undefined),
           `They stay until project ${plan.project} is registered again, ${untilCleanAll}, or until you remove them by hand.`,
+          style,
+        ),
+        // No project's sync changes the user's own hook file, so registering it again is no way out.
+        keptHookEntryLines(
+          plan.hookEntriesKept?.filter(({ sharedFile }) => sharedFile !== undefined),
+          `They stay until \`${syncUser}\` or \`${syncEverywhere}\` takes them out, except those of a hook you also picked for yourself.`,
           style,
         ),
       ],

@@ -3,6 +3,7 @@ import { projectHookAdaptersOf, type ProjectHooksIntent } from "../state/state-i
 import {
   adapterRunsHook,
   hookFolderKeptOut,
+  sharedFileKeptOut,
   keepsHookFolderOut,
   selectedHookOf,
 } from "../settings-entries/planning.ts";
@@ -11,6 +12,7 @@ import {
   deliversKindTo,
   deliversKind,
   hookSettingsPath,
+  sharedHookFileIssue,
   sharedHookSettingsPath,
   managedLinkDestinationPath,
 } from "../adapters/adapter-layout.ts";
@@ -78,6 +80,7 @@ export const profileDelivery = (
     enabledExtensions,
     projects = [],
     hooks = [],
+    home,
   }: {
     readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
@@ -85,6 +88,8 @@ export const profileDelivery = (
     readonly projects?: ReadonlyArray<ProjectHooksIntent>;
     /** The catalog's hooks, so a hook a harness cannot run whole is listed as skipped for it. */
     readonly hooks?: ReadonlyArray<HookCatalogEntry>;
+    /** The operator's canonical home folder, whose hook files no project takes. */
+    readonly home: string | undefined;
   },
 ) => {
   const { namespace } = application;
@@ -158,6 +163,17 @@ export const profileDelivery = (
         const destination = isLinkableKind(kind)
           ? managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })
           : hookSettingsPath(adapter, target, projectHookAdapters);
+        const isShared =
+          isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target);
+        const issue =
+          isShared && destination !== undefined
+            ? sharedHookFileIssue(adapter, destination, home)
+            : undefined;
+        if (issue !== undefined)
+          return {
+            _tag: "skipped",
+            skip: { member: name, adapter, reason: `${adapter} ${sharedFileKeptOut[issue]}` },
+          };
         if (
           hook !== undefined &&
           destination !== undefined &&
@@ -167,10 +183,7 @@ export const profileDelivery = (
             _tag: "skipped",
             skip: { member: name, adapter, reason: `${adapter} ${hookFolderKeptOut}` },
           };
-        const shared =
-          isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target)
-            ? ", a file your team may commit"
-            : "";
+        const shared = isShared ? ", a file your team may commit" : "";
         return { _tag: "note", text: `${name}: ${adapter} → ${destination}${shared}` };
       }),
     );

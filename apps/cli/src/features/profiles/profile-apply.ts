@@ -17,6 +17,7 @@ import {
   profileDelivery,
   ProfileDeliverySkipSchema,
 } from "../../domain/profiles/profile-delivery.ts";
+import { canonicalHome } from "../file-access.ts";
 import { readRegisteredProfile, type RegisteredProfile } from "./profile-reference.ts";
 import { refuseRevisionsBackIntoUse } from "../snapshot/bundle-names.ts";
 import {
@@ -207,6 +208,7 @@ export const planProfileApply = Effect.fnUntraced(function* (
   ];
   const delivery = profileDelivery(application, {
     ...snapshot.state.data,
+    home: yield* canonicalHome(options.homeDirectory),
     hooks: (yield* staged.catalog).entries.filter((entry) => isEntryOfKind(entry, "hook")),
   });
   return {

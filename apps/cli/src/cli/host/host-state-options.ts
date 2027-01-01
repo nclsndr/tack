@@ -5,8 +5,9 @@ import { HostEnvironment } from "./host-environment.ts";
 
 /**
  * The state options the host reads from its environment: the state directory from `--state-dir`
- * (`stateDirectory`) or `TACK_STATE_DIR`, and `HOME`, which default state needs and which
- * `homeWhenConfigured` asks for even when a state directory is set.
+ * (`stateDirectory`) or `TACK_STATE_DIR`, and `HOME` whenever it is set. An unset `HOME` fails only
+ * where it is needed: to locate the default state, or when `homeWhenConfigured` asks for it even
+ * though a state directory is set.
  */
 export const hostStateOptions = Effect.fnUntraced(function* (
   stateDirectory: string | undefined,
@@ -37,20 +38,14 @@ export const hostStateOptions = Effect.fnUntraced(function* (
     );
   const configuredStateDirectory =
     stateDirectory ?? Option.getOrUndefined(environmentStateDirectory);
-  const needsHome = configuredStateDirectory === undefined || homeWhenConfigured;
   const located: StateOptions =
     configuredStateDirectory === undefined ? {} : { stateDirectory: configuredStateDirectory };
-  if (needsHome === false) return located;
-  const homeDirectory = yield* Config.String("HOME")
-    .parse(provider)
-    .pipe(
-      Effect.mapError(
-        () =>
-          new HostConfigurationError({
-            code: "home-directory-unavailable",
-            message: "The operator home directory is unavailable.",
-          }),
-      ),
-    );
-  return { ...located, homeDirectory } satisfies StateOptions;
+  const homeDirectory = hostEnvironment["HOME"];
+  if (homeDirectory !== undefined) return { ...located, homeDirectory } satisfies StateOptions;
+  return configuredStateDirectory === undefined || homeWhenConfigured
+    ? yield* new HostConfigurationError({
+        code: "home-directory-unavailable",
+        message: "The operator home directory is unavailable.",
+      })
+    : located;
 });

@@ -116,6 +116,28 @@ export const hookSettingsPath = (
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
+/** Why Tack keeps a project's hooks out of a root's shared hook file. */
+export const sharedHookFileIssues = ["user-file", "home-unknown"] as const;
+export type SharedHookFileIssue = (typeof sharedHookFileIssues)[number];
+
+/**
+ * Why a project may not have its hooks in a root's shared hook file: the file is the user's own, as
+ * for a root at the home folder, or nobody can tell, as the home folder is unknown. Absent when the
+ * file is the project's to write.
+ *
+ * @param home The operator's home folder, canonical as project roots are.
+ */
+export const sharedHookFileIssue = (
+  adapter: AdapterId,
+  settingsPath: string,
+  home: string | undefined,
+): SharedHookFileIssue | undefined => {
+  if (home === undefined) return "home-unknown";
+  return settingsPath === hookSettingsPath(adapter, { _tag: "user", canonicalPath: home })
+    ? "user-file"
+    : undefined;
+};
+
 /**
  * Whether an adapter delivers a kind to a target kind, a hook included in a project that turned its
  * project hooks on for the adapter.

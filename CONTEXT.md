@@ -498,8 +498,10 @@ _Avoid_: config, settings folder
 **Shared hook file**:
 A project root's settings file for hooks that its team may commit, such as Codex's `.codex/hooks.json`.
 Tack writes a project's hooks for an adapter there only while its project hooks are on, and the sync
-preview marks the file. Ownership, drift and `--force` work there as in any settings file. Claude
-Code has none Tack writes.
+preview marks the file. In a root at the operator's home folder the same path is the user's own
+settings file, so no project writes there, and an entry a project left there stays until a sync of
+the user takes it out. Ownership, drift and `--force` work there as in any
+settings file. Claude Code has none Tack writes.
 _Avoid_: committed settings, team file
 
 **Project hooks**:

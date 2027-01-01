@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { sharedHookFileIssue } from "../../domain/adapters/adapter-layout.ts";
 import { NamespaceSchema } from "../../domain/choices/choice-schema.ts";
 import {
   DroppedDocsAttachmentSchema,
@@ -17,6 +18,7 @@ import { profileApplicationFor } from "../../domain/profiles/profile-application
 import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
+import { canonicalHome } from "../file-access.ts";
 import { applyRemovalWithWriter, planWithBundleRevisions } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
@@ -44,7 +46,8 @@ export const ProjectRemovalPlanSchema = Schema.Struct({
   profileLayers: Schema.Array(DroppedProfileLayerSchema),
   /**
    * The hooks whose settings entries stay in each settings file of the project's roots, running,
-   * until the project is registered again; absent when there is none.
+   * until the project is registered again, or in the user's own hook file until a sync of the user;
+   * absent when there is none.
    */
   hookEntriesKept: Schema.optionalKey(KeptHookEntriesSchema),
 });
@@ -60,7 +63,11 @@ export const ProjectRemovalResultSchema = Schema.Struct({
 /** A validated project removal plan. */
 export type ProjectRemovalPlan = typeof ProjectRemovalPlanSchema.Type;
 
-const planFromState = Effect.fnUntraced(function* (state: State, projectName: string) {
+const planFromState = Effect.fnUntraced(function* (
+  state: State,
+  projectName: string,
+  homeDirectory: string | undefined,
+) {
   const project = state.data.projects.find((candidate) => candidate.name === projectName);
   if (project === undefined) return yield* new RemovalProjectNotFoundError({ projectName });
   const removal = planWithBundleRevisions(
@@ -71,10 +78,14 @@ const planFromState = Effect.fnUntraced(function* (state: State, projectName: st
     }),
   );
   const application = profileApplicationFor(state, { _tag: "project", projectName });
+  const home = yield* canonicalHome(homeDirectory);
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
     ({ target }) => target._tag === "project-root" && target.projectName === projectName,
-  );
+  ).map((kept) => {
+    const sharedFile = sharedHookFileIssue(kept.adapter, kept.settingsPath, home);
+    return sharedFile === "user-file" ? { ...kept, sharedFile } : kept;
+  });
   return {
     kind: "project-removal-plan",
     version: 1,
@@ -126,7 +137,7 @@ export const removeProject = Effect.fn("removal.removeProject")(function* (
 ) {
   return yield* previewOrApply(stateOptions, {
     apply: options.apply,
-    plan: ({ state }) => planFromState(state, projectName),
+    plan: ({ state }) => planFromState(state, projectName, stateOptions.homeDirectory),
     applyPlan,
   });
 });

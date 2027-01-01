@@ -70,7 +70,7 @@ it.layer(LiveTestLayer)("turning a project's hooks on and off", (test) => {
       );
       expect(refused).toMatchObject({ code: "project-hooks-home-unknown" });
       expect(current()).toEqual(withProject(["/work/app"]));
-      expect(yield* setProjectHooks(writer, codexInApp, { enabled: false })).toMatchObject({
+      expect(yield* setProjectHooks(writer, codexInApp, { enabled: false, home })).toMatchObject({
         enabled: false,
         changed: false,
       });
@@ -86,9 +86,23 @@ it.layer(LiveTestLayer)("turning a project's hooks on and off", (test) => {
         adapterEnabled: false,
         files: ["/work/app/.codex/hooks.json", "/work/app-next/.codex/hooks.json"],
       };
-      expect(yield* listProjectHooks(state, undefined)).toEqual([{ ...setting, enabled: false }]);
-      yield* setProjectHooks(writer, codexInApp, { enabled: true, home: "/home/ada" });
-      expect(yield* listProjectHooks(current(), "app")).toEqual([{ ...setting, enabled: true }]);
+      const home = "/home/ada";
+      expect(yield* listProjectHooks(state, undefined, home)).toEqual([
+        { ...setting, enabled: false },
+      ]);
+      yield* setProjectHooks(writer, codexInApp, { enabled: true, home });
+      expect(yield* listProjectHooks(current(), "app", home)).toEqual([
+        { ...setting, enabled: true },
+      ]);
+      // A root at the home folder has the user's own file, which the project does not write.
+      expect(yield* listProjectHooks(current(), "app", "/work/app-next")).toEqual([
+        { ...setting, enabled: true, files: ["/work/app/.codex/hooks.json"] },
+      ]);
+      // Turning the hooks off names the same files, as no project sync cleans the user's own.
+      const { writer: other } = memoryWriter(current());
+      expect(
+        yield* setProjectHooks(other, codexInApp, { enabled: false, home: "/work/app-next" }),
+      ).toMatchObject({ changed: true, files: ["/work/app/.codex/hooks.json"] });
       // With a second project, the name narrows the list to its own setting.
       const site = {
         name: "site",
@@ -99,9 +113,9 @@ it.layer(LiveTestLayer)("turning a project's hooks on and off", (test) => {
       const both = { ...state, data: { ...state.data, projects: [...state.data.projects, site] } };
       const named = (settings: Effect.Success<ReturnType<typeof listProjectHooks>>) =>
         settings.map(({ projectName }) => projectName);
-      expect(named(yield* listProjectHooks(both, undefined))).toEqual(["app", "site"]);
-      expect(named(yield* listProjectHooks(both, "site"))).toEqual(["site"]);
-      expect(yield* Effect.flip(listProjectHooks(state, "site"))).toMatchObject({
+      expect(named(yield* listProjectHooks(both, undefined, home))).toEqual(["app", "site"]);
+      expect(named(yield* listProjectHooks(both, "site", home))).toEqual(["site"]);
+      expect(yield* Effect.flip(listProjectHooks(state, "site", home))).toMatchObject({
         code: "choice-project-not-found",
         projectName: "site",
       });
