@@ -60,12 +60,16 @@ export const withReferences = (style: Style, references: ReferenceIndex): Style 
 export const makeStyle = (options: {
   readonly color: boolean;
   readonly homeDirectory: string | undefined;
+  /** The home folder with its symbolic links resolved, as project roots are; the same by default. */
+  readonly canonicalHome?: string | undefined;
   readonly width: number;
   /** The catalog the references are read from; without it a reference keeps the registration ID. */
   readonly references?: ReferenceIndex;
 }): Style => {
   const index = options.references;
-  const home = options.homeDirectory;
+  const homes = [options.homeDirectory, options.canonicalHome].filter(
+    (home) => home !== undefined && home !== "",
+  );
   return {
     bold: paint(options.color, 1, 22),
     dim: paint(options.color, 2, 22),
@@ -74,10 +78,10 @@ export const makeStyle = (options: {
     green: paint(options.color, 32, 39),
     cyan: paint(options.color, 36, 39),
     width: Math.max(40, Math.min(options.width, 160)),
-    path: (absolutePath) =>
-      home !== undefined && home !== "" && absolutePath.startsWith(`${home}/`)
-        ? `~${absolutePath.slice(home.length)}`
-        : absolutePath,
+    path: (absolutePath) => {
+      const home = homes.find((each) => absolutePath.startsWith(`${each}/`));
+      return home === undefined ? absolutePath : `~${absolutePath.slice(home.length)}`;
+    },
     reference: (address) =>
       index === undefined
         ? `${address.sourceRegistrationId}:${address.name}`

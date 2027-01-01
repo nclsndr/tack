@@ -796,6 +796,8 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           const linkedHome = path.join(path.dirname(world.homeDirectory), "linked-home");
           yield* fs.symlink(world.homeDirectory, linkedHome);
           const linked = { ...world, homeDirectory: linkedHome };
+          // The project's row names the file as the user's rows do, not by the link's target.
+          expect(flat(yield* humanTack(linked, ["sync", ...project]))).toContain(skipped);
           expectSuccess(yield* hostTack(linked, ["sync", ...project, "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
           expectSuccess(yield* hostTack(linked, ["sync", "--user", "--apply"]));
@@ -918,6 +920,18 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           yield* writtenByEarlierTack();
           expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+
+          // Removing the project leaves that entry to the user's sync, as its preview says.
+          const remove = ["project", "remove", "workspace"];
+          expect(flat(yield* humanTack(world, remove))).toContain(
+            "Hook entries stay in ~/.codex/hooks.json and keep running: review-batches. They stay until `tack sync --user --apply` or `tack sync --all --apply` takes them out",
+          );
+          expectSuccess(yield* hostTack(world, [...remove, "--apply"]));
+          yield* hostTack(world, ["sync", "--user", "--apply"]);
+          expect(JSON.parse(yield* fs.readFileString(userFile)).hooks).not.toHaveProperty(
+            "UserPromptSubmit",
+            [reviewGroup],
+          );
         }),
       ),
   );

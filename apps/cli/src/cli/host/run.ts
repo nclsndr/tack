@@ -1,4 +1,5 @@
 import { Context, Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
+import { canonicalHome } from "../../features/file-access.ts";
 import { harnessesFoundIn } from "../../features/setup/machine-init.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import {
@@ -131,10 +132,13 @@ type Output = {
 
 const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Output) {
   const stdio = yield* Stdio.Stdio;
+  const homeDirectory = output.terminal.environment["HOME"];
+  const resolvedHome = yield* canonicalHome(homeDirectory);
   const styleWith = (references: ReferenceIndex | undefined) =>
     makeStyle({
       color: output.format !== "json" && colorEnabled(output.terminal),
-      homeDirectory: output.terminal.environment["HOME"],
+      homeDirectory,
+      canonicalHome: resolvedHome,
       width: output.terminal.columns,
       ...(references === undefined ? {} : { references }),
     });

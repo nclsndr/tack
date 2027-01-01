@@ -160,6 +160,9 @@ Without this step, three commands leave the hooks running, and their previews li
 | `tack project remove`  | `tack project add` with `--apply`, which registers the project again without its picks. |
 | `tack adapter disable` | `tack adapter enable` with `--apply`, then the steps above.                             |
 
+When a root of the removed project is your home folder, its `.codex/hooks.json` is your own Codex hook
+file: there `tack sync --user --apply` takes the project's hooks out, and registering the project again does not.
+
 After any of them, `tack state clean --all --apply` also takes the hooks out, with every link Tack
 made, and the next `tack sync --all --apply` writes what is still selected again. You can also remove
 the entries by hand. Until then, `tack status` lists those no sync plans under

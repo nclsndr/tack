@@ -46,13 +46,15 @@ export const settingsEntryRecordIdentity = (
 
 /**
  * The hooks whose settings entries a removal leaves in one settings file, where they keep running:
- * the file, its adapter, and the hooks' names in code-unit order.
+ * the file, its adapter, and the hooks' names in code-unit order. `sharedFile` marks the user's own
+ * hook file among those of a project's roots, whose entries the next sync of the user takes out.
  */
 export const KeptHookEntriesSchema = Schema.Array(
   Schema.Struct({
     settingsPath: CanonicalPathSchema,
     adapter: AdapterIdSchema,
     hooks: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+    sharedFile: Schema.optionalKey(Schema.Literal("user-file")),
   }),
 );
 /** The hooks whose settings entries stay, per settings file. */
