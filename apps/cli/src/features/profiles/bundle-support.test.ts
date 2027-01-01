@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { scriptText } from "@tackup/test-kit/texts";
 import { inspectBundleSupport, inspectReaderBundleSupport } from "./bundle-support.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import { nodeBundleScanner } from "../../platform/bundles/bundle-scanner.ts";
@@ -69,6 +70,21 @@ it("requires explicit external package, lock and setup facts without installatio
       [],
     ),
   ).toEqual([]);
+});
+it("counts no package for the script API, which the running Tack provides, but still for every other import", () => {
+  const api = scriptText("return null;");
+  const importing = (name: string) =>
+    inspectBundleSupport(nodeBundleScanner, [file("run.ts", `import "${name}"; ${api}`)], []).map(
+      (finding) => finding.message,
+    );
+  expect(inspectBundleSupport(nodeBundleScanner, [file("run.ts", api)], [])).toEqual([]);
+  expect(importing("left-pad")).toEqual([
+    expect.stringContaining("imports left-pad without included package/lock facts"),
+  ]);
+  // Tack provides the API by its exact name only, so a run cannot import a path below it.
+  expect(importing("@tackup/cli/core")).toEqual([
+    expect.stringContaining("imports @tackup/cli without included package/lock facts"),
+  ]);
 });
 it("includes Markdown assets and MDX modules without treating fenced examples as executable support", () => {
   const markdown = file(

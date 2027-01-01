@@ -1,5 +1,6 @@
 import type { BundleReference } from "../../domain/bundles/bundle-reference.ts";
 import type { BundleScannerShape } from "../../services/bundle-scanner.ts";
+import { publishedPackageName } from "@tackup/definitions";
 import { Schema } from "effect";
 import { posixPath } from "../../domain/identity/portable.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
@@ -27,7 +28,9 @@ export const inspectBundleSupport = (
   entries: ReadonlyArray<ArchiveEntry>,
   prerequisites: ReadonlyArray<string>,
 ): ReadonlyArray<ProfilePlanFinding> => {
-  const builtins = new Set(scanner.builtinModules);
+  // What a bundle's code imports without a package: the runtime's modules, and the script API, which
+  // the Tack that runs a script provides by this exact name.
+  const provided = new Set([...scanner.builtinModules, publishedPackageName]);
   const files = new Map(
     entries.filter((entry) => entry.kind === "file").map((entry) => [entry.path, entry]),
   );
@@ -83,7 +86,7 @@ export const inspectBundleSupport = (
       .filter((reference) => reference.kind === "module")
       .map((reference) => ({ path: reference.value }));
     for (const imported of imports) {
-      if (builtins.has(imported.path)) continue;
+      if (provided.has(imported.path)) continue;
       if (imported.path.startsWith(".")) {
         const resolved = posixPath.normalize(
           posixPath.join(posixPath.dirname(entry.path), imported.path),
