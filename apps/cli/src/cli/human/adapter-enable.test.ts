@@ -93,7 +93,13 @@ const withHookFile = (envelope: PublicEnvelope) => {
             ...applied,
             sync: {
               ...objectOf(applied["sync"]),
-              settingsEntries: [{ _tag: "applied", settingsPath: hookFile.settingsPath }],
+              settingsEntries: [
+                {
+                  _tag: "applied",
+                  settingsPath: hookFile.settingsPath,
+                  target: hookFile.target,
+                },
+              ],
             },
           },
         }),

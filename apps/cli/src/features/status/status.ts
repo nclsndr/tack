@@ -776,6 +776,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   const settingsEntries = yield* planHookEntries(state, catalog, plan, {
     force: false,
     home: stateOptions.homeDirectory,
+    layers,
   });
   const unsyncedHookEntries = yield* observeUnsyncedHookEntries(state, (target) =>
     scopeIncludesTarget(scope, target),

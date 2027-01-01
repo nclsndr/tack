@@ -741,7 +741,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           const userFile = path.join(world.homeDirectory, ".codex", "hooks.json");
           const statePath = path.join(world.stateDirectory, "state.json");
           const skipped =
-            "~/.codex/hooks.json · codex skip review-batches · codex reads your own hooks from this project's root at your home folder";
+            "~/.codex/hooks.json · codex · project workspace skip review-batches · codex reads your own hooks from this project's root at your home folder";
           const preview = flat(yield* humanTack(world, ["sync", ...project]));
           expect(preview).toContain(skipped);
           expect(preview).toContain(
@@ -770,10 +770,42 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             yield* write(userFile, JSON.stringify(both));
           });
           yield* writtenByEarlierTack();
-          expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
+          const takesOut = "tack sync --user --apply";
+          const left = "stays review-batches · recorded for this project";
+          const upToDate = flat(yield* humanTack(world, ["sync", ...project, "--apply"]));
+          expect(upToDate).toContain(left);
+          expect(upToDate).toContain(takesOut);
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+          // A sync that takes it out itself has nothing to suggest.
+          const everywhere = flat(yield* humanTack(world, ["sync", "--all"]));
+          expect(everywhere).toContain("remove review-batches");
+          expect(everywhere).not.toContain(left);
+          expect(everywhere).not.toContain(takesOut);
           expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+
+          // A HOME spelled through a symbolic link names the same file, so its records are found.
+          yield* writtenByEarlierTack();
+          const linkedHome = path.join(path.dirname(world.homeDirectory), "linked-home");
+          yield* fs.symlink(world.homeDirectory, linkedHome);
+          const linked = { ...world, homeDirectory: linkedHome };
+          expectSuccess(yield* hostTack(linked, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+          expectSuccess(yield* hostTack(linked, ["sync", "--user", "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+          expect(JSON.parse(yield* fs.readFileString(statePath)).data.settingsEntries).toEqual([
+            sharedRecord,
+          ]);
+
+          // A file the project's sync only skips is not read: its faults are for the user's sync.
+          yield* fs.writeFileString(userFile, "{ not json");
+          const codesOf = (scope: ReadonlyArray<string>) =>
+            hostTack(world, ["sync", ...scope]).pipe(
+              Effect.map((run) => decodeEnvelope(run.stdout).diagnostics.map(({ code }) => code)),
+            );
+          expect(yield* codesOf(project)).not.toContain("settings-file-unreadable");
+          expect(yield* codesOf(["--user"])).toContain("settings-file-unreadable");
+          yield* fs.writeFileString(userFile, JSON.stringify(own));
 
           // From then on, syncs of any scope and in any order change nothing.
           const settled = yield* fs.readFileString(statePath);
@@ -798,6 +830,8 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             expectSuccess(yield* hostTack(world, ["sync", ...scope, "--apply"]));
             expect(JSON.parse(yield* fs.readFileString(userFile)), scope.join(" ")).toEqual(both);
           }
+          // It is the user's now, so the project's sync does not offer to take it out.
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).not.toContain(takesOut);
           // Edited by the user, it is drift to the user's sync, and still nothing to the project's.
           const edited = {
             hooks: { ...own.hooks, UserPromptSubmit: [{ ...reviewGroup, matcher: "edited" }] },
@@ -813,10 +847,14 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           // Without a home folder to compare with, no root's file is written or cleaned.
           const homeless = { ...world, homeDirectory: "" };
           expect(flat(yield* humanTack(homeless, ["sync", ...project]))).toContain(
-            `${shared} · codex skip review-batches · codex may read your own hooks from this project's root, which Tack cannot tell without your home folder`,
+            `${shared} · codex · project workspace skip review-batches · codex may read your own hooks from this project's root, which Tack cannot tell without your home folder`,
           );
           expectSuccess(
             yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", ...project]),
+          );
+          // The cost of not knowing: a hook no longer picked stays, and the preview says what to do.
+          expect(flat(yield* humanTack(homeless, ["sync", ...project]))).toContain(
+            "stays review-batches · no longer selected, but codex may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME, then sync again",
           );
           expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({

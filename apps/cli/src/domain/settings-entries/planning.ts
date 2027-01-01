@@ -344,9 +344,11 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
       : decideRecorded(each.hook, each.record, document, owned, input.force),
   );
   const selectedActions = actionsOf(decisions);
-  const deselected = new Map(
-    [...recordOf].filter(([identity]) => selected.has(identity) === false),
+  // Each record, not each hook: two spellings of one file's path may each hold a record of a hook.
+  const deselected = input.records.filter(
+    ({ resource }) => selected.has(resourceAddressIdentity(resource)) === false,
   );
+  const leaving = new Set(deselected.map(({ resource }) => resourceAddressIdentity(resource)));
   // An edited copy that this plan replaces for a selected hook goes, so no leaving hook leaves it.
   const replaced = selectedActions.flatMap((action) =>
     action._tag === "entry-replace" ? action.replaces : [],
@@ -354,7 +356,7 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
   // Each deselected record gets an action below, so applying the plan finds these same claims.
   const claimed = claimedHandlers(
     input.fileRecords.filter(
-      ({ resource }) => deselected.has(resourceAddressIdentity(resource)) === false,
+      ({ resource }) => leaving.has(resourceAddressIdentity(resource)) === false,
     ),
     selectedActions,
   );
@@ -362,7 +364,7 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
     ...base,
     actions: [
       ...selectedActions,
-      ...[...deselected.values()].map((record) =>
+      ...deselected.map((record) =>
         decideDeselected(record, document, [...owned, ...replaced], claimed),
       ),
     ],
@@ -451,7 +453,8 @@ export const actionResource = (action: SettingsEntryAction) =>
 
 /**
  * The entry records after applying a file's actions: each action's hook gets the record it leaves,
- * or loses its record. Every other record stays as it was.
+ * or loses its record, which may spell the file's path another way than the plan. Every other record
+ * stays as it was.
  */
 export const recordsAfter = (
   records: ReadonlyArray<SettingsEntryRecord>,
@@ -459,10 +462,11 @@ export const recordsAfter = (
 ): ReadonlyArray<SettingsEntryRecord> => {
   const touched = new Set(
     plan.actions.map((action) =>
-      settingsEntryRecordIdentity({
-        settingsPath: plan.settingsPath,
-        resource: actionResource(action),
-      }),
+      settingsEntryRecordIdentity(
+        "record" in action
+          ? action.record
+          : { settingsPath: plan.settingsPath, resource: action.resource },
+      ),
     ),
   );
   return [

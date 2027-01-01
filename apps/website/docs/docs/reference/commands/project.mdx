@@ -247,9 +247,13 @@ folder, and refuses with `project-hooks-home-unknown`.
 Every sync follows the same rule. When your home folder joins the project after you turned the hooks
 on, such as with [`tack project refresh`](#tack-project-refresh), the project's other roots keep
 their hooks and Tack writes none of them into your own file: the preview lists them there as `skip`,
-and the next `tack sync --user` or `tack sync --all` takes out any that the project had written. To run such a hook in
-Codex yourself, pick it with `--user`. While the project's hooks are on and `HOME` is unset or empty,
-`tack sync --project NAME` writes no Codex hook in any root, and lists the hooks as `skip`.
+and the next `tack sync --user` or `tack sync --all` takes out any that the project had written. Until
+then `tack sync --project NAME` lists each of those as `stays`, with that command under `Next`. To run such a hook in
+Codex yourself, pick it with `--user`.
+
+While the project's hooks are on and `HOME` is unset or empty, `tack sync --project NAME` writes no
+Codex hook in any root and takes none out. It lists the selected hooks as `skip` and those no longer
+selected as `stays`: set `HOME`, then sync again.
 
 ## tack project hooks disable
 

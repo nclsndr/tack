@@ -38,7 +38,12 @@ import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
 import { keptByText } from "../human/view.ts";
-import { entryActionWords, settingsEntryCounts, skipReason } from "../human/hook-entries.ts";
+import {
+  entryActionWords,
+  settingsEntryCounts,
+  skipReason,
+  stayingReason,
+} from "../human/hook-entries.ts";
 import { actionResource } from "../../domain/settings-entries/planning.ts";
 import { issueLines, namespaceText, plural } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
@@ -311,6 +316,7 @@ export const makeExplorerEditor = (options: {
           if (!conflictTags.has(cause.code)) lines.push(`  note        ${cause.code}`);
         const entryLines = plan.settingsEntries.flatMap((file) => {
           const at = pathFrom(file.target.canonicalPath, file.settingsPath, style);
+          const { staying } = file;
           return [
             ...file.actions.map(
               (action) =>
@@ -320,6 +326,12 @@ export const makeExplorerEditor = (options: {
               (skipped) =>
                 `  skip        ${at}  ${labelled(skipped.resource, style)} (${skipReason(file.adapter, skipped)})`,
             ),
+            ...(staying === undefined
+              ? []
+              : staying.resources.map(
+                  (resource) =>
+                    `  stays       ${at}  ${labelled(resource, style)} (${stayingReason(file.adapter, staying)})`,
+                )),
             ...file.conflicts.map(
               (conflict) => `  conflict    ${at}  ${conflict._tag} (left untouched)`,
             ),

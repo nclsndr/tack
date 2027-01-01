@@ -95,6 +95,7 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       expect(yield* applyHookEntries(writer, [plan])).toEqual([
         {
           settingsPath,
+          target: plan.target,
           _tag: "failed",
           issue: "not-json",
         },
@@ -117,6 +118,7 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       expect(applied).toEqual([
         {
           settingsPath,
+          target: plan.target,
           _tag: "failed",
           issue: "cannot-write",
         },
@@ -135,7 +137,7 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       yield* fs.chmod(settingsPath, 0o444);
       const { writer, checkpoints } = countingWriter();
       expect(yield* applyHookEntries(writer, [plan])).toEqual([
-        { settingsPath, _tag: "failed", issue: "cannot-write" },
+        { settingsPath, target: plan.target, _tag: "failed", issue: "cannot-write" },
       ]);
       expect(yield* fs.readFileString(settingsPath)).toBe('{ "model": "opus" }\n');
       expect((yield* fs.stat(settingsPath)).mode & 0o777).toBe(0o444);
@@ -150,7 +152,9 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
       yield* fs.symlink(target, settingsPath);
       const { writer } = countingWriter();
-      expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([
+        { _tag: "applied", settingsPath, target: plan.target },
+      ]);
       expect(yield* fs.readLink(settingsPath)).toBe(target);
       expect(JSON.parse(yield* fs.readFileString(target))).toEqual({
         hooks: { Stop: [reviewGroup] },
@@ -170,7 +174,9 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
       yield* fs.makeDirectory(path.dirname(settingsPath), { recursive: true });
       yield* fs.symlink(hop, settingsPath);
       const { writer } = countingWriter();
-      expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([
+        { _tag: "applied", settingsPath, target: plan.target },
+      ]);
       expect(yield* fs.readLink(settingsPath)).toBe(hop);
       expect(yield* fs.readLink(hop)).toBe(real);
       expect(JSON.parse(yield* fs.readFileString(real))).toEqual({
@@ -189,7 +195,7 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
         actions: [{ _tag: "entry-retire", record, reason: "absent", left: [] }],
       };
       expect(yield* applyHookEntries(writer, [retire])).toEqual([
-        { _tag: "applied", settingsPath },
+        { _tag: "applied", settingsPath, target: plan.target },
       ]);
       expect(yield* fs.exists(path.dirname(settingsPath))).toBe(false);
       expect(checkpoints).toEqual([[]]);
@@ -208,7 +214,9 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
         ...plan,
         actions: [{ _tag: "entry-adopt", resource: record.resource, entries: record.entries }],
       };
-      expect(yield* applyHookEntries(writer, [adopt])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* applyHookEntries(writer, [adopt])).toEqual([
+        { _tag: "applied", settingsPath, target: plan.target },
+      ]);
       expect(yield* fs.readFileString(settingsPath)).toBe(text);
       expect(checkpoints).toEqual([[record]]);
     }),
@@ -258,7 +266,9 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
     Effect.gen(function* () {
       const { fs, settingsPath, plan } = yield* settingsPlan;
       const { writer, checkpoints } = countingWriter();
-      expect(yield* applyHookEntries(writer, [plan])).toEqual([{ _tag: "applied", settingsPath }]);
+      expect(yield* applyHookEntries(writer, [plan])).toEqual([
+        { _tag: "applied", settingsPath, target: plan.target },
+      ]);
       expect(JSON.parse(yield* fs.readFileString(settingsPath))).toEqual({
         hooks: { Stop: [{ hooks: [{ type: "command", command: "review" }] }] },
       });

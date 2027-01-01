@@ -564,7 +564,13 @@ describe("sync view", () => {
       kind: "sync-application",
       resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
       mounts: [],
-      settingsEntries: [{ settingsPath: "/Users/ada/.claude/settings.json", ...file }],
+      settingsEntries: [
+        {
+          settingsPath: "/Users/ada/.claude/settings.json",
+          target: record("review").target,
+          ...file,
+        },
+      ],
     });
     const applied = rendered(application({ _tag: "applied" }));
     expect(applied).toContain("No link changed; 2 other changes applied.");
@@ -664,7 +670,9 @@ describe("sync view", () => {
       kind: "sync-application",
       resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
       mounts: [],
-      settingsEntries: [{ _tag: "applied", settingsPath: record.settingsPath }],
+      settingsEntries: [
+        { _tag: "applied", settingsPath: record.settingsPath, target: record.target },
+      ],
     });
     expect(applied).toContain(
       "rewrote fmt · replaced `lab-fmt --all` under PostToolUse `Edit|Write` · wrote beside: could not tell which handler was `lab-lint` under PostToolUse `Edit|Write` · wrote beside `user-own` under PostToolUse `Edit|Write`, which does not run Tack's command",
@@ -746,8 +754,70 @@ describe("sync view", () => {
         "skip guard · codex reads this project's hooks from a file your team may commit, and",
     );
     expect(flat(renderDedicated(envelope, plainStyle))).toContain(
-      "hooks.json · codex skip audit · codex reads your own hooks from this project's root at your home folder",
+      "hooks.json · codex · project home skip audit · codex reads your own hooks from this project's root at your home folder",
     );
     expectViewContract(envelope);
+  });
+
+  it("tells the user's plan of a file from the plan of a project that only keeps hooks out of it", () => {
+    const settingsPath = "/Users/ada/.codex/hooks.json";
+    const user = { _tag: "user", canonicalPath: "/Users/ada" };
+    const project = { _tag: "project-root", canonicalPath: "/Users/ada", projectName: "home" };
+    const resource = {
+      kind: "hook",
+      name: "audit",
+      sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+    };
+    const entries = [
+      { event: "Stop", group: { hooks: [{ type: "command", command: "lab-audit" }] } },
+    ];
+    const base = { settingsPath, adapter: "codex", conflicts: [] };
+    const plan = {
+      kind: "sync-plan",
+      resources: humanFixture("plan-after").plan,
+      mounts: [],
+      settingsEntries: [
+        {
+          ...base,
+          target: project,
+          actions: [],
+          skipped: [
+            { resource, events: [], handlerTypes: [], handlerKeys: [], sharedFile: "user-file" },
+          ],
+          staying: { sharedFile: "user-file", resources: [{ ...resource, name: "lint" }] },
+        },
+        {
+          ...base,
+          target: user,
+          actions: [{ _tag: "entry-add", resource: { ...resource, name: "guard" }, entries }],
+          skipped: [],
+        },
+      ],
+    };
+    const applied = (file: Record<string, unknown>) =>
+      envelopeOf({
+        command: "sync",
+        plan,
+        applied: {
+          kind: "sync-application",
+          resources: { kind: "skill-reconciliation-application", units: [], version: 1 },
+          mounts: [],
+          settingsEntries: [{ settingsPath, ...file }],
+        },
+      });
+    const written = applied({ _tag: "applied", target: user });
+    const text = flat(renderDedicated(written, plainStyle));
+    expect(text).toContain("hooks.json · codex · project home skip audit");
+    expect(text).toContain(
+      "stays lint · recorded for this project, and a sync of the user takes it out",
+    );
+    expect(text).toContain("hooks.json · codex wrote guard");
+    expect(text).toContain("tack sync --user --apply");
+    expect(text).not.toContain("not written");
+    // An application of another target's plan for the file says nothing of this one.
+    expect(
+      flat(renderDedicated(applied({ _tag: "applied", target: project }), plainStyle)),
+    ).toContain("hooks.json · codex · not written write guard");
+    expectViewContract(written);
   });
 });

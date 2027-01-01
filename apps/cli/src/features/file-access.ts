@@ -19,14 +19,18 @@ export const writeFileStaged = Effect.fnUntraced(function* (
   }).pipe(Effect.onError(() => fileSystem.remove(staging, { force: true }).pipe(Effect.ignore)));
 });
 
+/** A folder with its symbolic links resolved, or as it was named when they cannot be. */
+export const resolvedFolder = Effect.fnUntraced(function* (folder: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
+});
+
 /**
  * The operator's home folder with its symbolic links resolved, as project roots are, so the two
  * compare. An empty `HOME` names no folder, so it is as unknown as an unset one.
  */
 export const canonicalHome = Effect.fnUntraced(function* (home: string | undefined) {
-  if (home === undefined || home.length === 0) return undefined;
-  const fileSystem = yield* FileSystem.FileSystem;
-  return yield* fileSystem.realPath(home).pipe(Effect.orElseSucceed(() => home));
+  return home === undefined || home.length === 0 ? undefined : yield* resolvedFolder(home);
 });
 
 /** What one failed filesystem call touched and why it failed, in terms an operator can act on. */

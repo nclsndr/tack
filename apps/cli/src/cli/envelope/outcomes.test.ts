@@ -286,7 +286,7 @@ describe("hook entries of a sync", () => {
           resources: undefined,
           mounts: [],
           pendingRemovals: [],
-          settingsEntries: [{ _tag: "failed", settingsPath, issue }],
+          settingsEntries: [{ _tag: "failed", settingsPath, target, issue }],
         },
       },
       undefined,

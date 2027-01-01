@@ -130,17 +130,32 @@ export const SettingsFilePlanSchema = Schema.Struct({
   conflicts: Schema.Array(SettingsEntryConflictSchema),
   /** Selected hooks the harness does not get, as it cannot run them whole. */
   skipped: Schema.Array(SkippedHookSchema),
+  /**
+   * The project's hooks that Tack recorded in a shared hook file it may not change, as `sharedFile`
+   * says, and that no longer belong there: their entries stay, and keep running.
+   */
+  staying: Schema.optionalKey(
+    Schema.Struct({
+      sharedFile: Schema.Literals(sharedHookFileIssues),
+      resources: Schema.Array(HookAddressSchema).check(Schema.isMinLength(1)),
+    }),
+  ),
 });
 export type SettingsFilePlan = typeof SettingsFilePlanSchema.Type;
 
 /**
  * What applying one settings file's plan did: `applied`, or `failed` and left unchanged, with the
- * file's issue when it was read again, or `cannot-write` when the write failed.
+ * file's issue when it was read again, or `cannot-write` when the write failed. The file and its
+ * target name the plan, as two targets may each have a plan for one file.
  */
 export const SettingsFileApplicationSchema = Schema.Union([
-  Schema.TaggedStruct("applied", { settingsPath: CanonicalPathSchema }),
+  Schema.TaggedStruct("applied", {
+    settingsPath: CanonicalPathSchema,
+    target: ManagedLinkTargetSchema,
+  }),
   Schema.TaggedStruct("failed", {
     settingsPath: CanonicalPathSchema,
+    target: ManagedLinkTargetSchema,
     issue: Schema.Union([SettingsIssueSchema, Schema.Literal("cannot-write")]),
   }),
 ]);
