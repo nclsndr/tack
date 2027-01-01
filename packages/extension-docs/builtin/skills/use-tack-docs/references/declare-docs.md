@@ -44,7 +44,7 @@ The reader refuses any other key, an empty pattern, a pattern that starts with `
 
 A `navigation`, `layouts` or `components` module that does not compile, or that imports a file or a package that cannot be found, is refused the same way: its docs resource loads no document, in the reader, in `docs search` and in `docs`.
 
-`Navigation` receives `pages`, `current` and `children`: the pages that match the search and filters, across every attached docs resource, the page on screen, and the built-in page list. Each layout receives `page` and `children`: the page on screen and its content. A document picks a layout with `layout` in its frontmatter; the one named `default` applies to the others.
+`Navigation` receives `pages`, `current` and `children`: the pages that match the search and filters, across every attached docs resource, the page on screen, and the built-in page list. Each layout receives `page` and `children`: the page on screen and its content. A document names its layout with `layout` in its frontmatter; the one named `default` applies to the others.
 
 ## What documents import
 

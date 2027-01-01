@@ -3,12 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { repositoryRoot } from "../support/paths.ts";
 
-const read = (path: string) => readFileSync(join(repositoryRoot, path), "utf8");
-
 /** The props the reader hands to one kind of source module, from the type it renders them by. */
 const propsOf = (module: "Navigation" | "layouts"): ReadonlyArray<string> => {
   const props = new RegExp(`\\b${module}\\?: [^{;]*\\{([^}]*)\\}`, "u").exec(
-    read("packages/docs/src/runtime.tsx"),
+    readFileSync(join(repositoryRoot, "packages/docs/src/runtime.tsx"), "utf8"),
   );
   return [...(props?.[1] ?? "").matchAll(/(\w+)\??:/gu)].map((match) => match[1] ?? "");
 };
@@ -29,6 +27,7 @@ describe.each([
   ] as const)("names every prop the reader gives to $module", ({ module, opening }) => {
     const props = propsOf(module);
     expect(props).toContain("children");
-    expect(namesAfter(read(path), opening)).toEqual(props);
+    const text = readFileSync(join(repositoryRoot, path), "utf8");
+    expect(namesAfter(text, opening)).toEqual(props);
   });
 });
