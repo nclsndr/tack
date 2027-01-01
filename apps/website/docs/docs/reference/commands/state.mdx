@@ -141,8 +141,9 @@ While a removal is still owed,
 the state stays, and so does each generated skill a link that removal concerns points at. A second
 `tack state reset --apply` retries all of it and deletes the state once it settles. When only links
 and docs mounts are owed, `tack state clean --pending --all --apply` does the same; it leaves the hook
-entries, which the second reset takes out. The preview of each says so when it deletes the state, and
-`deletesState` in its JSON plan is `true`. A fixed
+entries, which the second reset takes out. The preview of each says that the state is deleted once the
+cleanup settles, with `deletesState` in its JSON plan, unless hook entries stay in a settings file Tack
+cannot read. A fixed
 profile application also ends with a reset, and the content of each applied
 [bundle](./bundle#when-a-revision-goes) goes with it: the preview lists each bundle revision. One that
 a removal still owed or a hook entry refers to stays with the state.

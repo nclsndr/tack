@@ -122,8 +122,9 @@ const RemovalPlanFieldsSchema = Schema.Struct({
    */
   bundleRevisions: Schema.optionalKey(BundleRevisionPlanSchema),
   /**
-   * Present when the state document goes too once everything the plan removes settles: from a reset,
-   * and from the retry of one that did not finish.
+   * Present when the state document goes too once every link the plan names is gone, one that is
+   * blocked now included: from a reset, and from the retry of one that did not finish. Absent when
+   * hook entries stay, as in a settings file Tack cannot read, since the state keeps their records.
    */
   deletesState: Schema.optionalKey(Schema.Literal(true)),
   expectedPendingRemovals: ReportedPendingRemovalCollectionSchema,

@@ -7,6 +7,7 @@ import { ChildProcessSpawner } from "effect/process";
 import { decodeState } from "../../src/domain/state/state-codec.ts";
 import { managedLinkDestinationPath } from "../../src/domain/adapters/adapter-layout.ts";
 import { flat, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
+import { hintsIn } from "#test/support/hints.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 
 const reconcile = (selector: ReadonlyArray<string>) => ["sync", ...selector, "--apply"];
@@ -140,6 +141,18 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           expect(yield* fileSystem.exists(statePath)).toBe(deletes === false);
         }),
       ),
+  );
+
+  resetIt.effect("names the --apply of a reset that has only the state to delete", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        // No adapter is enabled, so the world holds no link.
+        const { plan, next } = expectSuccess(yield* hostTack(fixture, ["state", "reset"]));
+        expect(plan).toMatchObject({ actions: [], deletesState: true });
+        expect(next).toEqual(["tack state reset --apply"]);
+        expect(hintsIn(yield* humanTack(fixture, ["state", "reset"]))).toEqual(next);
+      }),
+    ),
   );
 
   resetIt.effect(
