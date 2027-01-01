@@ -60,9 +60,9 @@ const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
   // The release's own built-in skills, which init links, as the installed CLI does.
   const run = (arguments_: ReadonlyArray<string>, terminal?: TerminalContextShape) =>
     runHost({
-      args: ["--state-dir", state, ...arguments_],
+      args: arguments_,
       git: outsideRepositoryGit,
-      env: { HOME: home },
+      env: { HOME: home, TACK_STATE_DIR: state },
       ...(terminal === undefined ? {} : { terminal }),
     }).pipe(
       Effect.provideService(Source, {

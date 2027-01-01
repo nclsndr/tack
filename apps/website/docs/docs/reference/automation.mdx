@@ -58,9 +58,12 @@ for the commands above.
 
 `next` lists the commands the text view prints under `Next`, as exact command strings with source
 labels, never registration IDs: a source without a usable label is named by its folder. It is empty
-when nothing is suggested. Run them as written, with one exception: most commands leave out the
-`--state-dir` you passed, so add it again. `tack doctor` gives each check its own `next` as an
-argv array.
+when nothing is suggested. Run them as written: each `tack` command names the `--state-dir` you
+passed, except `tack upgrade`, which reads no state. So do the commands in a `message`, a
+`remedy` and any `next` of a diagnostic or a payload. What you wrote, such as a skill's frontmatter or
+a script's result, stays as it is. A directory from `TACK_STATE_DIR` is not repeated, so keep the
+variable set. `tack doctor` gives each check its own `next` as an argv array, which names the
+directory whether the flag or the variable chose it.
 
 `status` is `success`, `partial` or `failure`. `partial` means the command ran and something needs
 attention, so it exits `1` without being a Tack failure. `classification` gives the cause:

@@ -372,8 +372,8 @@ export const errorRegistry: ErrorRegistry = {
   // The sources' files hold the fix, as for a declaration that does not validate.
   ResourceNameTakenError: {
     classification: "invalid-configuration",
-    diagnostics: (error) => nameTakenReport(error.uses, error.guided).diagnostics,
-    next: (error) => nameTakenReport(error.uses, error.guided).next,
+    diagnostics: (error) => nameTakenReport(error.uses, error).diagnostics,
+    next: (error) => nameTakenReport(error.uses, error).next,
   },
   SourceAddRequestError: {
     classification: "invalid-invocation",

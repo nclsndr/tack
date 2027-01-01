@@ -16,9 +16,9 @@ const git = (root: string) => fakeGit(root, [{ path: root }]);
  */
 const run = (root: string, state: string, arguments_: ReadonlyArray<string>, stdin?: string) =>
   runHost({
-    args: ["--state-dir", state, ...arguments_],
+    args: arguments_,
     git: git(root),
-    env: { HOME: root },
+    env: { HOME: root, TACK_STATE_DIR: state },
     ...(stdin === undefined ? {} : { stdin }),
   }).pipe(Effect.map((result) => result.stdout));
 

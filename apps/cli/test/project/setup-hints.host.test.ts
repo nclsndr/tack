@@ -64,9 +64,9 @@ const machine = Effect.fnUntraced(function* () {
   /** Runs `tack` from `cwd`, or from the test's own directory when it names none. */
   const json = (arguments_: ReadonlyArray<string>, cwd?: string) =>
     runHost({
-      args: ["--json", "--state-dir", at("state"), ...arguments_],
+      args: ["--json", ...arguments_],
       git,
-      env: { HOME: at("home") },
+      env: { HOME: at("home"), TACK_STATE_DIR: at("state") },
     }).pipe(
       // Doctor reads the retained script runs.
       Effect.provide(ExecutionPlatformLive),
@@ -75,9 +75,9 @@ const machine = Effect.fnUntraced(function* () {
     );
   const text = (arguments_: ReadonlyArray<string>, cwd?: string) =>
     runHost({
-      args: ["--state-dir", at("state"), ...arguments_],
+      args: arguments_,
       git,
-      env: { HOME: at("home") },
+      env: { HOME: at("home"), TACK_STATE_DIR: at("state") },
       terminal: pipe,
     }).pipe(
       Effect.map(({ stdout }) => stdout),
@@ -115,7 +115,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       expect(yield* text(["status"], "other")).toContain("Next\n  tack project add other\n");
       expect(projectsCheckOf(yield* json(["doctor"], "other"))).toMatchObject({
         outcome: "warning",
-        next: ["tack", "project", "add", "other", "--state-dir", expect.any(String)],
+        next: ["tack", "--state-dir", expect.any(String), "project", "add", "other"],
       });
       expect(projectsCheckOf(yield* json(["doctor"], "loose"))).toMatchObject({
         outcome: "skipped",
@@ -167,7 +167,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       expect(projectsCheckOf(yield* json(["doctor"], "app-wt/src"))).toMatchObject({
         outcome: "warning",
         subjects: ["app"],
-        next: ["tack", "project", "refresh", "--project", "app", "--state-dir", expect.any(String)],
+        next: ["tack", "--state-dir", expect.any(String), "project", "refresh", "--project", "app"],
       });
       // Named by project, status no longer reports the project as healthy from that worktree.
       const status = yield* json(["status", "--project", "app"], "app-wt/src");

@@ -1,6 +1,7 @@
 import { saveProfile } from "../../src/features/profiles/profile-save.ts";
 import { registerSource, relocateSource } from "../../src/features/sources/source.ts";
-import { resourceNameTakenMessage } from "../../src/domain/sources/catalog-schema.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { runHost } from "#test/support/host-runner.ts";
 import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, PlatformError } from "effect";
@@ -17,30 +18,59 @@ import { readInvocationSnapshot } from "../../src/features/snapshot/command-snap
 
 it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
   test.effect(
-    "leaves a name a registered source later shares with a bundle's source to the registered one to rename",
+    "gives the same two fixes in status and in bundle apply for a name a registered source shares with a bundle's source",
     () =>
       Effect.gen(function* () {
-        const { path, root, options, request, run, write, file } = yield* bundleFixture;
+        const { path, root, home, options, request, run, write, file } = yield* bundleFixture;
         expect((yield* run(runBundleApply(options, { ...request, file }))).plan.refused).toBe(
           false,
         );
         yield* write("team/tack.yaml", "version: 1\nname: team\nskills: [{path: skills}]\n");
         yield* write("team/skills/lint/SKILL.md", skillText("lint"));
-        yield* registerSource(options, { sourcePath: path.join(root, "team") });
+        const team = path.join(root, "team");
+        const { id } = (yield* registerSource(options, { sourcePath: team })).registration;
         // A later edit gives it the name of the bundle's review.
         yield* write("team/skills/review/SKILL.md", skillText("review"));
-        const catalog = yield* (yield* readInvocationSnapshot(options)).catalog;
-        expect((catalog.nameClashes ?? []).map((taken) => resourceNameTakenMessage(taken))).toEqual(
-          [
-            expect.stringMatching(
-              new RegExp(
-                `Rename the skill review of the source team at ${path.join(root, "team", "skills", "review")}: its folder and the name in its SKILL\\.md\\.$`,
-                "u",
-              ),
-            ),
-          ],
+        const fix = `Rename the skill review of the source team (its folder and the name in its SKILL.md), or remove the source at ${team} (registration ${id}) with \`tack source remove <registration ID>\`.`;
+        const status = yield* run(
+          runHost({
+            args: ["--json", "status", "--user"],
+            env: { HOME: home, TACK_STATE_DIR: options.stateDirectory },
+          }),
         );
+        expect(
+          decodeEnvelope(status.stdout).diagnostics.filter(
+            ({ code }) => code === "resource-name-taken",
+          ),
+        ).toMatchObject([{ message: expect.stringContaining(` ${fix}`) }]);
+        const again = yield* run(runBundleApply(options, { ...request, file, force: true }));
+        expect(again.plan.findings).toMatchObject([
+          {
+            code: "profile-bundle-name-taken",
+            message: expect.stringContaining(` ${fix} Then run this command again.`),
+          },
+        ]);
       }),
+  );
+  test.effect("never advises removing a folder that only a check names", () =>
+    Effect.gen(function* () {
+      const { path, root, home, options, request, run, write, file } = yield* bundleFixture;
+      yield* run(runBundleApply(options, { ...request, file }));
+      const bundled = (yield* readState(options)).data.sources.find(
+        (source) => source.bundle !== undefined,
+      );
+      yield* write("loose/tack.yaml", "version: 1\nname: loose\nskills: [{path: skills}]\n");
+      yield* write("loose/skills/review/SKILL.md", skillText("review"));
+      const loose = path.join(root, "loose");
+      const checked = yield* run(
+        runHost({
+          args: ["--json", "source", "check", bundled?.canonicalPath ?? "", loose],
+          env: { HOME: home, TACK_STATE_DIR: options.stateDirectory },
+        }),
+      );
+      expect(checked.stdout).toContain("Rename the skill review of the source loose");
+      expect(checked.stdout).not.toContain("or remove the source");
+    }),
   );
   test.effect("retains empty application intent and still requires replacement authorization", () =>
     Effect.gen(function* () {

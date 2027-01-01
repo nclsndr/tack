@@ -102,6 +102,24 @@ it.each([
     `The agent guide of the source bundle-x1 at /Users/ada/src/bundle-x1/guide.md has the name of the agent guide of the source kit at /Users/ada/src/kit/guide.md. ${rule} Rename the agent guide of the source kit at /Users/ada/src/kit/guide.md: its file and the name in its frontmatter.`,
   ],
   [
+    "a registered source that shares a name with a bundle can also be removed",
+    {
+      resource: named("agent", "guide", "kit"),
+      holder: { _tag: "resource", resource: named("agent", "guide", "bundle-x1", "bundle") },
+    },
+    { registered: true },
+    `The agent guide of the source kit at /Users/ada/src/kit/guide.md has the name of the agent guide of the source bundle-x1 at /Users/ada/src/bundle-x1/guide.md. ${rule} Rename the agent guide of the source kit (its file and the name in its frontmatter), or remove the source at /Users/ada/src/kit (registration id-kit) with \`tack source remove <registration ID>\`.`,
+  ],
+  [
+    "a registered source that shares a name with a built-in one only renames",
+    {
+      resource: named("skill", "use-tack", "kit"),
+      holder: { _tag: "resource", resource: named("skill", "use-tack", "tack", "builtin") },
+    },
+    { registered: true },
+    `The skill use-tack of the source kit at /Users/ada/src/kit/use-tack has the name of the skill use-tack of the built-in source tack at /Users/ada/src/tack/use-tack. ${rule} Rename the skill use-tack of the source kit at /Users/ada/src/kit/use-tack: its folder and the name in its SKILL.md.`,
+  ],
+  [
     "a resource a bundle provided and a built-in holder leave the bundle to export again",
     {
       resource: named("skill", "use-tack", "bundle-x1", "bundle"),

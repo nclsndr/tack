@@ -26,6 +26,8 @@ export type Style = {
   readonly source: (registrationId: string) => string;
   /** Called with the commands a view lists under Next, so a caller can read what a view suggests. */
   readonly hint: (commands: ReadonlyArray<string>) => void;
+  /** The directory `--state-dir` named, which every command listed under Next names again. */
+  readonly stateDirectory?: string | undefined;
 };
 
 const paint =
@@ -65,6 +67,8 @@ export const makeStyle = (options: {
   readonly width: number;
   /** The catalog the references are read from; without it a reference keeps the registration ID. */
   readonly references?: ReferenceIndex;
+  /** The directory `--state-dir` named. */
+  readonly stateDirectory?: string | undefined;
 }): Style => {
   const index = options.references;
   const homes = [options.homeDirectory, options.canonicalHome].filter((home) => home !== undefined);
@@ -87,5 +91,6 @@ export const makeStyle = (options: {
     source: (registrationId) =>
       index === undefined ? registrationId : sourceQualifier(index, registrationId),
     hint: () => undefined,
+    stateDirectory: options.stateDirectory,
   };
 };

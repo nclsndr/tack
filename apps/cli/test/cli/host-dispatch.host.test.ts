@@ -565,8 +565,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           arguments: ["docs", "serve", "--port", "nope"],
           code: "extension-disabled",
           command: "docs",
-          message:
-            "tack docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
+          message: `tack docs belongs to the docs extension, which is off on this machine. Run tack --state-dir ${stateDirectory} extension enable docs to use it.`,
         },
         {
           arguments: ["status", "--details", "--project"],
@@ -655,8 +654,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           {
             code: "project-not-found",
             details: { projectName: "missing" },
-            message:
-              'Project "missing" is not registered. Run `tack project` to list registered projects and roots.',
+            message: `Project "missing" is not registered. Run \`tack --state-dir ${stateDirectory} project\` to list registered projects and roots.`,
           },
         ],
       });
@@ -711,11 +709,10 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           {
             code: "adapter-not-enabled",
             details: { adapters: ["codex"], enabledAdapters: ["cursor"] },
-            message:
-              "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex` to preview enabling it and linking it on every target.",
+            message: `Adapter codex is not enabled, so sync does not link for it. Run \`tack --state-dir ${stateDirectory} adapter enable codex\` to preview enabling it and linking it on every target.`,
           },
         ],
-        next: ["tack adapter enable codex"],
+        next: [`tack --state-dir ${stateDirectory} adapter enable codex`],
       });
       expect(exitCodeForEnvelope(refused)).not.toBe(0);
       expect(refusedMany).toMatchObject({
@@ -723,11 +720,10 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           {
             code: "adapter-not-enabled",
             details: { adapters: ["codex", "opencode"] },
-            message:
-              "Adapters codex and opencode are not enabled, so sync does not link for them. Run `tack adapter enable codex opencode` to preview enabling them and linking them on every target.",
+            message: `Adapters codex and opencode are not enabled, so sync does not link for them. Run \`tack --state-dir ${stateDirectory} adapter enable codex opencode\` to preview enabling them and linking them on every target.`,
           },
         ],
-        next: ["tack adapter enable codex opencode"],
+        next: [`tack --state-dir ${stateDirectory} adapter enable codex opencode`],
       });
       expect(yield* readState(stateOptions)).toEqual(before);
       expect(enabled).toMatchObject({ classification: "success", command: "sync" });
@@ -785,8 +781,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           {
             code: "project-not-found",
             details: { projectName: "nope" },
-            message:
-              'Project "nope" is not registered. Run `tack project` to list registered projects and roots.',
+            message: `Project "nope" is not registered. Run \`tack --state-dir ${path.join(root, "state")} project\` to list registered projects and roots.`,
           },
         ],
       });
@@ -818,7 +813,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
             message: "This directory is not inside a Git repository.",
           },
         ],
-        next: ["tack project add elsewhere --repository-cwd PATH"],
+        next: [
+          `tack --state-dir ${path.join(root, "state")} project add elsewhere --repository-cwd PATH`,
+        ],
       });
       expect(
         yield* invoke(
@@ -835,7 +832,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
               observedRoots: [featureRoot, projectRoot],
               projectName: "demo",
             },
-            message: expect.stringContaining("tack project refresh --project demo --apply"),
+            message: expect.stringContaining(
+              `tack --state-dir ${path.join(root, "state")} project refresh --project demo --apply`,
+            ),
           },
         ],
       });

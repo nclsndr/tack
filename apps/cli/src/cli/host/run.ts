@@ -10,6 +10,8 @@ import {
   parseInvocation,
   unknownCommandName,
 } from "../commands/index.ts";
+import { stateDirectoryArgument } from "../../domain/hints/state-directory.ts";
+import { envelopeWithStateDirectory } from "../envelope/state-directory.ts";
 import { hostStateOptions } from "./host-state-options.ts";
 import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
@@ -127,11 +129,15 @@ type Output = {
   readonly details: boolean;
   /** Where the invocation read its state; absent when it ran without state. */
   readonly stateOptions?: StateOptions;
+  /** The directory `--state-dir` named, known even when the rest of the command does not parse. */
+  readonly stateDirectory: string | undefined;
   /** The text view of every invocation of the core and the loaded extensions. */
   readonly views: HumanViews;
 };
 
-const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Output) {
+const render = Effect.fnUntraced(function* (outcome: PublicEnvelope, output: Output) {
+  const { stateDirectory } = output;
+  const envelope = envelopeWithStateDirectory(outcome, stateDirectory);
   const stdio = yield* Stdio.Stdio;
   const homeDirectory = operatorHome(output.terminal.environment);
   const resolvedHome = yield* canonicalHome(homeDirectory);
@@ -141,6 +147,7 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       homeDirectory,
       canonicalHome: resolvedHome,
       width: output.terminal.columns,
+      stateDirectory,
       ...(references === undefined ? {} : { references }),
     });
   const loadReferences = () =>
@@ -215,6 +222,7 @@ export const runCli = Effect.fnUntraced(function* () {
           format: resolveOutputFormat(jsonRequestInArguments(args)).format,
           terminal,
           details: false,
+          stateDirectory: stateDirectoryArgument(args),
           views: coreCommandsAssembled.views,
         };
         const envelope = yield* parseInvocation(args).pipe(

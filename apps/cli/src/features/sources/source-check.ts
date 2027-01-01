@@ -168,7 +168,10 @@ export const inspectDeclaration = Effect.fnUntraced(function* (
   const resourceNames = nameClashes(catalog, (id) => id === registrationId).map(
     (taken): SourceFinding => ({
       code: resourceNameTakenCode,
-      message: resourceNameTakenMessage(taken),
+      // The holder of a bundle's name can be another folder this check names, not registered.
+      message: resourceNameTakenMessage(taken, {
+        registered: registered !== undefined && taken.resource.origin === undefined,
+      }),
       severity: "error",
       file: declarationFile,
       candidatePath: taken.resource.path,

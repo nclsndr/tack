@@ -177,9 +177,10 @@ Each label and each skill or agent name is unique across Tack's state, so `tack 
 refuses, before it writes anything, a bundle whose sources take a label or a skill or agent name
 that a source present holds, a built-in one or a skill Tack generates included: the refusal
 `profile-bundle-name-taken` names each with both sides, then each registered source that holds one
-with its registration ID. Apply the bundle where its originals are not registered, or remove them
-with `tack source remove` first. A name a built-in source or a skill Tack generates holds stays
-taken: export the bundle again from a source that renames it. `tack bundle export` and
+with its registration ID. Rename the registered source's skill or agent, or remove that source with
+`tack source remove`, then apply again. Remove a source that holds a label. A name a built-in source
+or a skill Tack generates holds stays taken: export the bundle again from a source that renames it.
+`tack status` gives the same two fixes for a name that comes to clash later. `tack bundle export` and
 `tack bundle check` refuse such a bundle with the same code, as no machine could apply it; they read
 no registered source, so only a built-in or a generated name refuses there.
 

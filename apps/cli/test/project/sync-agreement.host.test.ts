@@ -106,6 +106,21 @@ it.layer(LiveTestLayer)("what a project preview and a sync preview call a change
     ),
   );
 
+  test.effect("a sync that only makes a docs link says that it applied it", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        yield* deliverEveryPart(world);
+        yield* unsettle["docs mount"](world);
+        const applied = flat(
+          yield* humanTack(world, ["sync", "--project", "workspace", "--apply"]),
+        );
+        expect(applied).toContain("No link changed; 1 other change applied.");
+        expect(applied).toContain("Applied: 1 docs link created.");
+        expect(applied).not.toContain("Nothing was applied");
+      }),
+    ),
+  );
+
   test.effect("a docs link that sync cannot make needs attention, in its preview and after", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {

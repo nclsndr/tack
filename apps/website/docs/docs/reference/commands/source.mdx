@@ -119,7 +119,8 @@ checks the config again, creates the file without overwriting, and registers the
 - A bare `tack source add` on a folder without one fails with `declaration-config-required` and
   suggests a declaration read from the folder's top: a skills entry `.` when skill folders sit
   there, with an `agents` or `docs` folder beside them as a source of its own, or else one entry per
-  folder named after a kind.
+  folder named after a kind. A `scripts` folder gets one entry per `.ts` file at its top, tests and
+  `.d.ts` files left out: replace each `DESCRIPTION` with what the script does.
 - A `tack.yaml` inside a registered source's declared folder would take the folder out of that
   source, so `tack source add` refuses it with `declaration-inside-source` until that source
   excludes the folder.

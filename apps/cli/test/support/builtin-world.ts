@@ -44,10 +44,10 @@ export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
       ? runTack(args, { cwd: root, ...place })
       : Effect.runPromise(runTackInProcess(args, { cwd: root, ...place }));
   /** Runs `tack` in the text view. */
-  const text = (args: ReadonlyArray<string>) => tack(["--state-dir", state, ...args]);
+  const text = (args: ReadonlyArray<string>) => tack(args);
   /** Runs `tack --json` as `run` does, with another home and state directory. */
   const runIn = async (place: Place, args: ReadonlyArray<string>, exitCode = 0) => {
-    const result = await tack(["--json", "--state-dir", place.state, ...args], place);
+    const result = await tack(["--json", ...args], place);
     expect(result.stderr).toBe("");
     expect(result.exitCode, result.stdout).toBe(exitCode);
     return decodeEnvelope(result.stdout);

@@ -8,6 +8,7 @@ import {
   renamedEdgeRepair,
 } from "../../domain/references/resource-reference.ts";
 import { commandLine } from "../envelope/command-line.ts";
+import { textWithStateDirectory } from "../envelope/state-directory.ts";
 import type { Style } from "./style.ts";
 import { selectorFlags } from "@tackup/definitions";
 
@@ -68,5 +69,7 @@ export const dependencyBlockerSentences = (subject: unknown, style: Style): Read
   Option.match(decodeSubject(subject), {
     onNone: () => [],
     onSome: ({ blockers, namespace }) =>
-      blockers.map((blocker) => sentence(blocker, namespace, style)),
+      blockers.map((blocker) =>
+        textWithStateDirectory(sentence(blocker, namespace, style), style.stateDirectory),
+      ),
   });
