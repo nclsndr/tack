@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, createElement, Fragment } from "react";
+import { createElement, Fragment } from "react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { interactionContext } from "../browser.ts";
 import {
   Badge,
@@ -16,13 +16,9 @@ import {
 } from "./figure.tsx";
 import { authoredFigureIssues } from "./catalog.ts";
 import { issueLine } from "./issues.ts";
-import { testRoot } from "../react.test-support.ts";
+import { figurePage } from "./figure-page.test-support.ts";
 
-const ui = testRoot();
-
-beforeEach(() => {
-  window.history.replaceState(null, "", "/figure");
-});
+const { ui, find, kinds, labelledButton, figure, fire, click } = figurePage("/figure");
 
 const frame: Omit<FigureProps, "children"> = {
   id: "pipeline",
@@ -95,33 +91,8 @@ async function render(
 ): Promise<void> {
   await ui.render(createElement(Figure, props, children));
 }
-const box = (id: string): SVGGElement => {
-  const element = ui.container.querySelector<SVGGElement>(`g.tack-map-box[data-box="${id}"]`);
-  if (element === null) throw new Error(`Missing box ${id}`);
-  return element;
-};
-const button = (text: string): HTMLButtonElement => {
-  const element = [...ui.container.querySelectorAll("button")].find(
-    (item) => item.firstChild?.textContent === text,
-  );
-  if (element === undefined) throw new Error(`Missing button ${text}`);
-  return element;
-};
-const figure = (): HTMLElement => {
-  const element = ui.container.querySelector("figure");
-  if (element === null) throw new Error("Missing figure");
-  return element;
-};
-async function fire(element: Element, event: Event): Promise<void> {
-  await act(async () => {
-    element.dispatchEvent(event);
-  });
-}
-const click = (element: Element) => fire(element, new MouseEvent("click", { bubbles: true }));
-const links = () =>
-  [...ui.container.querySelectorAll(".tack-map-links path")].map((path) =>
-    path.getAttribute("data-kind"),
-  );
+const box = (id: string) => find(`g.tack-map-box[data-box="${id}"]`);
+const links = () => kinds(".tack-map-links path");
 
 describe("an authored figure", () => {
   it("draws its kit elements and raw SVG at rest, with links, a legend and its text equivalent", async () => {
@@ -160,7 +131,7 @@ describe("an authored figure", () => {
     expect(ui.container.textContent).toContain("Runs it.");
     expect(ui.container.textContent).toContain("Uses 1");
     expect(ui.container.textContent).toContain("Used by 1");
-    await click(button("git archive"));
+    await click(labelledButton("git archive"));
     expect(window.location.search).toBe("?reader.pipeline.pin=export");
     expect(interactionContext(figure()).readable).toContain("View: pinned git archive");
     await fire(box("export"), new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -169,8 +140,8 @@ describe("an authored figure", () => {
 
   it("walks a replay and shows a lens with broken and blocked boxes", async () => {
     await render(frame);
-    await click(button("A good update"));
-    await click(button("Next"));
+    await click(labelledButton("A good update"));
+    await click(labelledButton("Next"));
     expect(window.location.search).toBe("?reader.pipeline.case=good&reader.pipeline.step=2");
     expect(box("gate").getAttribute("data-ink")).toBe("focus");
     expect(box("export").getAttribute("data-ink")).toBe("visited");
@@ -180,7 +151,7 @@ describe("an authored figure", () => {
     expect(interactionContext(figure()).readable).toContain(
       "View: replay A good update, step 2 of 3",
     );
-    await click(button("Gate fails"));
+    await click(labelledButton("Gate fails"));
     expect(box("gate").getAttribute("data-ink")).toBe("broken");
     expect(box("gate").querySelector(".tack-map-strike")).not.toBeNull();
     expect(box("swap").getAttribute("data-ink")).toBe("blocked");
@@ -236,7 +207,7 @@ describe("an authored figure", () => {
         createElement(Link, { from: "b0", to: "b1", label: "uses" }),
       ),
     );
-    await click(button("First box"));
+    await click(labelledButton("First box"));
     expect(box("b0").getAttribute("data-ink")).toBe("near");
     expect(box("b1").getAttribute("data-ink")).toBe("off");
     expect(links()).toEqual([]);
@@ -300,8 +271,8 @@ describe("an authored figure", () => {
     );
     await click(box("b"));
     expect(window.location.search).toBe("?reader.plain.pin=b");
-    expect(button("first")).not.toBeNull();
-    expect(button("third")).not.toBeNull();
+    expect(labelledButton("first")).not.toBeNull();
+    expect(labelledButton("third")).not.toBeNull();
     const drawn = ui.container.querySelector('svg[role="group"]');
     if (drawn === null) throw new Error("Missing drawing");
     await click(drawn);

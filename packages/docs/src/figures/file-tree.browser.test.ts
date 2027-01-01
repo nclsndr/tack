@@ -1,18 +1,14 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { interactionContext } from "../browser.ts";
 import { FileTree } from "./file-tree.tsx";
 import type { FileTreeProps } from "./file-tree-model.ts";
 import { fileTreeIssues } from "./catalog.ts";
 import { issueLine } from "./issues.ts";
-import { testRoot } from "../react.test-support.ts";
+import { figurePage } from "./figure-page.test-support.ts";
 
-const ui = testRoot();
-
-beforeEach(() => {
-  window.history.replaceState(null, "", "/tree");
-});
+const { ui, find, kinds, labelledButton, figure, fire, click } = figurePage("/tree");
 
 const source = [
   "~/.local/",
@@ -47,33 +43,8 @@ const props: FileTreeProps = {
 async function render(value: FileTreeProps): Promise<void> {
   await ui.render(createElement(FileTree, value));
 }
-const row = (id: string): SVGGElement => {
-  const element = ui.container.querySelector<SVGGElement>(`g.tack-tree-row[data-entry="${id}"]`);
-  if (element === null) throw new Error(`Missing row ${id}`);
-  return element;
-};
-const button = (text: string): HTMLButtonElement => {
-  const element = [...ui.container.querySelectorAll("button")].find(
-    (item) => item.firstChild?.textContent === text,
-  );
-  if (element === undefined) throw new Error(`Missing button ${text}`);
-  return element;
-};
-const figure = (): HTMLElement => {
-  const element = ui.container.querySelector("figure");
-  if (element === null) throw new Error("Missing figure");
-  return element;
-};
-async function fire(element: Element, event: Event): Promise<void> {
-  await act(async () => {
-    element.dispatchEvent(event);
-  });
-}
-const click = (element: Element) => fire(element, new MouseEvent("click", { bubbles: true }));
-const arrows = () =>
-  [...ui.container.querySelectorAll(".tack-tree-arrows path")].map((path) =>
-    path.getAttribute("data-kind"),
-  );
+const row = (id: string) => find(`g.tack-tree-row[data-entry="${id}"]`);
+const arrows = () => kinds(".tack-tree-arrows path");
 
 describe("FileTree", () => {
   it("draws one row per entry with marks, sizes and symlink arrows on the ruled ground", async () => {
@@ -117,7 +88,7 @@ describe("FileTree", () => {
       "~/.local/bin/tack",
     );
     expect(ui.container.textContent).toContain("Resolves through 2");
-    await click(button("~/.local/share/tack/current"));
+    await click(labelledButton("~/.local/share/tack/current"));
     expect(row("~/.local/share/tack/current").getAttribute("aria-pressed")).toBe("true");
     expect(ui.container.textContent).toContain("Pointed at by 1");
     expect(interactionContext(figure()).readable).toContain(
@@ -178,7 +149,7 @@ describe("FileTree", () => {
 
   it("switches moments with a lens: present entries solid, the others stamped absent, the lens in the URL", async () => {
     await render(props);
-    await click(button("During an update"));
+    await click(labelledButton("During an update"));
     expect(window.location.search).toBe("?reader.disk.case=during");
     expect(row("~/.local/share/tack/staging/").getAttribute("data-temp")).toBe("present");
     expect(row("~/.local/share/tack/hold").getAttribute("data-temp")).toBe("absent");
@@ -190,7 +161,7 @@ describe("FileTree", () => {
       disk: { pin: null, case: "during", step: null },
     });
     expect(interactionContext(figure()).readable).toContain("View: lens During an update");
-    await click(button("During an update"));
+    await click(labelledButton("During an update"));
     expect(row("~/.local/share/tack/hold").getAttribute("data-temp")).toBe("sometimes");
   });
 

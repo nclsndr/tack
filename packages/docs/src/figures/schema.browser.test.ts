@@ -1,58 +1,22 @@
 // @vitest-environment jsdom
 import { resolve } from "node:path";
 import { act, createElement } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { interactionContext } from "../browser.ts";
 import { Schema } from "./schema.tsx";
 import type { SchemaProps } from "./schema-model.ts";
 import { depotSchema, domainModel } from "./schema-fixtures.ts";
 import { checkFigures, staticFigures } from "./check.ts";
 import { NotStatic } from "./static-props.ts";
-import { testRoot, waitForReact } from "../react.test-support.ts";
+import { figurePage } from "./figure-page.test-support.ts";
 
-const ui = testRoot();
+const { ui, find, button, click, renderLaidOut } = figurePage("/schema");
 
-beforeEach(() => {
-  window.history.replaceState(null, "", "/schema");
-});
+const render = (input: SchemaProps = depotSchema) =>
+  renderLaidOut("tack-schema", createElement(Schema, input));
 
-/** Renders a `Schema` and waits until its drawing is laid out. */
-async function render(input: SchemaProps = depotSchema): Promise<HTMLElement> {
-  await ui.render(createElement(Schema, input));
-  // The first layout loads the engine, which can take a few seconds on a busy machine.
-  await waitForReact(
-    () => {
-      expect(ui.container.querySelector(".tack-schema svg.tack-map")).not.toBeNull();
-    },
-    { timeout: 15_000 },
-  );
-  const figure = ui.container.querySelector<HTMLElement>("figure.tack-figure");
-  if (figure === null) throw new Error("no figure");
-  return figure;
-}
-
-const card = (name: string): SVGGElement => {
-  const found = ui.container.querySelector<SVGGElement>(`.tack-schema-card[data-box="${name}"]`);
-  if (found === null) throw new Error(`no card ${name}`);
-  return found;
-};
-const relation = (id: string): SVGPathElement => {
-  const found = ui.container.querySelector<SVGPathElement>(
-    `.tack-map-links .tack-map-link[data-link="${id}"]`,
-  );
-  if (found === null) throw new Error(`no relation ${id}`);
-  return found;
-};
-const chip = (name: string): HTMLButtonElement => {
-  const found = [...ui.container.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent === name,
-  );
-  if (found === undefined) throw new Error(`no button ${name}`);
-  return found;
-};
-const click = async (element: Element): Promise<void> => {
-  await act(async () => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-};
+const card = (name: string) => find(`.tack-schema-card[data-box="${name}"]`);
+const relation = (id: string) => find(`.tack-map-links .tack-map-link[data-link="${id}"]`);
 const panel = (): string => ui.container.querySelector(".tack-figure-panel")?.textContent ?? "";
 
 describe("Schema", () => {
@@ -144,14 +108,14 @@ describe("Schema", () => {
 
   it("stamps what a role may do and hatches what it may not touch", async () => {
     const figure = await render();
-    await click(chip("worker-core"));
+    await click(button("worker-core"));
     expect(card("public.parcels").querySelector(".tack-schema-stamp")?.textContent).toBe("RW");
     expect(card("ops.job_logs").querySelector(".tack-schema-stamp")?.textContent).toBe("W");
     expect(card("auth.users").dataset["ink"]).toBe("blocked");
     expect(card("auth.users").querySelector(".tack-map-blocked")).not.toBeNull();
     expect(card("public.parcels").dataset["ink"]).toBe("near");
     expect(figure.textContent).toContain("Reads and writes public, writes ops.job_logs.");
-    await click(chip("collector"));
+    await click(button("collector"));
     expect(
       [...ui.container.querySelectorAll(".tack-schema-stamp")].map((stamp) => stamp.textContent),
     ).toEqual(["W", "W"]);
@@ -163,7 +127,7 @@ describe("Schema", () => {
 
   it("keeps the tables of a focus lens inked and fades the rest", async () => {
     await render();
-    await click(chip("Enrichment"));
+    await click(button("Enrichment"));
     expect(card("public.docks").dataset["ink"]).toBe("near");
     expect(card("public.depots").dataset["ink"]).toBe("off");
     expect(ui.container.querySelector(".tack-schema-stamp")).toBeNull();
@@ -182,14 +146,14 @@ describe("Schema", () => {
         },
       ],
     });
-    await click(chip("Weight by dock"));
+    await click(button("Weight by dock"));
     expect(card("public.parcel_events").dataset["ink"]).toBe("focus");
     expect(
       card("public.parcel_events").querySelector(".tack-schema-row[data-lit]")?.textContent,
     ).toContain("weight_kg");
     expect(panel()).toContain("parcel_events.weight_kg");
     expect(panel()).not.toContain("public.parcel_events.weight_kg");
-    await click(chip("Next"));
+    await click(button("Next"));
     expect(card("public.parcel_events").dataset["ink"]).toBe("visited");
     expect(card("public.parcels").dataset["ink"]).toBe("focus");
     expect(card("public.depots").dataset["ink"]).toBe("dim");
@@ -246,7 +210,7 @@ describe("Schema", () => {
 
   it("offers the start tables as chips that pin them", async () => {
     await render({ ...depotSchema, startWith: ["public.parcels"] });
-    await click(chip("parcels"));
+    await click(button("parcels"));
     expect(card("public.parcels").dataset["ink"]).toBe("focus");
   });
 

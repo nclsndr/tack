@@ -24,39 +24,34 @@ async function resource() {
   return { sourcePath, directoryPath };
 }
 
+/** The input of a project that holds these docs resources and no issue of its own. */
+const projectOf = (...resources: ReaderProjectInput["resources"]): ReaderProjectInput => ({
+  project: { name: "Tack", root: "/project" },
+  resources,
+  issues: [],
+});
+/** The text of a `tack.yaml` that declares the `docs` folder as `name`, with these reader settings. */
+const declared = (name: string, reader: unknown) =>
+  stringify({ version: 1, docs: [{ name, path: "docs", reader }] });
+
 describe("project reader corpus", () => {
   it("loads healthy optional Markdown resources while reporting another resource's failure", async () => {
     const healthy = await resource();
     const broken = await resource();
     await Promise.all([
-      writeFile(join(healthy.directoryPath, "guide.md"), "# Shared guide\n\nSaved prose.\n"),
-      writeFile(
-        join(healthy.directoryPath, "reference.mdx"),
-        "---\ntitle: Reference page\ntype: source-guide\nstatus: inherited\ntags: [source, ordinary]\ndescription: Existing source metadata\nsidebar_position: 2\n---\n\n# Reference\n",
-      ),
-      writeFile(
-        join(broken.directoryPath, "broken.mdx"),
-        'import Detail from "./missing.mdx"\n\n<Detail />\n',
-      ),
+      seedFiles(healthy.directoryPath, {
+        "guide.md": "# Shared guide\n\nSaved prose.\n",
+        "reference.mdx":
+          "---\ntitle: Reference page\ntype: source-guide\nstatus: inherited\ntags: [source, ordinary]\ndescription: Existing source metadata\nsidebar_position: 2\n---\n\n# Reference\n",
+      }),
+      seedFiles(broken.directoryPath, {
+        "broken.mdx": 'import Detail from "./missing.mdx"\n\n<Detail />\n',
+      }),
     ]);
-    const input = {
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "source-a",
-
-          name: "docs-a",
-          ...healthy,
-        },
-        {
-          sourceRegistrationId: "source-b",
-
-          name: "docs-b",
-          ...broken,
-        },
-      ],
-      issues: [],
-    } satisfies ReaderProjectInput;
+    const input = projectOf(
+      { sourceRegistrationId: "source-a", name: "docs-a", ...healthy },
+      { sourceRegistrationId: "source-b", name: "docs-b", ...broken },
+    );
 
     const corpus = await loadProjectCorpus(input);
 
@@ -68,7 +63,6 @@ describe("project reader corpus", () => {
         route: "/docs/source-a/docs-a/guide",
         resource: {
           sourceRegistrationId: "source-a",
-
           name: "docs-a",
           sourcePath: healthy.sourcePath,
         },
@@ -92,22 +86,17 @@ describe("project reader corpus", () => {
 
   it("reports every malformed page once and keeps valid siblings available", async () => {
     const entry = await resource();
-    await Promise.all([
-      writeFile(join(entry.directoryPath, "one.md"), "# One\n"),
-      writeFile(join(entry.directoryPath, "two.md"), "# Two\n"),
-      writeFile(join(entry.directoryPath, "three.mdx"), "# Three\n"),
-      writeFile(join(entry.directoryPath, "bad-one.mdx"), "# Bad\n\n<Unclosed>\n"),
-      writeFile(
-        join(entry.directoryPath, "bad-two.mdx"),
-        'import Gone from "./missing.mdx"\n\n<Gone />\n',
-      ),
-    ]);
-
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "source-a", name: "docs-a", ...entry }],
-      issues: [],
+    await seedFiles(entry.directoryPath, {
+      "one.md": "# One\n",
+      "two.md": "# Two\n",
+      "three.mdx": "# Three\n",
+      "bad-one.mdx": "# Bad\n\n<Unclosed>\n",
+      "bad-two.mdx": 'import Gone from "./missing.mdx"\n\n<Gone />\n',
     });
+
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "source-a", name: "docs-a", ...entry }),
+    );
 
     expect(corpus.pages.map((page) => page.relativePath)).toEqual([
       "one.md",
@@ -127,25 +116,22 @@ describe("project reader corpus", () => {
     const healthy = await resource();
     const configPath = join(broken.sourcePath, "reader.yaml");
     await Promise.all([
+      seedFiles(broken.directoryPath, { "hidden.md": "# Hidden\n" }),
+      seedFiles(healthy.directoryPath, { "visible.md": "# Visible\n" }),
       writeFile(configPath, "version: 1\ncontent: [unterminated\n"),
-      writeFile(join(broken.directoryPath, "hidden.md"), "# Hidden\n"),
-      writeFile(join(healthy.directoryPath, "visible.md"), "# Visible\n"),
     ]);
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
+    const corpus = await loadProjectCorpus(
+      projectOf(
         {
           sourceRegistrationId: "source-a",
-
           name: "broken",
           ...broken,
           readerConfig: { kind: "source", path: configPath },
         },
         { sourceRegistrationId: "source-a", name: "healthy", ...healthy },
-      ],
-      issues: [],
-    });
+      ),
+    );
 
     expect(corpus.pages.map((page) => page.title)).toEqual(["Visible"]);
     expect(corpus.issues).toHaveLength(1);
@@ -161,38 +147,21 @@ describe("project reader corpus", () => {
   it("leaves a resource unavailable when a source module does not compile", async () => {
     const entry = await resource();
     await Promise.all([
-      writeFile(join(entry.directoryPath, "plain.md"), "# Plain\n\nneedle prose\n"),
-      writeFile(join(entry.sourcePath, "components.tsx"), "export const components = {{{ broken\n"),
-      writeFile(
-        join(entry.sourcePath, "tack.yaml"),
-        stringify({
-          version: 1,
-          docs: [
-            {
-              name: "docs-a",
-              path: "docs",
-              reader: {
-                content: [{ root: "docs", include: ["**/*.md"], exclude: [] }],
-                components: { module: "components.tsx" },
-              },
-            },
-          ],
+      seedFiles(entry.directoryPath, { "plain.md": "# Plain\n\nneedle prose\n" }),
+      seedFiles(entry.sourcePath, {
+        "components.tsx": "export const components = {{{ broken\n",
+        "tack.yaml": declared("docs-a", {
+          content: [{ root: "docs", include: ["**/*.md"], exclude: [] }],
+          components: { module: "components.tsx" },
         }),
-      ),
+      }),
     ]);
-    const input = {
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "source-a",
-
-          name: "docs-a",
-          ...entry,
-          readerConfig: { kind: "source", path: join(entry.sourcePath, "tack.yaml") },
-        },
-      ],
-      issues: [],
-    } satisfies ReaderProjectInput;
+    const input = projectOf({
+      sourceRegistrationId: "source-a",
+      name: "docs-a",
+      ...entry,
+      readerConfig: { kind: "source", path: join(entry.sourcePath, "tack.yaml") },
+    });
 
     const corpus = await loadProjectCorpus(input);
     expect(corpus.pages).toEqual([]);
@@ -209,24 +178,16 @@ describe("project reader corpus", () => {
     await mkdir(join(entry.sourcePath, "outside"));
     const configPath = join(entry.sourcePath, "tack.yaml");
     const reader = { content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }] };
-    await writeFile(
-      configPath,
-      stringify({ version: 1, docs: [{ name: "docs-a", path: "docs", reader }] }),
+    await writeFile(configPath, declared("docs-a", reader));
+
+    const corpus = await loadProjectCorpus(
+      projectOf({
+        sourceRegistrationId: "source-a",
+        name: "docs-a",
+        ...entry,
+        readerConfig: { kind: "source", path: configPath },
+      }),
     );
-
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "source-a",
-
-          name: "docs-a",
-          ...entry,
-          readerConfig: { kind: "source", path: configPath },
-        },
-      ],
-      issues: [],
-    });
 
     expect(corpus.pages).toEqual([]);
     expect(corpus.issues[0]?.message).toBe(
@@ -242,25 +203,15 @@ describe("project reader corpus", () => {
       navigation: { archive: ["docs/archive"] },
     };
     await Promise.all([
-      writeFile(join(entry.directoryPath, "guide.md"), "# Guide\n"),
-      writeFile(
-        configPath,
-        stringify({ version: 1, docs: [{ name: "docs-a", path: "docs", reader }] }),
-      ),
+      seedFiles(entry.directoryPath, { "guide.md": "# Guide\n" }),
+      writeFile(configPath, declared("docs-a", reader)),
     ]);
-    const input = {
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "source-a",
-
-          name: "docs-a",
-          ...entry,
-          readerConfig: { kind: "source", path: configPath },
-        },
-      ],
-      issues: [],
-    } satisfies ReaderProjectInput;
+    const input = projectOf({
+      sourceRegistrationId: "source-a",
+      name: "docs-a",
+      ...entry,
+      readerConfig: { kind: "source", path: configPath },
+    });
 
     const before = await loadProjectCorpus(input);
     expect(before.issues).toEqual([]);
@@ -287,26 +238,20 @@ describe("project reader corpus", () => {
       components: { module: "docs/components.tsx" },
     };
     await Promise.all([
-      writeFile(join(entry.directoryPath, "guide.md"), "---\ntags: [source-tag]\n---\n# Guide\n"),
-      writeFile(join(entry.directoryPath, "components.tsx"), "export const Card = () => <div />\n"),
-      writeFile(
-        configPath,
-        stringify({ version: 1, docs: [{ name: "docs", path: "docs", reader }] }),
-      ),
+      seedFiles(entry.directoryPath, {
+        "guide.md": "---\ntags: [source-tag]\n---\n# Guide\n",
+        "components.tsx": "export const Card = () => <div />\n",
+      }),
+      writeFile(configPath, declared("docs", reader)),
     ]);
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "source-a",
-
-          name: "docs",
-          ...entry,
-          readerConfig: { kind: "source", path: configPath },
-        },
-      ],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({
+        sourceRegistrationId: "source-a",
+        name: "docs",
+        ...entry,
+        readerConfig: { kind: "source", path: configPath },
+      }),
+    );
     expect(corpus.complete).toBe(true);
     expect(corpus.pages[0]).toMatchObject({
       title: "Guide",
@@ -318,34 +263,22 @@ describe("project reader corpus", () => {
     const healthy = await resource();
     const broken = await resource();
     await Promise.all([
-      writeFile(join(healthy.directoryPath, "guide.md"), "# Healthy\n"),
-      writeFile(
-        join(broken.directoryPath, "guide.mdx"),
-        'import Card from "./card.tsx"\n\n<Card />\n',
-      ),
-      writeFile(
-        join(broken.directoryPath, "card.tsx"),
-        '// import "./comment-only-missing.ts"\nimport type { MissingType } from "./type-only.ts"\nimport "./style.css"\nimport values from "./values.json"\nimport { label } from "./missing.ts"\nexport default () => <div>{label}{values.suffix}</div>\n',
-      ),
-      writeFile(join(broken.directoryPath, "values.json"), '{"suffix":"!"}\n'),
-      writeFile(
-        join(broken.directoryPath, "style.css"),
-        '@import "./nested.css";\n.card { background: url("./icon.svg"); color: green; }\n',
-      ),
-      writeFile(join(broken.directoryPath, "nested.css"), ".nested { color: black; }\n"),
-      writeFile(
-        join(broken.directoryPath, "icon.svg"),
-        '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
-      ),
+      seedFiles(healthy.directoryPath, { "guide.md": "# Healthy\n" }),
+      seedFiles(broken.directoryPath, {
+        "guide.mdx": 'import Card from "./card.tsx"\n\n<Card />\n',
+        "card.tsx":
+          '// import "./comment-only-missing.ts"\nimport type { MissingType } from "./type-only.ts"\nimport "./style.css"\nimport values from "./values.json"\nimport { label } from "./missing.ts"\nexport default () => <div>{label}{values.suffix}</div>\n',
+        "values.json": '{"suffix":"!"}\n',
+        "style.css":
+          '@import "./nested.css";\n.card { background: url("./icon.svg"); color: green; }\n',
+        "nested.css": ".nested { color: black; }\n",
+        "icon.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
+      }),
     ]);
-    const input = {
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        { sourceRegistrationId: "source-a", name: "docs", ...healthy },
-        { sourceRegistrationId: "source-b", name: "docs", ...broken },
-      ],
-      issues: [],
-    } satisfies ReaderProjectInput;
+    const input = projectOf(
+      { sourceRegistrationId: "source-a", name: "docs", ...healthy },
+      { sourceRegistrationId: "source-b", name: "docs", ...broken },
+    );
 
     const failed = await loadProjectCorpus(input);
     expect(failed.pages.map((page) => page.title)).toEqual(["Healthy"]);
@@ -365,20 +298,18 @@ describe("project reader corpus", () => {
     const healthy = await resource();
     const broken = await resource();
     await Promise.all([
-      writeFile(join(healthy.directoryPath, "guide.md"), "# Healthy\n"),
-      writeFile(
-        join(broken.directoryPath, "guide.mdx"),
-        'import Widget from "certainly-missing-tack-reader-package"\n\n# Broken\n\n<Widget />\n',
-      ),
+      seedFiles(healthy.directoryPath, { "guide.md": "# Healthy\n" }),
+      seedFiles(broken.directoryPath, {
+        "guide.mdx":
+          'import Widget from "certainly-missing-tack-reader-package"\n\n# Broken\n\n<Widget />\n',
+      }),
     ]);
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
+    const corpus = await loadProjectCorpus(
+      projectOf(
         { sourceRegistrationId: "healthy", name: "docs", ...healthy },
         { sourceRegistrationId: "broken", name: "docs", ...broken },
-      ],
-      issues: [],
-    });
+      ),
+    );
     expect(corpus.pages.map((page) => page.title)).toEqual(["Healthy"]);
     expect(corpus.issues).toMatchObject([
       { resource: { sourceRegistrationId: "broken", name: "docs" } },
@@ -387,21 +318,15 @@ describe("project reader corpus", () => {
 
   it("provides React DOM to a source component module, so it can use a portal", async () => {
     const source = await resource();
-    await Promise.all([
-      writeFile(
-        join(source.directoryPath, "portal.tsx"),
+    await seedFiles(source.directoryPath, {
+      "portal.tsx":
         'import { createPortal } from "react-dom";\nexport const Portal = () => createPortal(<p>Out</p>, document.body);\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "page.mdx"),
+      "page.mdx":
         'import { Portal } from "./portal.tsx"\nimport { flushSync } from "react-dom"\n\n# Portal page\n\n<Portal />\n',
-      ),
-    ]);
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "portal", name: "docs", ...source }],
-      issues: [],
     });
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "portal", name: "docs", ...source }),
+    );
     expect(corpus.issues).toEqual([]);
     expect(corpus.pages.map((page) => page.title)).toEqual(["Portal page"]);
   });
@@ -412,11 +337,9 @@ describe("project reader corpus", () => {
       join(source.directoryPath, "page.mdx"),
       'import { Icon } from "@tackup/docs"\n\n# Components page\n\n<Icon name="house" />\n',
     );
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "components", name: "docs", ...source }],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "components", name: "docs", ...source }),
+    );
     expect(corpus.issues).toEqual([]);
     expect(corpus.pages.map((page) => page.title)).toEqual(["Components page"]);
   });
@@ -425,60 +348,46 @@ describe("project reader corpus", () => {
     const healthy = await resource();
     const broken = await resource();
     await Promise.all([
-      writeFile(join(healthy.directoryPath, "guide.md"), "# Healthy\n"),
-      writeFile(
-        join(broken.directoryPath, "guide.mdx"),
-        'import Widget from "/outside-source.ts"\n\n# Broken\n\n<Widget />\n',
-      ),
+      seedFiles(healthy.directoryPath, { "guide.md": "# Healthy\n" }),
+      seedFiles(broken.directoryPath, {
+        "guide.mdx": 'import Widget from "/outside-source.ts"\n\n# Broken\n\n<Widget />\n',
+      }),
     ]);
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
+    const corpus = await loadProjectCorpus(
+      projectOf(
         { sourceRegistrationId: "healthy", name: "docs", ...healthy },
         { sourceRegistrationId: "broken", name: "docs", ...broken },
-      ],
-      issues: [],
-    });
+      ),
+    );
     expect(corpus.pages.map((page) => page.title)).toEqual(["Healthy"]);
     expect(corpus.issues[0]?.message).toContain("must stay relative");
   });
   it("compiles extensionless, cyclic and package imports of source components", async () => {
     const source = await resource();
     const fixturePackage = join(source.directoryPath, "node_modules", "tack-fixture-widget");
-    await mkdir(fixturePackage, { recursive: true });
     await Promise.all([
-      writeFile(
-        join(fixturePackage, "package.json"),
-        JSON.stringify({ name: "tack-fixture-widget", type: "module", main: "index.js" }),
-      ),
-      writeFile(join(fixturePackage, "index.js"), 'export default () => "widget";\n'),
-      writeFile(
-        join(source.directoryPath, "label.js"),
-        'import { suffix } from "./cycle-a";\nexport const label = `Label${suffix}`;\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "cycle-a.ts"),
-        'import { mark } from "./cycle-b.ts";\nexport const suffix = mark;\nexport const prefix = "a";\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "cycle-b.ts"),
-        'import { prefix } from "./cycle-a.ts";\nexport const mark = () => prefix;\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "first.mdx"),
-        'import { label } from "./label"\nimport Widget from "tack-fixture-widget"\n\n# First\n\n<Widget />\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "second.mdx"),
-        'import Widget from "tack-fixture-widget"\n\n# Second\n\n<Widget />\n',
-      ),
+      seedFiles(fixturePackage, {
+        "package.json": JSON.stringify({
+          name: "tack-fixture-widget",
+          type: "module",
+          main: "index.js",
+        }),
+        "index.js": 'export default () => "widget";\n',
+      }),
+      seedFiles(source.directoryPath, {
+        "label.js": 'import { suffix } from "./cycle-a";\nexport const label = `Label${suffix}`;\n',
+        "cycle-a.ts":
+          'import { mark } from "./cycle-b.ts";\nexport const suffix = mark;\nexport const prefix = "a";\n',
+        "cycle-b.ts": 'import { prefix } from "./cycle-a.ts";\nexport const mark = () => prefix;\n',
+        "first.mdx":
+          'import { label } from "./label"\nimport Widget from "tack-fixture-widget"\n\n# First\n\n<Widget />\n',
+        "second.mdx": 'import Widget from "tack-fixture-widget"\n\n# Second\n\n<Widget />\n',
+      }),
     ]);
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "imports", name: "docs", ...source }],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "imports", name: "docs", ...source }),
+    );
 
     expect(corpus.issues).toEqual([]);
     expect(corpus.pages.map((page) => page.title)).toEqual(["First", "Second"]);
@@ -486,23 +395,15 @@ describe("project reader corpus", () => {
 
   it("loads a .jsx source component that contains JSX", async () => {
     const source = await resource();
-    await Promise.all([
-      writeFile(
-        join(source.directoryPath, "card.jsx"),
-        'import { label } from "./label.ts";\nexport default () => <b>{label}</b>;\n',
-      ),
-      writeFile(join(source.directoryPath, "label.ts"), 'export const label = "Card";\n'),
-      writeFile(
-        join(source.directoryPath, "guide.mdx"),
-        'import Card from "./card.jsx"\n\n# Guide\n\n<Card />\n',
-      ),
-    ]);
-
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "jsx", name: "docs", ...source }],
-      issues: [],
+    await seedFiles(source.directoryPath, {
+      "card.jsx": 'import { label } from "./label.ts";\nexport default () => <b>{label}</b>;\n',
+      "label.ts": 'export const label = "Card";\n',
+      "guide.mdx": 'import Card from "./card.jsx"\n\n# Guide\n\n<Card />\n',
     });
+
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "jsx", name: "docs", ...source }),
+    );
 
     expect(corpus.issues).toEqual([]);
     expect(corpus.pages.map((page) => page.title)).toEqual(["Guide"]);
@@ -512,18 +413,15 @@ describe("project reader corpus", () => {
     const source = await resource();
     const card = join(source.directoryPath, "card.tsx");
     await Promise.all([
+      seedFiles(source.directoryPath, {
+        "guide.mdx": 'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
+      }),
       writeFile(card, "export default () => <strong>Card</strong>;\n}\n"),
-      writeFile(
-        join(source.directoryPath, "guide.mdx"),
-        'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
-      ),
     ]);
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "parse", name: "docs", ...source }],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "parse", name: "docs", ...source }),
+    );
 
     expect(corpus.issues).toMatchObject([
       { code: "document-load", message: expect.stringContaining(`${card}:2: `) },
@@ -532,22 +430,15 @@ describe("project reader corpus", () => {
 
   it("reports the compiler's message when a source component fails to bundle", async () => {
     const source = await resource();
-    await Promise.all([
-      writeFile(
-        join(source.directoryPath, "card.tsx"),
+    await seedFiles(source.directoryPath, {
+      "card.tsx":
         'import Missing from "tack-reader-fixture-missing-library";\nexport default () => <Missing />;\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "guide.mdx"),
-        'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
-      ),
-    ]);
-
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "bundle", name: "docs", ...source }],
-      issues: [],
+      "guide.mdx": 'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
     });
+
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "bundle", name: "docs", ...source }),
+    );
 
     expect(corpus.pages).toEqual([]);
     expect(corpus.issues).toMatchObject([
@@ -563,22 +454,17 @@ describe("project reader corpus", () => {
     const outside = await resource();
     await writeFile(join(outside.directoryPath, "helper.ts"), "export const helper = 1;\n");
     await Promise.all([
+      seedFiles(source.directoryPath, {
+        "card.tsx":
+          'import { helper } from "./helper.ts";\nexport default () => <b>{helper}</b>;\n',
+        "guide.mdx": 'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
+      }),
       symlink(join(outside.directoryPath, "helper.ts"), join(source.directoryPath, "helper.ts")),
-      writeFile(
-        join(source.directoryPath, "card.tsx"),
-        'import { helper } from "./helper.ts";\nexport default () => <b>{helper}</b>;\n',
-      ),
-      writeFile(
-        join(source.directoryPath, "guide.mdx"),
-        'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
-      ),
     ]);
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [{ sourceRegistrationId: "linked", name: "docs", ...source }],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({ sourceRegistrationId: "linked", name: "docs", ...source }),
+    );
 
     expect(corpus.pages).toEqual([]);
     expect(corpus.issues).toMatchObject([
@@ -600,10 +486,7 @@ describe("project reader corpus", () => {
   it("loads every page it can read when the payload package is not installed", async () => {
     const source = await resource();
     await seedFiles(source.sourcePath, {
-      "tack.yaml": stringify({
-        version: 1,
-        docs: [{ name: "docs", path: "docs", reader: { components: { module: "broken.tsx" } } }],
-      }),
+      "tack.yaml": declared("docs", { components: { module: "broken.tsx" } }),
       "broken.tsx": "export const components = {{{;\n",
       "docs/guide.mdx": '# Guide\n\nimport { x } from "tack-missing-package"\n',
       "docs/gone.mdx": '# Gone\n\nimport { x } from "./gone.ts"\n',
@@ -614,7 +497,7 @@ describe("project reader corpus", () => {
       ...source,
       readerConfig: { kind: "source" as const, path: join(source.sourcePath, "tack.yaml") },
     };
-    const input = { project: { name: "Tack", root: "/project" }, resources: [entry], issues: [] };
+    const input = projectOf(entry);
     const packages = vi.spyOn(readerPackages, "loader").mockReturnValue(undefined);
     try {
       const corpus = await loadProjectCorpus(input);
@@ -704,16 +587,7 @@ describe("project reader corpus", () => {
     const fragments = Object.keys(row.files ?? {}).filter((name) => name.endsWith(".mdx"));
     const configPath = join(source.sourcePath, "tack.yaml");
     await seedFiles(source.sourcePath, {
-      "tack.yaml": stringify({
-        version: 1,
-        docs: [
-          {
-            name: "docs",
-            path: "docs",
-            reader: { content: [{ root: "docs", exclude: fragments }] },
-          },
-        ],
-      }),
+      "tack.yaml": declared("docs", { content: [{ root: "docs", exclude: fragments }] }),
       "docs/guide.mdx": `# Guide\n\n${row.imported}\n`,
       "docs/healthy.md": "# Healthy\n",
       ...Object.fromEntries(
@@ -721,18 +595,14 @@ describe("project reader corpus", () => {
       ),
     });
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "imports",
-          name: "docs",
-          ...source,
-          readerConfig: { kind: "source", path: configPath },
-        },
-      ],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({
+        sourceRegistrationId: "imports",
+        name: "docs",
+        ...source,
+        readerConfig: { kind: "source", path: configPath },
+      }),
+    );
 
     const place = `${join(source.directoryPath, row.file ?? "guide.mdx")}:${row.line ?? 3}`;
     const reason = row.reason.replace("DOCS", source.directoryPath);
@@ -754,18 +624,14 @@ describe("project reader corpus", () => {
     const linked = join(source.sourcePath, "linked-docs");
     await symlink(outside.directoryPath, linked);
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "linked",
-          name: "docs",
-          sourcePath: source.sourcePath,
-          directoryPath: linked,
-        },
-      ],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({
+        sourceRegistrationId: "linked",
+        name: "docs",
+        sourcePath: source.sourcePath,
+        directoryPath: linked,
+      }),
+    );
 
     expect(corpus.issues).toMatchObject([
       {
@@ -780,23 +646,16 @@ describe("project reader corpus", () => {
     await mkdir(join(entry.sourcePath, "outside"));
     const configPath = join(entry.sourcePath, "tack.yaml");
     const reader = { content: [{ root: "docs" }], navigation: { archive: ["outside"] } };
-    await writeFile(
-      configPath,
-      stringify({ version: 1, docs: [{ name: "docs-a", path: "docs", reader }] }),
-    );
+    await writeFile(configPath, declared("docs-a", reader));
 
-    const corpus = await loadProjectCorpus({
-      project: { name: "Tack", root: "/project" },
-      resources: [
-        {
-          sourceRegistrationId: "source-a",
-          name: "docs-a",
-          ...entry,
-          readerConfig: { kind: "source", path: configPath },
-        },
-      ],
-      issues: [],
-    });
+    const corpus = await loadProjectCorpus(
+      projectOf({
+        sourceRegistrationId: "source-a",
+        name: "docs-a",
+        ...entry,
+        readerConfig: { kind: "source", path: configPath },
+      }),
+    );
 
     expect(corpus.pages).toEqual([]);
     expect(corpus.issues[0]?.message).toBe(
