@@ -71,6 +71,7 @@ import {
 import { compareCodeUnits } from "@tackup/definitions";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
+import { targetProject } from "#test/support/state-fixture.ts";
 import { generatedSkillAddress } from "../../domain/generated/generated-skill.ts";
 
 // Rendering helpers
@@ -80,10 +81,8 @@ const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { 
 // Fixtures: values typed by the production schemas and validated by them
 
 const sourceRegistrationId = "00000000-0000-4000-8000-000000000001";
-const projectRoot = (projectName: string, canonicalPath = `/home/me/${projectName}`) =>
-  ({ _tag: "project-root", canonicalPath, projectName }) as const;
-const demoRoot = projectRoot("demo");
-const otherRoot = projectRoot("other");
+const demoRoot = targetProject("demo", "/home/me/demo");
+const otherRoot = targetProject("other", "/home/me/other");
 const userTarget = { _tag: "user", canonicalPath: "/home/me" } as const;
 
 const evidence = (
