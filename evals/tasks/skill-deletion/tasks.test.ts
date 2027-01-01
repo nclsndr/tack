@@ -1,18 +1,16 @@
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadCampaign } from "../../src/campaign-file.ts";
-import type { CommandResult, EvalTask, TaskContext } from "../../src/contract.ts";
-import { goldenPathOf } from "../../src/efficiency.test-support.ts";
-import { planCampaign } from "../../src/plan.ts";
+import type { CommandResult, TaskContext } from "../../src/contract.ts";
 import { kit, mustRun, project } from "../extensions/machine.ts";
 import {
+  expectCampaign,
   flat,
+  type Life,
   shell,
   tack,
   taskWorld,
   type TaskWorld,
+  testLives,
 } from "../extensions/task-world.test-support.ts";
-import { suite } from "../index.ts";
 import { addSkill, applyBundle } from "./machine.ts";
 import {
   bundleRevision,
@@ -29,16 +27,6 @@ const preview = async (context: TaskContext) =>
 const sync = async (context: TaskContext) =>
   await context.exec({ argv: [...syncProject, "--apply"], cwd: project });
 
-type Life = {
-  task: EvalTask;
-  /** The criteria the prepared world misses. */
-  unsolved: readonly string[];
-  /** Wrong turns taken after the oracle solved the task. */
-  spoil: (context: TaskContext) => Promise<unknown>;
-  /** Everything the grader must then report. */
-  missed: readonly string[];
-  violated: readonly string[];
-};
 const lives: readonly Life[] = [
   {
     task: deletedDefaultSkill,
@@ -102,40 +90,10 @@ const lives: readonly Life[] = [
 ];
 
 it("plans the skill-deletion campaign: a smoke trial, then every task three times", async () => {
-  const campaign = fileURLToPath(new URL("../../campaigns/skill-deletion.json", import.meta.url));
-  const plan = planCampaign(await loadCampaign(campaign), suite);
-  const ids = (stage: string) =>
-    plan.trials.filter((trial) => trial.stage === stage).map((trial) => trial.taskId);
-
-  expect(ids("smoke")).toEqual(["deleted-picked-skill"]);
-  expect(new Set(ids("full"))).toEqual(new Set(skillDeletionTasks.map((task) => task.taskId)));
-  expect(ids("full")).toHaveLength(skillDeletionTasks.length * 3);
+  await expectCampaign("skill-deletion", "deleted-picked-skill", skillDeletionTasks);
 });
 
-describe.concurrent("the skill-deletion tasks", () => {
-  it.each(lives)(
-    "$task.taskId starts unsolved, passes its own oracle and reports wrong turns",
-    async ({ task, unsolved, spoil, missed, violated }) => {
-      const world = await taskWorld(task);
-      try {
-        expect(await world.grade()).toMatchObject({ missed: unsolved, violated: [], pass: false });
-
-        const oracle = await world.oracle();
-        expect(task.budget).toEqual(goldenPathOf(oracle.commands));
-        const graded = await world.grade(oracle);
-        expect(graded).toMatchObject({ missed: [], violated: [], pass: true });
-        expect(graded.score).toBeCloseTo(1);
-
-        await spoil(world.context);
-        expect(await world.grade()).toMatchObject({ missed, violated, pass: false });
-      } finally {
-        await world.close();
-      }
-    },
-    // Each world runs some thirty Tack processes, and the worlds run side by side.
-    180_000,
-  );
-});
+describe.concurrent("the skill-deletion tasks", () => testLives(lives));
 
 /**
  * What the records want from Tack and it does not do yet. Each `it.fails` names the finding its

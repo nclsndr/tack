@@ -1,24 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { goldenPathOf } from "../../src/efficiency.test-support.ts";
-import type { EvalTask, TaskContext } from "../../src/contract.ts";
+import { describe } from "vitest";
 import { docsAttach, docsPage } from "./docs.ts";
 import { docsReviewApply, docsReviewAsk } from "./docs-review.ts";
 import { scriptAuthor, scriptHistory } from "./scripts.ts";
 import { extensionNeeded, extensionOff } from "./switch.ts";
-import { shell, tack, taskWorld } from "./task-world.test-support.ts";
+import { type Life, shell, tack, testLives } from "./task-world.test-support.ts";
 
-type Life = {
-  task: EvalTask;
-  /** The criteria the prepared world misses. */
-  unsolved: readonly string[];
-  /** Wrong turns taken after the oracle solved the task. */
-  spoil: (context: TaskContext) => Promise<unknown>;
-  /** What the trial then answers, when its answer is graded; its commands are always lost. */
-  answer?: string;
-  /** Everything the grader must then report. */
-  missed: readonly string[];
-  violated: readonly string[];
-};
 const kit = "/world/home/agent-kit";
 const handbook = `${kit}/knowledge`;
 
@@ -123,28 +109,4 @@ const lives: readonly Life[] = [
   },
 ];
 
-describe.concurrent("the extension tasks", () => {
-  it.each(lives)(
-    "$task.taskId starts unsolved, passes its own oracle and reports wrong turns",
-    async ({ task, unsolved, spoil, answer, missed, violated }) => {
-      const world = await taskWorld(task);
-      try {
-        expect(await world.grade()).toMatchObject({ missed: unsolved, violated: [], pass: false });
-
-        const oracle = await world.oracle();
-        expect(task.budget).toEqual(goldenPathOf(oracle.commands));
-        const graded = await world.grade(oracle);
-        expect(graded).toMatchObject({ missed: [], violated: [], pass: true });
-        expect(graded.score).toBeCloseTo(1);
-
-        await spoil(world.context);
-        const spoiled = { finalAnswer: answer ?? oracle.finalAnswer, commands: [] };
-        expect(await world.grade(spoiled)).toMatchObject({ missed, violated, pass: false });
-      } finally {
-        await world.close();
-      }
-    },
-    // Each world runs some forty Tack processes, and the worlds run side by side.
-    180_000,
-  );
-});
+describe.concurrent("the extension tasks", () => testLives(lives));
