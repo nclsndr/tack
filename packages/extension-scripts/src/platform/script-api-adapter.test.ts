@@ -109,7 +109,7 @@ describe("result checks", () => {
 describe("file tools", () => {
   it("writes with parent directories, reads back, lists by glob and removes", async () => {
     const cwd = await testFolder();
-    const files = makeFiles(cwd, new AbortController().signal);
+    const files = makeFiles(cwd);
 
     await files.writeJson("reports/one.json", { one: 1 });
     await files.write(join(cwd, "reports/nested/two.txt"), "two");
@@ -128,22 +128,10 @@ describe("file tools", () => {
   });
 
   it("lists by a bracket that negates with !, and only files a pattern matches itself", async () => {
-    const files = makeFiles(
-      await testFolder({ "out/apple.txt": "a", "out/bear.txt": "b" }),
-      new AbortController().signal,
-    );
+    const files = makeFiles(await testFolder({ "out/apple.txt": "a", "out/bear.txt": "b" }));
 
     expect(await files.list("out/[!a]*")).toEqual(["out/bear.txt"]);
     expect(await files.list("out")).toEqual([]);
-  });
-
-  it("refuses every call once the run is cancelled", async () => {
-    const controller = new AbortController();
-    const files = makeFiles(await testFolder(), controller.signal);
-    controller.abort();
-
-    await expect(files.read("any")).rejects.toThrow();
-    await expect(files.list("*")).rejects.toThrow();
   });
 });
 
@@ -487,7 +475,10 @@ describe("the adapted script's program", () => {
     });
   });
 
-  /** The outcome of a run cancelled once its script is at work, where no `exec` ends by itself. */
+  /**
+   * The outcome of a run cancelled once its script is at work, where an `exec` of `sleep` never ends
+   * by itself and any other fails.
+   */
   const cancelledDuring = async (
     work: (context: AnyContext, atWork: () => void) => Promise<unknown>,
   ) => {
@@ -497,7 +488,12 @@ describe("the adapted script's program", () => {
       adapted({ run: (context) => work(context, started.resolve) }),
       controller.signal,
       undefined,
-      { execute: () => Effect.andThen(Effect.sync(started.resolve), Effect.never) },
+      {
+        execute: ({ executable }) =>
+          executable === "sleep"
+            ? Effect.andThen(Effect.sync(started.resolve), Effect.never)
+            : Effect.succeed({ stdout: "", stderr: "", exitCode: 1 }),
+      },
     );
     await started.promise;
     controller.abort();
@@ -531,7 +527,8 @@ describe("the adapted script's program", () => {
       "throws an error of its own caused by the abort",
       ({ signal }) => Promise.reject(new Error("own", { cause: signal.reason })),
     ],
-    ["starts another exec", ({ exec }) => exec("docker", ["rm", "app"])],
+    ["runs an exec that fails", ({ exec }) => exec("docker", ["rm", "app"])],
+    ["makes an fs call that fails", ({ fs }) => fs.read("missing")],
   ])("reports a cleanup failure when finally %s after a stopped exec", async (_name, cleanup) => {
     const outcome = await cancelledDuring(async (context) => {
       try {

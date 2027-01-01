@@ -68,7 +68,7 @@ export type Log = ((...parts: ReadonlyArray<unknown>) => void) & {
   readonly error: (...parts: ReadonlyArray<unknown>) => void;
 };
 
-/** Files, with relative paths resolved from `cwd`. Every call stops once the run is cancelled. */
+/** Files, with relative paths resolved from `cwd`. */
 export type Files = {
   readonly read: (path: string) => Promise<string>;
   readonly readJson: (path: string) => Promise<unknown>;
@@ -120,7 +120,10 @@ export type ScriptContext<A extends Record<string, ArgSpec>, S extends string> =
   readonly exec: Exec;
   /** The run's working directory: the selected project root or the user's home. */
   readonly cwd: string;
-  /** Aborted when the operator cancels the run or it times out. */
+  /**
+   * Aborted when the operator cancels the run or it times out, which also stops a running `exec`.
+   * Cleanup in `finally` then has up to 5 seconds, in which `fs` and a new `exec` still work.
+   */
   readonly signal: AbortSignal;
   /** Ends the run with an expected failure that the operator should read. */
   readonly fail: (message: string, details?: unknown) => never;

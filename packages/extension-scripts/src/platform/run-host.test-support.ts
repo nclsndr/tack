@@ -30,3 +30,25 @@ export const quietRun = (directory: string, entrypoint = join(directory, "unused
   stateDirectory: directory,
   quiet: true,
 });
+
+/** Whether any process of a command's own process group still runs. */
+export const groupIsAlive = (pid: number) => {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Whether a killed group disappears. The worker's orphaned commands are reaped by the system's init
+ * process, so a killed group can linger briefly as a zombie; this polls a bounded number of times.
+ */
+export const groupDisappears = async (pid: number) => {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if (groupIsAlive(pid) === false) return true;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 10));
+  }
+  return false;
+};

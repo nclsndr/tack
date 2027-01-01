@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { withScratchFolder } from "@tackup/test-kit/folders";
+import { testFolder, withScratchFolder } from "@tackup/test-kit/folders";
 import { scriptText } from "@tackup/test-kit/texts";
 import {
   createPendingHistory,
@@ -23,7 +23,11 @@ import {
   secretScrubber,
 } from "./secrets.ts";
 import { encodeFrame, FrameDecoder, maximumFrameBytes } from "./protocol.ts";
-import { quietRun, superviseInTest as superviseWorker } from "./run-host.test-support.ts";
+import {
+  groupDisappears,
+  quietRun,
+  superviseInTest as superviseWorker,
+} from "./run-host.test-support.ts";
 import { makeLiveShell } from "./shell.ts";
 import { makeRunLogs } from "./logs.ts";
 import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";
@@ -805,6 +809,63 @@ it("prioritizes cleanup failure over the initiating timeout while retaining that
       finalization: { status: "failed" },
     });
   }));
+
+describe("cleanup in finally after a timeout", () => {
+  /** Runs a script past its deadline whose `finally` is `cleanup`, in a folder with one file. */
+  const cleanUpWith = async (cleanup: string, options: { readonly graceMs?: number } = {}) => {
+    const directory = await testFolder({ temporary: "" });
+    const entrypoint = join(directory, "cleanup.ts");
+    const ready = join(directory, "ready");
+    await writeFile(
+      entrypoint,
+      scriptText(`try { ${markReady(ready)} ${untilCancelled} } finally { ${cleanup} }`),
+    );
+    const { result } = await superviseUntilReadyThenExpire(
+      { ...quietRun(directory, entrypoint), ...options },
+      ready,
+    );
+    return { result, temporary: join(directory, "temporary") };
+  };
+  const stoppedByGrace = {
+    outcome: { code: "timeout" },
+    termination: { reason: "timeout", forced: true },
+    finalization: "incomplete",
+  };
+
+  it.each([
+    ["fs.remove", 'await context.fs.remove("temporary");'],
+    [
+      "an exec that takes a moment",
+      'await context.exec("sh", ["-c", "sleep 0.3 && rm temporary"]);',
+    ],
+  ])("completes %s and ends the run as a timeout", async (_name, cleanup) => {
+    const { result, temporary } = await cleanUpWith(cleanup);
+    await expect(access(temporary)).rejects.toThrow();
+    expect(result).toMatchObject({
+      outcome: { code: "timeout" },
+      termination: { reason: "timeout", forced: false },
+      finalization: "complete",
+    });
+  });
+
+  it("kills an exec that still runs when the grace period ends", async () => {
+    const { result, temporary } = await cleanUpWith(
+      'await context.exec("sh", ["-c", "echo $$ > temporary; sleep 30"]);',
+      { graceMs: 1000 },
+    );
+    expect(result).toMatchObject(stoppedByGrace);
+    const pid = Number(await readFile(temporary, "utf8"));
+    expect(pid).toBeGreaterThan(0);
+    expect(await groupDisappears(pid)).toBe(true);
+  });
+
+  it("stops fs calls that never end when the grace period ends", async () => {
+    const { result } = await cleanUpWith('while (true) await context.fs.exists("temporary");', {
+      graceMs: 300,
+    });
+    expect(result).toMatchObject(stoppedByGrace);
+  });
+});
 
 describe("bounded run input", () => {
   const oversized = () => [Buffer.alloc(700_000, 32), Buffer.alloc(700_000, 32)];
