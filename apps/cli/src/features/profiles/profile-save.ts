@@ -10,13 +10,14 @@ import {
   ProfileSchema,
   type Profile,
   type ProfileCheckReport,
+  type ProfileSaveReport,
 } from "../../domain/profiles/profile-schema.ts";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
 import { declareProfileText } from "../../domain/profiles/profile-declaration-text.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { profileContext } from "./profile-check.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
-import { profileDeclarations, profileStructureFinding } from "../sources/profile-declarations.ts";
+import { profileDeclarations } from "../sources/profile-declarations.ts";
 import {
   declarationFileName,
   decodeDeclaration,
@@ -67,22 +68,31 @@ export const saveProfile = Effect.fnUntraced(function* (
     ...resolution,
     findings: [...declared.findings, ...resolution.findings],
   };
-  const refused = (code: string, message: string) => ({
+  const refused = (code: string, message: string, remedy?: string) => ({
     saved: false,
     report: {
       ...report,
       structural: "invalid" as const,
       findings: [
         ...report.findings,
-        profileStructureFinding(
-          file,
+        {
           code,
+          category: "structure" as const,
+          severity: "error" as const,
+          file,
           message,
-          "Reload the profile and resolve this conflict before saving.",
-        ),
+          ...(remedy === undefined ? {} : { remedy }),
+        },
       ],
-    },
+    } satisfies ProfileSaveReport,
   });
+  /** Refuses because the files are not what the save started from, which a reload can resolve. */
+  const conflicted = (message: string) =>
+    refused(
+      "profile-save-conflict",
+      message,
+      "Reload the profile and resolve this conflict before saving.",
+    );
   if (context.registration.bundle !== undefined)
     return refused(
       "profile-bundle-immutable",
@@ -115,9 +125,9 @@ export const saveProfile = Effect.fnUntraced(function* (
               };
             profileBefore = yield* fs.readFileString(file);
             if (request.expectedContent !== undefined && profileBefore !== request.expectedContent)
-              return refused("profile-save-conflict", "The profile changed after editing began.");
+              return conflicted("The profile changed after editing began.");
           } else if (yield* fs.exists(file))
-            return refused("profile-save-conflict", "The undeclared destination already exists.");
+            return conflicted("The undeclared destination already exists.");
           const declarationFile = path.join(sourcePath, declarationFileName);
           const declarationBefore = yield* readDeclarationText(sourcePath);
           // A declaration that no longer parses changed after validation, as an edited one did.
@@ -129,10 +139,7 @@ export const saveProfile = Effect.fnUntraced(function* (
             observed === undefined ||
             JSON.stringify(observed) !== JSON.stringify(context.source.declaration)
           )
-            return refused(
-              "profile-save-conflict",
-              "The source declaration changed after validation.",
-            );
+            return conflicted("The source declaration changed after validation.");
           const declaredText = declareProfileText(declarationBefore, [
             ...declared.declarations,
             profileDeclaration,
@@ -165,13 +172,13 @@ export const saveProfile = Effect.fnUntraced(function* (
             yield* fs.chmod(staged, (yield* fs.stat(declarationFile)).mode & 0o777);
           }
           if ((yield* readDeclarationText(sourcePath)) !== declarationBefore)
-            return refused("profile-save-conflict", "The source declaration changed during save.");
+            return conflicted("The source declaration changed during save.");
           if (
             profileBefore === undefined
               ? yield* fs.exists(file)
               : (yield* fs.readFileString(file)) !== profileBefore
           )
-            return refused("profile-save-conflict", "The profile changed during save.");
+            return conflicted("The profile changed during save.");
           yield* fs.rename(temporary, file);
           if (staged !== undefined) yield* fs.rename(staged, declarationFile);
           return { saved: true, report };

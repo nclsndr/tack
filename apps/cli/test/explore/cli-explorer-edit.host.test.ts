@@ -443,6 +443,33 @@ const runEditing = (
 const framesOf = (displayed: Ref.Ref<ReadonlyArray<string>>) =>
   Ref.get(displayed).pipe(Effect.map((values) => values.join("\n")));
 
+/**
+ * Saves the new profile `ci` of the only source in the explorer, and returns the lines of the last
+ * frame that shows a title.
+ */
+const saveNewProfile = Effect.fnUntraced(function* (options: Parameters<typeof runEditing>[0]) {
+  // The chooser lists browse only, user, project demo, then the new profile.
+  const { terminal, displayed } = yield* scriptedTerminal([
+    input("d"),
+    input("down", ""),
+    input("down", ""),
+    input("down", ""),
+    input("return", ""),
+    input("ci"),
+    input("return", ""),
+    input("c"),
+    input("y"),
+    input("q"),
+    input("q"),
+  ]);
+  yield* runEditing(options, terminal);
+  const frames = yield* Ref.get(displayed);
+  return (title: string) =>
+    (frames.findLast((frame) => frame.includes(title)) ?? "")
+      .split("\u001b[K")
+      .map((line) => stripVTControlCharacters(line).trim());
+});
+
 it.each([80, 100])("wraps what it shows at %i columns to the width of a frame", (columns) => {
   const terminal = { columns, environment: {}, stdinIsTerminal: true, stdoutIsTerminal: true };
   expect(explorerStyle(terminal, undefined).width).toBe(frameWidth(columns));
@@ -455,30 +482,32 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
       const { fs, path, root, options } = yield* withWorkspace(folder);
       const profiles = path.join(root, folder, "profiles");
       yield* fs.makeDirectory(profiles, { mode: 0o555 });
-      // The chooser lists browse only, user, project demo, then the new profile.
-      const { terminal, displayed } = yield* scriptedTerminal([
-        input("d"),
-        input("down", ""),
-        input("down", ""),
-        input("down", ""),
-        input("return", ""),
-        input("ci"),
-        input("return", ""),
-        input("c"),
-        input("y"),
-        input("q"),
-        input("q"),
-      ]);
-      yield* runEditing(options, terminal);
-      const frames = yield* Ref.get(displayed);
-      /** The text of the last frame that shows `title`, its lines joined where they were broken. */
-      const joined = (title: string) =>
-        (frames.findLast((frame) => frame.includes(title)) ?? "")
-          .split("\u001b[K")
-          .map((line) => stripVTControlCharacters(line).trim())
-          .join("");
-      expect(joined("Review: profile ci")).toContain(path.join(profiles, "ci.yaml"));
-      expect(joined("Stopped: profile ci")).toContain(path.join(profiles, ".profile-"));
+      const shown = yield* saveNewProfile(options);
+      expect(shown("Review: profile ci").join("")).toContain(path.join(profiles, "ci.yaml"));
+      expect(shown("Stopped: profile ci").join("")).toContain(path.join(profiles, ".profile-"));
+    }),
+  );
+
+  test.effect("advises to resolve a conflict only when a save meets one", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, options } = yield* withWorkspace();
+      const source = path.join(root, "source");
+      const advice = "Fix: Reload the profile and resolve this conflict before saving.";
+
+      yield* fs.chmod(source, 0o555);
+      const locked = yield* saveNewProfile(options).pipe(
+        Effect.ensuring(Effect.orDie(fs.chmod(source, 0o755))),
+      );
+      expect(locked("Stopped: profile ci").join(" ")).toContain("Cannot safely lock this source");
+      expect(locked("Stopped: profile ci").join(" ")).not.toContain("Fix:");
+
+      yield* fs.makeDirectory(path.join(source, "profiles"));
+      yield* fs.writeFileString(path.join(source, "profiles", "ci.yaml"), "mine\n");
+      const conflicted = yield* saveNewProfile(options);
+      expect(conflicted("Stopped: profile ci").join(" ")).toContain(
+        "The undeclared destination already exists.",
+      );
+      expect(conflicted("Stopped: profile ci").join(" ")).toContain(advice);
     }),
   );
 

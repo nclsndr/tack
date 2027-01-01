@@ -57,3 +57,13 @@ const ProfileCheckReportSchema = Schema.Struct({
   findings: Schema.Array(ProfileFindingSchema),
 });
 export type ProfileCheckReport = typeof ProfileCheckReportSchema.Type;
+
+/**
+ * The inventory of a profile that was to be saved. A finding has no remedy when no change to the
+ * profile repairs it, such as a source folder Tack cannot write.
+ */
+export type ProfileSaveReport = Omit<ProfileCheckReport, "findings"> & {
+  readonly findings: ReadonlyArray<
+    Omit<ProfileFinding, "remedy"> & Partial<Pick<ProfileFinding, "remedy">>
+  >;
+};
