@@ -885,7 +885,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           // Without a home folder to compare with, no root's file is written or cleaned.
           const homeless = { ...world, homeDirectory: "" };
           const undelivered =
-            "Project hooks were not delivered to codex, because HOME is not set: those already written stay as they are. Set HOME, then sync again.";
+            "Project hooks were not delivered to codex, because HOME is not set to an absolute path: those already written stay as they are. Set it, then sync again.";
           const unknownHome = flat(yield* humanTack(homeless, ["sync", ...project]));
           expect(unknownHome).toContain(
             `${shared} · codex · project workspace skip review-batches · codex may read your own hooks from this project's root, which Tack cannot tell without your home folder`,
@@ -904,7 +904,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           );
           // The cost of not knowing: a hook no longer picked stays, and the preview says what to do.
           expect(flat(yield* humanTack(homeless, ["sync", ...project]))).toContain(
-            "stays review-batches · no longer selected, but codex may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME, then sync again",
+            "stays review-batches · no longer selected, but codex may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME to an absolute path, then sync again",
           );
           expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(shared))).toEqual({

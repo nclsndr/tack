@@ -45,6 +45,7 @@ import {
   type StateOptions,
 } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
+import { homeUnavailableMessage } from "../../domain/setup/operator-home.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 
 export { ProjectStorageError, ProjectValidationError } from "./project-observation.ts";
@@ -854,9 +855,7 @@ export const selectTargets = Effect.fnUntraced(function* (
   const userTarget = Effect.suspend(() => {
     const home = options.userTarget ?? stateOptions.homeDirectory;
     return home === undefined
-      ? Effect.fail(
-          new StateConfigurationError({ message: "The operator home directory is unavailable." }),
-        )
+      ? Effect.fail(new StateConfigurationError({ message: homeUnavailableMessage }))
       : profileApplicationFor(state, { _tag: "user" }) === undefined
         ? canonicalManagedPath(home)
         : Effect.flatMap(FileSystem.FileSystem, (fs) => fs.realPath(home)).pipe(

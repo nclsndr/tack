@@ -3,6 +3,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { selectTargetsAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
+import { homeUnavailableMessage } from "../../domain/setup/operator-home.ts";
 import { initializeState } from "../../services/state-store.ts";
 
 it.layer(LiveTestLayer)("user target selection", (test) => {
@@ -53,7 +54,7 @@ it.layer(LiveTestLayer)("user target selection", (test) => {
         yield* Effect.flip(selectTargetsAt(options, { cwd: root, selector: { _tag: "user" } })),
       ).toMatchObject({
         _tag: "StateConfigurationError",
-        message: "The operator home directory is unavailable.",
+        message: homeUnavailableMessage,
       });
     }),
   );

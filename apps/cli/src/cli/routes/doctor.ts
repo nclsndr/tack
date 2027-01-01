@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { homeUnavailableMessage } from "../../domain/setup/operator-home.ts";
 import { runDoctor } from "../../features/doctor/doctor.ts";
 import { asHostFailure, HostConfigurationError } from "../envelope/errors.ts";
 import { doctorOutcome } from "../envelope/outcomes.ts";
@@ -17,7 +18,7 @@ export const doctorCommand = implement(doctor, {
       if (home === undefined)
         return yield* new HostConfigurationError({
           code: "home-directory-unavailable",
-          message: "The operator home directory is unavailable.",
+          message: homeUnavailableMessage,
         });
       return doctorOutcome(
         yield* runDoctor(stateOptions, home).pipe(Effect.mapError(asHostFailure)),

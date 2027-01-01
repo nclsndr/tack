@@ -128,7 +128,7 @@ Hook entries
 
 A `skip` is a hook the harness cannot run whole, one that
 [names its folder](../tack-yaml#run-a-script-beside-the-hook) where the file is one your team may commit, or a project's hook where the file is
-[your own Codex hook file](./project#tack-project-hooks-enable), or may be while `HOME` is unset or empty. It changes no exit code, and is a problem only without `HOME`:
+[your own Codex hook file](./project#tack-project-hooks-enable), or may be while `HOME` is not set to an absolute path. It changes no exit code, and is a problem only while Tack does not know your home folder:
 the sync then says that the project's hooks were not delivered, and to set it. In such a file, a
 `stays` is a hook that Tack recorded there for the project, that no longer belongs there, and that this
 sync may not take out: it keeps running, and the line says what takes it out. The block names the project, as

@@ -854,8 +854,11 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
 
   hostIt.effect.each([
     ["names no throwaway HOME", undefined],
-    ["names an empty HOME, and links nothing in the current folder", ""],
-  ])("refuses the user scope to an in-process run that %s", ([, runHome]) =>
+    ["names an empty HOME", ""],
+    ["names the current folder as HOME", "."],
+    ["names a relative HOME", "relative/x"],
+    ["names a blank HOME", " "],
+  ])("refuses the user scope, and writes nothing, in an in-process run that %s", ([, runHome]) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -883,8 +886,16 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
             }).pipe(inDirectory(root)),
           ),
           argv.join(" "),
-        ).toMatchObject({ diagnostics: [{ code: "home-directory-unavailable" }] });
-      expect(yield* fileSystem.exists(path.join(root, ".claude"))).toBe(false);
+        ).toMatchObject({
+          diagnostics: [
+            {
+              code: "home-directory-unavailable",
+              message:
+                "The operator home directory is unavailable: HOME must be set to an absolute path.",
+            },
+          ],
+        });
+      expect(yield* fileSystem.readDirectory(root)).toEqual(["state"]);
       expect(process.env["HOME"]).toBe(home);
     }),
   );

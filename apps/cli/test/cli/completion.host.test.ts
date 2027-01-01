@@ -242,7 +242,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
 
   completionIt.effect("offers nothing under ~ without a home, rather than the root folder", () =>
     Effect.gen(function* () {
-      for (const environment of [{}, { HOME: "" }])
+      for (const environment of [{}, { HOME: "" }, { HOME: "." }])
         expect(
           yield* completeTack(["source", "add"], "~/").pipe(
             Effect.provideService(HostEnvironment, environment),

@@ -417,8 +417,8 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     home: "apps/cli/src/domain/setup/operator-home.ts",
     allowed: {},
     useInstead:
-      "Use `operatorHome` of `apps/cli/src/domain/setup/operator-home.ts`: an empty `HOME` names " +
-      "no folder, and a path joined to it falls in the current folder.",
+      "Use `operatorHome` of `apps/cli/src/domain/setup/operator-home.ts`: a `HOME` that is " +
+      "not an absolute path names no folder, and a path joined to it falls in the current folder.",
   },
 ];
 
