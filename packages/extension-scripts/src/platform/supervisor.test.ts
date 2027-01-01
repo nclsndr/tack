@@ -5,10 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { withScratchFolder } from "@tackup/test-kit/folders";
 import { scriptText } from "@tackup/test-kit/texts";
 import { runProgram, type ScriptProgram } from "./script-run.ts";
-import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
+import { quietRun, superviseInTest as superviseWorker } from "./run-host.test-support.ts";
 
-/** Supervised runs require a caller-owned cancellation signal; these tests never abort it. */
-const unused = new AbortController().signal;
 const protocolPath = resolve(import.meta.dirname, "protocol.ts");
 
 /** A valid encoded core for a successful run, as the real worker reports it. */
@@ -98,14 +96,8 @@ const waitForFile = async (path: string, settled: () => boolean) => {
   throw new Error(`The worker settled before ${path} appeared.`);
 };
 
-const baseOptions = (directory: string) => ({
-  runId: crypto.randomUUID(),
-  entrypoint: join(directory, "unused.ts"),
-  cwd: directory,
-  input: {},
-  stateDirectory: directory,
-  quiet: true,
-});
+const runWorker = (directory: string, workerPath: string) =>
+  superviseWorker({ ...quietRun(directory), workerPath });
 
 const pidsIn = (logs: ReadonlyArray<{ readonly content: string }>, label: string) =>
   [
@@ -126,7 +118,7 @@ describe("supervisor startup", () => {
         onStart: "",
       });
       const result = await superviseWorker({
-        ...baseOptions(directory),
+        ...quietRun(directory),
         workerPath: worker,
         signal: controller.signal,
       });
@@ -141,11 +133,7 @@ describe("supervisor startup", () => {
 
   it("reports a worker that cannot be spawned at all as a spawn failure", () =>
     withScratchFolder(async (directory) => {
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        signal: unused,
-        workerPath: "worker\0.ts",
-      });
+      const result = await runWorker(directory, "worker\0.ts");
       expect(result.result.outcome).toMatchObject({
         stage: "worker",
         code: "worker_spawn_failed",
@@ -157,9 +145,8 @@ describe("supervisor startup", () => {
   it("reports a worker whose working directory is missing as a spawn failure", () =>
     withScratchFolder(async (directory) => {
       const result = await superviseWorker({
-        ...baseOptions(directory),
+        ...quietRun(directory),
         cwd: join(directory, "missing"),
-        signal: unused,
       });
       expect(result.result.outcome).toMatchObject({
         stage: "worker",
@@ -173,7 +160,7 @@ describe("supervisor startup", () => {
       const controller = new AbortController();
       const worker = await fakeWorker(directory, "blocking", { onStart: "while(true){}" });
       const result = await superviseWorker({
-        ...baseOptions(directory),
+        ...quietRun(directory),
         workerPath: worker,
         graceMs: 50,
         signal: controller.signal,
@@ -199,8 +186,8 @@ describe("supervisor startup", () => {
         return true;
       });
       try {
-        const { quiet: _quiet, ...options } = baseOptions(directory);
-        const result = await superviseWorker({ ...options, workerPath: worker, signal: unused });
+        const { quiet: _quiet, ...options } = quietRun(directory);
+        const result = await superviseWorker({ ...options, workerPath: worker });
         expect(result.result.outcome.code).toBe("unexpected_worker_exit");
       } finally {
         stderr.mockRestore();
@@ -216,11 +203,7 @@ describe("supervised worker streams and frames", () => {
         prelude: `writeSync(1,Buffer.from([0xe2,0x82]));process.exit(0);`,
         onStart: "",
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       expect(result.result.logs.map((log) => [log.source, log.content])).toEqual([["stdout", "�"]]);
     }));
 
@@ -229,11 +212,7 @@ describe("supervised worker streams and frames", () => {
       const worker = await fakeWorker(directory, "truncated", {
         onStart: "out.write(Buffer.from([0,0,0,9,123]));finish();",
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       expect(result.result.outcome).toMatchObject({
         code: "protocol_failure",
         message: "The worker ended an incomplete protocol frame.",
@@ -245,11 +224,7 @@ describe("supervised worker streams and frames", () => {
       const worker = await fakeWorker(directory, "other-run", {
         onStart: "out.write(frame('stage',{stage:'load'},'another-run'));",
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       expect(result.result.outcome).toMatchObject({
         code: "protocol_failure",
         message: "The worker sent invalid private protocol traffic.",
@@ -263,11 +238,7 @@ describe("supervised worker streams and frames", () => {
         onStart: `out.write(Buffer.concat([frame('stage',{stage:'load'}),frame('requirements',{secrets:[],services:[]}),frame('log',{source:'script',content:'x'},'another-run')]));setInterval(()=>{},1000);`,
         onCapabilities: `writeFileSync(${JSON.stringify(received)},"");`,
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       expect(result.result.outcome.code).toBe("protocol_failure");
       await expect(access(received)).rejects.toThrow();
     }));
@@ -278,11 +249,7 @@ describe("supervised worker streams and frames", () => {
         onStart:
           "input.destroy();input.once('close',()=>{send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});setInterval(()=>{},1000);});",
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       expect(result.result.outcome).toMatchObject({
         stage: "worker",
         code: "protocol_failure",
@@ -297,11 +264,7 @@ describe("supervised worker streams and frames", () => {
         onCapabilities:
           "send('stage',{stage:'execution'});send('terminal',{core:'done',coreTruncation:[]});finish();",
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       expect(result.result.outcome).toMatchObject({
         code: "protocol_failure",
         message: "The worker sent invalid terminal data.",
@@ -329,11 +292,7 @@ describe("a script that calls process.exit", () => {
           ].join(" "),
         ),
       );
-      const { result } = await superviseWorker({
-        ...baseOptions(directory),
-        entrypoint,
-        signal: unused,
-      });
+      const { result } = await superviseWorker(quietRun(directory, entrypoint));
       const [group] = pidsIn([{ content: await readFile(started, "utf8") }], "group");
       try {
         expect(result.outcome).toMatchObject({
@@ -360,11 +319,7 @@ describe("supervised Shell command groups", () => {
         onStart: "send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});",
         onCapabilities: `send('stage',{stage:'execution'});const open=${detachedSleeper};const settled=${detachedSleeper};open.unref();settled.unref();writeSync(2,'open:'+open.pid+' settled:'+settled.pid+'\\n');send('shell-start',{pid:open.pid});send('shell-start',{pid:settled.pid});send('shell-end',{pid:settled.pid});send('terminal',{core:${JSON.stringify(successCore)},coreTruncation:[]});finish();`,
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       const [open] = pidsIn(result.result.logs, "open");
       const [settled] = pidsIn(result.result.logs, "settled");
       try {
@@ -384,11 +339,7 @@ describe("supervised Shell command groups", () => {
         onStart: "send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});",
         onCapabilities: `send('stage',{stage:'execution'});const open=${detachedSleeper};open.unref();writeSync(2,'open:'+open.pid+'\\n');send('shell-start',{pid:open.pid});out.write(frame('stage',{stage:'load'},'another-run'));setInterval(()=>{},1000);`,
       });
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        workerPath: worker,
-        signal: unused,
-      });
+      const result = await runWorker(directory, worker);
       const [open] = pidsIn(result.result.logs, "open");
       try {
         expect(result.result.outcome.code).toBe("protocol_failure");
@@ -412,7 +363,7 @@ describe("supervised interruption", () => {
       let repeat: (() => void) | undefined;
       const run = { settled: false };
       const pending = superviseWorker({
-        ...baseOptions(directory),
+        ...quietRun(directory),
         workerPath: worker,
         // A long grace period: only the repeated interruption may force the termination.
         graceMs: 60_000,
@@ -451,7 +402,7 @@ describe("supervised interruption", () => {
       const controller = new AbortController();
       const run = { settled: false };
       const pending = superviseWorker({
-        ...baseOptions(directory),
+        ...quietRun(directory),
         workerPath: worker,
         graceMs: 60_000,
         signal: controller.signal,
@@ -478,7 +429,7 @@ describe("supervised interruption", () => {
       const controller = new AbortController();
       const run = { settled: false };
       const pending = superviseWorker({
-        ...baseOptions(directory),
+        ...quietRun(directory),
         workerPath: worker,
         signal: controller.signal,
       });
@@ -519,8 +470,7 @@ describe("supervised core projection", () => {
       };
       const supervised = async (name: keyof typeof cores) =>
         superviseWorker({
-          ...baseOptions(directory),
-          signal: unused,
+          ...quietRun(directory),
           workerPath: await fakeWorker(directory, name, {
             onStart: "send('stage',{stage:'load'});send('requirements',{secrets:[],services:[]});",
             onCapabilities: `send('stage',{stage:'execution'});send('terminal',{core:${JSON.stringify(cores[name])},coreTruncation:[]});finish();`,
@@ -541,11 +491,7 @@ describe("supervised core projection", () => {
     withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "expected.ts");
       await writeFile(entrypoint, scriptText('context.fail("refused");'));
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        entrypoint,
-        signal: unused,
-      });
+      const result = await superviseWorker(quietRun(directory, entrypoint));
       expect(result.result.outcome).toMatchObject({ code: "expected_failure", stage: "execution" });
       expect(result.result.core).toMatchObject({
         primary: {
@@ -565,11 +511,7 @@ describe("supervised core projection", () => {
           declarations: 'args: { name: { type: "string" } },',
         }),
       );
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        entrypoint,
-        signal: unused,
-      });
+      const result = await superviseWorker(quietRun(directory, entrypoint));
       expect(result.result.outcome).toMatchObject({ code: "invalid_args", stage: "preflight" });
       expect(result.result.finalization).toBe("not-started");
     }));
@@ -609,11 +551,7 @@ describe("worker-reported failures", () => {
     withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "case.ts");
       await writeFile(entrypoint, source);
-      const result = await superviseWorker({
-        ...baseOptions(directory),
-        entrypoint,
-        signal: unused,
-      });
+      const result = await superviseWorker(quietRun(directory, entrypoint));
       expect(result.result.outcome).toMatchObject({
         stage,
         code,
