@@ -103,7 +103,10 @@ line. History keeps the words as `originalWords`, or the JSON as `originalInput`
 
 `--timeout` is a whole number of seconds, 1 to 86400. The first signal or timeout aborts the script's
 `signal` and waits for its cleanup; a second signal, or the end of the grace period, can force the
-worker to stop. The result keeps the reason and whether cleanup completed.
+worker to stop. The result keeps the reason and whether cleanup completed. The run then ends as
+`timeout` or `interrupted`, also when the abort stopped an `exec` or a request that was running. It
+ends as `cleanup_failed` when the script throws an error of its own after the abort, or starts an
+`exec`, which Tack stops at once.
 
 ### Secrets
 

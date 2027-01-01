@@ -1,11 +1,11 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Exit, Schema } from "effect";
 import { describeError } from "./error-report.ts";
 import { ScriptError, type ScriptProgram } from "./script-run.ts";
 import { secretScrubber } from "./secrets.ts";
-import type { ShellService } from "./shell.ts";
+import type { ShellCommand, ShellService } from "./shell.ts";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
 import {
   globOptions,
@@ -241,7 +241,7 @@ class ExecFailed extends Error {}
  */
 export const makeExec =
   (
-    execute: (command: Parameters<ShellService["execute"]>[0]) => Promise<ExecResult>,
+    execute: (command: ShellCommand) => Promise<ExecResult>,
     cwd: string,
     scrub: (text: string) => string,
   ): Exec =>
@@ -327,6 +327,29 @@ type ScriptCapabilities = {
   readonly uncaught: Promise<unknown>;
 };
 
+/**
+ * Runs the Shell commands of one run until its signal aborts. A command that the abort stops
+ * rejects with the signal's reason, as a request given that signal does. One started after the
+ * abort is stopped as it starts and keeps its own error: cleanup that needed it did not complete.
+ */
+const executeUntilAborted =
+  (runExit: typeof Effect.runPromiseExit, shell: ShellService, signal: AbortSignal) =>
+  async (command: ShellCommand): Promise<ExecResult> => {
+    const startedLate = signal.aborted;
+    const exit = await runExit(shell.execute(command), { signal });
+    const stopped =
+      startedLate === false && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause);
+    return Effect.runPromise(stopped === true ? Effect.fail(signal.reason) : exit);
+  };
+
+/**
+ * Whether an error only says that the signal aborted: its reason, as `fetch` rejects with, or the
+ * `AbortError` that Node's own modules wrap around that reason.
+ */
+const isAbortOf = (signal: AbortSignal, error: unknown): boolean =>
+  error === signal.reason ||
+  (error instanceof Error && error.name === "AbortError" && error.cause === signal.reason);
+
 /** A script ready to run: the secrets it declares, and its program once they are supplied. */
 export type AdaptedScript = {
   readonly secrets: ReadonlyArray<string>;
@@ -380,7 +403,7 @@ export const adaptScript = (
               log,
               fs: makeFiles(cwd, signal),
               exec: makeExec(
-                (command) => Effect.runPromiseWith(context)(shell.execute(command), { signal }),
+                executeUntilAborted(Effect.runPromiseExitWith(context), shell, signal),
                 cwd,
                 scrub,
               ),
@@ -413,7 +436,7 @@ export const adaptScript = (
           return Effect.flatMap(
             Effect.promise(() => running),
             (result) =>
-              result.ok === false && result.error !== controller.signal.reason
+              result.ok === false && isAbortOf(controller.signal, result.error) === false
                 ? Effect.die(defect(result.error))
                 : Effect.void,
           );
