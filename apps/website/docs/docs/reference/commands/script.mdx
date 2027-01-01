@@ -142,7 +142,8 @@ The rest is the script author's responsibility:
 
 - **`console.log` and other direct writes to the terminal.** The plain value shows on screen and stays in the result and the history. Use `log` instead.
 - **Files, and what the script passes to a command or sends elsewhere.**
-- **A secret the script does not declare**, such as one it reads from `.env` itself, or a declared one that its top-level code reads there: Tack looks the values up after the script loads.
+- **A secret the script does not declare**, such as one it reads from `.env` itself.
+- **An error that top-level code throws while the script loads.** Tack looks the values up after the script loads, so a value read from `.env` there is not masked.
 - **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it. A number in the returned value or in `fail` details shows its digits. A `log` line, `exec` output and an error message are masked as text, digits included.
 - **Arguments.** The history keeps them as typed, so declare a secret instead of passing it as an argument.
 
