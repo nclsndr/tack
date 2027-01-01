@@ -23,7 +23,7 @@ import {
   secretScrubber,
 } from "./secrets.ts";
 import { encodeFrame, FrameDecoder, maximumFrameBytes } from "./protocol.ts";
-import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
+import { quietRun, superviseInTest as superviseWorker } from "./run-host.test-support.ts";
 import { makeLiveShell } from "./shell.ts";
 import { makeRunLogs } from "./logs.ts";
 import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";
@@ -36,8 +36,6 @@ const request: OperatorRunRequest = {
   },
   selector: { _tag: "user" },
 };
-/** Supervised runs require a caller-owned cancellation signal; these tests never abort it. */
-const unused = new AbortController().signal;
 
 /** Script statement that creates the readiness file once the script body is executing. */
 const markReady = (path: string) =>
@@ -352,15 +350,7 @@ describe("fresh supervised workers", () => {
     withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(entrypoint, `console.log('import-output');\n${scriptText('return "done";')}`);
-      const completed = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
-      });
+      const completed = await superviseWorker(quietRun(directory, entrypoint));
       expect(completed.result.outcome).toMatchObject({
         code: "success",
         classification: "success",
@@ -370,15 +360,7 @@ describe("fresh supervised workers", () => {
       );
       expect(completed.result.core).toMatchObject({ primary: { encoded: "done" } });
       await writeFile(entrypoint, scriptText('throw new Error("thrown-canary");'));
-      const failed = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
-      });
+      const failed = await superviseWorker(quietRun(directory, entrypoint));
       expect(failed.result.outcome).toMatchObject({
         code: "executed_defect",
         message: "thrown-canary",
@@ -405,15 +387,7 @@ describe("fresh supervised workers", () => {
           `${escape} await new Promise((r) => context.signal.addEventListener('abort', r)); return "late";`,
         ),
       );
-      const failed = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
-      });
+      const failed = await superviseWorker(quietRun(directory, entrypoint));
       expect(failed.result.outcome).toEqual({
         stage: "execution",
         code: "executed_defect",
@@ -435,15 +409,7 @@ describe("fresh supervised workers", () => {
     withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(entrypoint, scriptText("process.exit(4);"));
-      const exited = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
-      });
+      const exited = await superviseWorker(quietRun(directory, entrypoint));
       expect(exited.result.outcome).toEqual({
         stage: "execution",
         code: "executed_defect",
@@ -457,33 +423,14 @@ describe("fresh supervised workers", () => {
     withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(entrypoint, "process.exit(5);");
-      const exited = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
-      });
+      const exited = await superviseWorker(quietRun(directory, entrypoint));
       expect(exited.result.outcome).toMatchObject({
         code: "unexpected_worker_exit",
         details: { lastStage: "load" },
       });
       const ready = join(directory, "ready");
       await writeFile(entrypoint, scriptText(`${markReady(ready)} ${untilCancelled}`));
-      const timed = await superviseUntilReadyThenExpire(
-        {
-          signal: unused,
-          runId: crypto.randomUUID(),
-          entrypoint,
-          cwd: directory,
-          input: {},
-          stateDirectory: directory,
-          quiet: true,
-        },
-        ready,
-      );
+      const timed = await superviseUntilReadyThenExpire(quietRun(directory, entrypoint), ready);
       expect(timed.result.outcome.code).toBe("timeout");
       expect(timed.result.termination).toEqual({ reason: "timeout", forced: false });
       expect(timed.result.finalization).toBe("complete");
@@ -492,13 +439,7 @@ describe("fresh supervised workers", () => {
         scriptText('return "unreachable";', { declarations: 'secrets: ["TOKEN"],' }),
       );
       const missing = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         environment: { PATH: process.env["PATH"] },
       });
       expect(missing.result.outcome.code).toBe("secret_missing");
@@ -508,14 +449,8 @@ describe("fresh supervised workers", () => {
         "import{writeSync}from'node:fs';writeSync(4,Buffer.from([0,0,0,2,123,125]));",
       );
       const invalid = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
+        ...quietRun(directory, entrypoint),
         workerPath: fake,
-        quiet: true,
       });
       expect(invalid.result.outcome.code).toBe("protocol_failure");
     }));
@@ -534,13 +469,7 @@ describe("describing a script", () => {
         }),
       );
       const options = {
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         describe: true,
       } as const;
       const described = await superviseWorker(options);
@@ -563,13 +492,7 @@ describe("worker failure and termination evidence", () => {
       const entrypoint = join(directory, "blocked.ts");
       await writeFile(entrypoint, "while(true) {}");
       const forced = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         timeoutMs: 100,
         graceMs: 50,
       });
@@ -590,14 +513,8 @@ describe("worker failure and termination evidence", () => {
       );
       const timed = await superviseUntilReadyThenExpire(
         {
-          signal: unused,
-          runId: crypto.randomUUID(),
-          entrypoint: join(directory, "unused.ts"),
-          cwd: directory,
-          input: {},
-          stateDirectory: directory,
+          ...quietRun(directory),
           workerPath: fake,
-          quiet: true,
           graceMs: 50,
         },
         ready,
@@ -611,13 +528,7 @@ describe("worker failure and termination evidence", () => {
       const entrypoint = join(directory, "interval.ts");
       await writeFile(entrypoint, `setInterval(()=>{},1000);\n${scriptText('return "done";')}`);
       const leftover = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         graceMs: 50,
       });
       expect(leftover.result.outcome.code).toBe("cleanup_failed");
@@ -636,13 +547,7 @@ describe("worker failure and termination evidence", () => {
         ),
       );
       const result = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         environment: {
           PATH: process.env["PATH"],
           TACK_TOKEN: "process-canary",
@@ -680,12 +585,8 @@ describe("worker failure and termination evidence", () => {
       );
       const mirrored: string[] = [];
       const { result } = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
+        ...quietRun(directory, entrypoint),
+        quiet: false,
         mirror: (content) => mirrored.push(content),
         environment: { PATH: process.env["PATH"], TACK_TOKEN: secret },
       });
@@ -709,13 +610,7 @@ describe("worker failure and termination evidence", () => {
         scriptText('throw new Error("refused undeclared-canary", { cause: "undeclared-canary" });'),
       );
       const result = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         environment: { PATH: process.env["PATH"], TACK_UNDECLARED: "undeclared-canary" },
       });
       expect(result.result.outcome).toMatchObject({
@@ -735,13 +630,7 @@ describe("worker failure and termination evidence", () => {
       const entrypoint = join(directory, "leak.ts");
       await writeFile(entrypoint, 'throw new Error("refused undeclared-canary");');
       const result = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         environment: { PATH: process.env["PATH"], TACK_UNDECLARED: "undeclared-canary" },
       });
       expect(result.result.outcome).toMatchObject({
@@ -818,14 +707,8 @@ it("rejects forged successful cores, early terminal outcomes and duplicate termi
         `import{createReadStream,createWriteStream}from'node:fs';import{FrameDecoder,encodeFrame}from ${JSON.stringify(protocol)};const input=createReadStream('',{fd:3});const out=createWriteStream('',{fd:4});const d=new FrameDecoder();let id;const send=(kind,payload)=>out.write(encodeFrame({version:1,runId:id,kind,payload}));input.on('data',chunk=>{for(const f of d.push(chunk)){id=f.runId;if(f.kind==='start'){send('stage',{stage:'load'});if(${JSON.stringify(scenario)}==='early'){send('terminal',{core:${JSON.stringify(malformed)},coreTruncation:[]});out.end();input.destroy();}else send('requirements',{secrets:[],services:[]});}else if(f.kind==='capabilities'){send('stage',{stage:'execution'});send('terminal',{core:${JSON.stringify(malformed)},coreTruncation:[]});if(${JSON.stringify(scenario)}==='duplicate')send('terminal',{core:${JSON.stringify(malformed)},coreTruncation:[]});out.end();input.destroy();}}});`,
       );
       const result = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint: fake,
+        ...quietRun(directory, fake),
         workerPath: fake,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
       });
       expect(result.result.outcome.code).toBe("protocol_failure");
       if (scenario === "early") {
@@ -846,23 +729,11 @@ it("preserves precise Effect logger truncation evidence in quiet and mirrored ru
         'context.log("x".repeat(70000)); for (let i = 0; i < 10002; i++) context.log("event " + i); return "done";',
       ),
     );
-    const quiet = await superviseWorker({
-      signal: unused,
-      runId: crypto.randomUUID(),
-      entrypoint,
-      cwd: directory,
-      input: {},
-      stateDirectory: directory,
-      quiet: true,
-    });
+    const quiet = await superviseWorker(quietRun(directory, entrypoint));
     const mirrored: string[] = [];
     const normal = await superviseWorker({
-      signal: unused,
-      runId: crypto.randomUUID(),
-      entrypoint,
-      cwd: directory,
-      input: {},
-      stateDirectory: directory,
+      ...quietRun(directory, entrypoint),
+      quiet: false,
       mirror: (content) => mirrored.push(content),
     });
     expect(quiet.result.outcome.code, JSON.stringify(quiet)).toBe("success");
@@ -893,13 +764,7 @@ it("bounds settlement when raw descendants retain worker streams, including afte
         `import{spawn}from'node:child_process';\n${scriptText(`const child=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"inherit",detached:${detachedProcessGroup}});console.error("raw-child:"+child.pid);${detachedFromEventLoop === true ? "child.unref();" : ""}return "done";`)}`,
       );
       const execution = await superviseWorker({
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
+        ...quietRun(directory, entrypoint),
         graceMs: 100,
       });
       const childText = execution.result.logs.map((event) => event.content).join("");
@@ -932,18 +797,7 @@ it("prioritizes cleanup failure over the initiating timeout while retaining that
       ),
     );
     // The deadline expires only after the finalizer is registered.
-    const execution = await superviseUntilReadyThenExpire(
-      {
-        signal: unused,
-        runId: crypto.randomUUID(),
-        entrypoint,
-        cwd: directory,
-        input: {},
-        stateDirectory: directory,
-        quiet: true,
-      },
-      ready,
-    );
+    const execution = await superviseUntilReadyThenExpire(quietRun(directory, entrypoint), ready);
     expect(execution.result.outcome.code).toBe("cleanup_failed");
     expect(execution.result.termination).toEqual({ reason: "timeout", forced: false });
     expect(execution.result.core).toMatchObject({

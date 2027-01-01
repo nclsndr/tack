@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RunHost } from "./run-host.ts";
 import { superviseWorker } from "./supervisor.ts";
@@ -15,3 +16,17 @@ export const superviseInTest = (
     readonly sourcePath?: string;
   },
 ) => superviseWorker({ sourcePath: options.cwd, ...options, host: testHost });
+
+/**
+ * The options of a quiet run of `entrypoint` in `directory` that nothing cancels. The default
+ * entrypoint does not exist: it serves runs that never load a script.
+ */
+export const quietRun = (directory: string, entrypoint = join(directory, "unused.ts")) => ({
+  signal: new AbortController().signal,
+  runId: crypto.randomUUID(),
+  entrypoint,
+  cwd: directory,
+  input: {},
+  stateDirectory: directory,
+  quiet: true,
+});
