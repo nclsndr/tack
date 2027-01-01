@@ -248,10 +248,6 @@ export const cleanupDocsRows = (
     : docsRows(planned, applied.mountActions ?? [], style);
 };
 
-/** The number of docs links a docs report would create or remove. */
-export const docsChanges = (actions: ReadonlyArray<MountAction>) =>
-  actions.filter(({ action }) => action === "create" || action === "remove").length;
-
 /** Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`. */
 export const docsSummary = (
   report: Pick<MountPlan, "actions">,

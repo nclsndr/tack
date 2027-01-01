@@ -18,6 +18,7 @@ import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { rootSourceWarnings } from "../projects/root-source.ts";
 import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
+import { syncChanges } from "../../domain/reconciliation/sync-changes.ts";
 
 /**
  * What `project add` did or would do:
@@ -50,13 +51,11 @@ export const deliveryOf = (cwd: string, projectName: string) => ({
   selector: { _tag: "project", projectName } as const,
 });
 
-/** Whether applying a sync plan would change a link, a docs mount, a hook entry or a guidance skill. */
-export const changes = (plan: SyncPlan) =>
-  (plan.resources?.plan.units ?? []).some((unit) => unit.actions.length > 0) ||
-  plan.mounts.some((mount) => mount.actions.length > 0) ||
-  plan.settingsEntries.some((file) => file.actions.length > 0) ||
-  plan.generatedSkills.some((report) => report.state !== "current") ||
-  plan.pendingRemovals.length > 0;
+/** Whether applying a sync plan would change anything, as the preview of `sync` counts it. */
+export const changes = (plan: SyncPlan) => {
+  const { links, others } = syncChanges({ ...plan, units: plan.resources?.plan.units });
+  return links + others > 0;
+};
 
 /**
  * Previews registering the Git repository at `repositoryCwd` as a project, and registers it with

@@ -22,7 +22,6 @@ package. Read it before writing a helper.
 - `projectRenameView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack project rename`: the project's new name, the roots it keeps, the extension folders that move with it and the sync of the project under its new name.
 - `sourceAddView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack source add`: the registration or `tack.yaml` planned or written.
 - `cleanupDocsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for the links a cleanup removes: the plan's evidence, or the application's actions.
-- `docsChanges` in `apps/cli/src/cli/human/removal-rows.ts`: The number of docs links a docs report would create or remove.
 - `docsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for a preview, or for an application aligned with the actions the plan chose.
 - `docsSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`.
 - `keptSummary` in `apps/cli/src/cli/human/removal-rows.ts`: The summary phrase of the links an adapter disable keeps.

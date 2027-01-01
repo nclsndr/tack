@@ -18,6 +18,7 @@ import type {
   ProjectRefreshProject,
 } from "../../features/refresh/project-refresh-schema.ts";
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
+import { mountChanges } from "../../domain/reconciliation/sync-changes.ts";
 import type { KeptHookEntries } from "../../domain/settings-entries/record-schema.ts";
 import type { SelectedRemovalPlanSchema } from "../../features/removal/selected-removal.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
@@ -37,7 +38,6 @@ import type { HumanView } from "./human-view.ts";
 import { blockedStatusHints, leftEntryHints, retryHints, uniqueHints } from "./removal-hints.ts";
 import {
   cleanupDocsRows,
-  docsChanges,
   docsRows,
   docsSummary,
   keptSummary,
@@ -786,7 +786,7 @@ export const docsSyncPart = (
       project === undefined
         ? []
         : applied === undefined
-          ? docsChanges(plan.actions) > 0
+          ? mountChanges(plan.actions) > 0
             ? [commandLine("sync", "--project", project, ...flags, "--apply")]
             : []
           : hasConflict || unattempted
@@ -962,7 +962,7 @@ export const projectRefreshView = removalView<"project-refresh">(
     const hasChanges =
       plan.refresh.projects.some((project) => changeCount(project) > 0) ||
       plan.removals.some(removalHasChanges) ||
-      docsChanges(plan.mounts.flatMap((mounts) => mounts.actions)) > 0;
+      mountChanges(plan.mounts.flatMap((mounts) => mounts.actions)) > 0;
     return frameView(envelope, style, {
       scope:
         plan.refresh.scope._tag === "project"
