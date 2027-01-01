@@ -3,6 +3,7 @@ import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
+import { lineWithStateDirectory } from "../../domain/hints/state-directory.ts";
 import { isSourceLengthCode, labelClashCode } from "../../domain/sources/source-schema.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { dependencyBlockerSentences } from "./dependency-blockers.ts";
@@ -351,10 +352,11 @@ export const headingLines = (title: string, summary: string, style: Style): Read
   });
 
 /**
- * Next-step hints, one command per line, last in the view. A command too long for the width wraps
- * with a trailing backslash so that it stays copyable.
+ * Next-step hints, one command per line, last in the view, each with the `--state-dir` of the run. A
+ * command too long for the width wraps with a trailing backslash so that it stays copyable.
  */
-export const hintLines = (commands: ReadonlyArray<string>, style: Style): ReadonlyArray<string> => {
+export const hintLines = (hints: ReadonlyArray<string>, style: Style): ReadonlyArray<string> => {
+  const commands = hints.map((hint) => lineWithStateDirectory(hint, style.stateDirectory));
   style.hint(commands);
   return commands.length === 0
     ? []

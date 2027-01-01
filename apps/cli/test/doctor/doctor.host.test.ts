@@ -61,7 +61,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
         expect(outcomeOf(report, "docs")).toMatchObject({
           outcome: "failed",
           subjects: ["workspace"],
-          next: ["tack", "docs", "--project", "workspace", "--state-dir", fixture.stateDirectory],
+          next: ["tack", "--state-dir", fixture.stateDirectory, "docs", "--project", "workspace"],
         });
         expect(outcomeOf(report, "docs")?.message).toContain("corpus exploded");
         expect(report.summary.failed).toBeGreaterThan(0);
@@ -103,13 +103,13 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
             subjects: ["workspace"],
             next: [
               "tack",
+              "--state-dir",
+              fixture.stateDirectory,
               "pick",
               "exclude",
               "source:skill:valid",
               "--project",
               "workspace",
-              "--state-dir",
-              fixture.stateDirectory,
             ],
           });
           expect(report.summary.failed).toBe(0);
@@ -145,7 +145,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
           expect(hintsIn(status.stdout)).toContain(`tack ${exclude.join(" ")}`);
           expect(outcomeOf(yield* doctorIn(fixture), "links")).toMatchObject({
             outcome: "warning",
-            next: ["tack", ...exclude, "--state-dir", fixture.stateDirectory],
+            next: ["tack", "--state-dir", fixture.stateDirectory, ...exclude],
           });
 
           // The offered exclude is recorded as asked, with no warning, and the clash is gone.

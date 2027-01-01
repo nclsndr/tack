@@ -8,6 +8,7 @@ import { StateStore } from "../../src/services/state-store.ts";
 import { checkPaths } from "#test/support/check-paths.ts";
 import { allExtensions } from "#test/support/views.ts";
 import { profileDefinitionsCheck } from "../../src/features/doctor/profile-definitions.ts";
+import { withStateDirectory } from "../../src/domain/hints/state-directory.ts";
 import { readInvocationSnapshot } from "../../src/features/snapshot/command-snapshot.ts";
 import { runBundleExport } from "../../src/features/profiles/bundle-export.ts";
 
@@ -252,7 +253,9 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
       const f = yield* profileFixture;
       const check = () =>
         Effect.gen(function* () {
-          return yield* profileDefinitionsCheck(yield* readInvocationSnapshot(f.options));
+          return yield* profileDefinitionsCheck(yield* readInvocationSnapshot(f.options), (argv) =>
+            withStateDirectory(argv, f.options.stateDirectory),
+          );
         });
       expect((yield* check()).outcome).toBe("ok");
       yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:skill:missing]\n");
@@ -260,7 +263,14 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
       expect(failed.id).toBe("profile-definitions");
       expect(failed.outcome).toBe("failed");
       expect(failed.message).toContain("profile-member-missing");
-      expect(failed.next).toEqual(["tack", "profile", "check", "tools"]);
+      expect(failed.next).toEqual([
+        "tack",
+        "--state-dir",
+        f.options.stateDirectory,
+        "profile",
+        "check",
+        "tools",
+      ]);
     }),
   );
   test.effect(
@@ -375,7 +385,10 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tack:skill:use-tack]\n");
         const source = yield* Source;
         const observed = yield* Effect.gen(function* () {
-          return yield* profileDefinitionsCheck(yield* readInvocationSnapshot(f.options));
+          return yield* profileDefinitionsCheck(
+            yield* readInvocationSnapshot(f.options),
+            (argv) => argv,
+          );
         }).pipe(
           Effect.provideService(Source, {
             ...source,

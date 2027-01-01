@@ -17,8 +17,8 @@ const fixture = Effect.gen(function* () {
     f
       .run(
         runHost({
-          args: ["--state-dir", f.path.join(f.home, "state"), "profile", ...args],
-          env: { HOME: f.home },
+          args: ["profile", ...args],
+          env: { HOME: f.home, TACK_STATE_DIR: f.path.join(f.home, "state") },
         }),
       )
       .pipe(Effect.map((result) => result.stdout));

@@ -407,8 +407,9 @@ describe("tack docs review wait", () => {
         Effect.gen(function* () {
           const run = (...args: ReadonlyArray<string>) =>
             runHost({
-              args: ["--json", "--state-dir", join(root, "state"), ...args],
+              args: ["--json", ...args],
               git: unusedGit,
+              env: { TACK_STATE_DIR: join(root, "state") },
             });
           yield* run("docs", "attach", "handbook", "--project", "demo");
           const wait = (page: string, ...flags: ReadonlyArray<string>) =>

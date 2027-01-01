@@ -32,9 +32,9 @@ const fixture = Effect.gen(function* () {
   const git = fakeGit(path.join(root, "anchor"), [{ path: projectRoot }]);
   const tack = (arguments_: ReadonlyArray<string>) =>
     runHost({
-      args: ["--json", "--state-dir", path.join(root, "state"), ...arguments_],
+      args: ["--json", ...arguments_],
       git,
-      env: { HOME: root },
+      env: { HOME: root, TACK_STATE_DIR: path.join(root, "state") },
     }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
   return { root, team, projectRoot, git, tack };
 });
@@ -115,7 +115,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
             message: need.message,
             subjects: ["docs"],
             // Like every check, it names the state this run read, when the operator chose one.
-            next: ["tack", "extension", "enable", "docs", "--state-dir", path.join(root, "state")],
+            next: ["tack", "--state-dir", path.join(root, "state"), "extension", "enable", "docs"],
           }),
         ]),
       });

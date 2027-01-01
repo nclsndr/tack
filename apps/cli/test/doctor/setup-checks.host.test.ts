@@ -111,19 +111,19 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
             "root-source-unregistered": [
               "warning",
               "tack",
+              ...stateDirectory,
               "source",
               "add",
               fixture.primaryRoot,
-              ...stateDirectory,
             ],
             "link-not-ignored": [
               "warning",
               "tack",
+              ...stateDirectory,
               "status",
               "--project",
               "workspace",
               "--details",
-              ...stateDirectory,
             ],
           });
 
@@ -215,12 +215,12 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
           // Picks are refused in a fixed project, so the user's side gives way.
           expect(fixed["resource-shadowed"]?.next).toEqual([
             "tack",
+            "--state-dir",
+            fixture.stateDirectory,
             "pick",
             "exclude",
             "ada:skill:review",
             "--user",
-            "--state-dir",
-            fixture.stateDirectory,
           ]);
           expect(fixed["resource-shadowed"]?.message).toContain("to keep only the project's.");
         }),

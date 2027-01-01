@@ -10,6 +10,12 @@ import {
   parseInvocation,
   unknownCommandName,
 } from "../commands/index.ts";
+import { jsonRecordOf } from "../../domain/identity/portable.ts";
+import {
+  lineWithStateDirectory,
+  stateDirectoryArgument,
+  withStateDirectory,
+} from "../../domain/hints/state-directory.ts";
 import { hostStateOptions } from "./host-state-options.ts";
 import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
@@ -127,11 +133,43 @@ type Output = {
   readonly details: boolean;
   /** Where the invocation read its state; absent when it ran without state. */
   readonly stateOptions?: StateOptions;
+  /** The directory `--state-dir` named, known even when the rest of the command does not parse. */
+  readonly stateDirectory: string | undefined;
   /** The text view of every invocation of the core and the loaded extensions. */
   readonly views: HumanViews;
 };
 
-const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Output) {
+const isArgv = Schema.is(Schema.Array(Schema.String));
+
+/**
+ * The details of a diagnostic, whose `next` is the command that settles it as an argv or a line,
+ * with the `--state-dir` of the run in that command.
+ */
+const detailsWithStateDirectory = (
+  details: Schema.Json,
+  stateDirectory: string | undefined,
+): Schema.Json => {
+  const record = jsonRecordOf(details);
+  const next = record?.["next"];
+  if (isArgv(next)) return { ...record, next: [...withStateDirectory(next, stateDirectory)] };
+  return typeof next === "string"
+    ? { ...record, next: lineWithStateDirectory(next, stateDirectory) }
+    : details;
+};
+
+const render = Effect.fnUntraced(function* (outcome: PublicEnvelope, output: Output) {
+  const { stateDirectory } = output;
+  const envelope = {
+    ...outcome,
+    diagnostics: outcome.diagnostics.map((diagnostic) =>
+      diagnostic.details === undefined
+        ? diagnostic
+        : {
+            ...diagnostic,
+            details: detailsWithStateDirectory(diagnostic.details, stateDirectory),
+          },
+    ),
+  };
   const stdio = yield* Stdio.Stdio;
   const homeDirectory = operatorHome(output.terminal.environment);
   const resolvedHome = yield* canonicalHome(homeDirectory);
@@ -141,6 +179,7 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       homeDirectory,
       canonicalHome: resolvedHome,
       width: output.terminal.columns,
+      stateDirectory,
       ...(references === undefined ? {} : { references }),
     });
   const loadReferences = () =>
@@ -215,6 +254,7 @@ export const runCli = Effect.fnUntraced(function* () {
           format: resolveOutputFormat(jsonRequestInArguments(args)).format,
           terminal,
           details: false,
+          stateDirectory: stateDirectoryArgument(args),
           views: coreCommandsAssembled.views,
         };
         const envelope = yield* parseInvocation(args).pipe(

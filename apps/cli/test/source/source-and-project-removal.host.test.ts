@@ -30,7 +30,11 @@ const projectPlanOf = Schema.decodeUnknownSync(ProjectRemovalPlanSchema);
 
 const makeTack =
   (stateDirectory: string, git: GitService, home: string) => (args: ReadonlyArray<string>) =>
-    runHost({ args: ["--json", "--state-dir", stateDirectory, ...args], git, env: { HOME: home } });
+    runHost({
+      args: ["--json", ...args],
+      git,
+      env: { HOME: home, TACK_STATE_DIR: stateDirectory },
+    });
 
 type Tack = ReturnType<typeof makeTack>;
 
@@ -525,9 +529,9 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
         if (row.breaks === "folder") yield* fs.rename(brain, `${brain}-away`);
         else yield* write(`${brain}/tack.yaml`, "version: [\n");
         const removed = yield* runHost({
-          args: ["--state-dir", options.stateDirectory, "source", "remove", brainId, "--apply"],
+          args: ["source", "remove", brainId, "--apply"],
           git: fakeGit(`${repository}/.git`, [{ path: repository }]),
-          env: { HOME: home },
+          env: { HOME: home, TACK_STATE_DIR: options.stateDirectory },
         });
         expect(removed.stdout.replace(/\s+/gu, " ")).toContain(
           "The skill tack-user-resources still lists this source until the next `tack sync --user --apply` rewrites it.",

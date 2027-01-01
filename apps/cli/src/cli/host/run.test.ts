@@ -154,7 +154,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         classification: "invalid-invocation",
         command: "docs",
         diagnostics: [{ code: "extension-disabled" }],
-        next: ["tack extension enable docs"],
+        next: [`tack --state-dir ${state} extension enable docs`],
       });
       expect(yield* fs.exists(state)).toBe(false);
     }),
@@ -162,11 +162,11 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
 
   test.effect("names the command that fixes a refusal of a group or of a reader command", () =>
     Effect.gen(function* () {
-      const { tack, setUp } = yield* world;
+      const { state, tack, setUp } = yield* world;
       // `script` names no command of its own, so its refusal shows in the generic view.
       expect(yield* tack(["script", "run", "report"])).toMatchObject({
         diagnostics: [{ code: "extension-disabled" }],
-        next: ["tack extension enable scripts"],
+        next: [`tack --state-dir ${state} extension enable scripts`],
       });
       const refused = yield* tack(["extension", "enable", "docs"]);
       expect(refused).toMatchObject({ diagnostics: [{ code: "state-not-initialized" }] });
@@ -182,7 +182,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
       const install = expect.stringContaining("npm install --global @tackup/docs@");
       expect(yield* npm(["extension", "enable", "docs"])).toMatchObject({
         diagnostics: [{ code: "extension-package-missing" }],
-        next: [install, "tack extension enable docs"],
+        next: [install, `tack --state-dir ${state} extension enable docs`],
       });
       expect(yield* npm(["docs", "serve", "--project", "demo"])).toMatchObject({
         diagnostics: [

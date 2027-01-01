@@ -20,8 +20,8 @@ const fixture = Effect.gen(function* () {
     f
       .run(
         runHost({
-          args: ["--state-dir", f.path.join(f.home, "state"), ...args],
-          env: { HOME: f.home },
+          args,
+          env: { HOME: f.home, TACK_STATE_DIR: f.path.join(f.home, "state") },
         }),
       )
       .pipe(Effect.map((result) => result.stdout));
@@ -704,7 +704,9 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       yield* declare(twin);
       expect(yield* layer).toBeDefined();
       const doctor = yield* f.json("doctor");
-      expect(JSON.stringify(doctor)).toContain(`"tack","profile","check","tools:ci"`);
+      expect(JSON.stringify(doctor)).toContain(
+        `"tack","--state-dir","${f.path.join(f.home, "state")}","profile","check","tools:ci"`,
+      );
     }),
   );
 

@@ -102,7 +102,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       expect(doctorOf(yield* tack("doctor")).check("imports")).toMatchObject({
         outcome: "failed",
         subjects: [pdf],
-        next: ["tack", "import", "remove", pdf, "--state-dir", stateDirectory],
+        next: ["tack", "--state-dir", stateDirectory, "import", "remove", pdf],
       });
     }),
   );
@@ -147,7 +147,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       expect(check("sources")).toMatchObject({
         outcome: "warning",
         subjects: [sourceDirectory],
-        next: ["tack", "catalog", "--state-dir", stateDirectory],
+        next: ["tack", "--state-dir", stateDirectory, "catalog"],
       });
       const message = check("sources")?.message;
       expect(message).toContain("3 catalog candidates quarantined in 1 source");
@@ -195,7 +195,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       expect(check("links")).toMatchObject({
         outcome: "failed",
         subjects: ["workspace"],
-        next: ["tack", "sync", "--project", "workspace", "--state-dir", world.stateDirectory],
+        next: ["tack", "--state-dir", world.stateDirectory, "sync", "--project", "workspace"],
       });
       expect(check("projects")?.outcome).toBe("ok");
       expect(yield* snapshot(world)).toEqual(before);
@@ -215,7 +215,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       expect(check("docs")).toMatchObject({
         outcome: "warning",
         subjects: ["workspace"],
-        next: ["tack", "sync", "--project", "workspace", "--state-dir", stateDirectory],
+        next: ["tack", "--state-dir", stateDirectory, "sync", "--project", "workspace"],
       });
     }),
   );

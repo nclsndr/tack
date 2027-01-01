@@ -5,6 +5,7 @@ import { skipNote } from "../../domain/profiles/profile-delivery.ts";
 import { Effect, Path } from "effect";
 import { runStatus } from "../status/status.ts";
 import { currentVersionReport } from "../../version.ts";
+import { withStateDirectory } from "../../domain/hints/state-directory.ts";
 import { stateFormat } from "../../domain/state/state-format.ts";
 import { ImportRemote } from "../../services/import-remote.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
@@ -29,12 +30,6 @@ import { rootSourceWarnings } from "../projects/root-source.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DoctorCheck, DoctorReport } from "../../domain/doctor/doctor-schema.ts";
 import { skippedCheck } from "@tackup/definitions";
-
-/** Carries `--state-dir` into a suggested command when the operator chose the state directory. */
-const withStateDirectory = (stateOptions: StateOptions, argv: ReadonlyArray<string>) => {
-  const explicit = stateOptions.stateDirectory;
-  return explicit === undefined ? argv : [...argv, "--state-dir", explicit];
-};
 
 /** The running version. Tack never upgrades itself, so there is no update state to report. */
 const releaseCheck = (): DoctorCheck => ({
@@ -95,7 +90,7 @@ const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
           id: "state",
           outcome: "warning",
           message: `No Tack state exists at ${stateDirectory}. tack init sets up this machine: the state, the adapters and the built-in skills.`,
-          next: withStateDirectory(stateOptions, ["tack", "init"]),
+          next: withStateDirectory(["tack", "init"], stateOptions.stateDirectory),
         }),
       ),
     ),
@@ -124,7 +119,8 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
   const version = currentVersionReport();
   const release = releaseCheck();
   const state = yield* stateCheck(stateOptions);
-  const nextWith = (argv: ReadonlyArray<string>) => withStateDirectory(stateOptions, argv);
+  const nextWith = (argv: ReadonlyArray<string>) =>
+    withStateDirectory(argv, stateOptions.stateDirectory);
   const unreadable = `Not observed: ${state.check.id === "state" && state.check.outcome === "failed" ? "this release cannot read the state." : "there is no state to read."}`;
   const rest: ReadonlyArray<DoctorCheck> = state.readable
     ? yield* Effect.gen(function* () {
@@ -194,9 +190,9 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
                   : `Enabled profiles and retained profile inventories are resolved. Skipped where an adapter cannot take them: ${skipped.join("; ")}.`,
             ...(brokenLayerSources.length === 0
               ? {}
-              : { next: ["tack", "profile", "check", ...brokenLayerSources] }),
+              : { next: nextWith(["tack", "profile", "check", ...brokenLayerSources]) }),
           },
-          yield* profileDefinitionsCheck(snapshot),
+          yield* profileDefinitionsCheck(snapshot, nextWith),
           adaptersCheck(status, nextWith),
           sourcesCheck(status, builtIns, nextWith),
           yield* importsObservation(stateOptions, nextWith),

@@ -715,7 +715,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
               "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex` to preview enabling it and linking it on every target.",
           },
         ],
-        next: ["tack adapter enable codex"],
+        next: [`tack --state-dir ${stateDirectory} adapter enable codex`],
       });
       expect(exitCodeForEnvelope(refused)).not.toBe(0);
       expect(refusedMany).toMatchObject({
@@ -727,7 +727,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
               "Adapters codex and opencode are not enabled, so sync does not link for them. Run `tack adapter enable codex opencode` to preview enabling them and linking them on every target.",
           },
         ],
-        next: ["tack adapter enable codex opencode"],
+        next: [`tack --state-dir ${stateDirectory} adapter enable codex opencode`],
       });
       expect(yield* readState(stateOptions)).toEqual(before);
       expect(enabled).toMatchObject({ classification: "success", command: "sync" });
@@ -818,7 +818,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
             message: "This directory is not inside a Git repository.",
           },
         ],
-        next: ["tack project add elsewhere --repository-cwd PATH"],
+        next: [
+          `tack --state-dir ${path.join(root, "state")} project add elsewhere --repository-cwd PATH`,
+        ],
       });
       expect(
         yield* invoke(

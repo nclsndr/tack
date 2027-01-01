@@ -59,9 +59,9 @@ const fixture = Effect.gen(function* () {
   /** Runs one command and returns what the operator would read, without the exit result. */
   const tack = (arguments_: ReadonlyArray<string>) =>
     runHost({
-      args: ["--state-dir", stateDirectory, ...arguments_],
+      args: arguments_,
       git,
-      env: { HOME: root },
+      env: { HOME: root, TACK_STATE_DIR: stateDirectory },
     }).pipe(Effect.map(({ stdout }) => stdout));
   yield* tack(["state", "init"]);
   yield* tack(["extension", "enable", "docs"]);

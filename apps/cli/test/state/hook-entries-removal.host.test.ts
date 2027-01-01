@@ -475,7 +475,9 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
           }),
         );
         expect(owed.check?.outcome).toBe("failed");
-        expect(owed.check?.next?.join(" ")).toContain(retry);
+        expect(owed.check?.next?.join(" ")).toBe(
+          `tack --state-dir ${world.stateDirectory} state clean --pending --project workspace`,
+        );
         expect(owed.check?.message).toContain(projectClaude);
         expect(flat(yield* humanTack(world, ["status", "--project", "workspace"]))).toContain(
           retry,
@@ -707,7 +709,13 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
         // What no sync plans any more stays in sight: the entries a source remove left are pending.
         const { status, check, text } = yield* health(world);
         if (row.args[0] === "source") {
-          expect(check?.next?.slice(0, 3)).toEqual(["tack", "sync", "--all"]);
+          expect(check?.next).toEqual([
+            "tack",
+            "--state-dir",
+            world.stateDirectory,
+            "sync",
+            "--all",
+          ]);
           expect(status.diagnostics).toContainEqual(
             expect.objectContaining({ code: "settings-entry-pending" }),
           );

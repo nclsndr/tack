@@ -41,9 +41,9 @@ const machine = Effect.fnUntraced(function* () {
   };
   const run = (arguments_: ReadonlyArray<string>, terminal?: TerminalContextShape) =>
     runHost({
-      args: ["--state-dir", at("state"), ...arguments_],
+      args: arguments_,
       git,
-      env: { HOME: at("home") },
+      env: { HOME: at("home"), TACK_STATE_DIR: at("state") },
       ...(terminal === undefined ? {} : { terminal }),
     });
   const json = (arguments_: ReadonlyArray<string>) =>

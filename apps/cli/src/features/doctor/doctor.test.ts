@@ -181,7 +181,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           outcome: "warning",
           message: "2 retained script run records could not be read.",
           subjects: records.toSorted(),
-          next: ["tack", "script", "history", "--state-dir", stateDirectory],
+          next: ["tack", "--state-dir", stateDirectory, "script", "history"],
         });
         expect(checkOf(report, "release")).toMatchObject({
           outcome: "ok",
@@ -223,7 +223,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         expect(checkOf(yield* doctorIn(options, home), "scripts")).toMatchObject({
           outcome: "failed",
           message: expect.stringMatching(/^The retained script runs could not be listed: /),
-          next: ["tack", "script", "history", "--state-dir", stateDirectory],
+          next: ["tack", "--state-dir", stateDirectory, "script", "history"],
         });
         yield* mutateStateFixture(options, (state) => ({
           ...state,
@@ -249,7 +249,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         outcome: "warning",
         message: "1 project with an attached docs resource that is not mounted.",
         subjects: ["demo"],
-        next: ["tack", "sync", "--project", "demo", "--state-dir", stateDirectory],
+        next: ["tack", "--state-dir", stateDirectory, "sync", "--project", "demo"],
       });
 
       yield* syncDocs(options, { projectName: "demo", apply: true });
@@ -267,7 +267,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         message:
           "1 project with a docs resource or document that fails to load, or a conflicting mount.",
         subjects: ["demo"],
-        next: ["tack", "docs", "--project", "demo", "--state-dir", stateDirectory],
+        next: ["tack", "--state-dir", stateDirectory, "docs", "--project", "demo"],
       });
     }),
   );
@@ -284,7 +284,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         message:
           "1 project with a docs resource or document that fails to load, or a conflicting mount.",
         subjects: ["demo"],
-        next: ["tack", "sync", "--project", "demo", "--state-dir", stateDirectory],
+        next: ["tack", "--state-dir", stateDirectory, "sync", "--project", "demo"],
       });
     }),
   );

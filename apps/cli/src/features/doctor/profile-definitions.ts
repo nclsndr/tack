@@ -1,3 +1,4 @@
+import type { NextCommand } from "@tackup/definitions";
 import { Effect } from "effect";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import { sourceTargetOf } from "../../domain/sources/source-inspection.ts";
@@ -5,7 +6,10 @@ import { profileDefinitionFindings } from "../profiles/profile-check.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 
 /** Flags malformed/unresolved profile declarations independently of applied profile inventories. */
-export const profileDefinitionsCheck = Effect.fnUntraced(function* (snapshot: CommandSnapshot) {
+export const profileDefinitionsCheck = Effect.fnUntraced(function* (
+  snapshot: CommandSnapshot,
+  next: NextCommand,
+) {
   const sources = yield* snapshot.sourceInspections;
   const findings = yield* profileDefinitionFindings(sources, yield* snapshot.catalog);
   const errors = findings.filter((finding) => finding.severity === "error");
@@ -30,7 +34,7 @@ export const profileDefinitionsCheck = Effect.fnUntraced(function* (snapshot: Co
       ? {}
       : {
           subjects: [...new Set(findings.map((finding) => finding.file))],
-          next: ["tack", "profile", "check", ...failing],
+          next: next(["tack", "profile", "check", ...failing]),
         }),
   } satisfies DoctorCheck;
 });

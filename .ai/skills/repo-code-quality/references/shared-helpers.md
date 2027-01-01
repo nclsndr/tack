@@ -67,7 +67,7 @@ package. Read it before writing a helper.
 - `factRows` in `apps/cli/src/cli/human/view.ts`: A key and value row: `Adapters claude, codex`, with the value wrapping under itself.
 - `headerLines` in `apps/cli/src/cli/human/view.ts`: The first line of every dedicated view: the operation, its scope when it has one, and its status.
 - `headingLines` in `apps/cli/src/cli/human/view.ts`: A section title with a dim summary beside it; the summary wraps instead of overflowing.
-- `hintLines` in `apps/cli/src/cli/human/view.ts`: Next-step hints, one command per line, last in the view.
+- `hintLines` in `apps/cli/src/cli/human/view.ts`: Next-step hints, one command per line, last in the view, each with the `--state-dir` of the run.
 - `issueLines` in `apps/cli/src/cli/human/view.ts`: One issue in the layout of the diagnostics block: its message at `indent`, then its severity and code on a dim line below.
 - `keptByText` in `apps/cli/src/cli/human/view.ts`: `kept, read by cursor, opencode`: a folder sync maintains for the adapters of {@link readByText}.
 - `kindHeading` in `apps/cli/src/cli/human/view.ts`: The heading of a section that lists resources of one kind: `Skills`, `Docs`.

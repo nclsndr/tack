@@ -1176,7 +1176,13 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             const sync = decodeEnvelope((yield* hostTack(world, ["sync", "--user"])).stdout);
             const doctor = yield* doctorCheck();
             expect(doctor?.outcome).toBe("failed");
-            expect(doctor?.next?.slice(0, 3)).toEqual(["tack", "sync", "--all"]);
+            expect(doctor?.next).toEqual([
+              "tack",
+              "--state-dir",
+              world.stateDirectory,
+              "sync",
+              "--all",
+            ]);
             expect(doctor?.message).toContain(
               code === "settings-entry-pending" ? "settings file" : code,
             );

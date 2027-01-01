@@ -62,9 +62,9 @@ const capture = Effect.gen(function* () {
   const state = directory("state");
   const invoke = (...arguments_: ReadonlyArray<string>) =>
     runHost({
-      args: ["--state-dir", state, ...arguments_, "--json"],
+      args: [...arguments_, "--json"],
       git,
-      env: { HOME: root },
+      env: { HOME: root, TACK_STATE_DIR: state },
     }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
   const out: Record<string, PublicEnvelope> = {};
   const record = (name: string, ...arguments_: ReadonlyArray<string>) =>
