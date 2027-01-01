@@ -128,6 +128,10 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           yield* fileSystem.remove(link);
           yield* fileSystem.writeFileString(link, "mine");
           expectPartial(yield* hostTack(fixture, ["state", "reset", "--apply"]));
+          // A link that is still blocked counts: the state goes once it settles too.
+          const blocked = decodeEnvelope((yield* hostTack(fixture, retry)).stdout).plan;
+          expect(blocked).toHaveProperty("scope");
+          expect(Object.hasOwn(Object(blocked), "deletesState")).toBe(deletes);
           yield* fileSystem.remove(link);
 
           const { plan } = expectSuccess(yield* hostTack(fixture, retry));
