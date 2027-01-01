@@ -443,6 +443,17 @@ const runEditing = (
 const framesOf = (displayed: Ref.Ref<ReadonlyArray<string>>) =>
   Ref.get(displayed).pipe(Effect.map((values) => values.join("\n")));
 
+/** Reads the lines of the last frame that shows a title. */
+const lastFrameLines = (displayed: Ref.Ref<ReadonlyArray<string>>) =>
+  Ref.get(displayed).pipe(
+    Effect.map(
+      (frames) => (title: string) =>
+        (frames.findLast((frame) => frame.includes(title)) ?? "")
+          .split("\u001b[K")
+          .map((line) => stripVTControlCharacters(line).trim()),
+    ),
+  );
+
 /**
  * Saves the new profile `ci` of the only source in the explorer, and returns the lines of the last
  * frame that shows a title.
@@ -463,11 +474,7 @@ const saveNewProfile = Effect.fnUntraced(function* (options: Parameters<typeof r
     input("q"),
   ]);
   yield* runEditing(options, terminal);
-  const frames = yield* Ref.get(displayed);
-  return (title: string) =>
-    (frames.findLast((frame) => frame.includes(title)) ?? "")
-      .split("\u001b[K")
-      .map((line) => stripVTControlCharacters(line).trim());
+  return yield* lastFrameLines(displayed);
 });
 
 it.each([80, 100])("wraps what it shows at %i columns to the width of a frame", (columns) => {
@@ -485,6 +492,53 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
       const shown = yield* saveNewProfile(options);
       expect(shown("Review: profile ci").join("")).toContain(path.join(profiles, "ci.yaml"));
       expect(shown("Stopped: profile ci").join("")).toContain(path.join(profiles, ".profile-"));
+    }),
+  );
+
+  test.effect(
+    "shows the whole of a reason wider than the window when a destination cannot open",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, root, options } = yield* withWorkspace();
+        const source = path.join(root, "source");
+        const unknownKey = "k".repeat(150);
+        yield* fs.writeFileString(
+          path.join(source, "tack.yaml"),
+          "version: 1\nname: source\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+        );
+        yield* fs.writeFileString(
+          path.join(source, "ci.yaml"),
+          `version: 1\nname: ci\nmembers: []\n${unknownKey}: 1\n`,
+        );
+        // The chooser lists browse only, user, project demo, then the profile ci.
+        const { terminal, displayed } = yield* scriptedTerminal([
+          input("d"),
+          input("down", ""),
+          input("down", ""),
+          input("down", ""),
+          input("return", ""),
+          input("q"),
+          input("q"),
+        ]);
+        yield* runEditing(options, terminal);
+        const shown = yield* lastFrameLines(displayed);
+        expect(shown("Cannot change destination").join("")).toContain(unknownKey);
+      }),
+  );
+
+  test.effect("writes ~ for a home folder that HOME names through a symbolic link", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, options } = yield* withWorkspace();
+      const home = path.join(root, "home-link");
+      yield* fs.symlink(root, home);
+      const { terminal, displayed } = yield* scriptedTerminal([
+        input("/"),
+        input("review"),
+        input("return", ""),
+        input("q"),
+      ]);
+      yield* runEditing(options, terminal, user, { TERM: "xterm", HOME: home });
+      expect(yield* framesOf(displayed)).toContain("~/source/skills/review");
     }),
   );
 

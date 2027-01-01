@@ -1,8 +1,13 @@
-import { readdir, rm, utimes, writeFile } from "node:fs/promises";
+import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { testFolder } from "@tackup/test-kit/folders";
 import { withLock } from "./page-lock.ts";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, stat: vi.fn(actual.stat) };
+});
 
 let directory: string;
 let path: string;
@@ -37,6 +42,16 @@ it("takes a lock over that its reader left long ago", async () => {
   await writeFile(`${path}.lock`, "");
   const longAgo = new Date(Date.now() - 60_000);
   await utimes(`${path}.lock`, longAgo, longAgo);
+  expect(await withLock(path, async () => "mine")).toBe("mine");
+});
+
+it("takes a lock its reader gives back just before its age is read", async () => {
+  await withLock(path, async () => undefined);
+  await writeFile(`${path}.lock`, "");
+  vi.mocked(stat).mockImplementationOnce(async (lock) => {
+    await rm(lock);
+    return stat(lock);
+  });
   expect(await withLock(path, async () => "mine")).toBe("mine");
 });
 
