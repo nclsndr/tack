@@ -153,7 +153,7 @@ it("names the lock's holder when another sign-in takes it just before Docker sta
   mocks.spawnSync.mockReturnValue({ status: 125 });
   const refusal = expect(runCli(["auth", "claude"])).rejects;
   await refusal.toThrow(
-    "Another claude sign-in or eval trial holds the container tack-evals-auth-lock-claude (ok). Wait until it ends, then run this command again.",
+    "Another claude sign-in or eval trial holds the container tack-evals-auth-lock-claude (ok). Wait until it ends, then run this command again.\nThat container belongs to a run in progress: do not remove it.",
   );
   // The container that just took the name belongs to a live run, never a leftover.
   await refusal.not.toThrow("docker rm --force");
