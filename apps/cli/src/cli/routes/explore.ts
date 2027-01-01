@@ -8,7 +8,12 @@ import { makeExplorerDestinations } from "../explorer/profile-editor.ts";
 import { runExplorer } from "../explorer/session.ts";
 import { referencesOf } from "../human/catalog.ts";
 import { makeStyle, withReferences } from "../human/style.ts";
-import { colorEnabled, interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
+import {
+  colorEnabled,
+  interactiveAllowed,
+  TerminalContext,
+  type TerminalContextShape,
+} from "../human/terminal-context.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { ExplorerInterruptedError } from "../envelope/errors.ts";
 import { canonicalHome } from "../../features/file-access.ts";
@@ -28,6 +33,18 @@ const containingProject = Effect.fnUntraced(function* (stateOptions: StateOption
 });
 
 /**
+ * How the explorer writes its text in `terminal`: every line wraps to the width of a frame.
+ * `resolvedHome` is the home folder with its symbolic links resolved.
+ */
+export const explorerStyle = (terminal: TerminalContextShape, resolvedHome: string | undefined) =>
+  makeStyle({
+    color: colorEnabled(terminal),
+    homeDirectory: terminal.environment["HOME"],
+    canonicalHome: resolvedHome,
+    width: frameWidth(terminal.columns),
+  });
+
+/**
  * The explorer, available only to an operator at an interactive terminal. It opens `destination`,
  * or else the project that contains `cwd`, and stages choices and docs attachments for it. With
  * neither, it opens on the destination chooser and only reads until one is chosen.
@@ -44,12 +61,7 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
       message:
         "tack explore requires an interactive terminal. Agents should use tack catalog, tack pick or tack status.",
     });
-  const plain = makeStyle({
-    color: colorEnabled(terminal),
-    homeDirectory: terminal.environment["HOME"],
-    canonicalHome: yield* canonicalHome(terminal.environment["HOME"]),
-    width: frameWidth(terminal.columns),
-  });
+  const plain = explorerStyle(terminal, yield* canonicalHome(terminal.environment["HOME"]));
   const edit = options.destination ?? (yield* containingProject(stateOptions, options.cwd));
   const { report, entries, fixedBy, profiles } = yield* loadExplorer(stateOptions, plain, edit);
   // Every screen names a resource by its shortest reference in the catalog it browses.

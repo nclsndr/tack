@@ -16,7 +16,8 @@ import {
   pendingChanges,
   stepExplorer,
 } from "../../src/cli/explorer/model.ts";
-import { exploreSelection } from "../../src/cli/routes/explore.ts";
+import { frameWidth } from "../../src/cli/explorer/frame.ts";
+import { explorerStyle, exploreSelection } from "../../src/cli/routes/explore.ts";
 import { TerminalContext } from "../../src/cli/human/terminal-context.ts";
 import { Git } from "../../src/services/git.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
@@ -439,6 +440,11 @@ const runEditing = (
 
 const framesOf = (displayed: Ref.Ref<ReadonlyArray<string>>) =>
   Ref.get(displayed).pipe(Effect.map((values) => values.join("\n")));
+
+it.each([80, 100])("wraps what it shows at %i columns to the width of a frame", (columns) => {
+  const terminal = { columns, environment: {}, stdinIsTerminal: true, stdoutIsTerminal: true };
+  expect(explorerStyle(terminal, undefined).width).toBe(frameWidth(columns));
+});
 
 it.layer(LiveTestLayer)("explore write sessions", (test) => {
   test.effect("writes nothing while previewing, and nothing when the operator declines", () =>
