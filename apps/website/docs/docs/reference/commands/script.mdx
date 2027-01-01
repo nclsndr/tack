@@ -107,15 +107,49 @@ worker to stop. The result keeps the reason and whether cleanup completed.
 
 ### Secrets
 
-Each run gets a fresh worker and only the secrets the script declares. Put a declared secret's value
-under `TACK_NAME`, such as `TACK_API_TOKEN`, in the state directory's `.env` or in the environment
-of the command. An environment value wins, including an empty one, which makes the secret missing.
-Secret values travel as private data, never as worker environment variables. Tack replaces each value
-with `<redacted>` in the script's own `log` lines, its returned value, and its failure and error
-messages. It does not mask what the script prints with `console.log`, nor the output of a command it
-runs with `exec`: both show the plain value in the terminal, in the result and in the history. A value a script writes to a file or passes to
-a command is its author's responsibility. `exec` takes an executable and an argument list without
-shell parsing, and throws on a non-zero exit unless the script passes `allowFailure`.
+Each run gets a fresh worker and the values of only the secrets its script declares. They travel as private data, never as environment variables of the worker.
+
+#### Where a value comes from
+
+The value of a declared secret such as `API_TOKEN` is stored under `TACK_API_TOKEN`, in one of two places:
+
+1. The environment of the `tack script run` command. It wins over the file.
+2. The `.env` file of the state directory, `~/.tack/.env` by default. `tack init` creates it, readable by your user only.
+
+An empty value in the environment wins too, and makes the secret missing. A run whose script declares a missing secret stops with `secret_missing` before its `run` function starts.
+
+All registered sources share this one set of values: two scripts that declare `API_TOKEN` get the same one, whichever sources they come from.
+
+#### Who can read them
+
+**A script you run can read every secret in Tack's `.env`, so only run scripts from sources you trust.** A script and the commands it runs have your user's rights, so they can open that file as any of your programs can. Declaring a secret says what the script needs; it does not limit what the script can read, and Tack asks for no approval. `tack script show` loads the file too, so the code at its top level runs.
+
+#### What Tack masks
+
+Tack replaces each declared value with `<redacted>` on screen, in the JSON result and in the history, wherever the text goes through Tack:
+
+- the lines the script writes with `log`
+- the value it returns
+- the message and details it passes to `fail`
+- the errors it throws, and the report of where it threw them
+- the output of the commands it runs with `exec`
+
+The script itself still receives the real output of `exec`. The error of a failed `exec` quotes the start of the masked stderr: pass `allowFailure` to read the real output.
+
+A secret used as a key of an object is masked too. Two keys that become the same text are numbered, such as `<redacted>` and `<redacted>#2`, so no entry is lost.
+
+#### What Tack does not mask
+
+The rest is the script author's responsibility:
+
+- **`console.log` and other direct writes to the terminal.** The plain value shows on screen and stays in the result and the history. Use `log` instead.
+- **Files, and what the script passes to a command or sends elsewhere.**
+- **A secret the script does not declare**, such as one it reads from `.env` itself.
+- **An error that top-level code throws while the script loads.** Tack looks the values up after the script loads, so a value read from `.env` there is not masked.
+- **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it. A number in the returned value or in `fail` details shows its digits. A `log` line, `exec` output and an error message are masked as text, digits included.
+- **Arguments.** The history keeps them as typed, so declare a secret instead of passing it as an argument.
+
+`tack script history clear --apply` deletes the history, and any plain value in it.
 
 ### Output
 
@@ -138,6 +172,8 @@ failure, classed `domain`, so the run exits `1`. A worker that ends any other wa
 outcome is `unexpected_worker_exit`, an `internal` failure. A result, or `fail` details, over 1 MiB
 of JSON ends the run with `boundary_too_large`. A cleanup failure keeps the primary result and makes
 the run unsuccessful.
+
+`exec` takes an executable and an argument list without shell parsing, and throws on a non-zero exit unless the script passes `allowFailure`.
 
 ## tack script show
 
@@ -248,16 +284,7 @@ tack script history clear
 tack script history clear --apply
 ```
 
-Without state, the scripts extension is off, so a run fails with `extension-disabled` and creates no
-file. A `--project` that names no registered project and a script name Tack cannot find are refused
-without a record. Every other run creates a pending history record before it resolves the target
-folder, reads input or imports the module. If that first write
-fails, the script does not run. If the final write fails, the pending record stays visibly
-incomplete and the run reports the failure beside its outcome. History stores the original input
-within bounds, the encoded values when available, logs, the outcome and its cleanup. It lives in the
-scripts extension's folder of the state directory, `extensions/scripts/history`. Records name the
-source registration and the script name. With `--json`, `tack script history` returns
-`kind: "run-history"` with its `runs`, `total`, `offset`, `limit`, `truncated` and `issues`.
+Without state, the scripts extension is off, so a run fails with `extension-disabled` and creates no file. A `--project` that names no registered project and a script name Tack cannot find are refused without a record. Every other run creates a pending history record before it resolves the target folder, reads input or imports the module. If that first write fails, the script does not run. If the final write fails, the pending record stays visibly incomplete and the run reports the failure beside its outcome. History stores the original input as typed, within bounds, the encoded values when available, logs, the outcome and its cleanup; [Secrets](#secrets) says which values it masks. It lives in the scripts extension's folder of the state directory, `extensions/scripts/history`. Records name the source registration and the script name. With `--json`, `tack script history` returns `kind: "run-history"` with its `runs`, `total`, `offset`, `limit`, `truncated` and `issues`.
 
 ## tack script history show
 

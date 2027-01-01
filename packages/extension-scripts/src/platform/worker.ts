@@ -20,6 +20,7 @@ import { declarationsOf, prepareScript } from "./script-api-adapter.ts";
 import { describeLoadFailure } from "./load-failure.ts";
 import { runProgram } from "./script-run.ts";
 import { installScriptApi, scriptApiUrl } from "./script-api-hooks.ts";
+import { secretScrubber } from "./secrets.ts";
 import { currentRuntime } from "./worker-invocation.ts";
 
 // A script imports the Tack that runs it under the published name; nothing is installed.
@@ -150,6 +151,7 @@ const execute = async (frame: Frame) => {
     shell: makeLiveShell({
       cwd: start.cwd,
       environment: process.env,
+      scrubber: secretScrubber(Object.values(supplied.secrets)),
       onOutput: (content) => send("log", { source: "shell", content }),
       onStart: (pid) => send("shell-start", { pid }),
       onEnd: (pid) => send("shell-end", { pid }),

@@ -2,6 +2,7 @@ import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
 import { Data, Effect } from "effect";
 import { executionLimits } from "@tackup/definitions";
+import type { secretScrubber } from "./secrets.ts";
 
 /** One command a script runs: an executable and its arguments, never a shell command line. */
 export type ShellCommand = {
@@ -44,10 +45,27 @@ export const signalCommandTree = (pid: number, signal: NodeJS.Signals): void => 
   }
 };
 
-/** Creates captured non-interactive Shell calls owned by their individual Effect lifetimes. */
+type Scrubber = ReturnType<typeof secretScrubber>;
+
+/** Decodes one output stream of a command into the text a run shows, its secret values replaced. */
+const shownOutput = (scrubber: Scrubber) => {
+  const decoder = new StringDecoder("utf8");
+  const stream = scrubber.stream();
+  return {
+    push: (chunk: Buffer) => stream.push(decoder.write(chunk)),
+    end: () => stream.push(decoder.end()) + stream.end(),
+  };
+};
+
+/**
+ * Creates captured non-interactive Shell calls owned by their individual Effect lifetimes. A call
+ * returns what the command printed; `onOutput` gets that text scrubbed.
+ */
 export const makeLiveShell = (options: {
   readonly cwd: string;
   readonly environment: NodeJS.ProcessEnv;
+  /** Replaces the run's secret values; built once for all its commands. */
+  readonly scrubber: Scrubber;
   readonly onOutput: (content: string) => void;
   readonly onStart: (pid: number) => void;
   readonly onEnd: (pid: number) => void;
@@ -64,8 +82,11 @@ export const makeLiveShell = (options: {
           });
           const pid = child.pid;
           if (pid !== undefined) options.onStart(pid);
-          const stdoutDecoder = new StringDecoder("utf8");
-          const stderrDecoder = new StringDecoder("utf8");
+          const shownStdout = shownOutput(options.scrubber);
+          const shownStderr = shownOutput(options.scrubber);
+          const show = (text: string) => {
+            if (text.length > 0) options.onOutput(text);
+          };
           let stdout = Buffer.alloc(0);
           let stderr = Buffer.alloc(0);
           let stdoutTruncated = false;
@@ -74,15 +95,13 @@ export const makeLiveShell = (options: {
           let failure: ShellFailure | undefined;
           const completion = new Promise<ShellResult>((resolve, reject) => {
             child.stdout.on("data", (chunk: Buffer) => {
-              const decoded = stdoutDecoder.write(chunk);
-              if (decoded.length > 0) options.onOutput(decoded);
+              show(shownStdout.push(chunk));
               const remaining = executionLimits.valueBytes - stdout.length;
               if (chunk.length > remaining) stdoutTruncated = true;
               if (remaining > 0) stdout = Buffer.concat([stdout, chunk.subarray(0, remaining)]);
             });
             child.stderr.on("data", (chunk: Buffer) => {
-              const decoded = stderrDecoder.write(chunk);
-              if (decoded.length > 0) options.onOutput(decoded);
+              show(shownStderr.push(chunk));
               const remaining = executionLimits.valueBytes - stderr.length;
               if (chunk.length > remaining) stderrTruncated = true;
               if (remaining > 0) stderr = Buffer.concat([stderr, chunk.subarray(0, remaining)]);
@@ -113,9 +132,8 @@ export const makeLiveShell = (options: {
             });
             child.once("close", (exitCode) => {
               closed = true;
-              for (const tail of [stdoutDecoder.end(), stderrDecoder.end()]) {
-                if (tail.length > 0) options.onOutput(tail);
-              }
+              show(shownStdout.end());
+              show(shownStderr.end());
               if (failure !== undefined) reject(failure);
               else if (exitCode === null)
                 reject(

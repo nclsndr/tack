@@ -20,6 +20,7 @@ import {
   minimalWorkerEnvironment,
   redactDiagnostic,
   redactOwnedJson,
+  secretScrubber,
 } from "./secrets.ts";
 import { encodeFrame, FrameDecoder, maximumFrameBytes } from "./protocol.ts";
 import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
@@ -318,6 +319,7 @@ describe("live Shell", () => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
+        scrubber: secretScrubber([]),
         onOutput: () => undefined,
         onStart: () => undefined,
         onEnd: () => undefined,
@@ -655,6 +657,49 @@ describe("worker failure and termination evidence", () => {
         },
       });
     }));
+  it("hides a declared secret in what a command prints, never from the script or in console.log", () =>
+    withScratchFolder(async (directory) => {
+      const secret = 'pa"ss\nword-canary';
+      const entrypoint = join(directory, "exec.ts");
+      // The command prints half of the secret on each stream, and the rest once both are read.
+      const command = [
+        "const fs = require('node:fs');",
+        "const [first, second] = [process.env.SECRET.slice(0, 8), process.env.SECRET.slice(8)];",
+        "fs.writeSync(1, 'out ' + first); fs.writeSync(2, 'err ' + first);",
+        "setTimeout(() => { fs.writeSync(1, second + '.'); fs.writeSync(2, second + '.'); }, 100);",
+      ].join("");
+      await writeFile(
+        entrypoint,
+        scriptText(
+          `const { TOKEN } = context.secrets;
+          const ran = await context.exec(process.execPath, ["-e", ${JSON.stringify(command)}], { env: { SECRET: TOKEN } });
+          console.log("printed " + TOKEN);
+          return { stdout: ran.stdout === "out " + TOKEN + ".", stderr: ran.stderr === "err " + TOKEN + "." };`,
+          { declarations: 'secrets: ["TOKEN"],' },
+        ),
+      );
+      const mirrored: string[] = [];
+      const { result } = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        mirror: (content) => mirrored.push(content),
+        environment: { PATH: process.env["PATH"], TACK_TOKEN: secret },
+      });
+      const printed = (source: string) =>
+        result.logs.flatMap((event) => (event.source === source ? [event.content] : [])).join("");
+
+      expect(result.core).toMatchObject({ primary: { encoded: { stdout: true, stderr: true } } });
+      const shell = printed("shell");
+      expect(shell).not.toContain("canary");
+      expect(shell).not.toContain('pa"');
+      expect(shell.split("<redacted>.")).toHaveLength(3);
+      expect(printed("stdout")).toBe(`printed ${secret}\n`);
+      expect(mirrored.join("")).toBe(result.logs.map((event) => event.content).join(""));
+    }));
   it("redacts every Tack value from a thrown error's message and report, declared or not", () =>
     withScratchFolder(async (directory) => {
       const entrypoint = join(directory, "leak.ts");
@@ -712,6 +757,7 @@ describe("worker failure and termination evidence", () => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
+        scrubber: secretScrubber([]),
         onOutput: () => undefined,
         onStart: (pid) => {
           ownedPid = pid;
@@ -1037,10 +1083,11 @@ describe("bounded run logs", () => {
 });
 
 describe("live Shell output bounds and termination", () => {
-  const shellIn = (directory: string, outputs: string[] = []) =>
+  const shellIn = (directory: string, outputs: string[] = [], secrets: string[] = []) =>
     makeLiveShell({
       cwd: directory,
       environment: process.env,
+      scrubber: secretScrubber(secrets),
       onOutput: (content) => outputs.push(content),
       onStart: () => undefined,
       onEnd: () => undefined,
@@ -1060,6 +1107,21 @@ describe("live Shell output bounds and termination", () => {
       );
       expect(result).toEqual({ stdout: "", stderr: "", exitCode: 0 });
       expect(outputs).toEqual(["�", "�"]);
+    }));
+
+  it("shows output that ends like the start of a secret once the command closes", () =>
+    withScratchFolder(async (directory) => {
+      const outputs: string[] = [];
+      await Effect.runPromise(
+        shellIn(directory, outputs, ["s3cret"]).execute({
+          executable: process.execPath,
+          args: [
+            "-e",
+            "require('fs').writeSync(1,'done s3c');require('fs').writeSync(2,'warn s3')",
+          ],
+        }),
+      );
+      expect(outputs.toSorted()).toEqual(["done ", "s3", "s3c", "warn "]);
     }));
 
   it("keeps the first MiB of each stream and marks both as truncated", () =>
@@ -1103,6 +1165,7 @@ describe("live Shell output bounds and termination", () => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
+        scrubber: secretScrubber([]),
         onOutput: (content) => {
           outputs.push(content);
           if (content.includes("ignoring")) controller.abort();

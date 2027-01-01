@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Schema } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RunResultSchema } from "@tackup/definitions";
+import { scriptText } from "@tackup/test-kit/texts";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
@@ -45,6 +46,17 @@ export default defineScript({
   run: ({ secrets }) => { throw new Error(\`Upstream refused \${secrets.API_TOKEN}\`); },
 });
 `,
+  shows: scriptText(
+    `const token = context.secrets.API_TOKEN;
+    context.log("logged", { token });
+    const both = ['printf "out %s\\\\n" "$1"; printf "err %s\\\\n" "$1" >&2', "sh", token];
+    const { stdout, stderr } = await context.exec("sh", ["-c", ...both]);
+    return { token, raw: stdout === "out " + token + "\\n" && stderr === "err " + token + "\\n" };`,
+    { declarations: 'secrets: ["API_TOKEN"],' },
+  ),
+  prints: scriptText('console.log("printed", context.secrets.API_TOKEN);', {
+    declarations: 'secrets: ["API_TOKEN"],',
+  }),
   "exec-fails": `import { defineScript } from "@tackup/cli";
 export default defineScript({ run: ({ exec }) => exec("sh", ["-c", "echo nope >&2; exit 3"]) });
 `,
@@ -143,6 +155,37 @@ describe("script API through the CLI", () => {
     });
     expect(JSON.stringify(result.logs)).toContain("using <redacted>");
     expect(JSON.stringify(result)).not.toContain("s3cret-value");
+  });
+
+  it("hides a secret with a quote and a line break on screen, in the JSON result and in history", async () => {
+    const secret = 'pa"ss\ncanary';
+    const runWith = async (name: string) => {
+      const { stdout, stderr } = await runTack(["--json", "script", "run", name, "--user"], {
+        cwd: root,
+        entrypoint: builtEntrypoint,
+        home,
+        state,
+        env: { TACK_API_TOKEN: secret },
+      });
+      const result = decodeRun(decodeEnvelope(stdout).result);
+      const record = await readFile(join(historyDirectory(state), `${result.runId}.json`), "utf8");
+      return { screen: stderr, stdout, result, record };
+    };
+    const shown = await runWith("shows");
+    const printed = await runWith("prints");
+
+    expect(shown.result.core).toMatchObject({
+      primary: { encoded: { token: "<redacted>", raw: true } },
+    });
+    expect(shown.screen).toContain('logged {"token":"<redacted>"}\n');
+    expect(shown.screen).toContain("out <redacted>\n");
+    expect(shown.screen).toContain("err <redacted>\n");
+    for (const text of [shown.screen, shown.stdout, shown.record])
+      expect(text).not.toContain("canary");
+    // What a script prints itself is its author's responsibility: shown and kept as printed.
+    expect(printed.screen).toContain(`printed ${secret}\n`);
+    expect(printed.stdout).toContain("canary");
+    expect(printed.record).toContain("canary");
   });
 
   it("reads the arguments from the words after -- and keeps those words in history", async () => {

@@ -4,6 +4,7 @@ import picomatch from "picomatch";
 import { Effect, Schema } from "effect";
 import { describeError } from "./error-report.ts";
 import { ScriptError, type ScriptProgram } from "./script-run.ts";
+import { secretScrubber } from "./secrets.ts";
 import type { ShellService } from "./shell.ts";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
 import {
@@ -158,12 +159,6 @@ export const inputFromWords = (
   return { input, problems };
 };
 
-/** Replaces every declared secret value in a text with `<redacted>`. */
-export const scrubSecrets = (text: string, values: ReadonlyArray<string>): string =>
-  values
-    .filter((value) => value.length > 0)
-    .reduce((scrubbed, value) => scrubbed.replaceAll(value, "<redacted>"), text);
-
 /** Why a returned value is not JSON data, naming the first offending path, if it is not. */
 export const jsonProblem = (value: unknown, path = "result"): string | undefined => {
   if (value === null || typeof value === "string" || typeof value === "boolean") return undefined;
@@ -240,33 +235,84 @@ export const makeFiles = (cwd: string, signal: AbortSignal): Files => {
 /** A command that exited non-zero where the author did not allow it. */
 class ExecFailed extends Error {}
 
-/** Runs commands on the live Shell capability without a shell, throwing on a non-zero exit. */
+/**
+ * Runs commands on the live Shell capability without a shell, throwing on a non-zero exit. The
+ * error quotes the command or the start of its stderr, scrubbed before it is split, quoted or cut.
+ */
 export const makeExec =
   (
     execute: (command: Parameters<ShellService["execute"]>[0]) => Promise<ExecResult>,
     cwd: string,
+    scrub: (text: string) => string,
   ): Exec =>
   async (command, args = [], options = {}) => {
-    if (args.length === 0 && /\s/.test(command.trim()))
+    if (args.length === 0 && /\s/.test(command.trim())) {
+      // Scrubbed before the split and the quoting, which would hide a secret from a later scrub.
+      const [executable, ...words] = scrub(command).trim().split(/\s+/);
       throw new ExecFailed(
-        `exec runs one executable without a shell. Write exec(${JSON.stringify(command.trim().split(/\s+/)[0])}, ${JSON.stringify(command.trim().split(/\s+/).slice(1))}).`,
+        `exec runs one executable without a shell. Write exec(${JSON.stringify(executable)}, ${JSON.stringify(words)}).`,
       );
+    }
     const result = await execute({
       executable: command,
       args,
       cwd: options.cwd === undefined ? cwd : resolve(cwd, options.cwd),
       ...(options.env === undefined ? {} : { env: options.env }),
     });
-    if (result.exitCode !== 0 && options.allowFailure !== true)
+    if (result.exitCode !== 0 && options.allowFailure !== true) {
+      const reason = scrub(result.stderr).slice(0, 2000).trim();
       throw new ExecFailed(
-        `${command} exited with ${result.exitCode}${result.stderr.trim() === "" ? "." : `: ${result.stderr.trim().slice(0, 2000)}`}`,
+        `${command} exited with ${result.exitCode}${reason === "" ? "." : `: ${reason}`}`,
       );
+    }
     return { stdout: result.stdout, stderr: result.stderr, exitCode: result.exitCode };
   };
 
-/** Formats the parts of one log call the way `console.log` would join them. */
-const logText = (parts: ReadonlyArray<unknown>) =>
-  parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ");
+/**
+ * An object with each key scrubbed. A key that scrubbing makes equal to another one gets a number,
+ * such as `<redacted>#2`, so every entry is kept; a key with nothing to scrub keeps its name.
+ */
+const scrubKeys = (
+  item: Readonly<Record<string, unknown>>,
+  scrub: (text: string) => string,
+): Readonly<Record<string, unknown>> => {
+  const taken = new Set(Object.keys(item).filter((key) => scrub(key) === key));
+  const unique = (scrubbed: string, number = 1): string => {
+    const name = number === 1 ? scrubbed : `${scrubbed}#${number}`;
+    if (taken.has(name) === true) return unique(scrubbed, number + 1);
+    taken.add(name);
+    return name;
+  };
+  return Object.fromEntries(
+    Object.entries(item).map(([key, field]) => {
+      const scrubbed = scrub(key);
+      return [scrubbed === key ? key : unique(scrubbed), field];
+    }),
+  );
+};
+
+/**
+ * Decodes JSON text with `scrub` applied to each key and string in it. Scrubbing the text itself
+ * would miss a secret that JSON escapes, such as one with a quote or a line break.
+ */
+const scrubJson = (encoded: string, scrub: (text: string) => string): Schema.Json =>
+  Schema.decodeUnknownSync(Schema.Json)(
+    JSON.parse(encoded, (_key, item: unknown) =>
+      typeof item === "string" ? scrub(item) : isRecord(item) ? scrubKeys(item, scrub) : item,
+    ),
+  );
+
+/** Formats the parts of one log call the way `console.log` would join them, without secrets. */
+const logText = (parts: ReadonlyArray<unknown>, scrub: (text: string) => string) =>
+  scrub(
+    parts
+      .map((part) => {
+        if (typeof part === "string") return part;
+        const encoded: string | undefined = JSON.stringify(part);
+        return encoded === undefined ? "" : JSON.stringify(scrubJson(encoded, scrub));
+      })
+      .join(" "),
+  );
 
 /** Where a run happens: the run target it works in, and the source folder its script lives in. */
 type RunPlace = { readonly cwd: string; readonly sourcePath: string };
@@ -307,7 +353,7 @@ export const adaptScript = (
           return value === undefined ? [] : [[name, value]];
         }),
       );
-      const scrub = (text: string) => scrubSecrets(text, Object.values(secrets));
+      const scrub = secretScrubber(Object.values(secrets)).text;
       const defect = (error: unknown) => {
         const report = describeError(error, { sourcePath, scrub });
         return new ScriptError(report.message, report);
@@ -317,7 +363,7 @@ export const adaptScript = (
       const write =
         (level: typeof Effect.logInfo) =>
         (...parts: ReadonlyArray<unknown>) =>
-          runSync(level(scrub(logText(parts))));
+          runSync(level(logText(parts, scrub)));
       const log: Log = Object.assign(write(Effect.logInfo), {
         debug: write(Effect.logDebug),
         info: write(Effect.logInfo),
@@ -336,6 +382,7 @@ export const adaptScript = (
               exec: makeExec(
                 (command) => Effect.runPromiseWith(context)(shell.execute(command), { signal }),
                 cwd,
+                scrub,
               ),
               cwd,
               signal,
@@ -379,17 +426,13 @@ export const adaptScript = (
       );
       if (outcome.ok === true) {
         const problem = jsonProblem(outcome.value);
-        if (problem !== undefined) return yield* Effect.die(new ScriptError(problem));
-        return yield* Effect.succeed(
-          Schema.decodeUnknownSync(Schema.Json)(JSON.parse(scrub(JSON.stringify(outcome.value)))),
-        );
+        if (problem !== undefined) return yield* Effect.die(new ScriptError(scrub(problem)));
+        return scrubJson(JSON.stringify(outcome.value), scrub);
       }
       if (outcome.error instanceof ExpectedFailure)
         return yield* Effect.fail({
           message: scrub(outcome.error.message),
-          details: Schema.decodeUnknownSync(Schema.Json)(
-            JSON.parse(scrub(JSON.stringify(outcome.error.details) ?? "null")),
-          ),
+          details: scrubJson(JSON.stringify(outcome.error.details) ?? "null", scrub),
         });
       return yield* Effect.die(defect(outcome.error));
     });

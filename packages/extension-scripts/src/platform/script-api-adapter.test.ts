@@ -13,7 +13,6 @@ import {
   inputFromWords,
   parseArguments,
   prepareScript,
-  scrubSecrets,
 } from "./script-api-adapter.ts";
 import { runProgram } from "./script-run.ts";
 import type { ShellCommand } from "./shell.ts";
@@ -80,13 +79,7 @@ describe("argument parsing", () => {
   });
 });
 
-describe("result and message checks", () => {
-  it("replaces every declared secret value and ignores empty ones", () => {
-    expect(scrubSecrets("a s3cret and k3y, s3cret", ["s3cret", "k3y", ""])).toBe(
-      "a <redacted> and <redacted>, <redacted>",
-    );
-  });
-
+describe("result checks", () => {
   it("accepts JSON data and names the first value that is not", () => {
     expect(
       jsonProblem({ list: [1, "a", true, null], nested: Object.create(null) }),
@@ -146,12 +139,16 @@ describe("file tools", () => {
 
 describe("exec", () => {
   const recorded: ShellCommand[] = [];
-  const exec = makeExec(async (command) => {
-    recorded.push(command);
-    return command.executable === "false"
-      ? { stdout: "", stderr: "", exitCode: 1 }
-      : { stdout: "out\n", stderr: "warn\n", exitCode: command.executable === "fail" ? 2 : 0 };
-  }, "/work");
+  const exec = makeExec(
+    async (command) => {
+      recorded.push(command);
+      return command.executable === "false"
+        ? { stdout: "", stderr: "", exitCode: 1 }
+        : { stdout: "out\n", stderr: "warn\n", exitCode: command.executable === "fail" ? 2 : 0 };
+    },
+    "/work",
+    (text) => text,
+  );
 
   it("runs one executable from the script's directory, or a directory relative to it", async () => {
     expect(await exec("git", ["status"], { cwd: "repo", env: { A: "1" } })).toEqual({
@@ -174,6 +171,31 @@ describe("exec", () => {
       'exec runs one executable without a shell. Write exec("git", ["status"]).',
     );
   });
+
+  it("hides a secret in the error it throws before cutting it, never in the output it returns", async () => {
+    const stderr = `${"x".repeat(1995)}s3cret`;
+    const failing = makeExec(
+      async () => ({ stdout: "s3cret", stderr, exitCode: 1 }),
+      "/work",
+      (text) => text.replaceAll("s3cret", "<redacted>"),
+    );
+
+    await expect(failing("deploy")).rejects.toThrow(
+      new Error(`deploy exited with 1: ${"x".repeat(1995)}<reda`),
+    );
+    // The Shell keeps 1 MiB of stderr, which can end inside a secret: blank text must not pull it in.
+    const cut = makeExec(
+      async () => ({ stdout: "", stderr: `${" ".repeat(2000)}s3c`, exitCode: 1 }),
+      "/work",
+      (text) => text,
+    );
+    await expect(cut("deploy")).rejects.toThrow(new Error("deploy exited with 1."));
+    expect(await failing("deploy", [], { allowFailure: true })).toEqual({
+      stdout: "s3cret",
+      stderr,
+      exitCode: 1,
+    });
+  });
 });
 
 describe("the adapted script's program", () => {
@@ -190,12 +212,13 @@ describe("the adapted script's program", () => {
     script: ReturnType<typeof adaptScript>,
     signal = new AbortController().signal,
     uncaught = new Promise<unknown>(() => undefined),
+    { token = "s3cret", other = "0ther", execute = shell.execute } = {},
   ) => {
     const logs: string[] = [];
     const outcome = await runProgram(
       script.program({
-        secrets: { API_TOKEN: "s3cret", UNDECLARED: "kept out" },
-        shell,
+        secrets: { API_TOKEN: token, OTHER: other, UNDECLARED: "kept out" },
+        shell: { execute },
         uncaught,
       }),
       { signal, onLog: (content) => logs.push(content) },
@@ -233,6 +256,91 @@ describe("the adapted script's program", () => {
     });
     expect(logs).toContain('token <redacted> {"cwd":"/project"}');
     expect(logs).toEqual(expect.arrayContaining(["warn", "error"]));
+  });
+
+  it.each([
+    ["quotes and line breaks", 'pa"ss\\word\nnext', "42"],
+    ["words with a space", "pass word", "42"],
+    // A log line is masked as text, its numbers included; a result keeps its numbers.
+    ["only digits", "42", "<redacted>"],
+  ])("scrubs a secret of %s from JSON values and the exec usage error", async (_, token, count) => {
+    const values = (secret = "") => ({ [secret]: [{ token: `Bearer ${secret}` }], count: 42 });
+    const hidden = { "<redacted>": [{ token: "Bearer <redacted>" }], count: 42 };
+    const runWith = (options: Parameters<typeof defineScript>[0]) =>
+      run(adapted({ secrets: ["API_TOKEN"], ...options }), undefined, undefined, { token });
+
+    const returned = await runWith({
+      run: ({ secrets, log }) => {
+        log("sent", values(secrets["API_TOKEN"]), undefined);
+        return values(secrets["API_TOKEN"]);
+      },
+    });
+    const refused = await runWith({
+      run: ({ secrets }) => ({ [secrets["API_TOKEN"] ?? ""]: new Date(0) }),
+    });
+    const misused = await runWith({
+      run: ({ secrets, exec }) => exec(`deploy --token=${secrets["API_TOKEN"]}`),
+    });
+    const failed = await runWith({
+      run: ({ secrets, fail }) => fail("Refused.", values(secrets["API_TOKEN"])),
+    });
+
+    expect(returned.outcome.primary).toMatchObject({ code: "success", encoded: hidden });
+    expect(failed.outcome.primary).toMatchObject({
+      code: "expected_failure",
+      encoded: { message: "Refused.", details: hidden },
+    });
+    expect(refused.outcome.primary).toMatchObject({
+      message: "result.<redacted> is a Date (use .toISOString()); return JSON data.",
+    });
+    expect(misused.outcome.primary).toMatchObject({
+      message:
+        'exec runs one executable without a shell. Write exec("deploy", ["--token=<redacted>"]).',
+    });
+    expect(returned.logs).toEqual([
+      `sent {"<redacted>":[{"token":"Bearer <redacted>"}],"count":${count}} `,
+    ]);
+  });
+
+  it("keeps every entry of an object whose keys scrub to the same text, when logged or returned", async () => {
+    // Two secrets as keys, the second also inside a longer key, beside a key that needs no scrub.
+    const script = adapted({
+      secrets: ["API_TOKEN", "OTHER"],
+      run: ({ secrets: { API_TOKEN = "", OTHER = "" }, log }) => {
+        const value = {
+          [API_TOKEN]: "one",
+          [OTHER]: "two",
+          "<redacted>#2": "three",
+          [`${OTHER}!`]: 4,
+        };
+        log("keys", value);
+        return value;
+      },
+    });
+    const { outcome, logs } = await run(script, undefined, undefined, { other: "k3y" });
+    const kept = {
+      "<redacted>": "one",
+      "<redacted>#3": "two",
+      "<redacted>#2": "three",
+      "<redacted>!": 4,
+    };
+
+    expect(outcome.primary).toMatchObject({ code: "success", encoded: kept });
+    expect(logs).toEqual([`keys ${JSON.stringify(kept)}`]);
+  });
+
+  it("scrubs the stderr that a failed exec quotes before cutting it", async () => {
+    const stderr = `${"x".repeat(1995)}s3cret`;
+    const { outcome } = await run(
+      adapted({ secrets: ["API_TOKEN"], run: ({ exec }) => exec("deploy") }),
+      undefined,
+      undefined,
+      { execute: () => Effect.succeed({ stdout: "", stderr, exitCode: 1 }) },
+    );
+
+    expect(outcome.primary).toMatchObject({
+      message: `deploy exited with 1: ${"x".repeat(1995)}<reda`,
+    });
   });
 
   it("turns fail(), a throw, a non-Error throw and a non-JSON result into readable outcomes", async () => {

@@ -57,7 +57,10 @@ export type Args<A extends Record<string, ArgSpec>> = Simplify<
   }
 >;
 
-/** Writes to the run's log. Calling it directly logs at info level. */
+/**
+ * Writes to the run's log, with the declared secrets replaced. Calling it directly logs at info
+ * level. `console.log` also reaches the run's output and history, but nothing is replaced there.
+ */
 export type Log = ((...parts: ReadonlyArray<unknown>) => void) & {
   readonly debug: (...parts: ReadonlyArray<unknown>) => void;
   readonly info: (...parts: ReadonlyArray<unknown>) => void;
@@ -93,7 +96,11 @@ export type ExecResult = {
   readonly exitCode: number;
 };
 
-/** Runs one executable with an argument list, without a shell. Throws on a non-zero exit. */
+/**
+ * Runs one executable with an argument list, without a shell. Throws on a non-zero exit. The result
+ * holds what the command printed; the run shows and keeps it with the declared secrets replaced. The
+ * error quotes stderr with them replaced too: pass `allowFailure` to read the real output.
+ */
 export type Exec = (
   command: string,
   args?: ReadonlyArray<string>,
@@ -103,7 +110,10 @@ export type Exec = (
 /** Everything Tack gives a running script. */
 export type ScriptContext<A extends Record<string, ArgSpec>, S extends string> = {
   readonly args: Args<A>;
-  /** The declared secrets. Tack replaces their values with `<redacted>` in logs and results. */
+  /**
+   * The declared secrets. Tack replaces their values with `<redacted>` in `log` lines, the output of
+   * `exec`, the returned value, `fail` and error messages, but not in what `console.log` prints.
+   */
   readonly secrets: { readonly [K in S]: string };
   readonly log: Log;
   readonly fs: Files;

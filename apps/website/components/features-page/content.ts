@@ -595,7 +595,7 @@ export const lenses = [
       },
       {
         title: "Logged secrets stay redacted.",
-        text: "Secret values come from `TACK_<NAME>` in Tack's `.env` or your environment. The script's `log` lines and its result show `<redacted>`; what it prints with `console.log`, or a command it runs prints, is not masked.",
+        text: "Secret values come from `TACK_<NAME>` in Tack's `.env` or your environment. The script's `log` lines, its result and the output of commands it runs with `exec` show `<redacted>`; what it prints with `console.log` is not masked.",
       },
       {
         title: "Every run, on record.",
