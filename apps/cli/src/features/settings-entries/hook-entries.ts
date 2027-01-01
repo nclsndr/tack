@@ -1,5 +1,4 @@
 import { Effect, FileSystem, Path } from "effect";
-import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
   hookSettingsPath,
   sharedHookFileIssue,
@@ -21,6 +20,7 @@ import {
 import {
   adapterRunsHook,
   documentAfter,
+  harnessRuns,
   planSettingsFile,
   recordsAfter,
   selectedHookOf,
@@ -176,8 +176,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
           .map((record) => record.settingsPath),
       ),
     ];
-    const { hookEvents, hookHandlers } = adapterDescriptor(unit.adapter);
-    const unitFile = { ...unit, resolution, events: hookEvents, handlers: hookHandlers };
+    const unitFile = { ...unit, resolution };
     return [
       ...(settingsPath === undefined ? [] : [{ ...unitFile, settingsPath, delivers: true }]),
       ...left.map((path) => ({ ...unitFile, settingsPath: path, delivers: false })),
@@ -272,8 +271,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
         fileRecords,
         observation,
         ...(unit.sharedFile === undefined ? {} : { sharedFile: unit.sharedFile }),
-        ...(unit.events === undefined ? {} : { events: unit.events }),
-        ...(unit.handlers === undefined ? {} : { handlers: unit.handlers }),
+        ...harnessRuns(unit.adapter),
         force: options.force,
       });
       return unit.sharedFile === undefined || staying.length === 0

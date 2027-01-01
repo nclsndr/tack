@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -162,6 +163,17 @@ it.layer(LiveTestLayer)("the guidance skills of a project", (projectIt) => {
           const sync = (world: typeof fixture) =>
             hostTack(world, ["sync", ...project, "--apply"]).pipe(Effect.map(expectSuccess));
           const homeless = { ...fixture, homeDirectory: "" };
+          /** The hooks status reports as undelivered to Codex without HOME. */
+          const undelivered = () =>
+            hostTack(homeless, ["status", ...project]).pipe(
+              Effect.map((run) =>
+                Schema.decodeUnknownSync(StatusPayloadSchema)(
+                  expectSuccess(run).result,
+                ).namespaces.flatMap((namespace) =>
+                  namespace.undelivered.map(({ address, reason }) => `${address.name} ${reason}`),
+                ),
+              ),
+            );
 
           // This hook names its folder, which no file a team may commit takes.
           expectSuccess(yield* pick("guard"));
@@ -171,11 +183,16 @@ it.layer(LiveTestLayer)("the guidance skills of a project", (projectIt) => {
           expectSuccess(yield* pick("review-batches"));
           yield* sync(homeless);
           expect(yield* fs.exists(folder)).toBe(false);
+          expect(yield* undelivered()).toEqual([
+            "guard hook-skipped",
+            "review-batches hook-skipped",
+          ]);
           yield* sync(fixture);
           expect(yield* fs.exists(folder)).toBe(true);
           // A hook already written stays and runs without HOME, and so does its guidance skill.
           yield* sync(homeless);
           expect(yield* fs.exists(folder)).toBe(true);
+          expect(yield* undelivered()).toEqual(["guard hook-skipped"]);
           expect(yield* fs.exists(path.join(fixture.primaryRoot, ".codex", "hooks.json"))).toBe(
             true,
           );

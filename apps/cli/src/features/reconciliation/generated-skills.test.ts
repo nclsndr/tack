@@ -578,6 +578,33 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
       }).pipe(Effect.scoped),
   );
 
+  test.effect("counts a hook of the user in the user target the command names", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const team = f.path.join(f.root, "team");
+      yield* writeUnder(team)(
+        "tack.yaml",
+        handbookYaml("Ask the team.")
+          .replace("name: team-handbook", "name: team")
+          .replace(/skills: [^]*$/u, "hooks: [{ path: hooks }]\n"),
+      );
+      yield* writeUnder(team)("hooks/fmt.json", hookText("fmt"));
+      const { registration } = yield* registerSource(f.options, { sourcePath: team });
+      yield* setChoice(f.options, {
+        namespace: { _tag: "user" },
+        address: { kind: "hook", name: "fmt", sourceRegistrationId: registration.id },
+        decision: "include",
+      });
+      const { homeDirectory: _unknown, ...options } = f.options;
+      const status = yield* runStatus(options, {
+        cwd: f.home,
+        selector: { _tag: "user" },
+        userTarget: f.home,
+      });
+      expect(status.generatedSkills?.map(({ name }) => name)).toContain("team-guidance-tk");
+    }).pipe(Effect.scoped),
+  );
+
   test.effect("fails as a state storage error when the skill cannot be written", () =>
     Effect.gen(function* () {
       const f = yield* fixture;

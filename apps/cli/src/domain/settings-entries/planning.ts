@@ -139,7 +139,7 @@ export const sharedFileKeptOut: Readonly<Record<SharedHookFileIssue, string>> = 
 };
 
 /** The events and handlers an adapter's harness runs, as a settings file's plan takes them. */
-const harnessRuns = (adapter: AdapterId): Pick<SettingsFileInput, "events" | "handlers"> => {
+export const harnessRuns = (adapter: AdapterId): Pick<SettingsFileInput, "events" | "handlers"> => {
   const { hookEvents, hookHandlers } = adapterDescriptor(adapter);
   return {
     ...(hookEvents === undefined ? {} : { events: hookEvents }),
@@ -176,10 +176,23 @@ const skippedHookOf = (
 };
 
 /**
- * Whether a settings file holds a selected hook once a sync applied, by the rule its plan skips a
- * hook by. While the home folder is unknown, a sync writes no hook into a shared hook file and takes
- * none out, so there the file holds what Tack recorded in it.
+ * Whether a settings file still holds a hook its plan skips. While the home folder is unknown, a sync
+ * writes no hook into a shared hook file and takes none out, so a hook Tack recorded there stays.
  */
+export const holdsSkippedHook = (
+  skipped: SkippedHook,
+  file: HookFile,
+  records: ReadonlyArray<SettingsEntryRecord>,
+) =>
+  skipped.sharedFile === "home-unknown" &&
+  records.some(
+    ({ adapter, resource, settingsPath }) =>
+      adapter === file.adapter &&
+      settingsPath === file.settingsPath &&
+      resourceAddressIdentity(resource) === resourceAddressIdentity(skipped.resource),
+  );
+
+/** Whether a settings file holds a selected hook once a sync applied, as the file's plan decides. */
 export const settingsFileHoldsHook = (
   hook: SelectedHook,
   file: HookFile,
@@ -193,18 +206,12 @@ export const settingsFileHoldsHook = (
   },
 ) => {
   const sharedFile = targetHookFileIssue(file, home);
-  return sharedFile === "home-unknown"
-    ? records.some(
-        ({ adapter, resource, settingsPath }) =>
-          adapter === file.adapter &&
-          settingsPath === file.settingsPath &&
-          resourceAddressIdentity(resource) === resourceAddressIdentity(hook.resource),
-      )
-    : skippedHookOf(hook, {
-        ...file,
-        ...harnessRuns(file.adapter),
-        ...(sharedFile === undefined ? {} : { sharedFile }),
-      }) === undefined;
+  const skipped = skippedHookOf(hook, {
+    ...file,
+    ...harnessRuns(file.adapter),
+    ...(sharedFile === undefined ? {} : { sharedFile }),
+  });
+  return skipped === undefined || holdsSkippedHook(skipped, file, records);
 };
 
 /** The handlers Tack's records say it wrote. */

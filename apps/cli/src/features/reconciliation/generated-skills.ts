@@ -101,6 +101,8 @@ type LinkedSourcesInput = {
   readonly userLinkedBuiltins: ReadonlySet<string>;
   /** The operator's canonical home folder, or undefined when unknown. */
   readonly home: string | undefined;
+  /** The folder of the user target the command covers, or undefined when it covers none. */
+  readonly userTarget: string | undefined;
 };
 
 /** What one namespace links and excludes, which its generated skills are written from. */
@@ -119,7 +121,7 @@ type NamespaceLinks = {
  * one enabled adapter, in at least one of its targets. A hook that each of them skips is none.
  */
 const writableHooksIn = (
-  { adapters, catalog, home, state }: LinkedSourcesInput,
+  { adapters, catalog, home, state, userTarget }: LinkedSourcesInput,
   namespace: Namespace,
 ) => {
   const targets =
@@ -129,9 +131,9 @@ const writableHooksIn = (
             ? roots.map((canonicalPath) => ({ _tag: "project-root", canonicalPath }) as const)
             : [],
         )
-      : home === undefined
+      : userTarget === undefined
         ? []
-        : [{ _tag: "user", canonicalPath: home } as const];
+        : [{ _tag: "user", canonicalPath: userTarget } as const];
   const hookAdapters = projectHookAdaptersOf(
     state.data,
     namespace._tag === "project"
@@ -470,6 +472,8 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
   readonly stateDirectory: string;
   /** The operator's canonical home folder, whose hook files no project takes. */
   readonly home: string | undefined;
+  /** The folder of the user target the command covers, or undefined when it covers none. */
+  readonly userTarget: string | undefined;
   /** The built-in sources whose skills the command links for the user itself, by registration ID. */
   readonly linkingBuiltins?: ReadonlySet<string>;
 }) {

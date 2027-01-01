@@ -157,8 +157,8 @@ export const StatusNamespaceSchema = Schema.Struct({
   desired: Schema.Array(SelectableAddressSchema),
   /**
    * The desired resources an adapter does not get, each with the reason. `hook-skipped` is a hook
-   * that a sync skips in every settings file it would write for the adapter here; the `skipped` of
-   * those files' `settingsEntries` say why.
+   * that a sync skips in every settings file it would write for the adapter here, and that none of
+   * them still holds; the `skipped` of those files' `settingsEntries` say why.
    */
   undelivered: Schema.Array(
     Schema.Struct({

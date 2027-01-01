@@ -208,6 +208,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selections: plannedResolutions,
     stateDirectory: yield* resolveStateDirectory(stateOptions),
     home,
+    userTarget: targets.find((target) => target._tag === "user")?.canonicalPath,
     ...(options.linkingBuiltins === undefined ? {} : { linkingBuiltins: options.linkingBuiltins }),
   });
   // A sync of one source rewrites and links the generated skills of a namespace that has a skill

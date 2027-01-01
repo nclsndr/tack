@@ -166,9 +166,9 @@ export const profileDelivery = (
         const isShared =
           isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target);
         const issue =
-          isShared && destination !== undefined
-            ? targetHookFileIssue({ adapter, target, settingsPath: destination }, home)
-            : undefined;
+          destination === undefined
+            ? undefined
+            : targetHookFileIssue({ adapter, target, settingsPath: destination }, home);
         if (issue !== undefined)
           return {
             _tag: "skipped",

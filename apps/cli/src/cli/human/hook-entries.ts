@@ -200,11 +200,15 @@ export const skipReason = (adapter: string, skipped: SkippedHook) =>
  * it each hook it writes, rewrites, adopts or removes, then each selected hook the harness does not
  * get and each that stays where Tack may not change the file, with the reason. A file applying left unwritten says so, and keeps its actions
  * in the words of a preview. Conflicts are the sync's warnings.
+ *
+ * @param writes - Whether the view belongs to a command that writes the files, which notes each one
+ * a team may commit.
  */
 export const hookEntriesSection = (
   plans: ReadonlyArray<SettingsFilePlan>,
   applied: ReadonlyArray<SettingsFileApplication> | undefined,
   style: Style,
+  writes = true,
 ): ReadonlyArray<ReadonlyArray<string>> => {
   const changed = plans.filter(
     (plan) => plan.actions.length + plan.skipped.length > 0 || plan.staying !== undefined,
@@ -236,7 +240,8 @@ export const hookEntriesSection = (
                 ],
                 { width: style.width, indent: 2, hang: 4 },
               ),
-              ...(keptOut === false &&
+              ...(writes &&
+              keptOut === false &&
               plan.settingsPath === sharedHookSettingsPath(plan.adapter, plan.target)
                 ? wrapText(sharedHookFileNote, style.width - 4).map(
                     (line) => `    ${style.yellow(line)}`,

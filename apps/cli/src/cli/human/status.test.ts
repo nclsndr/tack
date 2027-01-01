@@ -168,6 +168,17 @@ describe("status view", () => {
     );
     expect(flatText).toContain("tack sync --user --apply");
     expect(flatText).not.toContain("write fmt");
+    // The note about what Tack writes into a team's file is for a command that writes.
+    const [file] = settingsEntries;
+    if (file === undefined) throw new Error("The test has no settings file.");
+    const { staying: _none, ...skipOnly } = {
+      ...file,
+      settingsPath: `${root}/.codex/hooks.json`,
+      target: { ...file.target, canonicalPath: root },
+    };
+    expect(render({ settingsEntries: [skipOnly] }).flatText).toContain(
+      `Hook entries ${root}/.codex/hooks.json · codex skip ask`,
+    );
     expectViewContract(envelopeFor({ settingsEntries }), {
       homeDirectory: "/fx/home",
       views: humanViews,
