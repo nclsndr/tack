@@ -105,4 +105,25 @@ it.layer(LiveTestLayer)("what a project preview and a sync preview call a change
       }),
     ),
   );
+
+  test.effect("a docs link that sync cannot make needs attention, in its preview and after", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const folder = `${world.primaryRoot}/.tack/docs/source`;
+        const sync = ["sync", "--project", "workspace"];
+        yield* deliverEveryPart(world);
+        yield* unsettle["docs mount"](world);
+
+        yield* fs.chmod(folder, 0o555);
+        const failed = flat(yield* humanTack(world, [...sync, "--apply"]));
+        yield* fs.chmod(folder, 0o755);
+        expect(failed).toContain("Nothing was applied; 1 item needs attention.");
+
+        yield* fs.writeFileString(`${folder}/handbook`, "mine");
+        const blocked = flat(yield* humanTack(world, sync));
+        expect(blocked).toContain("No change is planned. 1 item needs attention.");
+      }),
+    ),
+  );
 });

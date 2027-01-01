@@ -157,6 +157,17 @@ const docsRowCodes = (
     ].map(({ code }) => code),
   );
 
+/** The docs links that need the operator: the conflicts of a preview, or what applying did not do. */
+const docsAttention = (
+  plan: typeof SyncPlanSchema.Type,
+  applied: typeof SyncApplicationSchema.Type | undefined,
+) =>
+  applied === undefined
+    ? plan.mounts.flatMap(({ actions }) => actions.filter(({ action }) => action === "conflict"))
+        .length
+    : applied.mounts.flatMap(({ actions }) => actions.filter(({ _tag }) => _tag !== "applied"))
+        .length;
+
 /** Shows both parts of a sync in one frame, with every docs mount action named. */
 export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
   const plan = Option.getOrUndefined(payloads.plan);
@@ -197,7 +208,7 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
                   ),
                 ),
               ),
-        attention: hookCounts.attention,
+        attention: hookCounts.attention + docsAttention(plan, applied),
         staying: (plan.settingsEntries ?? []).some(({ staying }) => staying !== undefined),
         undelivered: undeliveredNote(plan.settingsEntries ?? []),
       },
