@@ -202,21 +202,17 @@ const listFiles = async (cwd: string, pattern: string): Promise<ReadonlyArray<st
     .sort();
 };
 
-/** File tools rooted at `cwd`; every call first checks that the run is still live. */
-export const makeFiles = (cwd: string, signal: AbortSignal): Files => {
-  const at = (path: string) => {
-    signal.throwIfAborted();
-    return isAbsolute(path) ? path : resolve(cwd, path);
-  };
+/** File tools rooted at `cwd`. They ignore the run's signal, so a script can clean up with them. */
+export const makeFiles = (cwd: string): Files => {
+  const at = (path: string) => (isAbsolute(path) ? path : resolve(cwd, path));
   const write = async (path: string, content: string) => {
     const target = at(path);
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, content, { signal });
+    await writeFile(target, content);
   };
   return {
-    read: async (path) => readFile(at(path), { encoding: "utf8", signal }),
-    readJson: async (path): Promise<unknown> =>
-      JSON.parse(await readFile(at(path), { encoding: "utf8", signal })),
+    read: async (path) => readFile(at(path), "utf8"),
+    readJson: async (path): Promise<unknown> => JSON.parse(await readFile(at(path), "utf8")),
     write,
     writeJson: (path, value) => write(path, `${JSON.stringify(value, null, 2)}\n`),
     exists: async (path) =>
@@ -224,10 +220,7 @@ export const makeFiles = (cwd: string, signal: AbortSignal): Files => {
         () => true,
         () => false,
       ),
-    list: async (pattern) => {
-      signal.throwIfAborted();
-      return listFiles(cwd, pattern);
-    },
+    list: (pattern) => listFiles(cwd, pattern),
     remove: async (path) => rm(at(path), { recursive: true, force: true }),
   };
 };
@@ -328,17 +321,15 @@ type ScriptCapabilities = {
 };
 
 /**
- * Runs the Shell commands of one run until its signal aborts. A command that the abort stops
- * rejects with the signal's reason, as a request given that signal does. One started after the
- * abort is stopped as it starts and keeps its own error: cleanup that needed it did not complete.
+ * Runs the Shell commands of one run. The abort stops a running command, which rejects with the
+ * signal's reason, as a request given that signal does. One started after the abort is cleanup: it
+ * runs to its end, or until the supervisor ends the grace period.
  */
-const executeUntilAborted =
+const executeForRun =
   (runExit: typeof Effect.runPromiseExit, shell: ShellService, signal: AbortSignal) =>
   async (command: ShellCommand): Promise<ExecResult> => {
-    const startedLate = signal.aborted;
-    const exit = await runExit(shell.execute(command), { signal });
-    const stopped =
-      startedLate === false && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause);
+    const exit = await runExit(shell.execute(command), signal.aborted === true ? {} : { signal });
+    const stopped = Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause);
     return Effect.runPromise(stopped === true ? Effect.fail(signal.reason) : exit);
   };
 
@@ -401,9 +392,9 @@ export const adaptScript = (
               args: args as never,
               secrets,
               log,
-              fs: makeFiles(cwd, signal),
+              fs: makeFiles(cwd),
               exec: makeExec(
-                executeUntilAborted(Effect.runPromiseExitWith(context), shell, signal),
+                executeForRun(Effect.runPromiseExitWith(context), shell, signal),
                 cwd,
                 scrub,
               ),

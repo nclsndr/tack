@@ -5,7 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 import { withScratchFolder } from "@tackup/test-kit/folders";
 import { scriptText } from "@tackup/test-kit/texts";
 import { runProgram, type ScriptProgram } from "./script-run.ts";
-import { quietRun, superviseInTest as superviseWorker } from "./run-host.test-support.ts";
+import {
+  groupDisappears,
+  groupIsAlive,
+  quietRun,
+  superviseInTest as superviseWorker,
+} from "./run-host.test-support.ts";
 
 const protocolPath = resolve(import.meta.dirname, "protocol.ts");
 
@@ -53,27 +58,6 @@ const fakeWorker = async (
 
 /** Starts a detached sleeper in its own process group, like a Shell command tree. */
 const detachedSleeper = `spawn('sleep',['30'],{detached:true,stdio:'ignore'})`;
-
-const groupIsAlive = (pid: number) => {
-  try {
-    process.kill(-pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Whether a killed group disappears. The worker's orphaned commands are reaped by the system's init
- * process, so a killed group can linger briefly as a zombie; this polls a bounded number of times.
- */
-const groupDisappears = async (pid: number) => {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    if (groupIsAlive(pid) === false) return true;
-    await new Promise((resolveWait) => setTimeout(resolveWait, 10));
-  }
-  return false;
-};
 
 const killGroup = (pid: number) => {
   try {
