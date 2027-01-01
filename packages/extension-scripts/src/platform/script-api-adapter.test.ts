@@ -212,12 +212,12 @@ describe("the adapted script's program", () => {
     script: ReturnType<typeof adaptScript>,
     signal = new AbortController().signal,
     uncaught = new Promise<unknown>(() => undefined),
-    { token = "s3cret", execute = shell.execute } = {},
+    { token = "s3cret", other = "0ther", execute = shell.execute } = {},
   ) => {
     const logs: string[] = [];
     const outcome = await runProgram(
       script.program({
-        secrets: { API_TOKEN: token, UNDECLARED: "kept out" },
+        secrets: { API_TOKEN: token, OTHER: other, UNDECLARED: "kept out" },
         shell: { execute },
         uncaught,
       }),
@@ -300,6 +300,33 @@ describe("the adapted script's program", () => {
     expect(returned.logs).toEqual([
       `sent {"<redacted>":[{"token":"Bearer <redacted>"}],"count":${count}} `,
     ]);
+  });
+
+  it("keeps every entry of an object whose keys scrub to the same text, when logged or returned", async () => {
+    // Two secrets as keys, the second also inside a longer key, beside a key that needs no scrub.
+    const script = adapted({
+      secrets: ["API_TOKEN", "OTHER"],
+      run: ({ secrets: { API_TOKEN = "", OTHER = "" }, log }) => {
+        const value = {
+          [API_TOKEN]: "one",
+          [OTHER]: "two",
+          "<redacted>#2": "three",
+          [`${OTHER}!`]: 4,
+        };
+        log("keys", value);
+        return value;
+      },
+    });
+    const { outcome, logs } = await run(script, undefined, undefined, { other: "k3y" });
+    const kept = {
+      "<redacted>": "one",
+      "<redacted>#3": "two",
+      "<redacted>#2": "three",
+      "<redacted>!": 4,
+    };
+
+    expect(outcome.primary).toMatchObject({ code: "success", encoded: kept });
+    expect(logs).toEqual([`keys ${JSON.stringify(kept)}`]);
   });
 
   it("scrubs the stderr that a failed exec quotes before cutting it", async () => {

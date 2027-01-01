@@ -269,17 +269,36 @@ export const makeExec =
   };
 
 /**
+ * An object with each key scrubbed. A key that scrubbing makes equal to another one gets a number,
+ * such as `<redacted>#2`, so every entry is kept; a key with nothing to scrub keeps its name.
+ */
+const scrubKeys = (
+  item: Readonly<Record<string, unknown>>,
+  scrub: (text: string) => string,
+): Readonly<Record<string, unknown>> => {
+  const taken = new Set(Object.keys(item).filter((key) => scrub(key) === key));
+  const unique = (scrubbed: string, number = 1): string => {
+    const name = number === 1 ? scrubbed : `${scrubbed}#${number}`;
+    if (taken.has(name) === true) return unique(scrubbed, number + 1);
+    taken.add(name);
+    return name;
+  };
+  return Object.fromEntries(
+    Object.entries(item).map(([key, field]) => {
+      const scrubbed = scrub(key);
+      return [scrubbed === key ? key : unique(scrubbed), field];
+    }),
+  );
+};
+
+/**
  * Decodes JSON text with `scrub` applied to each key and string in it. Scrubbing the text itself
  * would miss a secret that JSON escapes, such as one with a quote or a line break.
  */
 const scrubJson = (encoded: string, scrub: (text: string) => string): Schema.Json =>
   Schema.decodeUnknownSync(Schema.Json)(
     JSON.parse(encoded, (_key, item: unknown) =>
-      typeof item === "string"
-        ? scrub(item)
-        : isRecord(item)
-          ? Object.fromEntries(Object.entries(item).map(([key, field]) => [scrub(key), field]))
-          : item,
+      typeof item === "string" ? scrub(item) : isRecord(item) ? scrubKeys(item, scrub) : item,
     ),
   );
 

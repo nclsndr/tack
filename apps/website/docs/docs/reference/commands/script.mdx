@@ -136,6 +136,8 @@ Tack replaces each declared value with `<redacted>` on screen, in the JSON resul
 
 The script itself still receives the real output of `exec`. The error of a failed `exec` quotes the start of the masked stderr: pass `allowFailure` to read the real output.
 
+A secret used as a key of an object is masked too. Two keys that become the same text are numbered, such as `<redacted>` and `<redacted>#2`, so no entry is lost.
+
 #### What Tack does not mask
 
 The rest is the script author's responsibility:
