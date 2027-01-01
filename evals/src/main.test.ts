@@ -151,9 +151,12 @@ it("refuses a sign-in while another sign-in or trial holds the CLI's lock", asyn
 it("names the lock's holder when another sign-in takes it just before Docker starts", async () => {
   mocks.docker.mockResolvedValueOnce({ ...success, exitCode: 1 });
   mocks.spawnSync.mockReturnValue({ status: 125 });
-  await expect(runCli(["auth", "claude"])).rejects.toThrow(
-    "Another claude sign-in or eval trial holds the container tack-evals-auth-lock-claude",
+  const refusal = expect(runCli(["auth", "claude"])).rejects;
+  await refusal.toThrow(
+    "Another claude sign-in or eval trial holds the container tack-evals-auth-lock-claude (ok). Wait until it ends, then run this command again.",
   );
+  // The container that just took the name belongs to a live run, never a leftover.
+  await refusal.not.toThrow("docker rm --force");
 });
 it.each([
   { failure: "Docker fails and no container holds the lock", status: 125, laterInspect: 1 },

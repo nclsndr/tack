@@ -113,14 +113,16 @@ export async function runCli(cliArgs: string[]): Promise<void> {
     const native = drivers[driver];
     const lock = authLockName(driver);
     // A sign-in or a trial of this CLI holds the lock container's name: Docker would refuse a second.
-    const refuseHeldLock = async () => {
+    const refuseHeldLock = async (advice = "") => {
       const held = await docker(["container", "inspect", "--format", "{{.State.Status}}", lock]);
       if (held.exitCode === 0)
         throw new Error(
-          `Another ${driver} sign-in or eval trial holds the container ${lock} (${held.stdout.trim()}). Wait until it ends, then run this command again.\nIf nothing uses it any more, remove it with: docker rm --force ${lock}\nThat command ends a sign-in or trial that still runs in it.`,
+          `Another ${driver} sign-in or eval trial holds the container ${lock} (${held.stdout.trim()}). Wait until it ends, then run this command again.${advice}`,
         );
     };
-    await refuseHeldLock();
+    await refuseHeldLock(
+      `\nIf nothing uses it any more, remove it with: docker rm --force ${lock}\nThat command ends a sign-in or trial that still runs in it.`,
+    );
     const args = agentContainerArgs(lock, imageTag, driver, {
       XDG_CONFIG_HOME: "/session/.config",
       XDG_CACHE_HOME: "/tmp/cache",
@@ -131,6 +133,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
       stdio: "inherit",
     });
     // Docker exits 125 when it cannot start the container, as when another run just took its name.
+    // That run is live, so this refusal does not offer to remove its container.
     if (result.status === 125) await refuseHeldLock();
     if (result.status !== 0)
       throw new Error(`Sign-in exited ${result.status}; no model was launched`);
