@@ -153,11 +153,44 @@ const keyNamedBy = (name: string) =>
   );
 
 /**
+ * The scripts entries that `folders`, at the top of `root`, suggest: one per `.ts` file at the top of
+ * each, named after the file, with a placeholder description, since an entry declares one file. A file
+ * with a second extension, such as a test or a `.d.ts`, is no script, and of two files that suggest
+ * one name only the first is kept.
+ */
+const scriptEntries = Effect.fnUntraced(function* (root: string, folders: ReadonlyArray<string>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const listed = yield* Effect.forEach(folders, (folder) =>
+    fs
+      .readDirectory(path.join(root, folder))
+      .pipe(
+        Effect.map((names) => names.toSorted(compareCodeUnits).map((file) => `${folder}/${file}`)),
+      ),
+  );
+  const candidates = listed.flat().flatMap((file) => {
+    const { name: stem, ext } = path.parse(file);
+    const name = ext !== ".ts" || stem.includes(".") ? undefined : suggestedSourceName(stem);
+    return name === undefined ? [] : [{ name, path: file, description: "DESCRIPTION" }];
+  });
+  // A folder can be named like a script, and a link can lead nowhere: neither is one.
+  const entries = yield* Effect.filter(candidates, (entry) =>
+    fs.stat(path.join(root, entry.path)).pipe(
+      Effect.map((info) => info.type === "File"),
+      Effect.orElseSucceed(() => false),
+    ),
+  );
+  return entries.filter(
+    ({ name }, index) => entries.findIndex((entry) => entry.name === name) === index,
+  );
+});
+
+/**
  * The declarations a folder without tack.yaml suggests, read from the folders at its top. Skill
  * folders there make it a folder of skills, declared as the skills entry `.`, and each
  * agents or docs folder beside them a source of its own, declared the same way; otherwise each folder
- * named after a kind gets an entry. A placeholder folder remains when neither is found. Each is
- * named after its folder, or `NAME` when the folder suggests no name.
+ * named after a kind gets an entry, and a scripts folder one per script. A placeholder folder remains
+ * when nothing is found. Each is named after its folder, or `NAME` when the folder suggests no name.
  */
 const layoutDeclarations = Effect.fnUntraced(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -201,25 +234,28 @@ const layoutDeclarations = Effect.fnUntraced(function* (root: string) {
             : [];
       }),
     ];
-  if (named.length > 0)
-    return [
-      {
-        folder: root,
-        declaration: {
-          ...head(root),
-          ...Object.fromEntries(
-            declarationResourceKeys.flatMap((key) => {
-              const entries = named
-                .filter((folder) => folder.key === key)
-                // A docs folder is found by its name, `docs`, which is also a docs name.
-                .map(({ name }) => (key === "docs" ? { name, path: name } : { path: name }));
-              return entries.length === 0 ? [] : [[key, entries]];
-            }),
-          ),
-        },
+  const namedBy = (key: string) =>
+    named.filter((folder) => folder.key === key).map(({ name }) => name);
+  const scripts = yield* scriptEntries(root, namedBy("scripts"));
+  const declared = declarationResourceKeys.flatMap((key) => {
+    const entries =
+      key === "scripts"
+        ? scripts
+        : // A docs folder is found by its name, `docs`, which is also a docs name.
+          namedBy(key).map((name) => (key === "docs" ? { name, path: name } : { path: name }));
+    return entries.length === 0 ? [] : [[key, entries] as const];
+  });
+  return [
+    {
+      folder: root,
+      declaration: {
+        ...head(root),
+        ...(declared.length === 0
+          ? { skills: [{ path: "FOLDER" }] }
+          : Object.fromEntries(declared)),
       },
-    ];
-  return [{ folder: root, declaration: { ...head(root), skills: [{ path: "FOLDER" }] } }];
+    },
+  ];
 });
 
 /**

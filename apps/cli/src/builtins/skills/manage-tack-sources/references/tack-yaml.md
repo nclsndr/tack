@@ -164,7 +164,7 @@ For skills under `personal/skills` minus archived folders and a folder of agents
 `source add` checks the config as `tack source check` checks a `tack.yaml`. A config that does not decode fails (exit 2) with every issue, its field and its line; a missing `name` gets a suggestion. Otherwise the preview prints the `tack.yaml` that `--apply` writes, the source name for `SOURCE:KIND:NAME` pick references, and each entry's resources, count and problems. Run the same command again with `--apply` (pipe the same JSON again for `--config -`): it checks again, creates the file exclusively, then registers the source.
 
 - `--config` on a source that has `tack.yaml` fails with `declaration-exists`: edit that file by hand.
-- A bare `tack source add` on a folder without `tack.yaml` fails with `declaration-config-required` and suggests a declaration read from the folder's top.
+- A bare `tack source add` on a folder without `tack.yaml` fails with `declaration-config-required` and suggests a declaration read from the folder's top. For a `scripts` folder it names each `.ts` file at its top, tests and `.d.ts` files left out: keep the ones that are Tack scripts and replace each `DESCRIPTION`.
 - A folder a registered source's walk reaches, or that holds one of its declared paths, fails with `declaration-inside-source`: exclude the folder in that source first.
 - A resource that cannot be read makes the preview partial; `--apply` still registers. When every entry has a problem and finds nothing, the preview is partial with `declaration-loads-nothing` and `--apply` fails with it: fix the entries first.
 

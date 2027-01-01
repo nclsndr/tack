@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Result } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { agentText, seedSource, skillText } from "#test/support/source-tree.ts";
+import { agentText, hookText, seedSource, skillText } from "#test/support/source-tree.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { checkSource } from "./source-check.ts";
@@ -400,6 +400,26 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       suggests: '{"name":"source","skills":[{"path":"skills"}],"agents":[{"path":"agent"}]}.',
     },
     {
+      layout: "a scripts folder, whose entries each name one script",
+      files: {
+        "scripts/report.ts": "export {}",
+        "scripts/Weekly Digest.ts": "export {}",
+        "scripts/weekly-digest.ts": "export {}",
+        "scripts/report.test.ts": "export {}",
+        "scripts/tack-env.d.ts": "export {}",
+        "scripts/release.sh": "",
+        "scripts/lib/dates.ts": "export {}",
+        "scripts/shared.ts/index.ts": "export {}",
+      },
+      suggests:
+        '{"name":"source","scripts":[{"name":"weekly-digest","path":"scripts/Weekly Digest.ts","description":"DESCRIPTION"},{"name":"report","path":"scripts/report.ts","description":"DESCRIPTION"}]}.',
+    },
+    {
+      layout: "a scripts folder that holds no script Tack runs",
+      files: { "scripts/release.sh": "" },
+      suggests: '{"name":"source","skills":[{"path":"FOLDER"}]}.',
+    },
+    {
       layout: "folders that name no kind",
       files: { "personal/skills/review/SKILL.md": skillText("review"), "notes/todo.md": "Todo" },
       suggests: '{"name":"source","skills":[{"path":"FOLDER"}]}.',
@@ -416,6 +436,29 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       expect(error.message).toBe(
         `${root} has no tack.yaml. Write its tack.yaml as JSON and preview it with tack source add ${root} --config 'JSON', or --config - to read it from standard input; tack guide tack-yaml lists every key. Its layout suggests ${row.suggests.replaceAll("ROOT", root)}`,
       );
+    }),
+  );
+  test.effect("accepts the declaration it suggests for a folder of every kind, as it is", () =>
+    Effect.gen(function* () {
+      const root = yield* sourceOf({
+        "skills/review/SKILL.md": skillText("review"),
+        "agents/ship.md": agentText("ship"),
+        "hooks/hello.json": hookText("echo hello"),
+        "scripts/report.ts": "export {}",
+        "docs/index.md": "# Docs",
+      });
+      const { message } = yield* Effect.flip(planSourceScaffold(root, undefined));
+      const text = message.slice(message.indexOf("suggests {") + "suggests ".length, -1);
+      const plan = yield* planSourceScaffold(root, { text, origin: "argument" });
+      expect(
+        plan?.entries.map(({ kind, resources, findings }) => [kind, resources, findings]),
+      ).toEqual([
+        ["skill", ["review"], []],
+        ["agent", ["ship"], []],
+        ["hook", ["hello"], []],
+        ["script", ["report"], []],
+        ["docs", ["docs"], []],
+      ]);
     }),
   );
   test.effect("suggests a placeholder name for a folder whose name suggests none", () =>
