@@ -150,12 +150,14 @@ export const reconciliationLinkFailureCodes = {
   "filesystem-failure": "filesystem-failure",
 } as const satisfies Record<LinkFailureCode, ReconciliationActionFailureCode>;
 
+type LinkAction = Extract<
+  ReconciliationAction,
+  { readonly _tag: "link-adopt" | "link-create" | "link-remove" }
+>;
+
 /** The outcome of a link action, given how it failed if it did. */
 const linkOutcome = (
-  action: Extract<
-    ReconciliationAction,
-    { readonly _tag: "link-adopt" | "link-create" | "link-remove" }
-  >,
+  action: LinkAction,
   failure: LinkFailure | undefined,
 ): ReconciliationActionOutcome =>
   failure === undefined
@@ -174,43 +176,17 @@ const linkOutcome = (
             : action.destinationPath,
       };
 
-const applyLinkCreate = Effect.fnUntraced(function* (
-  ledger: LinkLedger,
-  action: Extract<ReconciliationAction, { readonly _tag: "link-create" }>,
-): Effect.fn.Return<
-  ReconciliationActionOutcome,
-  never,
-  Destination | FileSystem.FileSystem | Path.Path
-> {
-  const result = yield* createLink(ledger, harnessLink(action.evidence), action.relativeTarget);
-  return linkOutcome(action, describeCreate(result));
-});
-
-const applyLinkAdopt = Effect.fnUntraced(function* (
-  ledger: LinkLedger,
-  action: Extract<ReconciliationAction, { readonly _tag: "link-adopt" }>,
-): Effect.fn.Return<
-  ReconciliationActionOutcome,
-  never,
-  Destination | FileSystem.FileSystem | Path.Path
-> {
-  const result = yield* adoptLink(ledger, harnessLink(action.evidence), action.relativeTarget);
-  return linkOutcome(action, describeAdopt(result));
-});
-
-const applyLinkRemove = Effect.fnUntraced(function* (
-  ledger: LinkLedger,
-  action: Extract<ReconciliationAction, { readonly _tag: "link-remove" }>,
-): Effect.fn.Return<
-  ReconciliationActionOutcome,
-  never,
-  Destination | FileSystem.FileSystem | Path.Path
-> {
+/** Runs one link action through the engine, and returns how it failed if it did. */
+const applyLinkAction = Effect.fnUntraced(function* (ledger: LinkLedger, action: LinkAction) {
   const link = harnessLink(action.evidence);
+  if (action._tag === "link-create")
+    return describeCreate(yield* createLink(ledger, link, action.relativeTarget));
+  if (action._tag === "link-adopt")
+    return describeAdopt(yield* adoptLink(ledger, link, action.relativeTarget));
   const failure = describeRemove(yield* removeLink(ledger, link));
   if (failure === undefined) conclude(ledger, link, "retire");
   else concludeUnchanged(ledger, link);
-  return linkOutcome(action, failure);
+  return failure;
 });
 
 /**
@@ -258,16 +234,12 @@ const applyAction = (
       reason: "An interrupted change to this destination is awaiting recovery.",
     });
   }
-  if (action._tag === "link-create") {
-    return applyLinkCreate(ledger, action);
+  if (action._tag === "evidence-retire") {
+    return applyEvidenceRetire(ledger, action);
   }
-  if (action._tag === "link-remove") {
-    return applyLinkRemove(ledger, action);
-  }
-  if (action._tag === "link-adopt") {
-    return applyLinkAdopt(ledger, action);
-  }
-  return applyEvidenceRetire(ledger, action);
+  return applyLinkAction(ledger, action).pipe(
+    Effect.map((failure) => linkOutcome(action, failure)),
+  );
 };
 
 const unitStatus = (

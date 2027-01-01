@@ -8,7 +8,27 @@ import { sortAndDedupeBy } from "../identity/ordering.ts";
 import type { ProjectRecord } from "../projects/project-schema.ts";
 import type { UnsyncedHookEntries } from "../settings-entries/plan-schema.ts";
 import type { SettingsEntryRecord } from "../settings-entries/record-schema.ts";
-import type { State } from "./state-schema.ts";
+import type { State, StateProject } from "./state-schema.ts";
+
+/**
+ * Replaces one registered project with what `update` returns, or forgets it for `undefined`. An
+ * unregistered project, or an update that returns the same record, leaves the state as it was.
+ */
+export const updateProject = (
+  state: State,
+  projectName: string,
+  update: (project: StateProject) => StateProject | undefined,
+): State => {
+  const project = state.data.projects.find((candidate) => candidate.name === projectName);
+  if (project === undefined) return state;
+  const next = update(project);
+  if (next === project) return state;
+  const projects =
+    next === undefined
+      ? state.data.projects.filter((candidate) => candidate !== project)
+      : state.data.projects.map((candidate) => (candidate === project ? next : candidate));
+  return { ...state, data: { ...state.data, projects } };
+};
 
 /** Projects own their decisions; this view supplies namespaces to selection and reports. */
 export const allChoices = (state: State): Choice[] => [
@@ -79,17 +99,10 @@ export const withProfileLayers = (
       data: { ...data, ...(stored.length === 0 ? {} : { userProfileLayers: stored }) },
     };
   }
-  return {
-    ...state,
-    data: {
-      ...state.data,
-      projects: state.data.projects.map((project) => {
-        if (project.name !== namespace.projectName) return project;
-        const { profileLayers: _replaced, ...rest } = project;
-        return { ...rest, ...(stored.length === 0 ? {} : { profileLayers: stored }) };
-      }),
-    },
-  };
+  return updateProject(state, namespace.projectName, ({ profileLayers: _replaced, ...rest }) => ({
+    ...rest,
+    ...(stored.length === 0 ? {} : { profileLayers: stored }),
+  }));
 };
 
 /**
@@ -118,18 +131,11 @@ export const withProjectHookAdapters = (
   state: State,
   projectName: string,
   adapters: ReadonlyArray<AdapterId>,
-): State => ({
-  ...state,
-  data: {
-    ...state.data,
-    projects: state.data.projects.map((project) => {
-      if (project.name !== projectName) return project;
-      const { projectHookAdapters: _replaced, ...rest } = project;
-      const stored = [...new Set(adapters)].sort(compareCodeUnits);
-      return { ...rest, ...(stored.length === 0 ? {} : { projectHookAdapters: stored }) };
-    }),
-  },
-});
+): State =>
+  updateProject(state, projectName, ({ projectHookAdapters: _replaced, ...rest }) => {
+    const stored = [...new Set(adapters)].sort(compareCodeUnits);
+    return { ...rest, ...(stored.length === 0 ? {} : { projectHookAdapters: stored }) };
+  });
 
 /** The resources of one owner's kinds a fixed profile application gives a project, if one does. */
 export const fixedResourcesOf = (state: State, projectName: string, owner: ExtensionId) =>
@@ -160,14 +166,8 @@ export const withProjectSlice = <Id extends ExtensionId>(
   projectName: string,
   id: Id,
   slice: NonNullable<NonNullable<State["data"]["projects"][number]["extensions"]>[Id]>,
-): State => ({
-  ...state,
-  data: {
-    ...state.data,
-    projects: state.data.projects.map((project) =>
-      project.name === projectName
-        ? { ...project, extensions: { ...project.extensions, [id]: slice } }
-        : project,
-    ),
-  },
-});
+): State =>
+  updateProject(state, projectName, (project) => ({
+    ...project,
+    extensions: { ...project.extensions, [id]: slice },
+  }));

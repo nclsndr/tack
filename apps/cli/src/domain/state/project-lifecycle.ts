@@ -1,7 +1,7 @@
 import { sortAndDedupeStrings } from "../identity/ordering.ts";
 import type { State, StateProject } from "./state-schema.ts";
 import { projectLifecycle } from "../projects/project-schema.ts";
-import { unsyncedReasonOf } from "./state-intent.ts";
+import { unsyncedReasonOf, updateProject } from "./state-intent.ts";
 
 /**
  * The lifecycle of a registered project as pure state transitions. A root is active, handed off
@@ -40,26 +40,6 @@ const movedProject = (project: StateProject, moves: ProjectRootMoves): StateProj
       ...(moves.reactivations ?? []),
     ]),
   };
-};
-
-/**
- * Replaces one registered project with what `update` returns, or forgets it for `undefined`. An
- * unregistered project, or an update that returns the same record, leaves the state as it was.
- */
-const updateProject = (
-  state: State,
-  projectName: string,
-  update: (project: StateProject) => StateProject | undefined,
-): State => {
-  const project = state.data.projects.find((candidate) => candidate.name === projectName);
-  if (project === undefined) return state;
-  const next = update(project);
-  if (next === project) return state;
-  const projects =
-    next === undefined
-      ? state.data.projects.filter((candidate) => candidate !== project)
-      : state.data.projects.map((candidate) => (candidate === project ? next : candidate));
-  return { ...state, data: { ...state.data, projects } };
 };
 
 /** Drops the fixed profile applications of projects that are no longer registered. */

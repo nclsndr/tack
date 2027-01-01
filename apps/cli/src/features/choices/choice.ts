@@ -14,7 +14,7 @@ import {
 import { ProfileLayerSchema } from "../../domain/choices/profile-layer-schema.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import { allChoices, allProfileLayers } from "../../domain/state/state-intent.ts";
+import { allChoices, allProfileLayers, updateProject } from "../../domain/state/state-intent.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import {
   isSelectableAddress,
@@ -114,37 +114,15 @@ export const withChoice = (
   state: State,
   namespace: Namespace,
   choices: ReadonlyArray<Choice>,
-): State =>
-  namespace._tag === "user"
-    ? {
-        ...state,
-        data: {
-          ...state.data,
-          userChoices: choices
-            .filter((choice) => choice.namespace._tag === "user")
-            .map(({ address, decision }) => ({ address, decision })),
-        },
-      }
-    : {
-        ...state,
-        data: {
-          ...state.data,
-          projects: state.data.projects.map((project) =>
-            project.name === namespace.projectName
-              ? {
-                  ...project,
-                  choices: choices
-                    .filter(
-                      (choice) =>
-                        choice.namespace._tag === "project" &&
-                        choice.namespace.projectName === project.name,
-                    )
-                    .map(({ address, decision }) => ({ address, decision })),
-                }
-              : project,
-          ),
-        },
-      };
+): State => {
+  const identity = choiceNamespaceIdentity(namespace);
+  const stored = choices
+    .filter((choice) => choiceNamespaceIdentity(choice.namespace) === identity)
+    .map(({ address, decision }) => ({ address, decision }));
+  return namespace._tag === "user"
+    ? { ...state, data: { ...state.data, userChoices: stored } }
+    : updateProject(state, namespace.projectName, (project) => ({ ...project, choices: stored }));
+};
 
 /** Orders choices by namespace, then by address, the way state lists them. */
 const sortChoices = (choices: ReadonlyArray<Choice>) =>
