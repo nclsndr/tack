@@ -103,7 +103,7 @@ _Avoid_: rules, policy, contribution guide, source instructions
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
 that declares guidance and has a label of its own, in each namespace where an enabled adapter
 links a skill or agent of it, or a sync writes one of its selected hooks or the settings file still
-holds it, not one that every adapter skips, or, for a project, that mounts its docs:
+holds it, not one that every adapter skips and no file holds, or, for a project, that mounts its docs:
 `<label>-guidance-tk`, such as `tack-guidance-tk`. Each sync records the source of each guidance
 skill it plans, so `source remove` unlinks it, and drops its excludes, whatever that source reads
 since; it keeps an exclude whose source it cannot tell. A source whose `<label>-guidance-tk` passes the 64
