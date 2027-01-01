@@ -11,7 +11,7 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI your agents use to manage your skills and harness setup: it combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own, brings each to the agent harnesses, projects and Git worktrees that use it, and shows what it will link before it does.";
+  "Tack is an open-source CLI your agents use to manage your skills and harness setup: it combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own, brings each one to the agent harnesses, projects and Git worktrees that use it, and shows what it will link before it does.";
 
 /**
  * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
@@ -44,12 +44,12 @@ export const hero = {
     },
     {
       title: "Ask for the same set in CI",
-      text: '"Pack our reviewed profile for the runner." Tack writes one bundle file, which sets it up there with no source to fetch.',
+      text: '"Pack our reviewed profile for the runner." Tack writes one bundle file; on the runner, `tack bundle apply` links the set from it, with no source to fetch.',
       lights: ["bundle"],
     },
     {
-      title: "Ask for your own beside the team's",
-      text: '"Use my review skill in this project too." Tack links it from the folder you keep it in, into the project and its worktrees.',
+      title: "Ask for your own skills too",
+      text: '"Use my review skill in this project too." Tack links it into the project and its worktrees, and the skill stays in your folder.',
       lights: ["team", "yours", "agents"],
     },
   ],
@@ -245,7 +245,7 @@ export const questions = [
   {
     question: "Does Tack manage my whole harness config?",
     answer:
-      "No. It manages skills in every harness it has an adapter for, agent definitions in Claude Code, and hooks in Claude Code and Codex, with docs and scripts beside them. MCP servers, permissions, models and your AGENTS.md stay yours to edit.",
+      "No. It manages skills in every harness it has an adapter for, agent definitions in Claude Code, and hooks in Claude Code and Codex, with docs and scripts beside them. It does not write MCP servers yet, and permissions, models and your AGENTS.md stay yours to edit.",
   },
   {
     question: "I can symlink my skills myself.",

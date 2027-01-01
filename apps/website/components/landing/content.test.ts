@@ -147,23 +147,30 @@ describe("the claims the site does not make", () => {
     definingSentence,
     folded(repoFile("README.md")),
     folded(repoFile("apps/website/docs/docs/index.mdx")),
+    folded(repoFile("apps/website/docs/docs/features.mdx")),
   ];
 
   it.each([
-    ["that it is the best", /\bbest\b/iu],
+    ["that it is the best", /\bbest\b(?!-)/iu],
     [
       "that an agent waits for a yes, which Tack does not enforce",
-      /\bwaits? for your (?:yes|ok)\b/iu,
+      /\b(?:after you (?:confirm|approve)|waits? for you)/iu,
     ],
   ])("is never %s", (_claim, pattern) => {
     for (const text of copy) expect(text).not.toMatch(pattern);
   });
 
-  it("says which parts of a harness's config stay the reader's", () => {
+  it("says which parts of a harness's config Tack leaves, in the question and the limits alike", () => {
     const answer = questions.find((item) => item.question.includes("whole harness config"))?.answer;
-    for (const part of ["MCP servers", "permissions", "models", "AGENTS.md"]) {
-      expect(answer).toContain(part);
+    const limit = groundRules.limits.find((item) => item.title.includes("other settings"))?.text;
+    const docs = folded(repoFile("apps/website/docs/docs/features.mdx"));
+    expect(docs).toContain(limit);
+    for (const part of [/permissions/iu, /models/u, /AGENTS\.md/u]) {
+      expect(answer).toMatch(part);
+      expect(limit).toMatch(part);
     }
+    expect(answer).toContain("does not write MCP servers yet");
+    expect(groundRules.notYet.map((item) => item.title)).toContain("Write MCP server definitions.");
   });
 });
 

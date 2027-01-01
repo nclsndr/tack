@@ -657,7 +657,7 @@ export const groundRules = {
     },
     {
       title: "Built for agents first.",
-      text: "Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.",
+      text: "Tack's built-in skills and `tack guide` teach agents its commands. Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.",
     },
   ],
   notYetHeading: "What Tack does not do yet",
@@ -686,7 +686,7 @@ export const groundRules = {
       text: "Every agent harness gets a link to the same `SKILL.md` folder.",
     },
     {
-      title: "Manage the rest of a harness's config.",
+      title: "Manage a harness's other settings.",
       text: "Permissions, models and `AGENTS.md` stay yours to edit. In a settings file, Tack writes only hook entries.",
     },
     {

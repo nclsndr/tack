@@ -6,7 +6,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nclsndr/tack/blob/main/LICENSE)
 [![CI status on main](https://github.com/nclsndr/tack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nclsndr/tack/actions/workflows/ci.yml?query=branch%3Amain)
 
-Tack is an open-source CLI your agents use to manage your skills and harness setup: it combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own, brings each to the agent harnesses, projects and Git worktrees that use it, and shows what it will link before it does.
+Tack is an open-source CLI your agents use to manage your skills and harness setup: it combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own, brings each one to the agent harnesses, projects and Git worktrees that use it, and shows what it will link before it does.
 
 > ⚠️ **Tack is in alpha.** Commands, file formats and the script API change often, and a minor version can break your setup. Read the [release notes](https://github.com/nclsndr/tack/releases) before you upgrade.
 
