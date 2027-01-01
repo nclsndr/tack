@@ -1,13 +1,13 @@
-import { agentText, bareSkillText, declare } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, declare, seedSource } from "#test/support/source-tree.ts";
 import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
+import { readState, type StateOptions } from "../../services/state-store.ts";
 
 import { inspectSources, registerSource } from "./source.ts";
 import { declaredSkillsFolders } from "./resource-declarations.ts";
-import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { relativeLink, withStateFixture } from "#test/support/state-fixture.ts";
 
 type Fixture = { readonly root: string; readonly options: StateOptions };
 
@@ -16,23 +16,11 @@ const withSource = <A, E, R>(
   files: Readonly<Record<string, string>>,
   use: (fixture: Fixture) => Effect.Effect<A, E, R>,
 ) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const temporary = yield* fs.makeTempDirectoryScoped({ prefix: "tack-declarations-" });
-    const base = yield* fs.realPath(temporary);
-    const options = stateOptionsAt(path.join(base, "state"), base);
-    yield* initializeState(options);
-    const root = path.join(base, "source");
-    yield* fs.makeDirectory(root, { recursive: true });
-    yield* fs.writeFileString(path.join(root, "tack.yaml"), declaration);
-    for (const [relative, content] of Object.entries(files)) {
-      const target = path.join(root, relative);
-      yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-      yield* fs.writeFileString(target, content);
-    }
-    return yield* use({ root, options });
-  });
+  withStateFixture(({ options, root }) =>
+    seedSource(`${root}/source`, { "tack.yaml": declaration, ...files }).pipe(
+      Effect.flatMap((source) => use({ root: source, options })),
+    ),
+  );
 
 const catalogOf = (fixture: Fixture) =>
   Effect.gen(function* () {
@@ -48,6 +36,28 @@ const resources = (catalog: Effect.Success<ReturnType<typeof resolveCatalogAt>>)
 
 const quarantines = (catalog: Effect.Success<ReturnType<typeof resolveCatalogAt>>) =>
   catalog.quarantined.map(({ code, candidateKind }) => `${candidateKind ?? "-"}:${code}`).sort();
+
+/**
+ * Catalogs the source, which must be healthy, load exactly the resources `loads` (`kind/name`) and
+ * quarantine exactly `quarantined` (`kind:code`).
+ */
+const expectCatalog =
+  (loads: ReadonlyArray<string>, quarantined: ReadonlyArray<string> = []) =>
+  (fixture: Fixture) =>
+    Effect.gen(function* () {
+      const catalog = yield* catalogOf(fixture);
+      expect(catalog.unhealthySources).toEqual([]);
+      expect(resources(catalog)).toEqual(loads);
+      expect(quarantines(catalog)).toEqual(quarantined);
+    });
+
+/** Registers the source and returns what its inspection reports. */
+const inspectionOf = (fixture: Fixture) =>
+  Effect.gen(function* () {
+    yield* registerSource(fixture.options, { sourcePath: fixture.root });
+    const inspections = yield* inspectSources(yield* readState(fixture.options));
+    return inspections.find(({ registration }) => registration.canonicalPath === fixture.root);
+  });
 
 it.layer(LiveTestLayer)("source resource declarations", (test) => {
   test.effect(
@@ -107,13 +117,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       withSource(
         declare("source", "skills: []"),
         { "skills/adhd/SKILL.md": bareSkillText("adhd") },
-        (fixture) =>
-          Effect.gen(function* () {
-            const catalog = yield* catalogOf(fixture);
-            expect(catalog.unhealthySources).toEqual([]);
-            expect(resources(catalog)).toEqual([]);
-            expect(catalog.quarantined).toEqual([]);
-          }),
+        expectCatalog([]),
       ),
   );
 
@@ -141,17 +145,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "agents/ship.md": agentText("ship"),
         "agents/notes.txt": "ignored",
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual([
-            "agent/review",
-            "agent/ship",
-            "skill/alpha",
-            "skill/beta",
-          ]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["agent/review", "agent/ship", "skill/alpha", "skill/beta"]),
     ),
   );
 
@@ -166,16 +160,10 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "vendor/skills/pdf/SKILL.md": bareSkillText("pdf"),
           "vendor/skills/vendored/SKILL.md": bareSkillText("vendored"),
         },
-        (fixture) =>
-          Effect.gen(function* () {
-            const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["skill/only-here", "skill/vendored"]);
-            expect(quarantines(catalog)).toEqual([
-              "skill:skill-address-duplicate",
-              "skill:skill-address-duplicate",
-            ]);
-            expect(catalog.unhealthySources).toEqual([]);
-          }),
+        expectCatalog(
+          ["skill/only-here", "skill/vendored"],
+          ["skill:skill-address-duplicate", "skill:skill-address-duplicate"],
+        ),
       ),
   );
 
@@ -187,15 +175,10 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/other/SKILL.md": bareSkillText("other"),
         "labs/pdf/SKILL.md": bareSkillText("pdf"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/other"]);
-          expect(quarantines(catalog)).toEqual([
-            "skill:skill-address-duplicate",
-            "skill:skill-address-duplicate",
-          ]);
-        }),
+      expectCatalog(
+        ["skill/other"],
+        ["skill:skill-address-duplicate", "skill:skill-address-duplicate"],
+      ),
     ),
   );
 
@@ -212,13 +195,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "labs/one-off/SKILL.md": bareSkillText("one-off"),
         "labs/other/SKILL.md": bareSkillText("other"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/one-off"]);
-          expect(quarantines(catalog)).toEqual(["skill:declaration-entry-invalid"]);
-          expect(catalog.unhealthySources).toEqual([]);
-        }),
+      expectCatalog(["skill/one-off"], ["skill:declaration-entry-invalid"]),
     ),
   );
 
@@ -238,13 +215,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "notes/folder/inner.md": agentText("inner"),
         "notes/folder/skip.txt": "skip",
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          // notes/team.md lies inside notes/folder's parent only, so there is no overlap.
-          expect(resources(catalog)).toEqual(["agent/inner", "agent/review", "agent/team"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      // notes/team.md lies inside notes/folder's parent only, so there is no overlap.
+      expectCatalog(["agent/inner", "agent/review", "agent/team"]),
     ),
   );
 
@@ -255,12 +227,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/creator/SKILL.md": bareSkillText("creator"),
         "skills/creator/templates/example/SKILL.md": bareSkillText("example"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/creator"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["skill/creator"]),
     ),
   );
 
@@ -275,33 +242,18 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         },
         (fixture) =>
           Effect.gen(function* () {
-            const fs = yield* FileSystem.FileSystem;
-            const path = yield* Path.Path;
-            yield* registerSource(fixture.options, { sourcePath: fixture.root });
-            expect(resources(yield* resolveCatalogAt(fixture.options))).toEqual([
-              "skill/adhd",
-              "skill/kept",
-            ]);
-            yield* fs.writeFileString(
-              path.join(fixture.root, "tack.yaml"),
-              declare(
+            yield* expectCatalog(["skill/adhd", "skill/kept"])(fixture);
+            yield* seedSource(fixture.root, {
+              "tack.yaml": declare(
                 "source",
                 "skills:",
                 "  - path: skills",
                 "    exclude:",
                 '      - "**/_*/**"',
               ),
-            );
-            yield* fs.makeDirectory(path.join(fixture.root, "skills/_archive/broken"), {
-              recursive: true,
+              "skills/_archive/broken/SKILL.md": "no frontmatter",
             });
-            yield* fs.writeFileString(
-              path.join(fixture.root, "skills/_archive/broken/SKILL.md"),
-              "no frontmatter",
-            );
-            const catalog = yield* resolveCatalogAt(fixture.options);
-            expect(resources(catalog)).toEqual(["skill/kept"]);
-            expect(catalog.quarantined).toEqual([]);
+            yield* expectCatalog(["skill/kept"])(fixture);
           }),
       ),
   );
@@ -328,12 +280,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "agents/group/draft.md": agentText("draft"),
         "agents/top.md": agentText("top"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["agent/keep", "skill/one", "skill/solo"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["agent/keep", "skill/one", "skill/solo"]),
     ),
   );
 
@@ -355,12 +302,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/git/commit/SKILL.md": bareSkillText("commit"),
         "skills/git/push/SKILL.md": bareSkillText("push"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(row.loads);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(row.loads),
     ),
   );
 
@@ -411,12 +353,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "agents/_old/---bad.md": "---\nnot: [valid\n---\n",
         "agents/group/_old/---bad.md": "---\nnot: [valid\n---\n",
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["agent/ok"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["agent/ok"]),
     ),
   );
 
@@ -428,12 +365,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "agents/ship.md": agentText("ship"),
         "scripts/run.ts": "export {}",
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/one"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["skill/one"]),
     ),
   );
 
@@ -537,12 +469,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "imports: not-a-list-the-catalog-never-reads",
         ),
         { "skills/ok/SKILL.md": bareSkillText("ok") },
-        (fixture) =>
-          Effect.gen(function* () {
-            const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["skill/ok"]);
-            expect(catalog.unhealthySources).toEqual([]);
-          }),
+        expectCatalog(["skill/ok"]),
       ),
   );
 
@@ -565,16 +492,17 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "    path: tools/run.ts",
       ),
       { "skills/ok/SKILL.md": bareSkillText("ok"), "tools/run.ts": "export {}" },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/ok"]);
-          expect(quarantines(catalog).filter((code) => !code.endsWith("entry-invalid"))).toEqual(
-            [],
-          );
-          expect(quarantines(catalog)).toHaveLength(6);
-          expect(catalog.unhealthySources).toEqual([]);
-        }),
+      expectCatalog(
+        ["skill/ok"],
+        [
+          "agent:declaration-entry-invalid",
+          "script:declaration-entry-invalid",
+          "script:declaration-entry-invalid",
+          "skill:declaration-entry-invalid",
+          "skill:declaration-entry-invalid",
+          "skill:declaration-entry-invalid",
+        ],
+      ),
     ),
   );
 
@@ -625,18 +553,11 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       { "lib/skills/a/SKILL.md": bareSkillText("a") },
       (fixture) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          yield* fs.symlink(
-            path.join(fixture.root, "lib/skills"),
-            path.join(fixture.root, "shared"),
-          );
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual([]);
-          expect(quarantines(catalog)).toEqual([
-            "skill:declaration-path-overlap",
-            "skill:declaration-path-overlap",
-          ]);
+          yield* relativeLink(`${fixture.root}/shared`, `${fixture.root}/lib/skills`);
+          yield* expectCatalog(
+            [],
+            ["skill:declaration-path-overlap", "skill:declaration-path-overlap"],
+          )(fixture);
         }),
     ),
   );
@@ -706,12 +627,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "tools/run.ts": "export {}",
         "tools/notes.md": agentText("notes"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(row.loads);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(row.loads),
     ),
   );
 
@@ -936,16 +852,12 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         `    path: ${row.inner}`,
       ),
       { "_drafts/a.md": "a", "notes/b.md": "b" },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(row.loads);
-          expect(quarantines(catalog)).toEqual(
-            row.loads.length === 0
-              ? ["docs:declaration-path-overlap", "docs:declaration-path-overlap"]
-              : [],
-          );
-        }),
+      expectCatalog(
+        row.loads,
+        row.loads.length === 0
+          ? ["docs:declaration-path-overlap", "docs:declaration-path-overlap"]
+          : [],
+      ),
     ),
   );
 
@@ -955,15 +867,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       { "lib/skills/a/SKILL.md": bareSkillText("a") },
       (fixture) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          yield* fs.symlink(
-            path.join(fixture.root, "lib/skills"),
-            path.join(fixture.root, "shared"),
-          );
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/a"]);
-          expect(catalog.quarantined).toEqual([]);
+          yield* relativeLink(`${fixture.root}/shared`, `${fixture.root}/lib/skills`);
+          yield* expectCatalog(["skill/a"])(fixture);
         }),
     ),
   );
@@ -977,15 +882,11 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       },
       (fixture) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          yield* fs.symlink(
-            path.join(fixture.root, "lib/inside"),
-            path.join(fixture.root, "skills/inside"),
-          );
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog).sort()).toEqual(["skill/inside", "skill/real"]);
-          expect(quarantines(catalog)).toEqual(["skill:resource-boundary-violation"]);
+          yield* relativeLink(`${fixture.root}/skills/inside`, `${fixture.root}/lib/inside`);
+          yield* expectCatalog(
+            ["skill/inside", "skill/real"],
+            ["skill:resource-boundary-violation"],
+          )(fixture);
         }),
     ),
   );
@@ -998,15 +899,8 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         { "skills/pdf/SKILL.md": bareSkillText("pdf"), "outside/x.txt": "x" },
         (fixture) =>
           Effect.gen(function* () {
-            const fs = yield* FileSystem.FileSystem;
-            const path = yield* Path.Path;
-            yield* fs.symlink(
-              path.join(fixture.root, "outside"),
-              path.join(fixture.root, "skills/pdf/assets"),
-            );
-            const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["skill/pdf"]);
-            expect(quarantines(catalog)).toEqual(["skill:resource-boundary-violation"]);
+            yield* relativeLink(`${fixture.root}/skills/pdf/assets`, `${fixture.root}/outside`);
+            yield* expectCatalog(["skill/pdf"], ["skill:resource-boundary-violation"])(fixture);
           }),
       ),
   );
@@ -1059,12 +953,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "skills/tack-sources/SKILL.md": bareSkillText("tack-sources"),
           "skills/tack-user-sources/SKILL.md": bareSkillText("tack-user-sources"),
         },
-        (fixture) =>
-          Effect.gen(function* () {
-            const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["skill/tack-sources", "skill/tack-user-sources"]);
-            expect(quarantines(catalog)).toEqual([]);
-          }),
+        expectCatalog(["skill/tack-sources", "skill/tack-user-sources"]),
       ),
   );
 
@@ -1137,11 +1026,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       {},
       (fixture) =>
         Effect.gen(function* () {
-          yield* registerSource(fixture.options, { sourcePath: fixture.root });
-          const inspections = yield* inspectSources(yield* readState(fixture.options));
-          expect(
-            inspections.find(({ registration }) => registration.canonicalPath === fixture.root),
-          ).toMatchObject({
+          expect(yield* inspectionOf(fixture)).toMatchObject({
             description: "The team handbook.",
             guidance: [{ when: "Before any edit.", body: "Branch first." }],
           });
@@ -1152,11 +1037,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
   test.effect("a source that declares nothing is healthy and warned about", () =>
     withSource(declare("bare"), { "notes/readme.md": "# hi" }, (fixture) =>
       Effect.gen(function* () {
-        yield* registerSource(fixture.options, { sourcePath: fixture.root });
-        const inspections = yield* inspectSources(yield* readState(fixture.options));
-        const inspection = inspections.find(
-          ({ registration }) => registration.canonicalPath === fixture.root,
-        );
+        const inspection = yield* inspectionOf(fixture);
         expect(inspection).toMatchObject({
           status: "healthy",
           warnings: [{ code: "source-declares-no-resources" }],
@@ -1208,13 +1089,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "agents/group/_wip/draft.md": agentText("draft"),
           "scripts/run.ts": "export {}",
         },
-        (fixture) =>
-          Effect.gen(function* () {
-            const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual(["agent/kept", "script/run", "skill/kept"]);
-            expect(catalog.quarantined).toEqual([]);
-            expect(catalog.unhealthySources).toEqual([]);
-          }),
+        expectCatalog(["agent/kept", "script/run", "skill/kept"]),
       ),
   );
 
@@ -1270,11 +1145,9 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       { "skills/good/SKILL.md": bareSkillText("good") },
       (fixture) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          yield* fs.symlink("missing-target", path.join(fixture.root, "skills", "dangling"));
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/good"]);
+          const skills = `${fixture.root}/skills`;
+          yield* relativeLink(`${skills}/dangling`, `${skills}/missing-target`);
+          yield* expectCatalog(["skill/good"], ["skill:resource-unreadable"])(fixture);
         }),
     ),
   );
@@ -1289,11 +1162,10 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           const path = yield* Path.Path;
           const locked = path.join(fixture.root, "agents", "locked");
           yield* fs.chmod(locked, 0o000);
-          const catalog = yield* catalogOf(fixture).pipe(
-            Effect.ensuring(fs.chmod(locked, 0o755).pipe(Effect.orDie)),
-          );
-          expect(resources(catalog)).toEqual(["agent/ship"]);
-          expect(quarantines(catalog)).toEqual(["agent:resource-unreadable"]);
+          yield* expectCatalog(
+            ["agent/ship"],
+            ["agent:resource-unreadable"],
+          )(fixture).pipe(Effect.ensuring(fs.chmod(locked, 0o755).pipe(Effect.orDie)));
         }),
     ),
   );
@@ -1311,11 +1183,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       { "skills/good/SKILL.md": bareSkillText("good"), "labs/one/SKILL.md": bareSkillText("one") },
       (fixture) =>
         Effect.gen(function* () {
-          yield* registerSource(fixture.options, { sourcePath: fixture.root });
-          const inspections = yield* inspectSources(yield* readState(fixture.options));
-          const inspection = inspections.find(
-            (candidate) => candidate.registration.canonicalPath === fixture.root,
-          );
+          const inspection = yield* inspectionOf(fixture);
           if (inspection?.status !== "healthy") throw new Error("Expected a healthy source.");
           const folders = yield* declaredSkillsFolders(
             inspection.registration,
@@ -1406,15 +1274,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "vendor/run.ts": "export {}",
         "vendor/kb/index.md": "# Kb",
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual([]);
-          expect(quarantines(catalog)).toEqual([
-            "docs:declaration-reaches-source",
-            "script:declaration-reaches-source",
-          ]);
-        }),
+      expectCatalog([], ["docs:declaration-reaches-source", "script:declaration-reaches-source"]),
     ),
   );
 
@@ -1428,12 +1288,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "lone/SKILL.md": bareSkillText("lone"),
         "lone/tack.yaml": declare("lone"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/fmt", "skill/lone"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["skill/fmt", "skill/lone"]),
     ),
   );
 
@@ -1472,12 +1327,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "skills/vendor/tack.yaml": declare("vendor"),
         "skills/vendor/lint/SKILL.md": bareSkillText("lint"),
       },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/review"]);
-          expect(catalog.quarantined).toEqual([]);
-        }),
+      expectCatalog(["skill/review"]),
     ),
   );
 
@@ -1547,26 +1397,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       { "review/SKILL.md": bareSkillText("review") },
       (fixture) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const outside = path.join(path.dirname(fixture.root), "outside");
-          yield* fs.makeDirectory(path.join(outside, "linked"), { recursive: true });
-          yield* fs.writeFileString(
-            path.join(outside, "linked", "SKILL.md"),
-            bareSkillText("linked"),
-          );
-          yield* fs.writeFileString(path.join(outside, "secret.md"), "secret");
-          yield* fs.symlink(path.join(outside, "linked"), path.join(fixture.root, "linked"));
-          yield* fs.symlink(
-            path.join(outside, "secret.md"),
-            path.join(fixture.root, "review", "secret.md"),
-          );
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["skill/review"]);
-          expect(quarantines(catalog)).toEqual([
-            "skill:resource-boundary-violation",
-            "skill:resource-boundary-violation",
-          ]);
+          const outside = yield* seedSource(`${fixture.root}/../outside`, {
+            "linked/SKILL.md": bareSkillText("linked"),
+            "secret.md": "secret",
+          });
+          yield* relativeLink(`${fixture.root}/linked`, `${outside}/linked`);
+          yield* relativeLink(`${fixture.root}/review/secret.md`, `${outside}/secret.md`);
+          yield* expectCatalog(
+            ["skill/review"],
+            ["skill:resource-boundary-violation", "skill:resource-boundary-violation"],
+          )(fixture);
         }),
     ),
   );
@@ -1583,15 +1423,12 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       },
       (fixture) =>
         Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const outside = path.join(path.dirname(fixture.root), "outside.md");
-          yield* fs.writeFileString(outside, "# Outside");
-          yield* fs.symlink(outside, path.join(fixture.root, "escape.md"));
-          const catalog = yield* catalogOf(fixture);
-          expect(catalog.unhealthySources).toEqual([]);
-          expect(resources(catalog)).toEqual(["agent/deploy", "agent/ship"]);
-          expect(quarantines(catalog)).toEqual(["agent:resource-boundary-violation"]);
+          yield* seedSource(fixture.root, { "../outside.md": "# Outside" });
+          yield* relativeLink(`${fixture.root}/escape.md`, `${fixture.root}/../outside.md`);
+          yield* expectCatalog(
+            ["agent/deploy", "agent/ship"],
+            ["agent:resource-boundary-violation"],
+          )(fixture);
         }),
     ),
   );
@@ -1638,14 +1475,9 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
   ])("a $key entry at . is never warned about undeclared or missing resources", (row) =>
     withSource(declare("source", `${row.key}:`, "  - path: ."), row.files, (fixture) =>
       Effect.gen(function* () {
-        yield* registerSource(fixture.options, { sourcePath: fixture.root });
-        const inspections = yield* inspectSources(yield* readState(fixture.options));
-        expect(
-          inspections.find(({ registration }) => registration.canonicalPath === fixture.root),
-        ).toMatchObject({ status: "healthy" });
-        expect(
-          inspections.find(({ registration }) => registration.canonicalPath === fixture.root),
-        ).not.toHaveProperty("warnings");
+        const inspection = yield* inspectionOf(fixture);
+        expect(inspection).toMatchObject({ status: "healthy" });
+        expect(inspection).not.toHaveProperty("warnings");
       }),
     ),
   );
