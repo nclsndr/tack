@@ -339,6 +339,15 @@ const removalReason = (
     : { reason: heldBack._tag };
 };
 
+type DestinationPlan = Pick<PlannedDestination, "actions" | "conflicts">;
+
+const noChange: DestinationPlan = { actions: [], conflicts: [] };
+
+const withActions = (...actions: ReadonlyArray<ReconciliationAction>): DestinationPlan => ({
+  actions,
+  conflicts: [],
+});
+
 /**
  * Decides one destination name from its observation, desired links, and retained evidence.
  *
@@ -356,154 +365,75 @@ const planDestination = (
   retained: RetainedEvidence | undefined,
   unwantedChange: "drift" | "release",
   heldBack?: HeldBack,
-): {
-  readonly actions: ReadonlyArray<ReconciliationAction>;
-  readonly conflicts: ReadonlyArray<ReconciliationConflict>;
-} => {
+): DestinationPlan => {
   const collision = desired.length > 1;
   const selected = desired.length === 1 ? desired[0] : undefined;
-  const desiredAddresses = desired.map((link) => link.entry.address);
+  const creation =
+    selected?.relativeTarget === undefined
+      ? undefined
+      : ({
+          _tag: "link-create",
+          destinationPath,
+          evidence: selected.evidence,
+          relativeTarget: selected.relativeTarget,
+        } as const);
 
   if (retained === undefined) {
-    if (observation._tag !== "absent") {
-      if (desired.length === 0) return { actions: [], conflicts: [] };
-      const expectedTarget = selected?.relativeTarget;
-      if (selected !== undefined && isAdoptable(observation, selected) === true) {
-        return {
-          actions: [
-            {
-              _tag: "link-adopt",
-              destinationPath,
-              evidence: selected.evidence,
-              relativeTarget: observation.rawTarget,
-            },
-          ],
-          conflicts: [],
-        };
-      }
-      return {
-        actions: [],
-        conflicts: [
-          {
-            _tag: "foreign-destination",
-            addresses: desiredAddresses,
-            destinationPath,
-            ...(expectedTarget === undefined ? {} : { expectedTarget }),
-            observation,
-          },
-        ],
-      };
-    }
-    if (selected?.relativeTarget !== undefined) {
-      return {
-        actions: [
-          {
-            _tag: "link-create",
-            destinationPath,
-            evidence: selected.evidence,
-            relativeTarget: selected.relativeTarget,
-          },
-        ],
-        conflicts: [],
-      };
-    }
-    return { actions: [], conflicts: [] };
-  }
-
-  const { claim, evidence: existingEvidence } = retained;
-  if (claim === "absent") {
-    if (selected?.relativeTarget !== undefined) {
-      return {
-        actions: [
-          {
-            _tag: "link-create",
-            destinationPath,
-            evidence: selected.evidence,
-            relativeTarget: selected.relativeTarget,
-            previousEvidence: existingEvidence,
-          },
-        ],
-        conflicts: [],
-      };
-    }
-    return {
-      actions: [
-        { _tag: "evidence-retire", destinationPath, evidence: existingEvidence, reason: "absent" },
-      ],
-      conflicts: [],
-    };
-  }
-
-  const drift = {
-    actions: [],
-    conflicts: [
-      {
-        _tag: "managed-link-drift",
+    if (observation._tag === "absent") return creation === undefined ? noChange : withActions(creation);
+    if (desired.length === 0) return noChange;
+    if (selected !== undefined && isAdoptable(observation, selected) === true)
+      return withActions({
+        _tag: "link-adopt",
         destinationPath,
-        evidence: existingEvidence,
-        observation,
-      },
-    ],
-  } as const;
-  if (isOwnedClaim(claim) === false) {
-    // Nothing wants this name any more, so the record is all that ties Tack to a link it cannot
-    // prove it made: forget the record and leave the link. A collision still wants the name, so the
-    // drift stays reported until the operator decides which resource keeps it.
-    return desired.length === 0 && unwantedChange === "release"
-      ? {
-          actions: [
-            {
-              _tag: "evidence-retire",
-              destinationPath,
-              evidence: existingEvidence,
-              reason: "released",
-            },
-          ],
-          conflicts: [],
-        }
-      : drift;
-  }
-  const resolves = claim === "linked";
-
-  if (collision === true || selected === undefined) {
+        evidence: selected.evidence,
+        relativeTarget: observation.rawTarget,
+      });
+    const expectedTarget = selected?.relativeTarget;
     return {
-      actions: [
+      actions: [],
+      conflicts: [
         {
-          _tag: "link-remove",
+          _tag: "foreign-destination",
+          addresses: desired.map((link) => link.entry.address),
           destinationPath,
-          evidence: existingEvidence,
-          ...removalReason(resolves, collision, heldBack),
+          ...(expectedTarget === undefined ? {} : { expectedTarget }),
+          observation,
         },
       ],
-      conflicts: [],
     };
   }
 
-  if (managedLinkEvidenceEqual(existingEvidence, selected.evidence) === true) {
-    // A dangling link that already has the exact desired text cannot be repaired by rewriting it.
-    return resolves === true ? { actions: [], conflicts: [] } : drift;
-  }
+  const { claim, evidence } = retained;
+  const recorded = { destinationPath, evidence };
+  if (claim === "absent")
+    return creation === undefined
+      ? withActions({ _tag: "evidence-retire", ...recorded, reason: "absent" })
+      : withActions({ ...creation, previousEvidence: evidence });
 
-  return selected.relativeTarget === undefined
-    ? { actions: [], conflicts: [] }
-    : {
-        actions: [
-          {
-            _tag: "link-remove",
-            destinationPath,
-            evidence: existingEvidence,
-            reason: "replace",
-          },
-          {
-            _tag: "link-create",
-            destinationPath,
-            evidence: selected.evidence,
-            relativeTarget: selected.relativeTarget,
-            previousEvidence: existingEvidence,
-          },
-        ],
-        conflicts: [],
-      };
+  const drift:DestinationPlan = {
+    actions: [],
+    conflicts: [{ _tag: "managed-link-drift", ...recorded, observation }],
+  };
+  // Nothing wants this name any more, so the record is all that ties Tack to a link it cannot
+  // prove it made: forget the record and leave the link. A collision still wants the name, so the
+  // drift stays reported until the operator decides which resource keeps it.
+  if (isOwnedClaim(claim) === false)
+    return desired.length === 0 && unwantedChange === "release"
+      ? withActions({ _tag: "evidence-retire", ...recorded, reason: "released" })
+      : drift;
+
+  const resolves = claim === "linked";
+  if (collision === true || selected === undefined)
+    return withActions({ _tag: "link-remove", ...recorded, ...removalReason(resolves, collision, heldBack) });
+  // A dangling link that already has the exact desired text cannot be repaired by rewriting it.
+  if (managedLinkEvidenceEqual(evidence, selected.evidence) === true)
+    return resolves === true ? noChange : drift;
+  return creation === undefined
+    ? noChange
+    : withActions(
+        { _tag: "link-remove", ...recorded, reason: "replace" },
+        { ...creation, previousEvidence: evidence },
+      );
 };
 
 type KindPlan = Pick<ReconciliationUnitPlan, "actions" | "collisions" | "conflicts"> & {
