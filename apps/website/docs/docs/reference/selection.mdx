@@ -73,7 +73,8 @@ the folders it checks share.
 The sources a profile bundle provides follow the same rule: `tack bundle apply` refuses, before it
 writes anything, a bundle whose sources take a label or a skill or agent name that a source present
 holds, a built-in one or a skill Tack generates included, with `profile-bundle-name-taken`, naming
-each with both sides. Remove the other source first. A bundle applied again holds its own names.
+each with both sides. Rename the registered source's skill or agent, or remove that source; remove
+the source that holds a label. A bundle applied again holds its own names.
 Bundles never clash with each other: a target holds one fixed application at a time, so revisions
 of one bundle, and different bundles in different projects, coexist. Uniqueness holds between
 ordinary sources, and between any source and a bundle. A bundle's source holds its names only while
@@ -83,7 +84,8 @@ a command that would use it again refuses with `profile-bundle-name-taken`.
 
 A `git pull` or an edit can still bring the same kind and name into two sources: a name clash. It
 is the error `resource-name-taken`, naming both resources and their sources, and the one to rename
-when the other is built in:
+when the other is built in or comes from a bundle. For a bundle's it gives the same two fixes as
+`tack bundle apply`: rename the registered source's resource, or remove that source.
 `tack source check` of either source, `tack source`, `tack catalog`, `tack status` and
 `tack doctor` report it and exit 1, and no summary calls the sources healthy while it stands.
 Both stay healthy resources in the catalog, and renaming one settles it for everyone. Until then, a pick reference

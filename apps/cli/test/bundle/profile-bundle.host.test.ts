@@ -272,7 +272,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
               code: "profile-bundle-name-taken",
               message: expect.stringMatching(
                 new RegExp(
-                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill lint of the bundle source bundle-[0-9a-z]+ has the name of the skill lint of the source team at ${path.join(root, "team", "skills", "lint")}\\. The skill review of the bundle source bundle-[0-9a-z]+ has the name of the skill review of the source tools at ${path.join(root, "source", "skills", "review")}\\. Remove the source at ${path.join(root, "team")} \\(registration ${teamId}\\) and the source at ${path.join(root, "source")} \\(registration ${sourceId}\\) with \`tack source remove <registration ID>\`, then run this command again\\.$`,
+                  `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The skill lint of the bundle source bundle-[0-9a-z]+ has the name of the skill lint of the source team at ${path.join(root, "team", "skills", "lint")}\\. The skill review of the bundle source bundle-[0-9a-z]+ has the name of the skill review of the source tools at ${path.join(root, "source", "skills", "review")}\\. Rename the skill lint of the source team \\(its folder and the name in its SKILL\\.md\\) and the skill review of the source tools \\(its folder and the name in its SKILL\\.md\\), or remove the source at ${path.join(root, "team")} \\(registration ${teamId}\\) and the source at ${path.join(root, "source")} \\(registration ${sourceId}\\) with \`tack source remove <registration ID>\`\\. Then run this command again\\.$`,
                   "u",
                 ),
               ),
@@ -325,9 +325,10 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           identity: archive.manifest.identity,
           sourceKey: archive.manifest.profile.sourceKey,
         });
-        // A source registered under the bundle's label holds it: removing it frees it.
+        // A source registered under the bundle's label holds it: only removing it frees it, and the
+        // name of its skill with it.
         yield* write("holder/tack.yaml", `version: 1\nname: ${label}\nskills: [{path: skills}]\n`);
-        yield* write("holder/skills/audit/SKILL.md", skillText("audit"));
+        yield* write("holder/skills/review/SKILL.md", skillText("review"));
         const holder = path.join(root, "holder");
         const holderId = (yield* registerSource(options, { sourcePath: holder })).registration.id;
         const before = yield* readState(options);
@@ -335,7 +336,12 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         expect(labelled.plan.findings).toEqual([
           {
             code: "profile-bundle-name-taken",
-            message: `The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state. The label ${label} of a bundle source is declared by the source at ${holder} (registration ${holderId}). Remove the source at ${holder} (registration ${holderId}) with \`tack source remove <registration ID>\`, then run this command again.`,
+            message: expect.stringMatching(
+              new RegExp(
+                `^The bundle's sources take names that sources present hold, and each label and each skill or agent name is unique across Tack's state\\. The label ${label} of a bundle source is declared by the source at ${holder} \\(registration ${holderId}\\)\\. The skill review of the bundle source \\S+ has the name of the skill review of the source \\S+ at ${path.join(holder, "skills", "review")}\\. Remove the source at ${holder} \\(registration ${holderId}\\) with \`tack source remove <registration ID>\`\\. Then run this command again\\.$`,
+                "u",
+              ),
+            ),
           },
         ]);
         expect(yield* readState(options)).toEqual(before);

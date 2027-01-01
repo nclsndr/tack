@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { SourceLabelSchema } from "./source-schema.ts";
+import { andList } from "../word-lists.ts";
 import { inDeclarationOrder } from "./declaration-facts.ts";
 import {
   dependencyTargetKinds,
@@ -293,10 +294,32 @@ const namedResourceText = (resource: NamedResource) =>
 const renameText = (resource: NamedResource) =>
   `${resource.kind === "skill" ? "its folder" : "its file"} and the name in ${resource.kind === "skill" ? "its SKILL.md" : "its frontmatter"}`;
 
+/** The registered sources to remove, each once, and the command that removes one. */
+export const removableSourcesText = (
+  sources: ReadonlyArray<Pick<NamedResource, "sourcePath" | "sourceRegistrationId">>,
+) => {
+  const paths = new Map(sources.map((source) => [source.sourceRegistrationId, source.sourcePath]));
+  const named = [...paths].map(([id, path]) => `the source at ${path} (registration ${id})`);
+  return `${andList(named)} with \`tack source remove <registration ID>\``;
+};
+
+/**
+ * The fix for the names a bundle's sources share with `resources` of registered sources: rename
+ * those resources, as what a bundle provided cannot be, or remove their sources.
+ */
+export const bundleNameFix = (resources: ReadonlyArray<NamedResource>) =>
+  `Rename ${andList(
+    resources.map(
+      (resource) =>
+        `the ${resource.kind} ${resource.name} of the source ${resource.source} (${renameText(resource)})`,
+    ),
+  )}, or remove ${removableSourcesText(resources)}.`;
+
 /** What a message of a taken name is about, besides the name: see {@link resourceNameTakenMessage}. */
 type TakenNameOptions = {
   readonly renamable?: string;
   readonly toImport?: boolean;
+  readonly registered?: boolean;
 };
 
 /**
@@ -305,7 +328,8 @@ type TakenNameOptions = {
  * only the other side is named; when neither can, the bundle is exported again from a source that
  * renames it. `renamable` is the folder of a source being added whose guidance skill takes the
  * name, which a new `name` in its tack.yaml frees too. A skill to import is not in a source yet:
- * another skill is its fix, and so is a rename of a holder that can be renamed.
+ * another skill is its fix, and so is a rename of a holder that can be renamed. When both sources
+ * are `registered` and a bundle provided one, the other can also be removed: {@link bundleNameFix}.
  */
 const takenNameFix = (taken: ResourceNameTaken, options: TakenNameOptions) => {
   const { resource, holder } = taken;
@@ -323,9 +347,11 @@ const takenNameFix = (taken: ResourceNameTaken, options: TakenNameOptions) => {
     return options.renamable === undefined
       ? `Rename that ${resource.kind}: ${renameText(resource)}.`
       : `Rename that ${resource.kind}, ${renameText(resource)}, or change \`name\` in the tack.yaml of the source at ${options.renamable}.`;
-  return others.length === 0
-    ? `Rename the ${namedResourceText(only)}: ${renameText(only)}.`
-    : "Rename one of them.";
+  if (others.length > 0) return "Rename one of them.";
+  const withBundle = resource.origin === "bundle" || holder.resource.origin === "bundle";
+  return options.registered === true && withBundle
+    ? bundleNameFix([only])
+    : `Rename the ${namedResourceText(only)}: ${renameText(only)}.`;
 };
 
 /**
@@ -343,7 +369,8 @@ export const takenNameFact = (taken: ResourceNameTaken, subject: string) =>
  * Why `taken.resource` cannot join the state or be linked: its holder has its name. Names are
  * unique across Tack's sources, the built-in ones included, and the skills it generates. The fix
  * renames what can be renamed, never a built-in resource. `toImport` names a skill not in a source
- * yet, one to import, in place of its source.
+ * yet, one to import, in place of its source. `registered` says that both sources are registered, as
+ * in every report of a clash the state holds.
  */
 export const resourceNameTakenMessage = (
   taken: ResourceNameTaken,

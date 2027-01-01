@@ -372,7 +372,7 @@ const takenNameIssue = (taken: ResourceNameTaken): CatalogIssue => {
   const { resource, holder } = taken;
   return {
     code: resourceNameTakenCode,
-    message: resourceNameTakenMessage(taken),
+    message: resourceNameTakenMessage(taken, { registered: true }),
     subject: {
       _tag: "resource",
       address: {

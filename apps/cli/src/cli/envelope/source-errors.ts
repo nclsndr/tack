@@ -21,18 +21,22 @@ import type { PublicOutcome } from "./public-outcome.ts";
  * skills that take a generated skill's name, which no command links past, `next` is the check of
  * their sources, to run after the rename. A skill that takes the name of the guidance skill of
  * `guided`, a source being added, names renaming that source as the other fix, and the check is of
- * that source, which fails until either is done.
+ * that source, which fails until either is done. `registered` says that the state holds the clashes,
+ * where a command that refuses may add one of the sources.
  */
 export const nameTakenReport = (
   uses: ReadonlyArray<ResourceNameTaken>,
-  guided?: GuidedSourceName,
+  { guided, registered = false }: { guided?: GuidedSourceName; registered?: boolean } = {},
 ) => {
   const fixes = uses.map((taken) => ({ taken, renamable: renamableGuidedSource(taken, guided) }));
   const generated = fixes.filter(({ taken }) => taken.holder._tag === "generated");
   return {
     diagnostics: fixes.map(({ taken, renamable }) => ({
       code: resourceNameTakenCode,
-      message: resourceNameTakenMessage(taken, renamable === undefined ? {} : { renamable }),
+      message: resourceNameTakenMessage(taken, {
+        registered,
+        ...(renamable === undefined ? {} : { renamable }),
+      }),
       severity: "error" as const,
       details: { subject: { ...taken.resource }, holder: { ...taken.holder } },
     })),
@@ -102,10 +106,10 @@ export const withSourceErrors = (
     readonly sources?: Parameters<typeof labelClashDiagnostics>[0] | undefined;
   },
 ): PublicOutcome => {
-  const uses = nameTakenReport([
-    ...(catalog.takenGeneratedNames ?? []),
-    ...(catalog.nameClashes ?? []),
-  ]);
+  const uses = nameTakenReport(
+    [...(catalog.takenGeneratedNames ?? []), ...(catalog.nameClashes ?? [])],
+    { registered: true },
+  );
   const diagnostics = [...uses.diagnostics, ...labelClashDiagnostics(catalog.sources ?? [])];
   if (diagnostics.length === 0) return outcome;
   return {

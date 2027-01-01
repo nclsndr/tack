@@ -237,7 +237,9 @@ and between any source and a bundle. A bundle's source holds its names only whil
 revision** is used; an **Unused bundle revision** holds none. A
 clash exists only when a later pull or edit brings one: it is the error `resource-name-taken`, which
 `source check`, `source`, `catalog`, `status` and `doctor` report, and renaming one resource, never
-a built-in one or one a bundle provided, settles it. `sync` reports no name clash: when both
+a built-in one or one a bundle provided, settles it. Against a bundle, so does removing the
+registered source that holds the name, and `bundle apply` names the same two fixes; for a label a
+registered source holds, it names only the removal. `sync` reports no name clash: when both
 resources are selected for one destination, it reports their collision, the separate delivery case
 where two selected resources need one destination name.
 _Avoid_: duplicate, collision

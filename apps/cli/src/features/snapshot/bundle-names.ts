@@ -2,7 +2,11 @@ import { Effect } from "effect";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { unusedBundleSources } from "../../domain/state/bundle-use.ts";
-import { takenNameFact } from "../../domain/sources/catalog-schema.ts";
+import {
+  bundleNameFix,
+  removableSourcesText,
+  takenNameFact,
+} from "../../domain/sources/catalog-schema.ts";
 import { andList } from "../../domain/word-lists.ts";
 import { nameClashes, withUnusedBundleSources } from "../sources/catalog.ts";
 import {
@@ -18,11 +22,11 @@ import type { CommandSnapshot } from "./command-snapshot.ts";
  * label or a skill or agent name that a source present holds, a built-in one included, or the
  * name of a skill Tack generates: each is unique across Tack's state, so the bundle registers
  * nothing. It names every such name with both sides, then the fix: remove each registered source
- * that holds one, named with its registration ID, and apply again; export the bundle again from a
- * source that renames a name nothing can give up. `bundle export` and `bundle check` run it among
- * the built-in sources alone, so only the second fix is theirs. A bundle applied again holds its
- * own names under the same registrations, so they take none, and the sources of another bundle,
- * such as an earlier revision, hold none against it.
+ * that holds a label, rename each registered skill or agent or remove its source, and apply again;
+ * export the bundle again from a source that renames a name nothing can give up. `bundle export`
+ * and `bundle check` run it among the built-in sources alone, so only the last fix is theirs. A
+ * bundle applied again holds its own names under the same registrations, so they take none, and the
+ * sources of another bundle, such as an earlier revision, hold none against it.
  */
 export const refuseTakenBundleNames = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
@@ -52,27 +56,22 @@ export const refuseTakenBundleNames = Effect.fnUntraced(function* (
     ),
   ];
   if (labels.length === 0 && names.length === 0) return;
-  // A source the operator registered can be removed; a built-in resource or a generated skill
-  // stays. No built-in source declares a bundle's label, so a label's holders are registered.
-  const removable = [
-    ...new Map(
-      [
-        ...labels.flatMap(({ holders }) =>
-          holders.map(({ registration }) => ({
-            id: registration.id,
-            path: registration.canonicalPath,
-          })),
-        ),
-        ...names.flatMap(({ holder }) =>
-          holder._tag === "resource" && holder.resource.origin === undefined
-            ? [{ id: holder.resource.sourceRegistrationId, path: holder.resource.sourcePath }]
-            : [],
-        ),
-      ].map((source) => [source.id, source]),
-    ).values(),
-  ];
-  const stays = names.some(
-    ({ holder }) => holder._tag === "generated" || holder.resource.origin !== undefined,
+  // No built-in source declares a bundle's label, so a label's holders are registered.
+  const labelHolders = labels.flatMap(({ holders }) =>
+    holders.map(({ registration }) => ({
+      sourcePath: registration.canonicalPath,
+      sourceRegistrationId: registration.id,
+    })),
+  );
+  // The operator can change a registered source; a built-in resource or a generated skill stays.
+  const changeable = names.flatMap(({ holder }) =>
+    holder._tag === "resource" && holder.resource.origin === undefined ? [holder.resource] : [],
+  );
+  // Removing the holder of a label frees its skills and agents too.
+  const renamable = changeable.filter((resource) =>
+    labelHolders.every(
+      ({ sourceRegistrationId }) => sourceRegistrationId !== resource.sourceRegistrationId,
+    ),
   );
   yield* new BundleError({
     code: "profile-bundle-name-taken",
@@ -88,12 +87,10 @@ export const refuseTakenBundleNames = Effect.fnUntraced(function* (
           `${taken.resource.kind} ${taken.resource.name} of the bundle source ${taken.resource.source}`,
         ),
       ),
-      ...(removable.length === 0
-        ? []
-        : [
-            `Remove ${andList(removable.map(({ id, path }) => `the source at ${path} (registration ${id})`))} with \`tack source remove <registration ID>\`, then run this command again.`,
-          ]),
-      ...(stays === false
+      ...(labelHolders.length === 0 ? [] : [`Remove ${removableSourcesText(labelHolders)}.`]),
+      ...(renamable.length === 0 ? [] : [bundleNameFix(renamable)]),
+      ...(labelHolders.length + changeable.length === 0 ? [] : ["Then run this command again."]),
+      ...(changeable.length === names.length
         ? []
         : [
             "A name a built-in source or a skill Tack generates holds stays taken: export the bundle again from a source that renames it.",
