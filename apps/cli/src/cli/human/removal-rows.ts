@@ -18,9 +18,19 @@ import type {
   ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
+import { destinationPlace } from "../../domain/status/destination-place.ts";
+import type { AdapterDisablementPlan } from "../../features/removal/adapter-disablement.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
-import { addressText, capRows, issueLines, keptByText, plural, type Issue } from "./view.ts";
+import {
+  addressText,
+  capRows,
+  issueLines,
+  plural,
+  projectsWithSeveralRoots,
+  readByText,
+  type Issue,
+} from "./view.ts";
 
 /**
  * One row of a removal block: its cells (what happens, to which path, about which resource), the
@@ -67,23 +77,56 @@ const pendingNotes = (pending: PendingRemoval | undefined) =>
     ? []
     : [`last attempt ${pending.lastResult._tag}: ${pending.lastResult.message}`];
 
+/** Where the link of a row is, and the target its detail names when the place does not. */
+type NamedPlace = { readonly place: string; readonly target?: string };
+
+/** Names the link of a row: an action of a cleanup, or the removal it still owes. */
+type LinkNamer = (link: Pick<RemovalAction, "destinationPath" | "evidence">) => NamedPlace;
+
+/** Names each link by its path, and by its target too when `showTarget`. */
+export const linkPaths =
+  (showTarget: boolean, style: Style): LinkNamer =>
+  ({ destinationPath, evidence: { target } }) => ({
+    place: style.path(destinationPath),
+    ...(showTarget ? { target: targetLabel(target) } : {}),
+  });
+
+/**
+ * Names each link of one cleanup as `status` does, `app:.claude/skills/review`. In a project the
+ * cleanup reaches through several roots, its path and its target name it, to tell the roots apart.
+ */
+export const linkPlaces = (plan: RemovalPlan, style: Style): LinkNamer => {
+  const severalRoots = projectsWithSeveralRoots(
+    plan.actions.map(({ evidence }) => evidence.target),
+  );
+  const byPath = linkPaths(true, style);
+  return (link) => {
+    const { target } = link.evidence;
+    const place =
+      target._tag === "project-root" && severalRoots.has(target.projectName)
+        ? undefined
+        : destinationPlace({ destinationPath: link.destinationPath, target });
+    return place === undefined ? byPath(link) : { place };
+  };
+};
+
 const actionDetail = (
   action: RemovalAction,
   pending: PendingRemoval | undefined,
-  showTarget: boolean,
+  { target }: NamedPlace,
   style: Style,
 ) =>
   [
     addressText(action.evidence.address, style),
     action.evidence.adapter,
-    ...(showTarget ? [targetLabel(action.evidence.target)] : []),
+    ...(target === undefined ? [] : [target]),
     ...pendingAnnotation(pending),
   ].join(" · ");
 
 const previewRow = (
   action: RemovalAction,
   pending: PendingRemoval | undefined,
-  showTarget: boolean,
+  named: NamedPlace,
   style: Style,
 ): Row => {
   const lead =
@@ -93,11 +136,7 @@ const previewRow = (
         ? cell(`· ${removalVerb(action)}`, style.dim)
         : cell(`! ${removalVerb(action)}`, style.yellow);
   return {
-    cells: [
-      lead,
-      cell(style.path(action.destinationPath)),
-      cell(actionDetail(action, pending, showTarget, style), style.dim),
-    ],
+    cells: [lead, cell(named.place), cell(actionDetail(action, pending, named, style), style.dim)],
     notes: [
       ...(action._tag === "blocked" ? [`blocked: ${action.message}`] : []),
       ...(action._tag === "remove" && action.alsoReachedBy !== undefined
@@ -114,7 +153,7 @@ const previewRow = (
 const outcomeRow = (
   outcome: RemovalActionOutcome,
   pending: PendingRemoval | undefined,
-  showTarget: boolean,
+  named: NamedPlace,
   style: Style,
 ): Row => ({
   cells: [
@@ -124,8 +163,8 @@ const outcomeRow = (
         ? cell("✗ failed", style.red)
         : cell("− skipped", style.yellow),
     cell(removalVerb(outcome.action)),
-    cell(style.path(outcome.action.destinationPath)),
-    cell(actionDetail(outcome.action, pending, showTarget, style), style.dim),
+    cell(named.place),
+    cell(actionDetail(outcome.action, pending, named, style), style.dim),
   ],
   notes: outcome._tag === "skipped" ? [`skipped: ${outcome.reason}`] : [],
   paintNotes: style.yellow,
@@ -243,12 +282,14 @@ const attentionFirst = <A>(items: ReadonlyArray<A>, needsAttention: (item: A) =>
 /**
  * The rows of one removal plan, or of its outcomes after an application: those that need the
  * operator first (blocked, failed, skipped), then the first others up to the cap, unless `details`.
+ *
+ * @param nameLink - How each row names its link.
  */
 export const removalRows = (
   plan: RemovalPlan,
   applied: RemovalResult | undefined,
   style: Style,
-  showTarget: boolean,
+  nameLink: LinkNamer,
   details: boolean,
 ): ReadonlyArray<string> => {
   const pendingAt = (destinationPath: string) =>
@@ -256,10 +297,15 @@ export const removalRows = (
   const { shown, more } = capRows(
     applied === undefined
       ? attentionFirst(plan.actions, (action) => action._tag === "blocked").map((action) =>
-          previewRow(action, pendingAt(action.destinationPath), showTarget, style),
+          previewRow(action, pendingAt(action.destinationPath), nameLink(action), style),
         )
       : attentionFirst(applied.actions, (outcome) => outcome._tag !== "applied").map((outcome) =>
-          outcomeRow(outcome, pendingAt(outcome.action.destinationPath), showTarget, style),
+          outcomeRow(
+            outcome,
+            pendingAt(outcome.action.destinationPath),
+            nameLink(outcome.action),
+            style,
+          ),
         ),
     details,
   );
@@ -305,22 +351,45 @@ export const targetSummaryLines = (
         style,
       );
 
+/** `12 to keep`, or `12 kept` once applied: the links one adapter disable leaves in place. */
+const keepPhrase = (count: number, applied: boolean) => `${count} ${applied ? "kept" : "to keep"}`;
+
+/** Whether an earlier disable already kept a link: its adapter was off before this one. */
+const keptEarlier = (plan: AdapterDisablementPlan, { adapter }: ManagedLinkEvidence) =>
+  plan.expectedEnabledAdapters.includes(adapter) === false;
+
+/**
+ * The summary phrase of the links an adapter disable keeps. A link an earlier disable kept is no
+ * work of this one, so it does not count.
+ */
+export const keptSummary = (
+  plan: AdapterDisablementPlan,
+  applied: boolean,
+): ReadonlyArray<string> => {
+  const count = (plan.kept ?? []).filter(
+    ({ evidence }) => keptEarlier(plan, evidence) === false,
+  ).length;
+  return count === 0 ? [] : [keepPhrase(count, applied)];
+};
+
 /**
  * One line per adapter, target and readers for the links an adapter disable keeps, in the words of
- * {@link targetSummaryLines}: `codex → app · 12 kept, read by cursor, opencode`.
+ * {@link targetSummaryLines}: `codex → app · 12 to keep, read by cursor, opencode`, `12 kept` once
+ * applied, and `12 still kept` when an earlier disable kept them.
  */
 export const keptSummaryLines = (
-  kept: ReadonlyArray<{
-    readonly evidence: ManagedLinkEvidence;
-    readonly keptBy: ReadonlyArray<string>;
-  }>,
+  plan: AdapterDisablementPlan,
+  applied: boolean,
   style: Style,
 ): ReadonlyArray<string> =>
   tallyLines(
-    kept,
+    plan.kept ?? [],
     (item) => item.evidence,
     (evidence, item) => `${tallyKey(evidence)}\u0000${item.keptBy.join(",")}`,
-    (members, one) => `${members.length} ${keptByText(one.keptBy)}`,
+    ({ length }, { evidence, keptBy }) =>
+      `${
+        keptEarlier(plan, evidence) ? `${length} still kept` : keepPhrase(length, applied)
+      }, ${readByText(keptBy)}`,
     style,
   );
 
@@ -362,30 +431,24 @@ const tallyLines = <Item>(
     });
 };
 
-/** Whether the actions of a plan, or of several, span more than one target. */
-export const spansTargets = (plans: ReadonlyArray<RemovalPlan>) =>
+/** Whether the actions of a plan span more than one target. */
+export const spansTargets = (plan: RemovalPlan) =>
   new Set(
-    plans.flatMap((plan) =>
-      plan.actions.map(({ evidence }) =>
-        evidence.target._tag === "user"
-          ? "user"
-          : `${evidence.target.projectName}\u0000${evidence.target.canonicalPath}`,
-      ),
+    plan.actions.map(({ evidence }) =>
+      evidence.target._tag === "user"
+        ? "user"
+        : `${evidence.target.projectName}\u0000${evidence.target.canonicalPath}`,
     ),
   ).size > 1;
 
-/** One retained obligation: the path still owed a removal, what it is and why. */
+/** One retained obligation: the place still owed a removal, what it is and why. */
 const pendingRow = (
-  destinationPath: string,
+  place: string,
   detail: ReadonlyArray<string>,
   lastResult: PendingRemoval["lastResult"],
   style: Style,
 ): Row => ({
-  cells: [
-    cell("! pending", style.yellow),
-    cell(style.path(destinationPath)),
-    cell(detail.join(" · "), style.dim),
-  ],
+  cells: [cell("! pending", style.yellow), cell(place), cell(detail.join(" · "), style.dim)],
   notes: lastResult === undefined ? [] : [`last attempt ${lastResult._tag}: ${lastResult.message}`],
   paintNotes: style.yellow,
 });
@@ -393,30 +456,34 @@ const pendingRow = (
 /**
  * Retained obligations after an application, harness links then docs mounts: what is still pending,
  * and why.
+ *
+ * @param nameLink - How each harness link's row names it.
  */
 export const pendingRows = (
   pending: ReadonlyArray<PendingRemoval>,
   docsPending: ReadonlyArray<MountPendingRemoval>,
+  nameLink: LinkNamer,
   style: Style,
 ): ReadonlyArray<string> =>
   rowLines(
     [
-      ...pending.map((item) =>
-        pendingRow(
-          item.destinationPath,
+      ...pending.map((item) => {
+        const { place, target } = nameLink(item);
+        return pendingRow(
+          place,
           [
             addressText(item.evidence.address, style),
             item.evidence.adapter,
-            targetLabel(item.evidence.target),
+            ...(target === undefined ? [] : [target]),
             item.cause,
           ],
           item.lastResult,
           style,
-        ),
-      ),
+        );
+      }),
       ...docsPending.map((item) =>
         pendingRow(
-          item.evidence.destinationPath,
+          style.path(item.evidence.destinationPath),
           [docsDetail(item.evidence, style), item.cause],
           item.lastResult,
           style,

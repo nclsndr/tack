@@ -35,6 +35,7 @@ import {
   needAttention,
   plural,
   profileText,
+  readByText,
   sections,
   sourceErrorCounts,
   withoutPayload,
@@ -314,22 +315,42 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
   ),
 ];
 
-/** How many mounts the extensions that are off keep; none shows no row. */
+/** `, 1 gone or changed`: how many of the kept links or mounts are no longer as Tack made them. */
+const brokenText = (broken: number) => (broken === 0 ? "" : `, ${broken} gone or changed`);
+
+/**
+ * `2 links of claude, read by cursor`: the links kept for an adapter that is off, one text per
+ * adapter and readers, since a harness can read a folder in a project and not in the home.
+ */
+const keptLinkTexts = ({ destinations }: StatusPayload) => {
+  const kept = destinations.flatMap((destination) =>
+    destination.kept === undefined
+      ? []
+      : [
+          {
+            broken: destination.kept.state !== "linked",
+            text: `${destination.adapter}, ${readByText(destination.kept.by)}`,
+          },
+        ],
+  );
+  return [...Map.groupBy(kept, ({ text }) => text)].map(
+    ([text, links]) =>
+      `${plural(links.length, "link")} of ${text}${brokenText(links.filter(({ broken }) => broken).length)}`,
+  );
+};
+
+/** How many mounts the extensions that are off keep, and links the adapters; none shows no row. */
 const keptFacts = (report: StatusPayload) => {
-  const kept = report.keptMounts ?? [];
-  const broken = kept.filter(({ state }) => state !== "linked").length;
-  return kept.length === 0
-    ? []
-    : [
-        [
-          "Kept",
-          [
-            cell(
-              `${plural(kept.length, "mount")} of ${[...new Set(kept.map(({ owner }) => owner))].join(", ")}, off on this machine${broken === 0 ? "" : `, ${broken} gone or changed`}`,
-            ),
-          ],
-        ] as const,
-      ];
+  const mounts = report.keptMounts ?? [];
+  const broken = mounts.filter(({ state }) => state !== "linked").length;
+  return [
+    ...(mounts.length === 0
+      ? []
+      : [
+          `${plural(mounts.length, "mount")} of ${[...new Set(mounts.map(({ owner }) => owner))].join(", ")}, off on this machine${brokenText(broken)}`,
+        ]),
+    ...keptLinkTexts(report),
+  ].map((text, index) => [index === 0 ? "Kept" : "", [cell(text)]] as const);
 };
 
 /**

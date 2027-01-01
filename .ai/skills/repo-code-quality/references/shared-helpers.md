@@ -25,8 +25,11 @@ package. Read it before writing a helper.
 - `docsChanges` in `apps/cli/src/cli/human/removal-rows.ts`: The number of docs links a docs report would create or remove.
 - `docsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for a preview, or for an application aligned with the actions the plan chose.
 - `docsSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`.
-- `keptSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter, target and readers for the links an adapter disable keeps, in the words of {@link targetSummaryLines}: `codex → app · 12 kept, read by cursor, opencode`.
+- `keptSummary` in `apps/cli/src/cli/human/removal-rows.ts`: The summary phrase of the links an adapter disable keeps.
+- `keptSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter, target and readers for the links an adapter disable keeps, in the words of {@link targetSummaryLines}: `codex → app · 12 to keep, read by cursor, opencode`, `12 kept` once applied, and `12 still kept` when an earlier disable kept them.
 - `labelLines` in `apps/cli/src/cli/human/removal-rows.ts`: A block-level `Label text` line, such as `Scope` or `Enabled adapters`.
+- `linkPaths` in `apps/cli/src/cli/human/removal-rows.ts`: Names each link by its path, and by its target too when `showTarget`.
+- `linkPlaces` in `apps/cli/src/cli/human/removal-rows.ts`: Names each link of one cleanup as `status` does, `app:.claude/skills/review`.
 - `pendingRows` in `apps/cli/src/cli/human/removal-rows.ts`: Retained obligations after an application, harness links then docs mounts: what is still pending, and why.
 - `removalAppliedSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal application: `2 removed`, `1 failed`.
 - `removalHasChanges` in `apps/cli/src/cli/human/removal-rows.ts`: Whether applying a removal plan would change anything: a link or a bundle revision to remove, or a record to forget.
@@ -35,7 +38,7 @@ package. Read it before writing a helper.
 - `removalScopeBlock` in `apps/cli/src/cli/human/removal-rows.ts`: The body block that states what a removal plan covers.
 - `removalScopeText` in `apps/cli/src/cli/human/removal-rows.ts`: The short scope a header names for a removal plan.
 - `rowLines` in `apps/cli/src/cli/human/removal-rows.ts`: Lays the rows of one block out as one table, so they share their columns, with each row's notes wrapped under it.
-- `spansTargets` in `apps/cli/src/cli/human/removal-rows.ts`: Whether the actions of a plan, or of several, span more than one target.
+- `spansTargets` in `apps/cli/src/cli/human/removal-rows.ts`: Whether the actions of a plan span more than one target.
 - `statementLines` in `apps/cli/src/cli/human/removal-rows.ts`: The statement that opens a preview/apply view: that nothing was written, or what was applied.
 - `targetSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter and target before the rows of a removal, in the words `tack sync` heads its units with: `cursor → user · 5 to remove`, `cursor → app (3 roots) · 36 removed`.
 - `docsSyncPart` in `apps/cli/src/cli/human/removal-views.ts`: The docs part of a sync for one project.
@@ -67,13 +70,15 @@ package. Read it before writing a helper.
 - `headingLines` in `apps/cli/src/cli/human/view.ts`: A section title with a dim summary beside it; the summary wraps instead of overflowing.
 - `hintLines` in `apps/cli/src/cli/human/view.ts`: Next-step hints, one command per line, last in the view.
 - `issueLines` in `apps/cli/src/cli/human/view.ts`: One issue in the layout of the diagnostics block: its message at `indent`, then its severity and code on a dim line below.
-- `keptByText` in `apps/cli/src/cli/human/view.ts`: `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder.
+- `keptByText` in `apps/cli/src/cli/human/view.ts`: `kept, read by cursor, opencode`: a folder sync maintains for the adapters of {@link readByText}.
 - `kindHeading` in `apps/cli/src/cli/human/view.ts`: The heading of a section that lists resources of one kind: `Skills`, `Docs`.
 - `linkAddressText` in `apps/cli/src/cli/human/view.ts`: Names the resource of a link row with its source, always, as `skill team-handbook:deploy-service`: a link row says where the link comes from, so the bare name does not do even when it is unique.
 - `namespaceText` in `apps/cli/src/cli/human/view.ts`: Names a namespace of picks.
 - `needAttention` in `apps/cli/src/cli/human/view.ts`: `1 needs attention`, `2 items need attention`: a count, optionally of a noun, with its verb agreed.
 - `plural` in `apps/cli/src/cli/human/view.ts`: `1 skill`, `2 skills`.
 - `profileText` in `apps/cli/src/cli/human/view.ts`: Names a profile by its source and its name, as `team/dev`.
+- `projectsWithSeveralRoots` in `apps/cli/src/cli/human/view.ts`: The projects that a list of targets reaches through more than one root (worktrees).
+- `readByText` in `apps/cli/src/cli/human/view.ts`: `read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder.
 - `sections` in `apps/cli/src/cli/human/view.ts`: Joins non-empty sections with one blank line between them, ending with a newline.
 - `sourceErrorCounts` in `apps/cli/src/cli/human/view.ts`: `1 label clash`, `2 taken names`: the source errors a healthy source can carry, each counted when there is one, so a summary never calls such sources healthy.
 - `subjectText` in `apps/cli/src/cli/human/view.ts`: What a diagnostic is about, read from its `details.subject`.

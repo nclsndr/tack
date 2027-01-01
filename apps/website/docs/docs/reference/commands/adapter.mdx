@@ -128,13 +128,18 @@ tack adapter disable cursor --apply
 Like every cleanup view (`tack state clean`, `tack state reset`, `tack source remove`,
 `tack project remove`, `tack project refresh`), the disable preview counts the actions per adapter
 and target, such as `cursor → user · 5 to remove` and `cursor → app (3 roots) · 36 to remove`, then
-lists the first 10 actions; `--details` lists them all. After a settled `--apply`, its `Next` is
-`tack status --all`.
+lists the first 10 actions; `--details` lists them all. The other views name a link by its full
+path. A disable names each link by its target and place, such as `app:.cursor/skills/review` or
+`user:.cursor/skills/review`; a project with links to remove in several roots shows full paths
+instead. After a settled `--apply`, its `Next` is `tack status --all`.
 
 A link in a folder that another enabled adapter's agent harness reads stays. The preview lists it
-under `Kept`, such as `codex → app · 2 kept, read by cursor`, and the plan's `kept` names each link
-with the adapters keeping it. `tack sync` keeps that folder in step with your picks until you
-disable the last of those adapters, whose preview then removes those links too and says why.
+under `Kept`, such as `codex → app · 2 to keep, read by cursor`, and the plan's `kept` names each link
+with the adapters keeping it. A link that an earlier disable kept reads `2 still kept` and is not in
+the first line's counts; disabling an adapter that is already off lists its links that way. `tack sync`
+keeps that folder in step with your picks until you disable the last of those adapters, whose preview
+then removes those links too and says why. Until then, [`tack status`](./sync#tack-status) counts the
+kept links.
 
 The entries of [hooks](../tack-yaml#hooks) stay in the harness's settings file and keep running. The
 preview names each file and its hooks; [take them out first](../../guides/remove#take-hooks-out-first).

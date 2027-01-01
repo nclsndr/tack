@@ -34,7 +34,10 @@ export const AdapterDisablementPlanSchema = Schema.Struct({
   adapter: AdapterIdSchema,
   enabledAdapters: EnabledAdaptersSchema,
   expectedEnabledAdapters: EnabledAdaptersSchema,
-  /** The links of the adapter, or kept for it, that stay; absent when none does. */
+  /**
+   * The links of the adapter, or kept for it, that stay; absent when none does. A link whose adapter
+   * is not in `expectedEnabledAdapters` was kept before this disable.
+   */
   kept: Schema.optionalKey(Schema.NonEmptyArray(KeptLinkSchema)),
   kind: Schema.Literal("adapter-disablement-plan"),
   removal: RemovalPlanSchema,
@@ -79,17 +82,17 @@ const planFromState = Effect.fnUntraced(function* (state: State, adapter: Adapte
     scope: { _tag: "adapter", adapter },
   });
   // The links the disable leaves because another enabled harness reads their folder. A link the
-  // removal still takes, such as one that owes its removal, is not kept; an adapter already off
-  // changes nothing, so it keeps nothing it did not keep before.
+  // removal still takes, such as one that owes its removal, is not kept. An adapter already off keeps
+  // no other adapter's link, so only its own are named.
   const removed = new Set(removal.actions.map((action) => action.destinationPath));
-  const [first, ...rest] = expectedEnabledAdapters.includes(adapter)
-    ? managedLinksOf(state.data.links).flatMap((evidence) => {
-        const effect = disableEffect(evidence, adapter, expectedEnabledAdapters);
-        return effect._tag === "kept" && removed.has(managedLinkDestinationPath(evidence)) === false
-          ? [{ evidence, keptBy: effect.by }]
-          : [];
-      })
-    : [];
+  const enabled = expectedEnabledAdapters.includes(adapter);
+  const [first, ...rest] = managedLinksOf(state.data.links).flatMap((evidence) => {
+    if (enabled === false && evidence.adapter !== adapter) return [];
+    const effect = disableEffect(evidence, adapter, expectedEnabledAdapters);
+    return effect._tag === "kept" && removed.has(managedLinkDestinationPath(evidence)) === false
+      ? [{ evidence, keptBy: effect.by }]
+      : [];
+  });
   const hookEntriesKept = keptHookEntries(
     state.data.settingsEntries ?? [],
     (record) => record.adapter === adapter,

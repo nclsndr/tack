@@ -5,8 +5,15 @@ import { SyncPlanSchema } from "../../src/domain/reconciliation/sync-schema.ts";
 import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { expectSuccess } from "#test/support/envelope.ts";
 import { seedSource, skillText } from "#test/support/source-tree.ts";
-import { hostTack, withTackWorld, worldGuidanceSkillName } from "#test/support/tack-world.ts";
+import {
+  flat,
+  hostTack,
+  humanTack,
+  withTackWorld,
+  worldGuidanceSkillName,
+} from "#test/support/tack-world.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { AdapterDisablementPlanSchema } from "../../src/features/removal/adapter-disablement.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
 const reconciliationPlan = (payload: unknown) => {
@@ -69,6 +76,59 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
       ),
   );
 
+  keptIt.effect("counts as many kept links in status as a repeated disable names", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* enableAdapters(fixture.options, ["codex", "cursor"]);
+        expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+        expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "codex", "--apply"]));
+        const kept = Effect.gen(function* () {
+          const text = flat(yield* humanTack(fixture, ["status", "--all"]));
+          const again = expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "codex"]));
+          return {
+            broken: text.includes(", 1 gone or changed"),
+            inPlan: Schema.decodeUnknownSync(AdapterDisablementPlanSchema)(again.plan).kept?.length,
+            inStatus: [...text.matchAll(/(\d+) links? of codex/gu)].reduce(
+              (total, [, count]) => total + Number(count),
+              0,
+            ),
+          };
+        });
+        const healthy = yield* kept;
+        expect(healthy.inStatus).toBeGreaterThan(1);
+        expect(healthy).toEqual({
+          broken: false,
+          inPlan: healthy.inStatus,
+          inStatus: healthy.inStatus,
+        });
+
+        // A deselected link stays as Tack made it until the next sync removes it.
+        const valid = ["source:skill:valid", "--project", "workspace"];
+        expectSuccess(yield* hostTack(fixture, ["pick", "exclude", ...valid]));
+        expect(yield* kept).toEqual(healthy);
+        expectSuccess(yield* hostTack(fixture, ["pick", "remove", ...valid]));
+
+        // A link removed by hand keeps its record; a pick no sync has linked yet has none.
+        yield* fileSystem.remove(path.join(fixture.primaryRoot, ".agents", "skills", "valid"));
+        yield* seedSource(fixture.sourceDirectory, {
+          "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
+        });
+        expectSuccess(
+          yield* hostTack(fixture, [
+            "pick",
+            "include",
+            "source:skill:second",
+            "--project",
+            "workspace",
+          ]),
+        );
+        expect(yield* kept).toEqual({ ...healthy, broken: true });
+      }),
+    ),
+  );
+
   keptIt.effect(
     "leaves a skill picked for the user to the user's kept link, as an enabled adapter does",
     () =>
@@ -121,14 +181,24 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
 
   // Cline and Copilot CLI read `.claude/skills` in a project but not in the home, so Claude Code's
   // project folder stays kept while its home folder goes: the reader's own user link still counts.
-  keptIt.effect.each(["cline", "copilot"] as const)(
-    "leaves a user pick out of a project folder that %s keeps and links for the user",
-    (reader) =>
+  // Cursor reads both, so its disable is the one that takes the home folder of an adapter already off.
+  keptIt.effect.each([
+    { reader: "cline", enabled: ["claude", "cline"], disabled: ["claude"], off: "claude" },
+    { reader: "copilot", enabled: ["claude", "copilot"], disabled: ["claude"], off: "claude" },
+    {
+      reader: "copilot",
+      enabled: ["claude", "copilot", "cursor"],
+      disabled: ["claude", "cursor"],
+      off: "claude, then cursor",
+    },
+  ] as const)(
+    "leaves a user pick out of a project folder that $reader keeps and links for the user, after a disable of $off",
+    ({ disabled, enabled, reader }) =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          yield* enableAdapters(fixture.options, ["claude", reader]);
+          yield* enableAdapters(fixture.options, enabled);
           yield* seedSource(fixture.sourceDirectory, {
             "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
           });
@@ -145,7 +215,12 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
             yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
           );
           expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
-          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "claude", "--apply"]));
+          const homeLink = path.join(fixture.homeDirectory, ".claude", "skills", "valid");
+          for (const adapter of disabled) {
+            expect(yield* fileSystem.exists(homeLink)).toBe(true);
+            expectSuccess(yield* hostTack(fixture, ["adapter", "disable", adapter, "--apply"]));
+          }
+          expect(yield* fileSystem.exists(homeLink)).toBe(false);
 
           const status = expectSuccess(yield* hostTack(fixture, ["status", "--all"]));
           expect(

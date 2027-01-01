@@ -1,16 +1,11 @@
 import { Effect, Path } from "effect";
 import { managedLinkRelativeTarget } from "../../domain/adapters/adapter-layout.ts";
 import { resolveLinkDirectory } from "../../services/destination.ts";
-import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
+import {
+  linkResolvesToEvidence,
+  type DestinationObservation,
+} from "../../domain/reconciliation/destination-observation-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
-
-/** Proves that an observed relative link currently resolves to the source its evidence records. */
-export const linkResolvesToEvidence = (
-  observation: DestinationObservation,
-  evidence: ManagedLinkEvidence,
-) =>
-  observation._tag === "relative-link" &&
-  observation.canonicalTarget === evidence.sourceDirectoryPath;
 
 /**
  * Proves that Tack owns an observed destination, which authorizes replacing or unlinking it.

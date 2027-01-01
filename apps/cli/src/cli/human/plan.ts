@@ -39,6 +39,7 @@ import {
   needAttention,
   plural,
   profileText,
+  projectsWithSeveralRoots,
   sections,
   withoutPayload,
 } from "./view.ts";
@@ -61,19 +62,6 @@ const targetText = (
     : multiRootProjects.has(target.projectName)
       ? `${target.projectName} · ${style.path(target.canonicalPath)}`
       : target.projectName;
-
-/** The projects whose units in this plan span more than one root. */
-const projectsWithSeveralRoots = (units: ReadonlyArray<ReconciliationUnitPlan>) => {
-  const roots = Map.groupBy(
-    units.flatMap(({ target }) => (target._tag === "project-root" ? [target] : [])),
-    (target) => target.projectName,
-  );
-  return new Set(
-    [...roots].flatMap(([projectName, targets]) =>
-      new Set(targets.map((target) => target.canonicalPath)).size > 1 ? [projectName] : [],
-    ),
-  );
-};
 
 const blockerText = (
   blockers: NonNullable<Extract<ReconciliationAction, { _tag: "link-remove" }>["blockers"]>,
@@ -365,7 +353,7 @@ export const unitSections = (
   applied: ReconciliationApplyResult | undefined,
   style: Style,
 ): ReadonlyArray<ReadonlyArray<string>> => {
-  const multiRootProjects = projectsWithSeveralRoots(plan.units);
+  const multiRootProjects = projectsWithSeveralRoots(plan.units.map(({ target }) => target));
   return plan.units.map((unit) =>
     unitLines(
       unit,
