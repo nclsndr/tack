@@ -19,7 +19,7 @@ import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import { canonicalHome } from "../file-access.ts";
-import { applyRemovalWithWriter, planWithBundleRevisions } from "./removal-apply.ts";
+import { applyRemovalWithWriter, planWithStateOutcome } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import {
@@ -70,7 +70,7 @@ const planFromState = Effect.fnUntraced(function* (
 ) {
   const project = state.data.projects.find((candidate) => candidate.name === projectName);
   if (project === undefined) return yield* new RemovalProjectNotFoundError({ projectName });
-  const removal = planWithBundleRevisions(
+  const removal = planWithStateOutcome(
     state,
     yield* planRemoval(state, {
       cause: "project-removal",

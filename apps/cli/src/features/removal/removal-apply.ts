@@ -10,6 +10,7 @@ import {
   applyLinkChanges,
   onlyOwedRemovals,
   type LinkChange,
+  type LinkEvidence,
 } from "../../domain/links/link-record-schema.ts";
 import type { JournalEntry } from "../../domain/state/state-schema.ts";
 import {
@@ -19,7 +20,7 @@ import {
 import { removeMounts } from "../links/mount-links.ts";
 import { applyHookEntries, withHookEntryRecords } from "../settings-entries/hook-entries.ts";
 import type { BundleRevisionOutcome } from "../../domain/state/bundle-revision-schema.ts";
-import { planBundleRevisions } from "../../domain/state/bundle-use.ts";
+import { planBundleRevisions, withoutBundleRevisions } from "../../domain/state/bundle-use.ts";
 import { removeBundleRevisions, removeBundlesFolder } from "./bundle-revisions.ts";
 import {
   mountLink,
@@ -181,35 +182,79 @@ const settledRemovalState = (state: State, plan: RemovalPlan) => {
 };
 
 /**
- * The plan with what its removal does with the bundle revisions, read from the state it leaves once
- * every link and hook entry it can remove is gone: the same transitions applying it makes.
- */
-export const planWithBundleRevisions = (state: State, plan: RemovalPlan): RemovalPlan => {
-  const prepared = prepareRemovalState(
-    withHookEntryRecords(state, plan.settingsEntries ?? []),
-    plan,
-  );
-  const links = applyLinkChanges(prepared.data.links, [
-    ...plan.actions.flatMap((action): ReadonlyArray<LinkChange> =>
-      action._tag === "blocked" ? [] : [{ _tag: "settle", link: harnessLink(action.evidence) }],
-    ),
-    ...(plan.mountActions ?? []).flatMap((action): ReadonlyArray<LinkChange> =>
-      action.action === "conflict"
-        ? []
-        : [{ _tag: "settle", link: mountLink(storedMountLink(action.evidence)) }],
-    ),
-  ]);
-  const settled = finalizeRemovalScope({ ...prepared, data: { ...prepared.data, links } }, plan);
-  const bundleRevisions = planBundleRevisions(state, settled);
-  return bundleRevisions === undefined ? plan : { ...plan, bundleRevisions };
-};
-
-/**
  * Checks whether a state holds removals owed and nothing a reset would drop, as an unfinished reset
  * leaves it: settling the last one then leaves nothing to keep.
  */
 export const isMinimalRecoveryState = (state: State) =>
   state.data.links.length > 0 && deepStrictEqual(state, recoveryStateOf(state));
+
+/**
+ * Whether a plan is a reset, or the retry of one that did not finish, which deletes the state once
+ * nothing is left in it. `prepared` is the state as the plan prepares it.
+ */
+const endsReset = ({ scope }: RemovalPlan, prepared: State) =>
+  scope._tag === "reset" ||
+  ((scope._tag === "retry-targets" || scope._tag === "maintenance") &&
+    isMinimalRecoveryState(prepared));
+
+/** Whether a settled state holds no source, settings entry record or removal owed. */
+const nothingLeft = (state: State) =>
+  state.data.sources.length === 0 &&
+  settingsEntryRecordsOf(state).length === 0 &&
+  statePendingRemovals(state).length === 0 &&
+  mountPendingRemovalsOf(state.data.links).length === 0;
+
+/** The state a prepared plan leaves once the links `links` of its actions are gone. */
+const stateWithout = (prepared: State, plan: RemovalPlan, links: ReadonlyArray<LinkEvidence>) =>
+  finalizeRemovalScope(
+    {
+      ...prepared,
+      data: {
+        ...prepared.data,
+        links: applyLinkChanges(
+          prepared.data.links,
+          links.map((link) => ({ _tag: "settle", link })),
+        ),
+      },
+    },
+    plan,
+  );
+
+/**
+ * The plan with what its removal does to the state beyond its links, by the same transitions
+ * applying it makes: with the bundle revisions, once every link and hook entry it can remove is
+ * gone, and whether the state goes too, once what blocks the others is cleared as well.
+ */
+export const planWithStateOutcome = (state: State, plan: RemovalPlan): RemovalPlan => {
+  const prepared = prepareRemovalState(
+    withHookEntryRecords(state, plan.settingsEntries ?? []),
+    plan,
+  );
+  const links = [
+    ...plan.actions.map((action) => ({
+      link: harnessLink(action.evidence),
+      blocked: action._tag === "blocked",
+    })),
+    ...(plan.mountActions ?? []).map((action) => ({
+      link: mountLink(storedMountLink(action.evidence)),
+      blocked: action.action === "conflict",
+    })),
+  ];
+  const removable = links.flatMap(({ link, blocked }) => (blocked ? [] : [link]));
+  const bundleRevisions = planBundleRevisions(state, stateWithout(prepared, plan, removable));
+  const settled = stateWithout(
+    prepared,
+    plan,
+    links.map(({ link }) => link),
+  );
+  const freed = planBundleRevisions(state, settled)?.removed ?? [];
+  const remaining = withoutBundleRevisions(settled, new Set(freed.map(({ identity }) => identity)));
+  return {
+    ...plan,
+    ...(bundleRevisions === undefined ? {} : { bundleRevisions }),
+    ...(endsReset(plan, prepared) && nothingLeft(remaining) ? { deletesState: true } : {}),
+  };
+};
 
 // Application
 
@@ -308,10 +353,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
 > {
   const settingsEntries = yield* applyHookEntries(writer, plan.settingsEntries ?? []);
   const prepare = (state: State) => prepareRemovalState(transitionState(state), plan);
-  const terminalCleanup =
-    plan.scope._tag === "reset" ||
-    ((plan.scope._tag === "retry-targets" || plan.scope._tag === "maintenance") &&
-      isMinimalRecoveryState(prepare(writer.current())));
+  const terminalCleanup = endsReset(plan, prepare(writer.current()));
   let finalized = false;
   let bundleRevisions: ReadonlyArray<BundleRevisionOutcome> = [];
   const linksBefore = writer.current().data.links;
@@ -334,13 +376,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
         plan.bundleRevisions,
       );
       bundleRevisions = outcomes;
-      if (
-        terminalCleanup &&
-        state.data.sources.length === 0 &&
-        settingsEntryRecordsOf(state).length === 0 &&
-        statePendingRemovals(state).length === 0 &&
-        mountPendingRemovalsOf(state.data.links).length === 0
-      ) {
+      if (terminalCleanup && nothingLeft(state)) {
         yield* removeBundlesFolder(writer.stateDirectory);
         yield* writer.deleteState();
       } else {

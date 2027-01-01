@@ -632,6 +632,32 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
       ),
   );
 
+  hookIt.effect("a retry that takes out the last hook entry and link of a reset ends it", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const settings = yield* deliverHook(world);
+        const link = `${world.primaryRoot}/.claude/skills/valid`;
+        yield* fs.remove(link, { force: true });
+        yield* write(link, "mine");
+        yield* write(settings.projectClaude, "{ broken");
+        expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
+        expect(yield* recordedFiles(world)).toEqual([settings.projectClaude]);
+        yield* fs.remove(link);
+        yield* write(settings.projectClaude, JSON.stringify(both));
+
+        const retry = ["state", "clean", "--pending", "--project", "workspace"];
+        expect(expectSuccess(yield* hostTack(world, retry)).plan).toMatchObject({
+          deletesState: true,
+        });
+        expect(expectSuccess(yield* hostTack(world, [...retry, "--apply"])).applied).toMatchObject({
+          stateDeleted: true,
+        });
+        expect(yield* readJson(settings.projectClaude)).toEqual(theirs);
+      }),
+    ),
+  );
+
   /**
    * The commands that forget a source, a project, an adapter or a fixed profile application and
    * leave its hook entries: each names every file it leaves them in, and keeps every record.

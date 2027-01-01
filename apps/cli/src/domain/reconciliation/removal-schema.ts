@@ -121,6 +121,11 @@ const RemovalPlanFieldsSchema = Schema.Struct({
    * from a removal that leaves them all.
    */
   bundleRevisions: Schema.optionalKey(BundleRevisionPlanSchema),
+  /**
+   * Present when the state document goes too once everything the plan removes settles: from a reset,
+   * and from the retry of one that did not finish.
+   */
+  deletesState: Schema.optionalKey(Schema.Literal(true)),
   expectedPendingRemovals: ReportedPendingRemovalCollectionSchema,
   expectedProject: Schema.optionalKey(ReportedProjectRecordSchema),
   expectedProjects: Schema.optionalKey(

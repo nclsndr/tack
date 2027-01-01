@@ -257,6 +257,12 @@ const selectedRemovalView = (command: SelectedCommand) =>
         ...cleanupBlocks(plan, applied, style, details),
         applied === undefined ? finalizeLines(plan, style) : [],
         applied === undefined ? generatedFolderLines(plan.generatedFolders ?? [], style) : [],
+        applied === undefined && plan.deletesState === true
+          ? paragraph("Tack state is deleted once all this cleanup settles.", {
+              width: style.width,
+              paint: style.dim,
+            })
+          : [],
       ],
       hints: uniqueHints(
         applied === undefined
