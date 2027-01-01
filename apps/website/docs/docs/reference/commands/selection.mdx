@@ -289,8 +289,9 @@ window read-only.
 
 In a selection, the explorer stages, previews and applies choices, docs attachments and profiles. It
 checks the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
-project exclude of a resource linked for you, in its preview as well as on apply. Each row shows
-whether that destination gets the resource and why:
+project exclude of a resource linked for you, in its preview as well as on apply. A command's
+failure that ends a preview, an apply or a save shows as that command reports it, and a change the
+explorer cannot preview is not offered for apply. Each row shows whether that destination gets the resource and why:
 
 | Mark                       | Meaning                                           |
 | -------------------------- | ------------------------------------------------- |

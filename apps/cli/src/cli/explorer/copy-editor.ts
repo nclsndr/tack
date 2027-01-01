@@ -8,6 +8,7 @@ import { profileDeliveryCollisions } from "../../domain/profiles/inventory-colli
 import { Effect } from "effect";
 import {
   collectProfileInput,
+  saveRefusal,
   type ProfileCopyMember,
 } from "../../features/profiles/profile-copy.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
@@ -78,17 +79,20 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
         });
     const findings = input.findings.filter((finding) => finding.code !== "profile-copy-collision");
     if (resolutionIsUnresolved(closure))
-      findings.push({
-        code: "profile-copy-required",
-        message:
-          "Required closure is blocked. Repair missing/ambiguous dependencies before saving.",
-      });
+      findings.push(
+        saveRefusal({
+          code: "profile-copy-required",
+          message:
+            "Required closure is blocked. Repair missing/ambiguous dependencies before saving.",
+        }),
+      );
     findings.push(
       ...profileDeliveryCollisions([...members.values()].map((member) => member.address)).map(
-        ({ name }) => ({
-          code: "profile-copy-collision",
-          message: `${name} has several owning sources. Narrow membership explicitly before saving.`,
-        }),
+        ({ name }) =>
+          saveRefusal({
+            code: "profile-copy-collision",
+            message: `${name} has several owning sources. Narrow membership explicitly before saving.`,
+          }),
       ),
     );
     return { members: [...members.values()] as ReadonlyArray<ProfileCopyMember>, findings };
@@ -121,7 +125,7 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
     apply: (pending) => {
       const next = staged(pending);
       if (next.findings.length > 0)
-        return Effect.succeed({ lines: linesFor(pending), entries: undefined });
+        return Effect.succeed({ lines: linesFor(pending), stopped: true, entries: undefined });
       return Effect.succeed({
         lines: [],
         entries: undefined,

@@ -4,9 +4,12 @@ import { harnessLink, type LinkRecord } from "../../src/domain/links/link-record
 import { mountLink } from "../../src/domain/links/mount-schema.ts";
 import { runProfileApply } from "../../src/features/profiles/profile-apply.ts";
 import { readState } from "../../src/services/state-store.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
+import { declare, seedSource } from "#test/support/source-tree.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { flat, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
 
 it.layer(LiveTestLayer)("profile target guards", (test) => {
   test.effect("saved user picks need --force before a user profile replaces them", () =>
@@ -135,6 +138,35 @@ it.layer(LiveTestLayer)("profile target guards", (test) => {
       );
       expect(yield* readState(options)).toEqual(before);
     }),
+  );
+
+  test.effect("shows a refusal of a repeated --target-root in the text view, as any other", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        yield* seedSource(fixture.sourceDirectory, {
+          "tack.yaml": declare(
+            "source",
+            "skills: [{path: skills}]",
+            "profiles: [{name: ci, path: ci.yaml}]",
+          ),
+          "ci.yaml": "version: 1\nname: ci\nmembers: [source:skill:valid]\n",
+        });
+        const root = fixture.primaryRoot;
+        const apply = ["profile", "apply", "source:ci", "--project", "workspace"];
+        const repeated = [...apply, "--target-root", root, "--target-root", root];
+        const text = yield* humanTack(fixture, repeated);
+        expect(text).toContain("Fixed profile source:ci · refused before mutation\n");
+        expect(flat(text)).toContain(
+          "List every root of the named active project exactly once with --target-root.",
+        );
+        expect(text).not.toContain('"kind"');
+        // The payload keeps the roots as they were asked.
+        expect(decodeEnvelope((yield* hostTack(fixture, repeated)).stdout)).toMatchObject({
+          classification: "domain",
+          plan: { refused: true, application: { targets: [root, root] } },
+        });
+      }),
+    ),
   );
 
   test.effect("a user profile without --target-home is refused at the boundary", () =>

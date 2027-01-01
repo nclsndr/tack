@@ -10,7 +10,10 @@ import { saveProfile } from "../../src/features/profiles/profile-save.ts";
 import { readState } from "../../src/services/state-store.ts";
 import { bundleFixture } from "#test/support/bundle-fixture.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
+import { declare, seedSource } from "#test/support/source-tree.ts";
+import { hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
 
 it.layer(LiveTestLayer)("profile save guards", (test) => {
   test.effect("a lock record that names no live owner still refuses the save as busy", () =>
@@ -118,6 +121,35 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
         false,
       );
     }),
+  );
+
+  test.effect("names the severity of what the source and the save itself find", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const twin = "{name: twin, path: twin.yaml}";
+        yield* seedSource(fixture.sourceDirectory, {
+          "tack.yaml": declare(
+            "source",
+            "skills: [{path: skills}]",
+            `profiles: [{name: ci, path: ci.yaml}, ${twin}, ${twin}]`,
+          ),
+          "ci.yaml": "version: 1\nname: ci\nmembers: []\n",
+        });
+        const save = ["profile", "save", "source", "ci", "--input", "user"];
+        const { plan } = decodeEnvelope((yield* hostTack(fixture, save)).stdout);
+        const duplicate = { code: "profile-declaration-duplicate", severity: "error" };
+        expect(plan).toMatchObject({
+          findings: [
+            duplicate,
+            duplicate,
+            { code: "profile-copy-edit-required", severity: "error" },
+          ],
+        });
+        const text = yield* humanTack(fixture, save);
+        expect(text).toContain("\nerror profile-declaration-duplicate\n");
+        expect(text).toContain("\nerror profile-copy-edit-required\n");
+      }),
+    ),
   );
 
   test.effect("an explicit edit of a declared profile replaces its members in place", () =>

@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import type { ProfileCheckReport } from "../../domain/profiles/profile-schema.ts";
+import type { ProfileSaveReport } from "../../domain/profiles/profile-schema.ts";
 import type { Style } from "./style.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { HumanView } from "./human-view.ts";
@@ -59,7 +59,7 @@ const destinationText = (destination: string, targets: ReadonlyArray<string>, st
 
 /** The same direct/required inventory in CLI output and browse review. */
 export const profileCheckLines = (
-  report: ProfileCheckReport,
+  report: ProfileSaveReport,
   style: Style,
 ): ReadonlyArray<string> => [
   `Structure: ${report.structural} · Source linkage: ${report.linkage}`,
@@ -70,7 +70,7 @@ export const profileCheckLines = (
   ...report.findings.flatMap((finding) => [
     ...issueLines(finding, 0, style),
     `  ${style.path(finding.file)}${finding.field === undefined ? "" : ` · ${finding.field}`}`,
-    `  Fix: ${finding.remedy}`,
+    ...(finding.remedy === undefined ? [] : [`  Fix: ${finding.remedy}`]),
   ]),
 ];
 

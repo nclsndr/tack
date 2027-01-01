@@ -13,6 +13,7 @@ import { Git } from "../../services/git.ts";
 import { initializeState, readState } from "../../services/state-store.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { skillText, write } from "#test/support/source-tree.ts";
+import { flat } from "#test/support/tack-world.ts";
 import { makeStyle } from "../human/style.ts";
 import { activityText } from "./activity.ts";
 import type { PendingChange } from "./edit.ts";
@@ -349,11 +350,24 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       ];
       const refusal =
         "Project demo cannot hide skill review: the user namespace links it, so every agent harness in the project would still see it. Nothing was recorded. Run `tack pick exclude source:skill:review --user` to turn it off everywhere.";
-      expect(yield* editor.preview(batch)).toEqual([`Cannot preview these changes: ${refusal}`]);
+      const refused = yield* Effect.flip(editor.preview(batch));
+      expect(flat(refused.join("\n"))).toContain(refusal);
       const before = yield* readState(options);
       const applied = yield* editor.apply(batch);
-      expect(applied.lines).toEqual([`stopped ${refusal}`]);
+      expect(applied).toMatchObject({ lines: refused, stopped: true });
       expect((yield* readState(options)).data).toEqual(before.data);
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
+  test.effect("names the state file that was damaged while the window is open", () =>
+    Effect.gen(function* () {
+      const { root, editorFor } = yield* workspace();
+      const { editor, review } = yield* editorFor({ _tag: "user" });
+      yield* write(`${root}/state/state.json`, "{");
+      const exclude = [{ kind: "choice", address: review, decision: "exclude" }] as const;
+      const refused = yield* Effect.flip(editor.preview(exclude));
+      expect(refused.at(-1)).toBe("    error state-corrupt · statePath ~/state/state.json");
+      expect(yield* editor.apply(exclude)).toMatchObject({ lines: refused, stopped: true });
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
@@ -373,8 +387,9 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
         },
       ]);
       expect(applied.lines[0]).toBe("saved   include skill source:review");
-      expect(applied.lines[1]).toMatch(/^stopped /);
-      expect(applied.lines[2]).toBe("Changes saved before this point remain; rerun to finish.");
+      expect(applied.lines.slice(1, 3)).toEqual(["", "Problems"]);
+      expect(applied.lines.at(-1)).toBe("Changes saved before this point remain; rerun to finish.");
+      expect(applied.stopped).toBe(true);
       expect((yield* readState(options)).data.projects[0]?.choices).toEqual([
         { address: review, decision: "include" },
       ]);
@@ -761,8 +776,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
         path.join(source, "profiles", "extra.yaml"),
         "version: 1\nname: extra\nmembers: [source:skill:gone]\n",
       );
-      const refused = yield* editor.preview([toggle(extra, true)]);
-      expect(refused.join("\n")).toContain("Cannot preview these changes: ");
+      const refused = yield* Effect.flip(editor.preview([toggle(extra, true)]));
+      expect(refused[0]).toBe("Problems");
       const unsaved = yield* readState(options);
       yield* editor.apply([toggle(extra, true)]);
       expect(yield* readState(options)).toEqual(unsaved);
@@ -801,12 +816,14 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
 
       // Another process removed the declaration: the pick before it in the batch is not saved.
       yield* declared("");
-      expect((yield* editor.preview([exclude, enable])).join("\n")).toContain(
-        "is missing from the profiles list",
-      );
+      const missing = yield* Effect.flip(editor.preview([exclude, enable]));
+      expect(flat(missing.join("\n"))).toContain("is missing from the profiles list");
       const undeclared = yield* editor.apply([exclude, enable]);
-      expect(undeclared.lines.join("\n")).toMatch(/^stopped .*is missing from the profiles list/);
-      expect(undeclared.unsaved).toEqual([exclude, enable]);
+      expect(undeclared).toMatchObject({
+        lines: missing,
+        stopped: true,
+        unsaved: [exclude, enable],
+      });
       expect(yield* readState(options)).toEqual(before);
 
       // The reviewed source is gone and another one took its name.
@@ -815,7 +832,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
         ...enable,
         layer: { ...layer, sourceRegistrationId: "22222222-2222-4222-8222-222222222222" },
       };
-      expect((yield* editor.apply([exclude, other])).lines.join("\n")).toContain(
+      expect(flat((yield* editor.apply([exclude, other])).lines.join("\n"))).toContain(
         "now names the profile of another registered source",
       );
       expect(yield* readState(options)).toEqual(before);
@@ -847,8 +864,11 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
         },
       }));
       const fixed = yield* editor.apply([exclude, disable]);
-      expect(fixed).toMatchObject({ fixedBy: "source/dev", unsaved: [exclude, disable] });
-      expect(fixed.lines.join("\n")).toMatch(/^stopped /);
+      expect(fixed).toMatchObject({
+        fixedBy: "source/dev",
+        stopped: true,
+        unsaved: [exclude, disable],
+      });
     }).pipe(
       Effect.provideService(Git, fakeGit("/tmp", [])),
       Effect.provideService(InvocationSnapshot, makeSnapshotCell()),

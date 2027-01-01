@@ -34,6 +34,7 @@ import { saveProfile } from "./profile-save.ts";
 import { readInvocationSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { type StateOptions } from "../../services/state-store.ts";
 import {
+  ProfileFindingSchema,
   ProfilePlanFindingSchema,
   type ProfilePlanFinding,
 } from "../../domain/profiles/profile-schema.ts";
@@ -55,6 +56,19 @@ const ProfileCopyMemberSchema = Schema.Struct({
 });
 export type ProfileCopyMember = typeof ProfileCopyMemberSchema.Type;
 
+/** Why a save refuses, or what it met in the source's declaration, and how severe it is. */
+const ProfileSaveFindingSchema = Schema.Struct({
+  ...ProfilePlanFindingSchema.fields,
+  severity: ProfileFindingSchema.fields.severity,
+});
+type ProfileSaveFinding = typeof ProfileSaveFindingSchema.Type;
+
+/** A finding the save makes itself, which always refuses it. */
+export const saveRefusal = (finding: ProfilePlanFinding): ProfileSaveFinding => ({
+  ...finding,
+  severity: "error",
+});
+
 /**
  * The `profile save` plan payload: the copied members, the profile file and declaration text
  * before and after, the membership diff against the declared profile, and why it refuses.
@@ -69,7 +83,7 @@ export const ProfileSavePlanSchema = Schema.Struct({
   profileAfter: Schema.String,
   declarationBefore: Schema.String,
   declarationAfter: Schema.String,
-  findings: Schema.Array(ProfilePlanFindingSchema),
+  findings: Schema.Array(ProfileSaveFindingSchema),
   added: Schema.Array(ResourceAddressSchema),
   removed: Schema.Array(ResourceAddressSchema),
 });
@@ -204,7 +218,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
   return {
     input,
     members: [...members.values()] as ReadonlyArray<ProfileCopyMember>,
-    findings,
+    findings: findings.map(saveRefusal),
     notes: [builtinProfileOmissionNote],
   };
 });
@@ -235,19 +249,27 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
     );
     const declared = profileDeclarations(context.source.canonicalPath, context.source.declaration);
     const profileDeclaration = declared.declarations.find((entry) => entry.name === request.name);
-    const findings = [...input.findings, ...portable.findings, ...declared.findings];
+    const findings: ProfileSaveFinding[] = [
+      ...input.findings,
+      ...portable.findings.map(saveRefusal),
+      ...declared.findings,
+    ];
     if (context.registration.bundle !== undefined)
-      findings.push({
-        code: "profile-bundle-immutable",
-        message:
-          "Choose an authored source for save. Verified bundle projections retain immutable artifact bytes.",
-      });
+      findings.push(
+        saveRefusal({
+          code: "profile-bundle-immutable",
+          message:
+            "Choose an authored source for save. Verified bundle projections retain immutable artifact bytes.",
+        }),
+      );
     if (profileDeclaration !== undefined && request.edit === false)
-      findings.push({
-        code: "profile-copy-edit-required",
-        message:
-          "This profile is already declared. Choose its explicit edit entry or use --edit after reviewing its membership diff.",
-      });
+      findings.push(
+        saveRefusal({
+          code: "profile-copy-edit-required",
+          message:
+            "This profile is already declared. Choose its explicit edit entry or use --edit after reviewing its membership diff.",
+        }),
+      );
     const file = path.join(
       context.source.canonicalPath,
       profileDeclaration?.path ?? `profiles/${request.name}.yaml`,

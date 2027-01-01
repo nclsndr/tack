@@ -53,7 +53,8 @@ export type ProfileApplyRequest = ProfileTargetRequest & {
 /**
  * The fields a fixed profile application plans, shared by `profile apply` and
  * `bundle apply`: the target, the existing selection it replaces, the fixed members, why it
- * refuses, and the delivery it would make.
+ * refuses, and the delivery it would make. The application is the one asked for, so a refused plan
+ * can name a root twice; the state schema checks the one that is kept.
  */
 export const profileApplyPlanFields = {
   reference: Schema.String,
@@ -69,7 +70,7 @@ export const profileApplyPlanFields = {
     incomplete: Schema.Boolean,
   }),
   effects: Schema.Array(Schema.String),
-  application: Schema.optionalKey(ProfileApplicationSchema),
+  application: Schema.optionalKey(Schema.Struct(ProfileApplicationSchema.fields)),
 };
 
 /** The `profile apply` plan payload. */

@@ -612,20 +612,48 @@ it.layer(LiveTestLayer)("hook entries when Tack cleans up", (hookIt) => {
     ),
   );
 
-  hookIt.effect("a retry of the links a reset still owes never deletes a record left", () =>
+  hookIt.effect.each([{ target: "--user" }, { target: "--all" }])(
+    "a $target retry of the links a reset still owes never deletes a record left",
+    ({ target }) =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const settings = yield* deliverHook(world);
+          const link = path.join(world.homeDirectory, ".claude", "skills", "use-tack");
+          yield* fs.remove(link, { force: true });
+          yield* write(link, "mine");
+          yield* write(settings.userCodex, "{ broken");
+          expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
+          yield* fs.remove(link);
+          expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", target, "--apply"]));
+          expect(yield* recordedFiles(world)).toEqual([settings.userCodex]);
+        }),
+      ),
+  );
+
+  hookIt.effect("a retry that takes out the last hook entry and link of a reset ends it", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
         const settings = yield* deliverHook(world);
-        const link = path.join(world.homeDirectory, ".claude", "skills", "use-tack");
+        const link = `${world.primaryRoot}/.claude/skills/valid`;
         yield* fs.remove(link, { force: true });
         yield* write(link, "mine");
-        yield* write(settings.userCodex, "{ broken");
+        yield* write(settings.projectClaude, "{ broken");
         expectPartial(yield* hostTack(world, ["state", "reset", "--apply"]));
+        expect(yield* recordedFiles(world)).toEqual([settings.projectClaude]);
         yield* fs.remove(link);
-        expectSuccess(yield* hostTack(world, ["state", "clean", "--pending", "--user", "--apply"]));
-        expect(yield* recordedFiles(world)).toEqual([settings.userCodex]);
+        yield* write(settings.projectClaude, JSON.stringify(both));
+
+        const retry = ["state", "clean", "--pending", "--project", "workspace"];
+        expect(expectSuccess(yield* hostTack(world, retry)).plan).toMatchObject({
+          deletesState: true,
+        });
+        expect(expectSuccess(yield* hostTack(world, [...retry, "--apply"])).applied).toMatchObject({
+          stateDeleted: true,
+        });
+        expect(yield* readJson(settings.projectClaude)).toEqual(theirs);
       }),
     ),
   );

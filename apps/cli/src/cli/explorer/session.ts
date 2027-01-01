@@ -105,23 +105,29 @@ export const runExplorer = Effect.fnUntraced(function* (
             activeEditor !== undefined &&
             step.state.edit !== undefined
           ) {
-            const lines = yield* activeEditor.preview(pendingChanges(step.state));
-            current = withReview(step.state, {
-              phase: "preview",
-              title: `Review: ${destinationText(step.state.edit.namespace)}`,
-              lines,
-            });
+            const destination = destinationText(step.state.edit.namespace);
+            // Changes that cannot be previewed open as a result, whose keys offer no apply.
+            const review = yield* activeEditor.preview(pendingChanges(step.state)).pipe(
+              Effect.match({
+                onFailure: (lines) =>
+                  ({ phase: "result", title: `Cannot preview: ${destination}`, lines }) as const,
+                onSuccess: (lines) =>
+                  ({ phase: "preview", title: `Review: ${destination}`, lines }) as const,
+              }),
+            );
+            current = withReview(step.state, review);
           } else if (
             step._tag === "apply" &&
             activeEditor !== undefined &&
             step.state.edit !== undefined
           ) {
             const applied = yield* activeEditor.apply(pendingChanges(step.state));
+            const done = step.state.edit.namespace._tag === "profile" ? "Saved" : "Applied";
             current =
               applied.nextState ??
               withAppliedEntries(step.state, applied, {
                 phase: "result",
-                title: `${step.state.edit.namespace._tag === "profile" ? "Saved" : "Applied"}: ${destinationText(step.state.edit.namespace)}`,
+                title: `${applied.stopped === true ? "Stopped" : done}: ${destinationText(step.state.edit.namespace)}`,
                 lines: applied.lines,
               });
             if (destinations !== undefined)

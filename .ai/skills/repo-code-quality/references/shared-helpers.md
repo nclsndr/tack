@@ -22,7 +22,6 @@ package. Read it before writing a helper.
 - `projectRenameView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack project rename`: the project's new name, the roots it keeps, the extension folders that move with it and the sync of the project under its new name.
 - `sourceAddView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack source add`: the registration or `tack.yaml` planned or written.
 - `cleanupDocsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for the links a cleanup removes: the plan's evidence, or the application's actions.
-- `docsChanges` in `apps/cli/src/cli/human/removal-rows.ts`: The number of docs links a docs report would create or remove.
 - `docsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for a preview, or for an application aligned with the actions the plan chose.
 - `docsSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`.
 - `keptSummary` in `apps/cli/src/cli/human/removal-rows.ts`: The summary phrase of the links an adapter disable keeps.
@@ -32,7 +31,7 @@ package. Read it before writing a helper.
 - `linkPlaces` in `apps/cli/src/cli/human/removal-rows.ts`: Names each link of one cleanup as `status` does, `app:.claude/skills/review`.
 - `pendingRows` in `apps/cli/src/cli/human/removal-rows.ts`: Retained obligations after an application, harness links then docs mounts: what is still pending, and why.
 - `removalAppliedSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal application: `2 removed`, `1 failed`.
-- `removalHasChanges` in `apps/cli/src/cli/human/removal-rows.ts`: Whether applying a removal plan would change anything: a link or a bundle revision to remove, or a record to forget.
+- `removalHasChanges` in `apps/cli/src/cli/human/removal-rows.ts`: Whether applying a removal plan would change anything: a link or a bundle revision to remove, a record to forget, or a state that nothing blocks from going.
 - `removalPreviewSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal preview: `3 to remove`, `1 blocked`.
 - `removalRows` in `apps/cli/src/cli/human/removal-rows.ts`: The rows of one removal plan, or of its outcomes after an application: those that need the operator first (blocked, failed, skipped), then the first others up to the cap, unless `details`.
 - `removalScopeBlock` in `apps/cli/src/cli/human/removal-rows.ts`: The body block that states what a removal plan covers.

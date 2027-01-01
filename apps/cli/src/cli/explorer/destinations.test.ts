@@ -227,10 +227,10 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
         "Required closure is blocked. Repair missing/ambiguous dependencies before saving.",
       );
       expect(finding).toBeGreaterThan(0);
-      expect(preview[finding + 1]).toBe("profile-copy-required");
+      expect(preview[finding + 1]).toBe("error profile-copy-required");
       const applied = yield* opened.editor.apply(pending);
       expect(applied.nextState).toBeUndefined();
-      expect(applied.lines).toEqual(preview);
+      expect(applied).toMatchObject({ lines: preview, stopped: true });
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
@@ -255,10 +255,31 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
         expect(preview[0]).toBe("Structure: valid · Source linkage: incomplete");
         expect(preview).toContain("skill review · user");
         const applied = yield* opened.editor.apply([]);
-        expect(applied.entries).toBeUndefined();
+        expect(applied).toMatchObject({ entries: undefined, stopped: true });
         expect(applied.lines[0]).toBe("Structure: valid · Source linkage: incomplete");
         expect(yield* fs.exists(path.join(source, "profiles", "copied.yaml"))).toBe(false);
       }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
+  test.effect("reports a source folder that cannot be written as profile save does", () =>
+    Effect.gen(function* () {
+      const { fs, path, source, destinations } = yield* workspace();
+      const { editor } = yield* (yield* destinations(source)).open(initial, {
+        _tag: "profile",
+        sourcePath: source,
+        profileName: "daily",
+        create: true,
+      });
+      if (editor === undefined) throw new Error("Expected a profile editor.");
+      const profiles = path.join(source, "profiles");
+      yield* fs.makeDirectory(profiles, { mode: 0o555 });
+      const saved = yield* editor.apply([]);
+      expect(saved.stopped).toBe(true);
+      expect(saved.lines[0]).toBe("Problems");
+      expect(saved.lines.join("\n")).toContain(
+        "error source-access-failed · operation save profile · path ~/source/profiles/",
+      );
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
   test.effect("refuses a seed whose source has no portable name", () =>

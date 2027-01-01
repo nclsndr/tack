@@ -229,6 +229,45 @@ it.layer(LiveTestLayer)("explorer session", (test) => {
     }),
   );
 
+  test.effect("offers no apply for changes that cannot be previewed", () =>
+    Effect.gen(function* () {
+      const applied: Array<string> = [];
+      const { frames } = yield* session(
+        initialExplorerState("Tack", [skill("a")], { _tag: "user" }),
+        ["i", "c", "y", "q", "q", "q"].map((key) => typed(key)),
+        undefined,
+        {
+          preview: () => Effect.fail(["the reason"]),
+          apply: () =>
+            Effect.sync(() => {
+              applied.push("apply");
+              return { lines: [], entries: undefined };
+            }),
+        },
+      );
+      expect(frames).toContain("Cannot preview: user");
+      expect(frames).toContain("the reason");
+      expect(frames).not.toContain("y apply these changes");
+      expect(applied).toEqual([]);
+    }),
+  );
+
+  test.effect("titles an apply that stopped as stopped", () =>
+    Effect.gen(function* () {
+      const { frames } = yield* session(
+        initialExplorerState("Tack", [skill("a")], { _tag: "user" }),
+        ["i", "c", "y", "q", "q", "q"].map((key) => typed(key)),
+        undefined,
+        {
+          preview: () => Effect.succeed(["the plan"]),
+          apply: () => Effect.succeed({ lines: ["why"], entries: undefined, stopped: true }),
+        },
+      );
+      expect(frames).toContain("Stopped: user");
+      expect(frames).not.toContain("Applied: user");
+    }),
+  );
+
   test.effect("without destinations, choosing one only closes the menu", () =>
     Effect.gen(function* () {
       const initial = {

@@ -10,6 +10,7 @@ import {
   type ReconciliationConflict,
   type ReconciliationUnitPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
+import { syncChanges } from "../../domain/reconciliation/sync-changes.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { adapterDescriptor, sharedHookAdapters } from "../../domain/adapters/adapter.ts";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
@@ -525,8 +526,7 @@ export const renderPlan = (
       const applied = Option.getOrUndefined(decodeApplied(envelope.applied));
       // A reconcile that was asked to apply but whose result cannot be read is not a preview.
       if (envelope.applied !== null && applied === undefined) return undefined;
-      const pending =
-        plan.units.reduce((total, unit) => total + workOf(unit), 0) + (extra.pending ?? 0);
+      const pending = syncChanges({ units: plan.units, mounts: [] }).links + (extra.pending ?? 0);
       const attention =
         plan.units.reduce(
           (total, { summary }) => total + summary.conflict + summary.collision + summary.blocked,

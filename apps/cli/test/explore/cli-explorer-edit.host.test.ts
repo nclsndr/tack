@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { skillText } from "#test/support/source-tree.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -16,7 +17,8 @@ import {
   pendingChanges,
   stepExplorer,
 } from "../../src/cli/explorer/model.ts";
-import { exploreSelection } from "../../src/cli/routes/explore.ts";
+import { frameWidth } from "../../src/cli/explorer/frame.ts";
+import { explorerStyle, exploreSelection } from "../../src/cli/routes/explore.ts";
 import { TerminalContext } from "../../src/cli/human/terminal-context.ts";
 import { Git } from "../../src/services/git.ts";
 import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
@@ -155,7 +157,8 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
           path.join(sourcePath, "ci.yaml"),
           "version: 1\nname: ci\nmembers: [tools:skill:review]\n",
         );
-        expect((yield* opened.editor.apply([])).entries).toBeUndefined();
+        const stale = yield* opened.editor.apply([]);
+        expect(stale).toMatchObject({ entries: undefined, stopped: true });
         yield* fs.writeFileString(
           path.join(sourcePath, "ci.yaml"),
           "version: 99\nname: ci\nmembers: []\n",
@@ -213,10 +216,12 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         const pending = [{ kind: "member", address: external, included: true }] as const;
         const collision =
           "agent audit needs distinct portable names for its external sources. Repair duplicate or reserved names in tack.yaml; registration IDs are not portable qualifiers.";
-        expect(yield* opened.editor.preview(pending)).toEqual([collision]);
+        const refused = yield* Effect.flip(opened.editor.preview(pending));
+        expect(refused.join(" ")).toBe(`${collision} error profile-copy-source-name`);
         expect(yield* opened.editor.apply(pending)).toEqual({
-          lines: [`Cannot save profile: ${collision}`],
+          lines: refused,
           entries: undefined,
+          stopped: true,
         });
         expect(yield* fs.exists(path.join(sourcePath, "profiles/ci.yaml"))).toBe(false);
         for (const directory of ["one", "two"])
@@ -355,13 +360,14 @@ const scriptedTerminal = Effect.fnUntraced(function* (keys: ReadonlyArray<Termin
 });
 const projectNamespace: Namespace = { _tag: "project", projectName: "demo" };
 
-const withWorkspace = Effect.fnUntraced(function* () {
+/** A home with a registered source in `sourceFolder`, and the project `demo`. */
+const withWorkspace = Effect.fnUntraced(function* (sourceFolder = "source") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.realPath(
     yield* fs.makeTempDirectoryScoped({ prefix: "tack-browse-edit-" }),
   );
-  const source = path.join(root, "source");
+  const source = path.join(root, sourceFolder);
   const skill = path.join(source, "skills", "review");
   const options = stateOptionsAt(path.join(root, "state"), root);
   const project = path.join(root, "demo");
@@ -437,7 +443,74 @@ const runEditing = (
 const framesOf = (displayed: Ref.Ref<ReadonlyArray<string>>) =>
   Ref.get(displayed).pipe(Effect.map((values) => values.join("\n")));
 
+/**
+ * Saves the new profile `ci` of the only source in the explorer, and returns the lines of the last
+ * frame that shows a title.
+ */
+const saveNewProfile = Effect.fnUntraced(function* (options: Parameters<typeof runEditing>[0]) {
+  // The chooser lists browse only, user, project demo, then the new profile.
+  const { terminal, displayed } = yield* scriptedTerminal([
+    input("d"),
+    input("down", ""),
+    input("down", ""),
+    input("down", ""),
+    input("return", ""),
+    input("ci"),
+    input("return", ""),
+    input("c"),
+    input("y"),
+    input("q"),
+    input("q"),
+  ]);
+  yield* runEditing(options, terminal);
+  const frames = yield* Ref.get(displayed);
+  return (title: string) =>
+    (frames.findLast((frame) => frame.includes(title)) ?? "")
+      .split("\u001b[K")
+      .map((line) => stripVTControlCharacters(line).trim());
+});
+
+it.each([80, 100])("wraps what it shows at %i columns to the width of a frame", (columns) => {
+  const terminal = { columns, environment: {}, stdinIsTerminal: true, stdoutIsTerminal: true };
+  expect(explorerStyle(terminal, undefined).width).toBe(frameWidth(columns));
+});
+
 it.layer(LiveTestLayer)("explore write sessions", (test) => {
+  test.effect("shows the whole of a path wider than the window, in the review and a failure", () =>
+    Effect.gen(function* () {
+      const folder = "s".repeat(120);
+      const { fs, path, root, options } = yield* withWorkspace(folder);
+      const profiles = path.join(root, folder, "profiles");
+      yield* fs.makeDirectory(profiles, { mode: 0o555 });
+      const shown = yield* saveNewProfile(options);
+      expect(shown("Review: profile ci").join("")).toContain(path.join(profiles, "ci.yaml"));
+      expect(shown("Stopped: profile ci").join("")).toContain(path.join(profiles, ".profile-"));
+    }),
+  );
+
+  test.effect("advises to resolve a conflict only when a save meets one", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, options } = yield* withWorkspace();
+      const source = path.join(root, "source");
+      const advice = "Fix: Reload the profile and resolve this conflict before saving.";
+
+      yield* fs.chmod(source, 0o555);
+      const locked = yield* saveNewProfile(options).pipe(
+        Effect.ensuring(Effect.orDie(fs.chmod(source, 0o755))),
+      );
+      expect(locked("Stopped: profile ci").join(" ")).toContain("Cannot safely lock this source");
+      expect(locked("Stopped: profile ci").join(" ")).not.toContain("Fix:");
+
+      yield* fs.makeDirectory(path.join(source, "profiles"));
+      yield* fs.writeFileString(path.join(source, "profiles", "ci.yaml"), "mine\n");
+      const conflicted = yield* saveNewProfile(options);
+      expect(conflicted("Stopped: profile ci").join(" ")).toContain(
+        "The undeclared destination already exists.",
+      );
+      expect(conflicted("Stopped: profile ci").join(" ")).toContain(advice);
+    }),
+  );
+
   test.effect("writes nothing while previewing, and nothing when the operator declines", () =>
     Effect.gen(function* () {
       const { fs, userLink, options } = yield* withWorkspace();
@@ -777,7 +850,9 @@ it.layer(LiveTestLayer)("built-in browse write boundary", (test) => {
           { kind: "choice", address: { ...address, name: "ordinary" }, decision: "include" },
           { kind: "choice", address, decision: "exclude" },
         ] as const;
-        expect((yield* editor.preview(pending)).join("\n")).toContain("managed by the release");
+        expect((yield* Effect.flip(editor.preview(pending))).join("\n")).toContain(
+          "managed by the release",
+        );
         expect((yield* editor.apply(pending)).lines.join("\n")).toContain("managed by the release");
         expect(yield* readState(options)).toEqual(before);
         expect(yield* fs.exists(userLink)).toBe(false);

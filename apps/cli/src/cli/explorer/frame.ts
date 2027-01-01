@@ -29,6 +29,10 @@ import {
 } from "./model.ts";
 
 const minimum = { columns: 40, rows: 8 } as const;
+
+/** The width of a frame's lines, which leave the last column of the terminal free. */
+export const frameWidth = (columns: number): number => Math.max(1, columns - 1);
+
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const characters = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
 const cells = (text: string): number =>
@@ -89,6 +93,14 @@ const wrap = (text: string, width: number): ReadonlyArray<string> =>
       ? [...lines.slice(0, -1), joined]
       : [...lines, ...cut(word, width)];
   }, []);
+
+/** Wraps one line as {@link wrap} does when it is too wide, and keeps its indentation on each part. */
+const wrapIndented = (line: string, width: number): ReadonlyArray<string> => {
+  if (cells(line) <= width) return [line];
+  const text = line.trimStart();
+  const indent = line.slice(0, line.length - text.length);
+  return wrap(text, width - indent.length).map((part) => `${indent}${part}`);
+};
 
 type ListRow =
   | { readonly kind: "heading"; readonly title: string }
@@ -286,7 +298,7 @@ export const renderExplorerFrame = (
   size: { readonly rows: number; readonly columns: number },
   style: Style,
 ): string => {
-  const columns = Math.max(1, size.columns - 1);
+  const columns = frameWidth(size.columns);
   if (size.columns < minimum.columns || size.rows < minimum.rows)
     return `\u001b[H\u001b[2J${fit("Enlarge the terminal to browse. Press q to quit.", columns)}`;
   const height = size.rows - 4;
@@ -329,12 +341,14 @@ export const renderExplorerFrame = (
     const lines = profileMenuLines(edit, edit.profileMenu, height);
     body = Array.from({ length: height }, (_, index) => fit(lines[index] ?? "", columns));
   } else if (edit?.review !== undefined) {
-    const review = edit.review;
+    const { title, lines, offset } = edit.review;
+    // Wrapped here, at the size of this frame, so no line loses its end, also after a resize.
+    const shown = lines
+      .slice(offset, offset + height - 1)
+      .flatMap((line) => wrapIndented(line, columns));
     body = [
-      style.bold(fit(review.title, columns)),
-      ...Array.from({ length: height - 1 }, (_, index) =>
-        fit(review.lines[review.offset + index] ?? "", columns),
-      ),
+      style.bold(fit(title, columns)),
+      ...Array.from({ length: height - 1 }, (_, index) => fit(shown[index] ?? "", columns)),
     ];
   } else if (state.preview !== undefined) {
     body = [

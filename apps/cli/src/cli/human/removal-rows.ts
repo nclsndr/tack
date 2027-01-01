@@ -248,10 +248,6 @@ export const cleanupDocsRows = (
     : docsRows(planned, applied.mountActions ?? [], style);
 };
 
-/** The number of docs links a docs report would create or remove. */
-export const docsChanges = (actions: ReadonlyArray<MountAction>) =>
-  actions.filter(({ action }) => action === "create" || action === "remove").length;
-
 /** Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`. */
 export const docsSummary = (
   report: Pick<MountPlan, "actions">,
@@ -540,13 +536,18 @@ export const removalAppliedSummary = (result: RemovalResult) => {
 };
 
 /**
- * Whether applying a removal plan would change anything: a link or a bundle revision to remove, or a
- * record to forget.
+ * Whether applying a removal plan would change anything: a link or a bundle revision to remove, a
+ * record to forget, or a state that nothing blocks from going.
  */
 export const removalHasChanges = (
   plan: Pick<
     RemovalPlan,
-    "actions" | "bundleRevisions" | "mountActions" | "settingsEntries" | "expectedProjects"
+    | "actions"
+    | "bundleRevisions"
+    | "deletesState"
+    | "mountActions"
+    | "settingsEntries"
+    | "expectedProjects"
   >,
 ) =>
   // A retry also finishes the roots that left these projects, even when nothing is left there, unless
@@ -554,6 +555,9 @@ export const removalHasChanges = (
   ((plan.expectedProjects ?? []).length > 0 &&
     plan.actions.every((action) => action._tag !== "blocked") &&
     (plan.settingsEntries ?? []).every((file) => file.conflicts.length === 0)) ||
+  (plan.deletesState === true &&
+    plan.actions.length === 0 &&
+    (plan.mountActions ?? []).length === 0) ||
   plan.actions.some((action) => action._tag !== "blocked") ||
   (plan.bundleRevisions?.removed ?? []).length > 0 ||
   (plan.settingsEntries ?? []).some((file) => file.actions.length > 0) ||

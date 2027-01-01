@@ -20,7 +20,7 @@ import { profileLayersOf } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { referencesOf } from "../human/catalog.ts";
 import { withReferences, withoutColor, type Style } from "../human/style.ts";
-import { padEnd, pathFrom } from "../human/text.ts";
+import { padEnd, pathFrom, wrapText } from "../human/text.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
@@ -45,19 +45,27 @@ import {
   stayingReason,
 } from "../human/hook-entries.ts";
 import { actionResource } from "../../domain/settings-entries/planning.ts";
-import { issueLines, namespaceText, plural } from "../human/view.ts";
+import { diagnosticLines, issueLines, namespaceText, plural, type Issue } from "../human/view.ts";
+import { asHostFailure, outcomeForError, type HostFailure } from "../envelope/errors.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { userExcludeCommand } from "../envelope/command-line.ts";
 
 /** The effects the session runs for edit mode, with every service already provided. */
 export type ExplorerEditor = {
-  /** Plans the staged changes against an in-memory state. Writes nothing. */
-  readonly preview: (pending: ReadonlyArray<PendingChange>) => Effect.Effect<ReadonlyArray<string>>;
+  /**
+   * Plans the staged changes against an in-memory state. Writes nothing. Fails with the lines that
+   * say why when it cannot plan them, so there is nothing to apply.
+   */
+  readonly preview: (
+    pending: ReadonlyArray<PendingChange>,
+  ) => Effect.Effect<ReadonlyArray<string>, ReadonlyArray<string>>;
   /** Persists the staged changes, applies the sync, and reloads the entries. */
   readonly apply: (pending: ReadonlyArray<PendingChange>) => Effect.Effect<{
     readonly nextState?: ExplorerState;
     readonly lines: ReadonlyArray<string>;
+    /** Set when a failure or a refusal ended the apply before it was done; `lines` say why. */
+    readonly stopped?: true;
     /** The reloaded entries; absent when reloading failed, so the list keeps what it had. */
     readonly entries: ReadonlyArray<ExplorerEntry> | undefined;
     /** The reloaded profiles of a user or project selection. */
@@ -166,13 +174,18 @@ const layerOptions = (
   }));
 };
 
-const describe = (error: unknown): string => {
-  if (typeof error === "object" && error !== null) {
-    const record = error as { readonly message?: unknown; readonly _tag?: unknown };
-    if (typeof record.message === "string" && record.message.length > 0) return record.message;
-    if (typeof record._tag === "string") return record._tag;
-  }
-  return String(error);
+/**
+ * Why the explorer could not do something, wrapped for its panes: a reason of its own as it is, and
+ * findings or a failure as the command that meets them reports them, with their codes.
+ */
+export const failureLines = (
+  failure: HostFailure | ReadonlyArray<Issue> | string,
+  style: Style,
+): ReadonlyArray<string> => {
+  if (typeof failure === "string") return wrapText(failure, style.width);
+  return "_tag" in failure
+    ? diagnosticLines(outcomeForError(failure).diagnostics, withoutColor(style))
+    : failure.flatMap((finding) => issueLines(finding, 0, withoutColor(style)));
 };
 
 /** Names a resource by its source label, as the details panel does. */
@@ -354,9 +367,7 @@ export const makeExplorerEditor = (options: {
         }
         return lines;
       }),
-    ).pipe(
-      Effect.catch((error) => Effect.succeed([`Cannot preview these changes: ${describe(error)}`])),
-    );
+    ).pipe(Effect.mapError((error) => failureLines(error, options.style)));
 
   const apply: ExplorerEditor["apply"] = Effect.fnUntraced(function* (pending) {
     const lines: Array<string> = [];
@@ -397,9 +408,11 @@ export const makeExplorerEditor = (options: {
             const owner = attachmentOwner(address.kind);
             // A row shows only while its extension is on, so exactly its slot is here.
             for (const { fill } of slots.filter((slot) => slot.owner === owner))
-              yield* attached
-                ? fill.attach(stateOptions, projectName, reference)
-                : fill.detach(stateOptions, projectName, reference);
+              yield* (
+                attached
+                  ? fill.attach(stateOptions, projectName, reference)
+                  : fill.detach(stateOptions, projectName, reference)
+              ).pipe(Effect.mapError(asHostFailure));
             lines.push(`saved   ${pendingText(change)} ${address.kind} ${address.name}`);
           }
           unsaved.delete(change);
@@ -459,13 +472,14 @@ export const makeExplorerEditor = (options: {
         }
         return undefined;
       }),
-    ).pipe(Effect.catch((error) => Effect.succeed(describe(error))));
+    ).pipe(Effect.catch((error) => Effect.succeed(failureLines(error, options.style))));
     // A refusal before the first write saved nothing, as its message says.
     const saved = lines.length > 0;
     if (failure !== undefined)
       lines.push(
-        `stopped ${failure}`,
-        ...(saved ? ["Changes saved before this point remain; rerun to finish."] : []),
+        ...(saved ? [""] : []),
+        ...failure,
+        ...(saved ? ["", "Changes saved before this point remain; rerun to finish."] : []),
       );
     const reloaded = yield* run(
       Effect.andThen(
@@ -475,6 +489,7 @@ export const makeExplorerEditor = (options: {
     ).pipe(Effect.catch(() => Effect.succeed(undefined)));
     return {
       lines,
+      ...(failure === undefined ? {} : { stopped: true as const }),
       entries: reloaded?.entries,
       ...(reloaded === undefined || reloaded.profiles === undefined
         ? {}

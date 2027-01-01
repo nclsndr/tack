@@ -14,6 +14,7 @@ import {
 import { profileContext } from "../../features/profiles/profile-check.ts";
 import { readProfileFile } from "../../features/sources/profile-files.ts";
 import { profileDeclarations } from "../../features/sources/profile-declarations.ts";
+import { sourceFileFailure } from "../../features/sources/source.ts";
 import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import { saveProfile } from "../../features/profiles/profile-save.ts";
 import {
@@ -24,12 +25,13 @@ import type { StateOptions } from "../../services/state-store.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import type { Style } from "../human/style.ts";
 import { profileCheckLines } from "../human/profile.ts";
+import type { Issue } from "../human/view.ts";
 import { initialEditState, type PendingChange } from "./edit.ts";
-import { loadExplorer, makeExplorerEditor, type ExplorerEditor } from "./editor.ts";
+import { failureLines, loadExplorer, makeExplorerEditor, type ExplorerEditor } from "./editor.ts";
 import type { DestinationOption, OpenableDestination, ProfileDestination } from "./destination.ts";
 import { profileLabel, profileNamespaces } from "./activity.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
-import type { ProfileCopyInput } from "../../features/profiles/profile-copy.ts";
+import { saveRefusal, type ProfileCopyInput } from "../../features/profiles/profile-copy.ts";
 import type { ExplorerEntry, ExplorerState } from "./model.ts";
 
 /** Session effects for changing destinations without leaving the catalog window. */
@@ -171,16 +173,18 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
         ? undefined
         : yield* readProfileFile(sourcePath, current.source.declaration, profileDeclaration);
     if (destination.create === false && loaded?.profile === undefined)
-      return yield* Effect.fail(
-        loaded?.findings.map((finding) => finding.message).join(" ") ??
-          "The profile is no longer declared.",
-      );
+      return yield* Effect.fail(loaded?.findings ?? "The profile is no longer declared.");
     let profile: Profile = loaded?.profile ?? {
       version: 1,
       name: destination.profileName,
       members: [],
     };
-    let expectedContent = loaded === undefined ? undefined : yield* fs.readFileString(loaded.file);
+    let expectedContent =
+      loaded === undefined
+        ? undefined
+        : yield* fs
+            .readFileString(loaded.file)
+            .pipe(Effect.mapError(sourceFileFailure("read profile", loaded.file)));
     const file = loaded?.file ?? `${sourcePath}/profiles/${destination.profileName}.yaml`;
     const report = (value: Profile) => {
       const inventory = resolveProfile(value, current.registration.id, current.catalog, file);
@@ -222,15 +226,16 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
         };
       });
     };
-    const portableMember = (address: ResourceAddress): Result.Result<ProfileMember, string> => {
+    const portableMember = (
+      address: ResourceAddress,
+    ): Result.Result<ProfileMember, ReadonlyArray<Issue> | string> => {
       const portable = portableProfile(
         profile.name,
         current.registration.id,
         [address],
         current.catalog,
       );
-      if (portable.findings.length > 0)
-        return Result.fail(portable.findings.map((finding) => finding.message).join(" "));
+      if (portable.findings.length > 0) return Result.fail(portable.findings.map(saveRefusal));
       const member = portable.profile.members[0];
       return member === undefined
         ? Result.fail("Cannot resolve portable member.")
@@ -244,10 +249,12 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
         current.catalog,
       );
       if (portable.findings.length > 0)
-        return yield* Effect.fail(portable.findings.map((finding) => finding.message).join(" "));
+        return yield* Effect.fail(portable.findings.map(saveRefusal));
       profile = portable.profile;
     }
-    const staged = (pending: ReadonlyArray<PendingChange>): Result.Result<Profile, string> => {
+    const staged = (
+      pending: ReadonlyArray<PendingChange>,
+    ): Result.Result<Profile, ReadonlyArray<Issue> | string> => {
       const changes = pending.filter(
         (change): change is Extract<PendingChange, { kind: "member" }> =>
           change.kind === "member" &&
@@ -269,11 +276,14 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
         (added): Profile => ({ ...profile, members: [...retained, ...added] }),
       );
     };
+    /** A save that did not finish, with why. */
+    const refused = (lines: ReadonlyArray<string>) =>
+      ({ lines, stopped: true, entries: undefined }) as const;
     const editor: ExplorerEditor = {
       preview: (pending) =>
-        Effect.succeed(
-          Result.match(staged(pending), {
-            onFailure: (message) => [message],
+        Effect.fromResult(staged(pending)).pipe(
+          Effect.mapBoth({
+            onFailure: (reason) => failureLines(reason, style),
             onSuccess: (next) => [
               ...profileCheckLines(report(next), style),
               ...(destination.seed ?? []).map(
@@ -307,20 +317,16 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
                 current.catalog,
               );
               if (profileHasErrors(inventory.findings) === true)
-                return { lines: profileCheckLines(inventory, style), entries: undefined };
+                return refused(profileCheckLines(inventory, style));
               if (portable.findings.length > 0)
-                return {
-                  lines: portable.findings.map((finding) => finding.message),
-                  entries: undefined,
-                };
+                return refused(failureLines(portable.findings.map(saveRefusal), style));
             }
             const saved = yield* saveProfile(stateOptions, {
               sourcePath: sourcePath,
               profile: next,
               ...(expectedContent === undefined ? {} : { expectedContent }),
             });
-            if (saved.saved === false)
-              return { lines: profileCheckLines(saved.report, style), entries: undefined };
+            if (saved.saved === false) return refused(profileCheckLines(saved.report, style));
             // The save writes no state, so nothing else says that what the sources declare changed.
             yield* forgetInvocationSnapshot;
             profile = next;
@@ -331,12 +337,11 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
             };
           }),
         ).pipe(
-          Effect.catch((cause) =>
-            Effect.succeed({
-              lines: [`Cannot save profile: ${String(cause)}`],
-              entries: undefined,
-            }),
+          // A file it cannot read or write is reported as `tack profile save` reports it.
+          Effect.catchTag("PlatformError", (error) =>
+            Effect.fail(sourceFileFailure("save profile", sourcePath)(error)),
           ),
+          Effect.catch((failure) => Effect.succeed(refused(failureLines(failure, style)))),
         ),
     };
     return {
@@ -388,11 +393,15 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
                 })),
               ),
     ).pipe(
-      Effect.catch((cause) =>
+      Effect.catch((failure) =>
         Effect.succeed({
           state: {
             ...state,
-            preview: { title: "Cannot change destination", lines: [String(cause)], offset: 0 },
+            preview: {
+              title: "Cannot change destination",
+              lines: failureLines(failure, style),
+              offset: 0,
+            },
           },
           editor: undefined,
         }),

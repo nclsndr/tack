@@ -6,7 +6,8 @@ import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { decodeState } from "../../src/domain/state/state-codec.ts";
 import { managedLinkDestinationPath } from "../../src/domain/adapters/adapter-layout.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { flat, hostTack, humanTack, withTackWorld } from "#test/support/tack-world.ts";
+import { hintsIn } from "#test/support/hints.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 
 const reconcile = (selector: ReadonlyArray<string>) => ["sync", ...selector, "--apply"];
@@ -101,6 +102,61 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         }),
       ),
     { timeout: 20_000 },
+  );
+
+  resetIt.effect.each([
+    { selector: ["--all"], deletes: true },
+    { selector: ["--project", "workspace"], deletes: true },
+    // The link still owed is in the project, so a retry for the user leaves the state.
+    { selector: ["--user"], deletes: false },
+  ])(
+    "a retry of an unfinished reset with $selector says whether it deletes the state",
+    ({ selector, deletes }) =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const link = `${fixture.primaryRoot}/.agents/skills/valid`;
+          const statePath = `${fixture.stateDirectory}/state.json`;
+          const sentence = "Tack state is deleted once all this cleanup settles.";
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
+          const retry = ["state", "clean", "--pending", ...selector];
+          // Before the reset, the state holds more than removals owed.
+          expect(expectSuccess(yield* hostTack(fixture, retry)).plan).not.toHaveProperty(
+            "deletesState",
+          );
+          yield* fileSystem.remove(link);
+          yield* fileSystem.writeFileString(link, "mine");
+          expectPartial(yield* hostTack(fixture, ["state", "reset", "--apply"]));
+          // A link that is still blocked counts: the state goes once it settles too.
+          const blocked = decodeEnvelope((yield* hostTack(fixture, retry)).stdout).plan;
+          expect(blocked).toHaveProperty("scope");
+          expect(Object.hasOwn(Object(blocked), "deletesState")).toBe(deletes);
+          yield* fileSystem.remove(link);
+
+          const { plan } = expectSuccess(yield* hostTack(fixture, retry));
+          const text = flat(yield* humanTack(fixture, retry));
+          const { applied } = expectSuccess(yield* hostTack(fixture, [...retry, "--apply"]));
+
+          expect(plan).toHaveProperty("scope");
+          expect(Object.hasOwn(Object(plan), "deletesState")).toBe(deletes);
+          expect(text.includes(sentence)).toBe(deletes);
+          expect(Object.hasOwn(Object(applied), "stateDeleted")).toBe(deletes);
+          expect(yield* fileSystem.exists(statePath)).toBe(deletes === false);
+        }),
+      ),
+  );
+
+  resetIt.effect("names the --apply of a reset that has only the state to delete", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        // No adapter is enabled, so the world holds no link.
+        const { plan, next } = expectSuccess(yield* hostTack(fixture, ["state", "reset"]));
+        expect(plan).toMatchObject({ actions: [], deletesState: true });
+        expect(next).toEqual(["tack state reset --apply"]);
+        expect(hintsIn(yield* humanTack(fixture, ["state", "reset"]))).toEqual(next);
+      }),
+    ),
   );
 
   resetIt.effect(

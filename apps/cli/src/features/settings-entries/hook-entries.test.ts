@@ -198,7 +198,8 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
         { _tag: "applied", settingsPath, target: plan.target },
       ]);
       expect(yield* fs.exists(path.dirname(settingsPath))).toBe(false);
-      expect(checkpoints).toEqual([[]]);
+      // With its last record gone, the state has no list of records, as one that never held any.
+      expect(checkpoints).toEqual([undefined]);
     }),
   );
 

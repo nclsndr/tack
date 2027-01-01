@@ -26,6 +26,7 @@ import type { RouteServices } from "../../src/cli/envelope/route-services.ts";
 import { makeStyle } from "../../src/cli/human/style.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { flat } from "#test/support/tack-world.ts";
 import { nodeGzip } from "../../src/platform/compression/compression.ts";
 
 /**
@@ -459,9 +460,10 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           { kind: "choice", address: review, decision: "exclude" },
           { kind: "choice", address: style, decision: "include" },
         ]);
-        expect(batch.lines).toEqual([
-          expect.stringMatching(/^stopped The bundle's sources take names .*style/u),
-        ]);
+        expect(batch.stopped).toBe(true);
+        expect(flat(batch.lines.join("\n"))).toMatch(
+          /The bundle's sources take names .*style.* error profile-bundle-name-taken/u,
+        );
         expect(yield* readState(options)).toEqual(kept);
         // An exclude puts nothing into use.
         expect(yield* pick("exclude")).toMatchObject({ status: "success" });

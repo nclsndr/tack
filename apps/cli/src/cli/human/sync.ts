@@ -16,6 +16,11 @@ import type {
   SyncApplicationSchema,
   SyncPlanSchema,
 } from "../../domain/reconciliation/sync-schema.ts";
+import {
+  mountChanges,
+  skillsToWrite,
+  syncChanges,
+} from "../../domain/reconciliation/sync-changes.ts";
 import type { GeneratedSkillReport } from "../../domain/generated/generated-skill-schema.ts";
 
 /**
@@ -43,10 +48,6 @@ const docsSections = (
   });
 };
 
-/** The generated skills a sync writes: each that is stale or missing. */
-const writtenSkills = (reports: ReadonlyArray<GeneratedSkillReport>) =>
-  reports.filter((report) => report.state !== "current");
-
 /**
  * The guidance skills a sync writes: each that is stale or missing, which a preview will write and an
  * application wrote. A current one needs no line.
@@ -56,7 +57,7 @@ const generatedSkillsSection = (
   applied: boolean,
   style: Style,
 ): ReadonlyArray<ReadonlyArray<string>> => {
-  const written = writtenSkills(reports);
+  const written = skillsToWrite(reports);
   return written.length === 0
     ? []
     : [
@@ -156,6 +157,17 @@ const docsRowCodes = (
     ].map(({ code }) => code),
   );
 
+/** The docs links that need the operator: the conflicts of a preview, or what applying did not do. */
+const docsAttention = (
+  plan: typeof SyncPlanSchema.Type,
+  applied: typeof SyncApplicationSchema.Type | undefined,
+) =>
+  applied === undefined
+    ? plan.mounts.flatMap(({ actions }) => actions.filter(({ action }) => action === "conflict"))
+        .length
+    : applied.mounts.flatMap(({ actions }) => actions.filter(({ _tag }) => _tag !== "applied"))
+        .length;
+
 /** Shows both parts of a sync in one frame, with every docs mount action named. */
 export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
   const plan = Option.getOrUndefined(payloads.plan);
@@ -179,10 +191,24 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
           ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
           ...docsSections(parts, true, style),
         ],
-        hints: [...hints, ...stayingHints(plan.settingsEntries ?? [])],
-        // Each generated skill the sync writes is a change, as each hook entry is.
-        pending: hookCounts.pending + writtenSkills(plan.generatedSkills ?? []).length,
-        attention: hookCounts.attention,
+        hints: [
+          // A preview's own `--apply` covers every docs link it counts.
+          ...(applied === undefined ? [] : hints),
+          ...stayingHints(plan.settingsEntries ?? []),
+        ],
+        pending:
+          applied === undefined
+            ? syncChanges(plan).others
+            : hookCounts.pending +
+              skillsToWrite(plan.generatedSkills ?? []).length +
+              mountChanges(
+                applied.mounts.flatMap(({ actions }) =>
+                  actions.flatMap((outcome) =>
+                    outcome._tag === "applied" ? [outcome.action] : [],
+                  ),
+                ),
+              ),
+        attention: hookCounts.attention + docsAttention(plan, applied),
         staying: (plan.settingsEntries ?? []).some(({ staying }) => staying !== undefined),
         undelivered: undeliveredNote(plan.settingsEntries ?? []),
       },

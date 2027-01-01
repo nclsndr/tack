@@ -304,6 +304,50 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
       ),
   );
 
+  resetIt.effect.each([
+    {
+      outcome: "deletes a state that holds only what an unfinished reset leaves",
+      settings: {},
+      kept: false,
+    },
+    {
+      outcome: "keeps a state that holds an extension switch",
+      settings: { enabledExtensions: ["docs" as const] },
+      kept: true,
+    },
+  ])("a retry that settles the last removal $outcome", ({ settings, kept }) =>
+    Effect.forEach([{ _tag: "all" }, { _tag: "user" }] as const, (selector) =>
+      withStateFixture(({ options, root, statePath }) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const source = path.join(root, "source");
+          yield* fileSystem.makeDirectory(source);
+          const evidence = evidenceFor(
+            "codex",
+            { _tag: "user", canonicalPath: root },
+            source,
+            "alpha",
+          );
+          const destination = yield* setupLink(evidence);
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: { ...state.data, ...settings, pendingRemovals: [{ cause: "reset", evidence }] },
+          }));
+
+          const retried = yield* retrySelectedPendingRemovals(
+            options,
+            retryOptions(root, selector),
+          );
+
+          expect(yield* fileSystem.exists(destination)).toBe(false);
+          expect(yield* fileSystem.exists(statePath)).toBe(kept);
+          expect(retried.applied?.stateDeleted).toBe(kept ? undefined : true);
+        }),
+      ),
+    ),
+  );
+
   resetIt.effect(
     "retries explicit targets and lets --all cover pending removals across projects",
     () =>
@@ -809,8 +853,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
           expect(retried.applied?.mountActions?.map((outcome) => outcome._tag)).toEqual([
             "applied",
           ]);
-          expect(retried.applied?.pendingRemovals).toEqual([]);
-          expect(mountPendingRemovalsOf((yield* readState(options)).data.links)).toEqual([]);
+          expect(retried.applied).toMatchObject({ pendingRemovals: [], stateDeleted: true });
           return undefined;
         }),
       ),
