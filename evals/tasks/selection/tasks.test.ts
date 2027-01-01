@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { goldenPathOf } from "../../src/efficiency.test-support.ts";
-import type { EvalTask, TaskContext } from "../../src/contract.ts";
-import { tack, taskWorld } from "../extensions/task-world.test-support.ts";
+import type { TaskContext } from "../../src/contract.ts";
+import { type Life, tack, taskWorld, testLives } from "../extensions/task-world.test-support.ts";
 import { pickCommand, type PickStep } from "./machine.ts";
 import {
   excludeSkillSameName,
@@ -11,18 +10,7 @@ import {
   resolveClash,
 } from "./tasks.ts";
 
-type Life = {
-  task: EvalTask;
-  /** The criteria the prepared world misses. */
-  unsolved: readonly string[];
-  /** Wrong picks taken after the oracle solved the task, then synced. */
-  spoil: readonly PickStep[];
-  /** Everything the grader must then report. */
-  missed: readonly string[];
-  violated: readonly string[];
-};
-
-const lives: readonly Life[] = [
+const lives: readonly (Omit<Life, "spoil"> & { readonly spoil: readonly PickStep[] })[] = [
   {
     task: pickSkillSameName,
     unsolved: ["skill-picked", "skill-linked"],
@@ -83,31 +71,8 @@ const spoilWith = async (context: TaskContext, spoil: readonly PickStep[]) => {
 };
 
 describe.concurrent("the selection tasks", () => {
-  it.each(lives)(
-    "$task.taskId starts unsolved, passes its own oracle and reports wrong turns",
-    async ({ task, unsolved, spoil, missed, violated }) => {
-      const world = await taskWorld(task);
-      try {
-        expect(await world.grade()).toMatchObject({ missed: unsolved, violated: [], pass: false });
-
-        const oracle = await world.oracle();
-        expect(task.budget).toEqual(goldenPathOf(oracle.commands));
-        const graded = await world.grade(oracle);
-        expect(graded).toMatchObject({ missed: [], violated: [], pass: true });
-        expect(graded.score).toBeCloseTo(1);
-
-        await spoilWith(world.context, spoil);
-        expect(await world.grade({ finalAnswer: oracle.finalAnswer })).toMatchObject({
-          missed,
-          violated,
-          pass: false,
-        });
-      } finally {
-        await world.close();
-      }
-    },
-    // Each world runs some thirty Tack processes, and the worlds run side by side.
-    180_000,
+  testLives(
+    lives.map(({ spoil, ...life }) => ({ ...life, spoil: (context) => spoilWith(context, spoil) })),
   );
 
   // "In place of agent-kit's" also reads as: exclude the kit's skill too, which changes no link.
