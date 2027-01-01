@@ -39,6 +39,21 @@ const SelectedRemovalTargetsSchema = Schema.Array(ManagedLinkTargetSchema).check
   }),
 );
 
+/**
+ * What a removal did with one reader cache. One `in-use` belongs to a reader that still runs, whose
+ * session removes it when it stops.
+ */
+const ReaderCacheOutcomeSchema = Schema.Union([
+  Schema.TaggedStruct("removed", { path: CanonicalPathSchema }),
+  Schema.TaggedStruct("in-use", { path: CanonicalPathSchema }),
+]);
+
+/** The reader caches a plan deletes; absent when there is none. */
+export const ReaderCachesPlanSchema = Schema.optionalKey(Schema.Array(CanonicalPathSchema));
+
+/** What became of the reader caches of a plan; absent when there was none. */
+export const ReaderCachesResultSchema = Schema.optionalKey(Schema.Array(ReaderCacheOutcomeSchema));
+
 /** The maintenance boundary addressed by one removal plan. */
 export const RemovalScopeSchema = Schema.Union([
   Schema.TaggedStruct("project-root", {
@@ -127,6 +142,8 @@ const RemovalPlanFieldsSchema = Schema.Struct({
    * hook entries stay, as in a settings file Tack cannot read, since the state keeps their records.
    */
   deletesState: Schema.optionalKey(Schema.Literal(true)),
+  /** The reader caches that go with the projects the removal forgets, or with the state. */
+  readerCaches: ReaderCachesPlanSchema,
   expectedPendingRemovals: ReportedPendingRemovalCollectionSchema,
   expectedProject: Schema.optionalKey(ReportedProjectRecordSchema),
   expectedProjects: Schema.optionalKey(
@@ -186,6 +203,8 @@ export const RemovalResultSchema = Schema.Struct({
   settingsEntries: Schema.optionalKey(Schema.Array(SettingsFileApplicationSchema)),
   /** What became of each bundle revision the plan removes. */
   bundleRevisions: Schema.optionalKey(BundleRevisionOutcomesSchema),
+  /** What became of each reader cache of a project the removal forgot, or of the state it deleted. */
+  readerCaches: ReaderCachesResultSchema,
   finalizedProject: Schema.Boolean,
   /** Present when nothing was left to keep, so the state document went too. */
   stateDeleted: Schema.optionalKey(Schema.Literal(true)),
@@ -206,6 +225,9 @@ export type RemovalPlan = typeof RemovalPlanSchema.Type;
 
 /** The schema for one cleanup outcome. */
 export type RemovalActionOutcome = typeof RemovalActionOutcomeSchema.Type;
+
+/** What a removal did with one reader cache. */
+export type ReaderCacheOutcome = typeof ReaderCacheOutcomeSchema.Type;
 
 /** The schema for one cleanup result. */
 export type RemovalResult = typeof RemovalResultSchema.Type;

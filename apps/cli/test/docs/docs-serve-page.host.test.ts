@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Ref, Stdio, Stream } from "effect";
-import { readerCacheDirectory } from "@tackup/extension-docs/docs-reader-cache";
+import { readerCacheDirectory } from "@tackup/definitions";
 import { Reader, type ReaderService } from "@tackup/extension-docs/services/reader";
 import { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
 import { withDocsWorld } from "#test/support/docs-world.ts";

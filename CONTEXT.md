@@ -863,7 +863,12 @@ private, cold cache instead. `docs search`, `docs list` and page lookup read tho
 holding the cache, and never write it. Everything in its `build/` folder is versioned by one key, the digest
 of the reader code, which `build/cache.json` names; a session started under another key empties
 `build/` first. The modules a session generates sit in its `generated` folder, which it removes
-when it stops.
+when it stops. `project remove`, `project refresh` and `state clean --pending` remove the caches of
+each project they forget, whether the docs extension is on or off; `state reset` forgets every
+project, so it, or the retry of one that did not finish, removes every cache. A cache a session holds stays until that session stops: the
+command marks it with a `dropped` file, and the session then removes it. When the session is killed
+first, the next of these commands that forgets a project removes it, unless a project registered
+since owns it.
 _Avoid_: theme, project cache
 
 **Review batch**:

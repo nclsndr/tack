@@ -48,6 +48,7 @@ import type {
   SourceStorageError,
   SourceValidationError,
 } from "../../features/sources/source.ts";
+import { readerCacheRemoval } from "../../features/removal/reader-caches.ts";
 import type { SourceRemovalError } from "../../features/removal/source-removal.ts";
 import type { SourceReferenceError } from "../../features/sources/source-reference.ts";
 import type { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
@@ -154,7 +155,8 @@ type ErrorRule<E> = {
   readonly code?: string;
   readonly message?: string | ((error: E) => string);
   readonly details?: (error: E) => Details;
-  readonly next?: (error: E) => NextCommands;
+  /** The next commands; `rerun` is the command that failed, for one that can work the next time. */
+  readonly next?: (error: E, rerun: NextCommands[number]) => NextCommands;
   /**
    * Several diagnostics in place of the one the other fields word, for a failure about several
    * subjects, such as one error per skill named like a generated one.
@@ -449,7 +451,10 @@ export const errorRegistry: ErrorRegistry = {
   StateStorageError: {
     classification: "persistence",
     code: "state-storage-failed",
-    message: storageFailureMessage,
+    // A reader cache is a folder the operator can repair, so its message keeps the cause.
+    message: (error) =>
+      error.operation === readerCacheRemoval ? error.message : storageFailureMessage,
+    next: (error, rerun) => (error.operation === readerCacheRemoval ? [rerun] : []),
   },
   TargetSelectionError: {
     classification: unresolvedTarget,
@@ -482,8 +487,15 @@ export const asHostFailure = (error: HostError): HostFailure =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Every host failure is one of the core's own, and an unknown tag still words as an internal failure.
   error as HostFailure;
 
-/** Maps one typed failure to its public outcome through {@link errorRegistry}. */
-export const outcomeForError = (error: HostFailure): PublicOutcome => {
+/**
+ * Maps one typed failure to its public outcome through {@link errorRegistry}.
+ *
+ * @param args The arguments `tack` ran with, for a failure whose next step is to run it again.
+ */
+export const outcomeForError = (
+  error: HostFailure,
+  args: ReadonlyArray<string> = [],
+): PublicOutcome => {
   const tag = error._tag;
   // Typed failures always carry a registered tag; anything else stays a redacted internal failure.
   if (!Object.hasOwn(errorRegistry, tag)) return internalOutcome;
@@ -492,7 +504,7 @@ export const outcomeForError = (error: HostFailure): PublicOutcome => {
   const code = rule.code ?? ownCode;
   const message =
     typeof rule.message === "function" ? rule.message(error) : (rule.message ?? error.message);
-  const next = rule.next?.(error) ?? [];
+  const next = rule.next?.(error, ["tack", ...args]) ?? [];
   const details = rule.details === undefined ? safeFields(error) : rule.details(error);
   return {
     classification:

@@ -59,6 +59,16 @@ export {
 } from "./docs/host.ts";
 export * from "./docs/payloads.ts";
 export {
+  isReaderCache,
+  isReaderCacheOf,
+  readerCacheDirectory,
+  readerCacheDropped,
+  readerCacheFolders,
+  readerCacheLock,
+  type ReaderCacheProject,
+  readerCachesDirectory,
+} from "./docs/reader-cache.ts";
+export {
   ReaderEngineRpcs,
   ReaderEngineStartError,
   ReaderEngineStartSchema,

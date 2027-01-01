@@ -536,8 +536,8 @@ export const removalAppliedSummary = (result: RemovalResult) => {
 };
 
 /**
- * Whether applying a removal plan would change anything: a link or a bundle revision to remove, a
- * record to forget, or a state that nothing blocks from going.
+ * Whether applying a removal plan would change anything: a link, a bundle revision or a reader cache
+ * to remove, a record to forget, or a state that nothing blocks from going.
  */
 export const removalHasChanges = (
   plan: Pick<
@@ -546,6 +546,7 @@ export const removalHasChanges = (
     | "bundleRevisions"
     | "deletesState"
     | "mountActions"
+    | "readerCaches"
     | "settingsEntries"
     | "expectedProjects"
   >,
@@ -560,6 +561,7 @@ export const removalHasChanges = (
     (plan.mountActions ?? []).length === 0) ||
   plan.actions.some((action) => action._tag !== "blocked") ||
   (plan.bundleRevisions?.removed ?? []).length > 0 ||
+  (plan.readerCaches ?? []).length > 0 ||
   (plan.settingsEntries ?? []).some((file) => file.actions.length > 0) ||
   (plan.mountActions ?? []).some((action) => action.action === "remove");
 

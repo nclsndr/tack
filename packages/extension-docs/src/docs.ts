@@ -10,6 +10,7 @@ import {
   type DocsTarget,
   docsSliceOf,
   type MountStatus,
+  readerCacheDirectory,
   type SourceResource,
   type StateHandle,
 } from "@tackup/definitions";
@@ -34,7 +35,6 @@ import {
   unmountableDocs,
 } from "./docs-resource.ts";
 import { docsMountRequests } from "./docs-links.ts";
-import { readerCacheDirectory } from "./docs-reader-cache.ts";
 import { ReaderCorpus } from "./services/reader-corpus.ts";
 export { resolveProjectDocs } from "./docs-selection.ts";
 

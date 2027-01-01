@@ -23,9 +23,10 @@ import {
   managedLinkTargetIdentity,
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
-import { applyRemovalWithWriter } from "../removal/removal-apply.ts";
+import { freedReaderCaches, removeReaderCaches } from "../removal/reader-caches.ts";
+import { applyRemovalWithWriter, planWithReaderCaches } from "../removal/removal-apply.ts";
 import { planRemoval } from "../removal/removal-plan.ts";
-import type { RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
+import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
 import {
   isNotFound,
   observeDirectory,
@@ -69,7 +70,11 @@ import {
   ProjectRefreshSelectionSchema,
 } from "./project-refresh-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
+import {
+  resolveStateDirectory,
+  type StateCheckpointWriter,
+  type StateOptions,
+} from "../../services/state-store.ts";
 import type { StateProject } from "../../domain/state/state-schema.ts";
 import { moveProjectRoots, type ProjectRootMoves } from "../../domain/state/project-lifecycle.ts";
 
@@ -454,7 +459,17 @@ const cleanupTargets = (plan: ProjectRefreshPlan, projected: State) =>
 const mountScope = (scope: ProjectRefreshScope): MountScope =>
   scope._tag === "project" ? { projectName: scope.projectName } : {};
 
+/** The cleanup without the reader caches the refresh itself removes first, so each is named once. */
+const withoutReaderCaches = (
+  { readerCaches = [], ...removal }: RemovalPlan,
+  removedFirst: ReadonlyArray<string>,
+): RemovalPlan => {
+  const left = readerCaches.filter((cache) => removedFirst.includes(cache) === false);
+  return left.length === 0 ? removal : { ...removal, readerCaches: left };
+};
+
 const planCommand = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
   snapshot: CommandSnapshot,
   scope: ProjectRefreshScope,
   selection: typeof ProjectRefreshSelectionSchema.Type,
@@ -462,11 +477,21 @@ const planCommand = Effect.fnUntraced(function* (
   const { state } = snapshot;
   const refresh = yield* planProjectRefreshFromState(state, scope);
   const projected = projectRefreshStateProjection(state, refresh).state;
+  const readerCaches = yield* freedReaderCaches(
+    yield* resolveStateDirectory(stateOptions),
+    state,
+    projected,
+  );
   const targets = cleanupTargets(refresh, projected);
   const removals =
     targets.length === 0
       ? []
-      : [yield* planRemoval(projected, { scope: { _tag: "retry-targets", targets } })];
+      : [
+          yield* planRemoval(projected, { scope: { _tag: "retry-targets", targets } }).pipe(
+            Effect.flatMap((removal) => planWithReaderCaches(stateOptions, projected, removal)),
+            Effect.map((removal) => withoutReaderCaches(removal, readerCaches)),
+          ),
+        ];
   // Mounts are planned after the removals, so they plan against the mount evidence those leave.
   const removedMounts = new Set(
     removals.flatMap((removal) =>
@@ -499,6 +524,7 @@ const planCommand = Effect.fnUntraced(function* (
     mounts,
     handMade,
     kind: "project-refresh-command-plan",
+    ...(readerCaches.length === 0 ? {} : { readerCaches }),
     refresh,
     removals,
     selection,
@@ -515,10 +541,14 @@ const applyCommand = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
   plan: ProjectRefreshCommandPlan,
 ) {
-  const refresh = yield* writer.checkpoint((state) => {
-    const transition = projectRefreshStateProjection(state, plan.refresh);
-    return Effect.succeed({ state: transition.state, value: transition.result });
-  });
+  // The reader caches of a project that goes with its last root go before its record does.
+  const readerCaches = yield* removeReaderCaches(writer.stateDirectory, plan.readerCaches ?? []);
+  const refresh = yield* writer.checkpoint((state) =>
+    Effect.sync(() => {
+      const transition = projectRefreshStateProjection(state, plan.refresh);
+      return { state: transition.state, value: transition.result };
+    }),
+  );
   const removals: Array<RemovalResult> = [];
   for (const removal of plan.removals)
     removals.push(yield* applyRemovalWithWriter(writer, removal));
@@ -527,6 +557,7 @@ const applyCommand = Effect.fnUntraced(function* (
   return {
     mounts,
     kind: "project-refresh-command-application",
+    ...(readerCaches.length === 0 ? {} : { readerCaches }),
     refresh,
     removals,
     version: projectRefreshCommandVersion,
@@ -564,9 +595,9 @@ export const runProjectRefreshCommand = Effect.fn("refresh.runProjectRefreshComm
             ? { _tag: "project" as const, projectName: options.scope.projectName }
             : { _tag: "all" as const });
         if (selector._tag === "all")
-          return yield* planCommand(snapshot, { _tag: "all" }, { selector });
+          return yield* planCommand(stateOptions, snapshot, { _tag: "all" }, { selector });
         if (selector._tag === "project")
-          return yield* planCommand(snapshot, selector, {
+          return yield* planCommand(stateOptions, snapshot, selector, {
             selector,
             projectName: selector.projectName,
           });
@@ -586,6 +617,7 @@ export const runProjectRefreshCommand = Effect.fn("refresh.runProjectRefreshComm
         );
         if (gitProject !== undefined) {
           return yield* planCommand(
+            stateOptions,
             snapshot,
             { _tag: "project", projectName: gitProject.name },
             {
@@ -601,6 +633,7 @@ export const runProjectRefreshCommand = Effect.fn("refresh.runProjectRefreshComm
         }
         if (containing !== undefined) {
           return yield* planCommand(
+            stateOptions,
             snapshot,
             { _tag: "project", projectName: containing.projectName },
             {

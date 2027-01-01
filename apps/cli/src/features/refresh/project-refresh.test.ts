@@ -10,6 +10,7 @@ import { allChoices } from "../../domain/state/state-intent.ts";
 import { mutateStateFixture, projectRecords } from "#test/support/state-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
+import { readerCacheDirectory, readerCacheDropped } from "@tackup/definitions";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitService } from "../../services/git.ts";
 import { sortAndDedupeBy, sortAndDedupeStrings } from "../../domain/identity/ordering.ts";
@@ -768,6 +769,113 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
         expect(managedLinksOf(state.data.links)).toEqual([]);
       }),
     ),
+  );
+
+  refreshIt.effect.each([
+    { name: "gone", reachable: false },
+    { name: "still there, with a link to clean up", reachable: true },
+  ])("names and removes the reader caches of a project whose last root is $name", ({ reachable }) =>
+    withRefreshFixture(({ options, root }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const anchorPath = path.join(root, "anchor");
+        yield* fileSystem.makeDirectory(anchorPath, { recursive: true });
+        const anchor = yield* fileSystem.realPath(anchorPath);
+        const last = path.join(yield* fileSystem.realPath(root), "last");
+        if (reachable) yield* fileSystem.makeDirectory(last);
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: {
+            ...state.data,
+            harnessLinks: reachable ? [managedEvidence(last)] : [],
+            projects: [{ gitCommonDirectory: anchor, name: "project", roots: [last] }],
+          },
+        }));
+        const cacheOf = (name: string) =>
+          readerCacheDirectory(path.join(root, "state"), { name, root: path.join(root, name) });
+        for (const name of ["project", "other"])
+          yield* fileSystem.makeDirectory(cacheOf(name), { recursive: true });
+
+        const run = (apply: boolean) =>
+          runProjectRefreshCommand(options, { apply, scope: { _tag: "all" } }).pipe(
+            Effect.provideService(Git, fakeGit(anchor, [])),
+          );
+        /** The caches named for the refresh itself, then for the cleanup it owes. */
+        const named = (slot: {
+          readonly readerCaches?: ReadonlyArray<unknown>;
+          readonly removals: ReadonlyArray<{ readonly readerCaches?: ReadonlyArray<unknown> }>;
+        }) => [slot.readerCaches, ...slot.removals.map(({ readerCaches }) => readerCaches)];
+
+        const cache = cacheOf("project");
+        const { plan } = yield* run(false);
+        expect(named(plan)).toEqual(reachable ? [undefined, [cache]] : [[cache]]);
+        expect(yield* fileSystem.exists(cache)).toBe(true);
+
+        const { applied } = yield* run(true);
+        const removed = [{ _tag: "removed", path: cache }];
+        expect(applied === undefined ? undefined : named(applied)).toEqual(
+          reachable ? [undefined, removed] : [removed],
+        );
+        expect(yield* fileSystem.exists(cache)).toBe(false);
+        expect(yield* fileSystem.exists(cacheOf("other"))).toBe(true);
+      }),
+    ),
+  );
+
+  refreshIt.effect(
+    "names a cache a killed reader left once, when it forgets projects both ways",
+    () =>
+      withRefreshFixture(({ options, root }) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const base = yield* fileSystem.realPath(root);
+          const at = (name: string) => path.join(base, name);
+          for (const name of ["first.git", "second.git", "second"])
+            yield* fileSystem.makeDirectory(at(name));
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: {
+              ...state.data,
+              harnessLinks: [
+                {
+                  ...managedEvidence(at("second")),
+                  target: {
+                    _tag: "project-root" as const,
+                    canonicalPath: at("second"),
+                    projectName: "second",
+                  },
+                },
+              ],
+              projects: ["first", "second"].map((name) => ({
+                gitCommonDirectory: at(`${name}.git`),
+                name,
+                roots: [at(name)],
+              })),
+            },
+          }));
+          const orphan = readerCacheDirectory(path.join(root, "state"), {
+            name: "orphan",
+            root: "/Users/ada/orphan",
+          });
+          yield* fileSystem.makeDirectory(orphan, { recursive: true });
+          yield* fileSystem.writeFileString(readerCacheDropped(orphan), "");
+
+          const { plan } = yield* runProjectRefreshCommand(options, {
+            apply: false,
+            scope: { _tag: "all" },
+          }).pipe(
+            Effect.provideService(Git, {
+              ...fakeGit("", []),
+              resolveCommonDirectory: (cwd) => Effect.succeed(cwd),
+            }),
+          );
+          expect(plan.readerCaches).toEqual([orphan]);
+          expect(plan.removals).toHaveLength(1);
+          expect(plan.removals[0]).not.toHaveProperty("readerCaches");
+        }),
+      ),
   );
 
   refreshIt.effect("retires pending-only evidence with its final missing root", () =>
