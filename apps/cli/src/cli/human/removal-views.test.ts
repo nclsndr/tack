@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Record, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { posix } from "node:path";
 import { outcomeForError } from "../envelope/errors.ts";
 import {
@@ -71,6 +71,7 @@ import {
 import { compareCodeUnits } from "@tackup/definitions";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
+import { targetProject } from "#test/support/state-fixture.ts";
 import { generatedSkillAddress } from "../../domain/generated/generated-skill.ts";
 
 // Rendering helpers
@@ -80,11 +81,8 @@ const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { 
 // Fixtures: values typed by the production schemas and validated by them
 
 const sourceRegistrationId = "00000000-0000-4000-8000-000000000001";
-const demoRoot = {
-  _tag: "project-root",
-  canonicalPath: "/home/me/demo",
-  projectName: "demo",
-} as const;
+const demoRoot = targetProject("demo", "/home/me/demo");
+const otherRoot = targetProject("other", "/home/me/other");
 const userTarget = { _tag: "user", canonicalPath: "/home/me" } as const;
 
 const evidence = (
@@ -141,16 +139,14 @@ const pendingOf = (
 const removalPlan = (
   scope: RemovalScope,
   actions: ReadonlyArray<RemovalAction>,
-  extra: Partial<Pick<RemovalPlan, "cause" | "mountActions" | "expectedPendingRemovals">> & {
-    readonly finalizeProject?: boolean;
-  } = {},
+  extra: Partial<RemovalPlan> = {},
 ): RemovalPlan => {
   const sorted = [...actions].sort((left, right) =>
     compareCodeUnits(left.destinationPath, right.destinationPath),
   );
-  const plan: RemovalPlan = {
+  return Schema.decodeUnknownSync(RemovalPlanSchema)({
     actions: sorted,
-    cause: extra.cause ?? "clean",
+    cause: "clean",
     expectedManagedLinks: sorted
       .map((action) => action.evidence)
       .sort((left, right) =>
@@ -159,14 +155,13 @@ const removalPlan = (
           managedLinkDestinationIdentity(right),
         ),
       ),
-    expectedPendingRemovals: extra.expectedPendingRemovals ?? [],
-    ...(extra.mountActions === undefined ? {} : { mountActions: extra.mountActions }),
-    finalizeProject: extra.finalizeProject ?? false,
+    expectedPendingRemovals: [],
+    finalizeProject: false,
     kind: "managed-removal-plan",
     scope,
     version: 1,
-  };
-  return Schema.decodeUnknownSync(RemovalPlanSchema)(plan);
+    ...extra,
+  });
 };
 
 const appliedOutcomeOf = (action: RemovalAction): RemovalActionOutcome =>
@@ -176,17 +171,15 @@ const appliedOutcomeOf = (action: RemovalAction): RemovalActionOutcome =>
 
 const removalResult = (
   actions: ReadonlyArray<RemovalActionOutcome>,
-  extra: Partial<Pick<RemovalResult, "mountActions" | "pendingRemovals">> & {
-    readonly finalizedProject?: boolean;
-  } = {},
+  extra: Partial<RemovalResult> = {},
 ): RemovalResult =>
   Schema.decodeUnknownSync(RemovalResultSchema)({
     actions,
-    ...(extra.mountActions === undefined ? {} : { mountActions: extra.mountActions }),
-    finalizedProject: extra.finalizedProject ?? false,
+    finalizedProject: false,
     kind: "managed-removal-application",
-    pendingRemovals: extra.pendingRemovals ?? [],
+    pendingRemovals: [],
     version: 1,
+    ...extra,
   });
 
 const planned = (plan: RemovalPlan) => [plan];
@@ -1534,8 +1527,13 @@ describe("project remove", () => {
 
 // sync
 
-const mountLink = (projectName: string, root: string, name = "guide"): ReportedMountLink => {
-  const destinationPath = `${root}/docs/${name}`;
+const mountLink = (
+  projectName: string,
+  root = `/home/me/${projectName}`,
+  name = "guide",
+  folder = "docs",
+): ReportedMountLink => {
+  const destinationPath = `${root}/${folder}/${name}`;
   const sourceDirectoryPath = `/home/me/sources/docs/${name}`;
   return {
     owner: "docs" as const,
@@ -1583,22 +1581,22 @@ const docsSync = (plan: ReturnType<typeof docsReport>, application?: MountApplic
     undefined,
   );
 
+const docsApplication = (
+  actions: ReadonlyArray<MountOutcome>,
+  issues: MountApplication["issues"] = [],
+) =>
+  Schema.decodeUnknownSync(MountApplicationSchema)({
+    actions,
+    complete: actions.every((entry) => entry._tag === "applied") && issues.length === 0,
+    issues,
+    kind: "mount-application",
+    owner: "docs",
+  });
+
 const docsEnvelope = (plan: ReturnType<typeof docsReport>, applied?: ReadonlyArray<MountOutcome>) =>
   createPublicEnvelope(
     "sync",
-    docsSync(
-      plan,
-      applied === undefined
-        ? undefined
-        : Schema.decodeUnknownSync(MountApplicationSchema)({
-            actions: applied,
-            complete:
-              applied.every((entry) => entry._tag === "applied") && plan.issues.length === 0,
-            issues: plan.issues,
-            kind: "mount-application",
-            owner: "docs",
-          }),
-    ),
+    docsSync(plan, applied === undefined ? undefined : docsApplication(applied, plan.issues)),
   );
 
 describe("sync", () => {
@@ -1715,17 +1713,13 @@ describe("sync", () => {
     ]);
     const applied = docsSync(
       conflictPlan,
-      Schema.decodeUnknownSync(MountApplicationSchema)({
-        actions: conflicts.flatMap((action) =>
+      docsApplication(
+        conflicts.flatMap((action) =>
           action.action === "conflict"
-            ? [{ _tag: "blocked", action, code: action.code, message: action.message }]
+            ? [{ _tag: "blocked" as const, action, code: action.code, message: action.message }]
             : [],
         ),
-        complete: false,
-        issues: [],
-        kind: "mount-application",
-        owner: "docs",
-      }),
+      ),
     );
     expect(applied.diagnostics.map(({ code }) => code)).toEqual([
       "docs-destination-occupied",
@@ -1773,13 +1767,7 @@ describe("sync", () => {
             applied: {
               kind: "sync-application",
               resources: humanFixture("reconcile-apply").applied,
-              mounts: applied.map((actions) => ({
-                actions,
-                complete: true,
-                issues: [],
-                kind: "mount-application",
-                owner: "docs",
-              })),
+              mounts: applied.map((actions) => docsApplication(actions)),
             },
           }),
     });
@@ -1949,59 +1937,57 @@ const workspaceRecord = (roots: ReadonlyArray<string>) => ({
   roots,
 });
 
-const refreshPlan = (
-  overrides: Partial<ProjectRefreshCommandPlan> & {
-    readonly project?: ProjectRefreshCommandPlan["refresh"]["projects"][number];
-    readonly scope?: ProjectRefreshCommandPlan["refresh"]["scope"];
-  } = {},
-): ProjectRefreshCommandPlan =>
+/** A refresh that adds one root to project workspace, with the fields of `project` in its place. */
+const refreshPlan = ({
+  project,
+  scope = { _tag: "project", projectName: "workspace" },
+  ...overrides
+}: Partial<ProjectRefreshCommandPlan> & {
+  readonly project?: Partial<ProjectRefreshCommandPlan["refresh"]["projects"][number]>;
+  readonly scope?: ProjectRefreshCommandPlan["refresh"]["scope"];
+} = {}): ProjectRefreshCommandPlan =>
   Schema.decodeUnknownSync(ProjectRefreshCommandPlanSchema)({
-    mounts: overrides.mounts ?? [
-      { actions: [], complete: true, issues: [], kind: "mount-plan", owner: "docs" },
-    ],
-    handMade: overrides.handMade ?? [],
+    mounts: [docsReport([])],
+    handMade: [],
     kind: "project-refresh-command-plan",
-    ...(overrides.readerCaches === undefined ? {} : { readerCaches: overrides.readerCaches }),
     refresh: {
       kind: "project-refresh-plan",
       projects: [
-        overrides.project ?? {
+        {
           additions: ["/home/me/workspace-feature"],
           expectedManagedLinks: [],
           expectedProject: workspaceRecord(["/home/me/workspace"]),
           observedRoots: ["/home/me/workspace", "/home/me/workspace-feature"],
           reactivations: [],
           removals: [],
+          ...project,
         },
       ],
-      scope: overrides.scope ?? { _tag: "project", projectName: "workspace" },
+      scope,
       version: 1,
     },
-    removals: overrides.removals ?? [],
-    selection: overrides.selection ?? {
-      selector: overrides.scope ?? { _tag: "project", projectName: "workspace" },
-    },
+    removals: [],
+    selection: { selector: scope },
     version: 1,
+    ...overrides,
   });
 
 const refreshResult = (
   overrides: Partial<ProjectRefreshCommandResult> = {},
 ): ProjectRefreshCommandResult =>
   Schema.decodeUnknownSync(ProjectRefreshCommandResultSchema)({
-    mounts: overrides.mounts ?? [
-      { actions: [], complete: true, issues: [], kind: "mount-application", owner: "docs" },
-    ],
+    mounts: [docsApplication([])],
     kind: "project-refresh-command-application",
-    ...(overrides.readerCaches === undefined ? {} : { readerCaches: overrides.readerCaches }),
-    refresh: overrides.refresh ?? {
+    refresh: {
       changes: [
         { action: "added", canonicalRoot: "/home/me/workspace-feature", projectName: "workspace" },
       ],
       removedProjects: [],
       version: 1,
     },
-    removals: overrides.removals ?? [],
+    removals: [],
     version: 1,
+    ...overrides,
   });
 
 const refreshEnvelope = (plan: ProjectRefreshCommandPlan, applied?: ProjectRefreshCommandResult) =>
@@ -2241,14 +2227,7 @@ describe("project refresh", () => {
 
   it("states everything is up to date", () => {
     const plan = refreshPlan({
-      project: {
-        additions: [],
-        expectedManagedLinks: [],
-        expectedProject: workspaceRecord(["/home/me/workspace"]),
-        observedRoots: ["/home/me/workspace"],
-        reactivations: [],
-        removals: [],
-      },
+      project: { additions: [], observedRoots: ["/home/me/workspace"] },
     });
     const output = render(refreshEnvelope(plan));
     expect(statementOf(output)).toBe(
@@ -2327,95 +2306,33 @@ describe("undecodable payloads", () => {
 
 // Views read directly, with the hints they record
 
-const otherRoot = {
-  _tag: "project-root",
-  canonicalPath: "/home/me/other",
-  projectName: "other",
-} as const;
+const mountedDocsLink = (projectName: string, root?: string) =>
+  mountLink(projectName, root, "handbook", ".tack/docs");
 
-const linkEvidence = (
-  name: string,
-  adapter: ManagedLinkEvidence["adapter"] = "claude",
-  target: ManagedLinkEvidence["target"] = demoRoot,
-) =>
-  ({
-    adapter,
-    address: { kind: "skill", name, sourceRegistrationId: sourceRegistrationId },
-    sourceDirectoryPath: `/home/me/skills/${name}`,
-    sourceRegistrationId: sourceRegistrationId,
-    target,
-  }) satisfies ManagedLinkEvidence;
-
-const blockedBy = (link: ManagedLinkEvidence) => {
-  const destinationPath = managedLinkDestinationPath(link);
-  return {
-    _tag: "blocked",
-    destinationPath,
-    evidence: link,
-    message: "A directory is in the way.",
-    observation: { _tag: "entry", destinationPath, entryType: "directory" },
-  };
-};
-
-const mountedDocsLink = (projectName: string, root: string) => {
-  const destinationPath = `${root}/.tack/docs/handbook`;
-  const sourceDirectoryPath = "/home/me/source/docs/handbook";
-  return {
-    owner: "docs" as const,
-    projectName,
-    root,
-    resource: { kind: "docs" as const, sourceRegistrationId, name: "handbook" },
-    destinationPath,
-    sourceDirectoryPath,
-    relativeTarget: posix.relative(posix.dirname(destinationPath), sourceDirectoryPath),
-  };
-};
-
-const rawRemovalPlan = (scope: unknown, overrides: Record<string, unknown> = {}) => ({
-  actions: [],
-  cause: "clean",
-  expectedManagedLinks: [],
-  expectedPendingRemovals: [],
-  finalizeProject: false,
-  kind: "managed-removal-plan",
-  scope,
-  version: 1,
-  ...overrides,
-});
-
-const recorded = (command: string, plan: unknown, applied?: unknown) => {
+/** The dedicated view of an envelope, with the commands it lists under Next. */
+const viewed = (envelope: PublicEnvelope) => {
   const { hints, style } = hintRecorder();
-  const text = renderDedicated(envelopeOf({ command, plan, applied }), style, allViews);
+  const text = renderDedicated(envelope, style, allViews);
   return { hints, text: text ?? "", flatText: flat(text) };
 };
 
+const recorded = (command: string, plan: unknown, applied?: unknown) =>
+  viewed(envelopeOf({ command, plan, applied }));
+
 describe("state clean view", () => {
   it("warns that removing a link through a directory alias removes it for the other adapters too", () => {
-    const link = linkEvidence("review");
     const { flatText, hints } = recorded("state clean", {
-      ...rawRemovalPlan(
-        { _tag: "maintenance" },
-        {
-          actions: [
-            {
-              _tag: "remove",
-              alsoReachedBy: ["codex"],
-              destinationPath: managedLinkDestinationPath(link),
-              evidence: link,
-            },
-          ],
-          expectedManagedLinks: [link],
-          finalizeProject: true,
-          expectedProjects: [
-            {
-              gitCommonDirectory: "/home/me/demo/.git",
-              name: "demo",
-              roots: [],
-              removingRoots: ["/home/me/demo"],
-            },
-          ],
-        },
-      ),
+      ...removalPlan({ _tag: "maintenance" }, [{ ...removeOf(review), alsoReachedBy: ["codex"] }], {
+        finalizeProject: true,
+        expectedProjects: [
+          {
+            gitCommonDirectory: "/home/me/demo/.git",
+            name: "demo",
+            roots: [],
+            removingRoots: ["/home/me/demo"],
+          },
+        ],
+      }),
       selection: { selector: { _tag: "user" }, targets: [] },
     });
     expect(flatText).toContain(
@@ -2429,18 +2346,10 @@ describe("state clean view", () => {
   });
 
   it("names the project a project-wide preview finalizes, and repeats --all", () => {
-    const link = linkEvidence("review");
     const { flatText, hints } = recorded("state clean", {
-      ...rawRemovalPlan(
-        { _tag: "project", projectName: "demo" },
-        {
-          actions: [
-            { _tag: "retire", destinationPath: managedLinkDestinationPath(link), evidence: link },
-          ],
-          expectedManagedLinks: [link],
-          finalizeProject: true,
-        },
-      ),
+      ...removalPlan({ _tag: "project", projectName: "demo" }, [retireOf(review)], {
+        finalizeProject: true,
+      }),
       selection: { selector: { _tag: "all" }, targets: [] },
     });
     expect(flatText).toContain("tack state clean · all projects and user · ✓ success");
@@ -2451,17 +2360,11 @@ describe("state clean view", () => {
   });
 
   it("finalizes no named project for selected targets, and a bare selection without a root adds no flags", () => {
-    const link = linkEvidence("review");
     const { flatText, hints } = recorded("state clean", {
-      ...rawRemovalPlan(
+      ...removalPlan(
         { _tag: "selected-targets", targets: [demoRoot, otherRoot] },
-        {
-          actions: [
-            { _tag: "retire", destinationPath: managedLinkDestinationPath(link), evidence: link },
-          ],
-          expectedManagedLinks: [link],
-          finalizeProject: true,
-        },
+        [retireOf(review)],
+        { finalizeProject: true },
       ),
       selection: { selector: { _tag: "bare" }, targets: [] },
     });
@@ -2471,15 +2374,15 @@ describe("state clean view", () => {
   });
 
   it("reports a finalized project and the docs mounts still owed, with their last attempt", () => {
-    const docs = mountedDocsLink("demo", "/home/me/demo");
+    const docs = mountedDocsLink("demo");
+    const stillOwed = mountedDocsLink("demo", "/home/me/demo2");
     const { flatText } = recorded(
       "state clean",
-      rawRemovalPlan(
-        { _tag: "project", projectName: "demo" },
-        { mountActions: [{ action: "remove", evidence: docs }], finalizeProject: true },
-      ),
-      {
-        actions: [],
+      removalPlan({ _tag: "project", projectName: "demo" }, [], {
+        mountActions: [{ action: "remove", evidence: docs }],
+        finalizeProject: true,
+      }),
+      removalResult([], {
         mountActions: [
           {
             _tag: "failed",
@@ -2489,7 +2392,6 @@ describe("state clean view", () => {
           },
         ],
         finalizedProject: true,
-        kind: "managed-removal-application",
         pendingRemovals: [
           {
             cause: "clean",
@@ -2497,14 +2399,9 @@ describe("state clean view", () => {
             evidence: docs,
             lastResult: { _tag: "blocked", message: "Something is in the way." },
           },
-          {
-            cause: "clean",
-            destinationPath: mountedDocsLink("demo", "/home/me/demo2").destinationPath,
-            evidence: mountedDocsLink("demo", "/home/me/demo2"),
-          },
+          { cause: "clean", destinationPath: stillOwed.destinationPath, evidence: stillOwed },
         ],
-        version: 1,
-      },
+      }),
     );
     expect(flatText).toContain("1 project registration removed");
     expect(flatText).toContain(
@@ -2519,20 +2416,9 @@ describe("state clean view", () => {
 describe("state clean view with nothing to remove", () => {
   it("lists no targets, names the containing root and points at the blocked targets in order", () => {
     const { flatText, hints } = recorded("state clean", {
-      ...rawRemovalPlan(
+      ...removalPlan(
         { _tag: "selected-targets", targets: [] },
-        {
-          actions: [
-            blockedBy(linkEvidence("review", "claude", userTarget)),
-            blockedBy(linkEvidence("review")),
-            blockedBy(linkEvidence("review", "claude", otherRoot)),
-          ],
-          expectedManagedLinks: [
-            linkEvidence("review", "claude", userTarget),
-            linkEvidence("review"),
-            linkEvidence("review", "claude", otherRoot),
-          ],
-        },
+        [userTarget, demoRoot, otherRoot].map((target) => blockedOf(evidence("review", target))),
       ),
       selection: {
         selector: { _tag: "bare" },
@@ -2590,7 +2476,7 @@ describe("removal scope block", () => {
 
 describe("docs summary", () => {
   it("phrases the counts as done once applied", () => {
-    const docs = mountedDocsLink("demo", "/home/me/demo");
+    const docs = mountedDocsLink("demo");
     expect(
       docsSummary(
         {
@@ -2607,115 +2493,63 @@ describe("docs summary", () => {
 });
 
 describe("docs-only sync view", () => {
-  /** A `sync --no-adapters` envelope over one docs plan, and its application when given. */
-  const docsOnly = (input: { readonly plan: unknown; readonly applied?: unknown }) =>
-    envelopeOf({
-      command: "sync",
-      plan: { kind: "sync-plan", resources: null, mounts: [input.plan] },
-      ...(input.applied === undefined
-        ? {}
-        : { applied: { kind: "sync-application", resources: null, mounts: [input.applied] } }),
-    });
-  const docsPlan = (actions: ReadonlyArray<unknown>) => ({
-    actions,
-    complete: true,
-    issues: [],
-    kind: "mount-plan",
-    owner: "docs",
-  });
-
   it("offers nothing to apply when every docs link is already in place", () => {
-    const { hints, style } = hintRecorder();
-    const text = renderDedicated(
-      docsOnly({
-        plan: docsPlan([{ action: "keep", evidence: mountedDocsLink("demo", "/home/me/demo") }]),
-      }),
-      style,
-      allViews,
+    const { flatText, hints } = viewed(
+      docsEnvelope(docsReport([{ action: "keep", evidence: mountedDocsLink("demo") }])),
     );
-    expect(flat(text)).toContain("tack sync · project demo · ✓ success");
+    expect(flatText).toContain("tack sync · project demo · ✓ success");
     expect(hints).toEqual([]);
   });
 
   it("offers nothing more once every docs link applied", () => {
-    const { hints, style } = hintRecorder();
-    const docs = mountedDocsLink("demo", "/home/me/demo");
-    const text = renderDedicated(
-      docsOnly({
-        plan: docsPlan([{ action: "create", evidence: docs }]),
-        applied: {
-          actions: [{ _tag: "applied", action: { action: "create", evidence: docs } }],
-          complete: true,
-          issues: [],
-          kind: "mount-application",
-          owner: "docs",
-        },
-      }),
-      style,
-      allViews,
+    const create = { action: "create", evidence: mountedDocsLink("demo") } as const;
+    const { flatText, hints } = viewed(
+      docsEnvelope(docsReport([create]), [{ _tag: "applied", action: create }]),
     );
-    expect(flat(text)).toContain("Applied: 1 docs link created.");
+    expect(flatText).toContain("Applied: 1 docs link created.");
     expect(hints).toEqual([]);
   });
 
   it("names no project when the actions span several", () => {
-    const text = renderDedicated(
-      docsOnly({
-        plan: docsPlan([
-          { action: "create", evidence: mountedDocsLink("demo", "/home/me/demo") },
-          { action: "create", evidence: mountedDocsLink("other", "/home/me/other") },
+    const { text } = viewed(
+      docsEnvelope(
+        docsReport([
+          { action: "create", evidence: mountedDocsLink("demo") },
+          { action: "create", evidence: mountedDocsLink("other") },
         ]),
-      }),
-      plainStyle,
-      allViews,
+      ),
     );
-    expect(text?.split("\n")[0]).toBe("tack sync · ✓ success");
+    expect(lines(text)[0]).toBe("tack sync · ✓ success");
   });
 });
 
 describe("project refresh view", () => {
-  const record = {
-    gitCommonDirectory: "/home/me/demo/.git",
-    name: "demo",
-    roots: ["/home/me/demo"],
-  };
-  const reactivationPlan = (selection: unknown) => ({
-    mounts: [{ actions: [], complete: true, issues: [], kind: "mount-plan", owner: "docs" }],
-    handMade: [],
-    kind: "project-refresh-command-plan",
-    refresh: {
-      kind: "project-refresh-plan",
-      projects: [
+  const reactivationPlan = refreshPlan({
+    project: {
+      additions: [],
+      expectedProject: {
+        gitCommonDirectory: "/home/me/demo/.git",
+        name: "demo",
+        roots: ["/home/me/demo", "/home/me/demo-old"],
+      },
+      observedRoots: ["/home/me/demo", "/home/me/demo-wt"],
+      reactivations: ["/home/me/demo-wt"],
+      removals: [
         {
-          additions: [],
-          expectedManagedLinks: [],
-          expectedProject: { ...record, roots: ["/home/me/demo", "/home/me/demo-old"] },
-          observedRoots: ["/home/me/demo", "/home/me/demo-wt"],
-          reactivations: ["/home/me/demo-wt"],
-          removals: [
-            {
-              action: "deregister",
-              canonicalRoot: "/home/me/demo-old",
-              finalProject: true,
-              hasManagedEvidence: false,
-              rootReachable: true,
-            },
-          ],
+          action: "deregister",
+          canonicalRoot: "/home/me/demo-old",
+          finalProject: true,
+          hasManagedEvidence: false,
+          rootReachable: true,
         },
       ],
-      scope: { _tag: "all" },
-      version: 1,
     },
-    removals: [],
-    selection,
-    version: 1,
+    scope: { _tag: "all" },
+    selection: { selector: { _tag: "bare" } },
   });
 
   it("previews a reactivated root and the final root of a project, without scope flags for a bare run", () => {
-    const { text, hints } = recorded(
-      "project refresh",
-      reactivationPlan({ selector: { _tag: "bare" } }),
-    );
+    const { text, hints } = recorded("project refresh", reactivationPlan);
     expect(text).toContain("tack project refresh · all projects · ✓ success\n");
     expect(text).toContain("Project demo 2 root changes\n");
     expect(text).toMatch(/\+ reactivate +~\/demo-wt\n/);
@@ -2724,11 +2558,7 @@ describe("project refresh view", () => {
   });
 
   it("reports an applied reactivation", () => {
-    const { text } = recorded("project refresh", reactivationPlan({ selector: { _tag: "bare" } }), {
-      mounts: [
-        { actions: [], complete: true, issues: [], kind: "mount-application", owner: "docs" },
-      ],
-      kind: "project-refresh-command-application",
+    const result = refreshResult({
       refresh: {
         changes: [
           { action: "reactivated", canonicalRoot: "/home/me/demo-wt", projectName: "demo" },
@@ -2736,9 +2566,8 @@ describe("project refresh view", () => {
         removedProjects: [],
         version: 1,
       },
-      removals: [],
-      version: 1,
     });
+    const { text } = recorded("project refresh", reactivationPlan, result);
     expect(text).toMatch(/✓ applied +reactivate +~\/demo-wt\n/);
   });
 });
