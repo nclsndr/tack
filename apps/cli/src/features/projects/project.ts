@@ -454,14 +454,13 @@ export const ProjectInspectionsPayloadSchema = Schema.Struct({
   projects: Schema.Array(ProjectInspectionSchema),
 });
 
+type DirectoryCodes<Code> = Readonly<
+  Record<"accessFailed" | "locationChanged" | "missing" | "notDirectory", Code>
+>;
+
 const inspectCanonicalDirectory = <IssueCode extends string>(
   registeredPath: string,
-  codes: {
-    readonly accessFailed: IssueCode;
-    readonly locationChanged: IssueCode;
-    readonly missing: IssueCode;
-    readonly notDirectory: IssueCode;
-  },
+  codes: DirectoryCodes<IssueCode>,
 ) =>
   observeRegisteredDirectory(registeredPath).pipe(
     Effect.map((observation): CanonicalDirectoryInspection<IssueCode> => {
@@ -486,30 +485,14 @@ const anchorDirectoryCodes = {
   locationChanged: "anchor-location-changed",
   missing: "anchor-missing",
   notDirectory: "anchor-not-directory",
-} as const satisfies Record<
-  keyof {
-    readonly accessFailed: unknown;
-    readonly locationChanged: unknown;
-    readonly missing: unknown;
-    readonly notDirectory: unknown;
-  },
-  ProjectAnchorIssueCode
->;
+} as const satisfies DirectoryCodes<ProjectAnchorIssueCode>;
 
 const rootDirectoryCodes = {
   accessFailed: "root-access-failed",
   locationChanged: "root-location-changed",
   missing: "root-missing",
   notDirectory: "root-not-directory",
-} as const satisfies Record<
-  keyof {
-    readonly accessFailed: unknown;
-    readonly locationChanged: unknown;
-    readonly missing: unknown;
-    readonly notDirectory: unknown;
-  },
-  ProjectRootIssueCode
->;
+} as const satisfies DirectoryCodes<ProjectRootIssueCode>;
 
 /** Observes one registered project root, active or retained for removal, without changing it. */
 export const inspectProjectRoot = (root: string) =>
@@ -705,128 +688,76 @@ export const bareSelectionRefusal = (
   });
 };
 
-const staleRootsFrom = (projects: ReadonlyArray<ProjectInspection>) =>
-  projects.flatMap((inspection) =>
-    inspection.roots.flatMap((root) =>
-      root.status === "stale"
-        ? [
-            {
-              canonicalPath: root.root,
-              code: root.issue.code,
-              projectName: inspection.project.name,
-            },
-          ]
-        : [],
-    ),
-  );
-
-const unhealthyRootsFrom = (projects: ReadonlyArray<ProjectInspection>) =>
-  projects.flatMap((inspection) =>
-    inspection.roots.flatMap((root) =>
-      root.status === "unhealthy"
-        ? [
-            {
-              canonicalPath: root.root,
-              code: root.issue.code,
-              message: root.issue.message,
-              projectName: inspection.project.name,
-            },
-          ]
-        : [],
-    ),
-  );
-
-const activeProjectTargets = (projects: ReadonlyArray<ProjectInspection>) =>
-  projects.flatMap((inspection) =>
-    inspection.roots.flatMap((root) =>
-      projectLifecycle(inspection.project) === "active" && root.status === "active"
-        ? [
-            {
-              _tag: "project-root" as const,
-              canonicalPath: root.root,
-              projectName: inspection.project.name,
-            },
-          ]
-        : [],
-    ),
-  );
-
-const pendingTargets = (
-  pendingRemovals: ReadonlyArray<PendingRemoval>,
-  predicate: (pending: PendingRemoval) => boolean,
-) =>
-  pendingRemovals
-    .filter((pending) => predicate(pending))
-    .map((pending) => ({
-      _tag: "pending-removal" as const,
-      canonicalPath: pending.canonicalPath,
-      pending,
-    }));
+type PendingTarget = Extract<ManagedTarget, { readonly _tag: "pending-removal" }>;
 
 /** The targets of every owed removal, harness link or docs mount, one derivation for both. */
-const pendingTargetsFromState = (state: State): ReadonlyArray<PendingRemoval> =>
-  state.data.links.flatMap((record): ReadonlyArray<PendingRemoval> =>
-    record.removal === undefined
-      ? []
-      : [
-          record.target._tag === "project-root"
-            ? {
-                _tag: "project" as const,
-                canonicalPath: record.target.canonicalPath,
-                projectName: record.target.projectName,
-              }
-            : { _tag: "user" as const, canonicalPath: record.target.canonicalPath },
-        ],
-  );
-
-const pendingRemovalIdentity = (pending: PendingRemoval) => {
-  if (pending._tag === "project") {
-    return `project\u0000${pending.projectName}\u0000${pending.canonicalPath}`;
-  }
-  return `user\u0000${pending.canonicalPath}`;
-};
+const pendingTargetsOf = (state: State): ReadonlyArray<PendingTarget> =>
+  state.data.links.flatMap(({ removal, target }): ReadonlyArray<PendingTarget> => {
+    if (removal === undefined) return [];
+    const { canonicalPath } = target;
+    const pending: PendingRemoval =
+      target._tag === "project-root"
+        ? { _tag: "project", canonicalPath, projectName: target.projectName }
+        : { _tag: "user", canonicalPath };
+    return [{ _tag: "pending-removal", canonicalPath, pending }];
+  });
 
 /** Returns the stable identity and ordering key for one selected target. */
 const managedTargetIdentity = (target: ManagedTarget) => {
-  if (target._tag === "project-root") {
-    return `0-project-root\u0000${target.projectName}\u0000${target.canonicalPath}`;
-  }
-  if (target._tag === "user") {
-    return `1-user\u0000${target.canonicalPath}`;
-  }
-  return `2-pending-removal\u0000${pendingRemovalIdentity(target.pending)}`;
+  const { _tag, ...named } = target._tag === "pending-removal" ? target.pending : target;
+  const rank = { "project-root": "0", user: "1", "pending-removal": `2-${_tag}` }[target._tag];
+  return [rank, "projectName" in named ? named.projectName : "", named.canonicalPath].join(
+    "\u0000",
+  );
 };
 
 /** The user and project-root targets of a selection: the ones reconciliation plans links for. */
 export const linkTargetsOf = (selection: TargetSelection): ReadonlyArray<ManagedLinkTarget> =>
   selection.targets.flatMap((target) => (target._tag === "pending-removal" ? [] : [target]));
 
-const staleRootIdentity = (root: TargetSelection["staleRoots"][number]) =>
-  `${root.projectName}\u0000${root.canonicalPath}\u0000${root.code}`;
-
-const unhealthyRootIdentity = (root: TargetSelection["unhealthyRoots"][number]) =>
-  `${root.projectName}\u0000${root.canonicalPath}\u0000${root.code}\u0000${root.message}`;
-
-const normalizeTargetSelection = (selection: TargetSelection): TargetSelection => ({
-  ...(selection.containingRoot === undefined ? {} : { containingRoot: selection.containingRoot }),
-  selector: selection.selector,
-  resolved: selection.resolved,
-  staleRoots: sortAndDedupeBy(selection.staleRoots, staleRootIdentity),
-  unhealthyRoots: sortAndDedupeBy(selection.unhealthyRoots, unhealthyRootIdentity),
-  targets: sortAndDedupeBy(selection.targets, managedTargetIdentity),
-});
-
-const canonicalManagedPath = Effect.fnUntraced(function* (candidate: string) {
-  const path = yield* Path.Path;
-  // Pending-removal evidence can name an unavailable destination. It was canonicalized when
-  // persisted, so selection only normalizes its lexical absolute spelling and never re-observes it.
-  return path.resolve(candidate);
-});
-
-const targetUser = (canonicalPath: string): ManagedTarget => ({
-  _tag: "user",
-  canonicalPath,
-});
+/** Sorts what a selector reached: the observed roots of its projects, the user and owed removals. */
+const selectionOf = (
+  selector: ResolvedSelector,
+  inspections: ReadonlyArray<ProjectInspection>,
+  targets: ReadonlyArray<ManagedTarget>,
+): TargetSelection => {
+  const roots = inspections.flatMap(({ project, roots: inspected }) =>
+    inspected.map((root) => ({
+      ...root,
+      project,
+      facts: { canonicalPath: root.root, projectName: project.name },
+    })),
+  );
+  const rootIdentity = (root: { readonly projectName: string; readonly canonicalPath: string }) =>
+    `${root.projectName}\u0000${root.canonicalPath}`;
+  return {
+    selector,
+    resolved: selector,
+    staleRoots: sortAndDedupeBy(
+      roots.flatMap(({ facts, issue, status }) =>
+        status === "stale" ? [{ ...facts, code: issue.code }] : [],
+      ),
+      rootIdentity,
+    ),
+    unhealthyRoots: sortAndDedupeBy(
+      roots.flatMap(({ facts, issue, status }) =>
+        status === "unhealthy" ? [{ ...facts, code: issue.code, message: issue.message }] : [],
+      ),
+      rootIdentity,
+    ),
+    targets: sortAndDedupeBy(
+      [
+        ...roots.flatMap(({ facts, project, status }) =>
+          status === "active" && projectLifecycle(project) === "active"
+            ? [{ _tag: "project-root" as const, ...facts }]
+            : [],
+        ),
+        ...targets,
+      ],
+      managedTargetIdentity,
+    ),
+  };
+};
 
 /** Resolves bare, project, user, and all target selectors against one state snapshot. */
 export const selectTargets = Effect.fnUntraced(function* (
@@ -842,109 +773,50 @@ export const selectTargets = Effect.fnUntraced(function* (
   | TargetSelectionError,
   FileSystem.FileSystem | Path.Path
 > {
-  const pendingRemovals = sortAndDedupeBy(
-    yield* Effect.forEach(pendingTargetsFromState(state), (pending) =>
-      canonicalManagedPath(pending.canonicalPath).pipe(
-        Effect.map((canonicalPath) => ({ ...pending, canonicalPath })),
-      ),
-    ),
-    pendingRemovalIdentity,
-  );
-  // Only selectors that reach the user target need the operator home.
-  const userTarget = Effect.suspend(() => {
-    const home = options.userTarget ?? stateOptions.homeDirectory;
-    return home === undefined
-      ? Effect.fail(
-          new StateConfigurationError({ message: "The operator home directory is unavailable." }),
-        )
-      : profileApplicationFor(state, { _tag: "user" }) === undefined
-        ? canonicalManagedPath(home)
-        : Effect.flatMap(FileSystem.FileSystem, (fs) => fs.realPath(home)).pipe(
-            Effect.catch(() => canonicalManagedPath(home)),
-          );
-  });
-
-  if (options.selector._tag === "user") {
-    return normalizeTargetSelection({
-      selector: options.selector,
-      resolved: options.selector,
-      staleRoots: [],
-      unhealthyRoots: [],
-      targets: [
-        targetUser(yield* userTarget),
-        ...pendingTargets(pendingRemovals, (pending) => pending._tag === "user"),
-      ],
-    });
-  }
-
-  if (options.selector._tag === "project") {
-    const projectName = options.selector.projectName;
-    const retainedPendingTargets = pendingTargets(
-      pendingRemovals,
-      (pending) => pending._tag === "project" && pending.projectName === projectName,
-    );
-    const registeredProject = projectRootsFrom(state).find(
-      (project) => project.name === projectName,
-    );
-    if (registeredProject === undefined) {
-      return retainedPendingTargets.length === 0
-        ? yield* new ProjectNotFoundError({
-            code: "project-not-found",
-            projectName,
-          })
-        : normalizeTargetSelection({
-            selector: options.selector,
-            resolved: options.selector,
-            staleRoots: [],
-            targets: retainedPendingTargets,
-            unhealthyRoots: [],
-          });
-    }
-    const project = yield* inspectProject(registeredProject);
-    const staleRoots = staleRootsFrom([project]);
-    const unhealthyRoots = unhealthyRootsFrom([project]);
-
-    return normalizeTargetSelection({
-      selector: options.selector,
-      resolved: options.selector,
-      staleRoots: staleRoots.filter((root) => root.projectName === project.project.name),
-      unhealthyRoots: unhealthyRoots.filter((root) => root.projectName === project.project.name),
-      targets: [...activeProjectTargets([project]), ...retainedPendingTargets],
-    });
-  }
-
-  if (options.selector._tag === "bare") {
+  const path = yield* Path.Path;
+  const { selector } = options;
+  if (selector._tag === "bare") {
     const { canonicalCwd, containing } = yield* resolveContainingRoot(state, options.cwd);
-    if (containing === undefined) {
+    if (containing === undefined)
       return yield* bareSelectionRefusal(
         ["project", "user", "all"],
         canonicalCwd,
-        removingContainingRoot(state, canonicalCwd, yield* Path.Path),
+        removingContainingRoot(state, canonicalCwd, path),
       );
-    }
     const selected = yield* selectTargets(state, stateOptions, {
       ...options,
       selector: { _tag: "project", projectName: containing.projectName },
     });
-    return normalizeTargetSelection({
-      ...selected,
-      containingRoot: containing,
-      selector: options.selector,
-    });
+    return { ...selected, containingRoot: containing, selector };
   }
-
-  const projects = yield* Effect.forEach(projectRootsFrom(state), (project) =>
-    inspectProject(project),
+  const reaches = (pending: PendingRemoval) =>
+    selector._tag === "all" ||
+    (selector._tag === "user"
+      ? pending._tag === "user"
+      : pending._tag === "project" && pending.projectName === selector.projectName);
+  const owed = pendingTargetsOf(state).filter(({ pending }) => reaches(pending));
+  const projects = projectRootsFrom(state).filter(
+    ({ name }) =>
+      selector._tag === "all" || (selector._tag === "project" && name === selector.projectName),
   );
-  return normalizeTargetSelection({
-    selector: options.selector,
-    resolved: options.selector,
-    staleRoots: staleRootsFrom(projects),
-    unhealthyRoots: unhealthyRootsFrom(projects),
-    targets: [
-      ...activeProjectTargets(projects),
-      targetUser(yield* userTarget),
-      ...pendingTargets(pendingRemovals, () => true),
-    ],
-  });
+  if (selector._tag === "project" && projects.length === 0 && owed.length === 0)
+    return yield* new ProjectNotFoundError({
+      code: "project-not-found",
+      projectName: selector.projectName,
+    });
+  const inspections = yield* Effect.forEach(projects, inspectProject);
+  if (selector._tag === "project") return selectionOf(selector, inspections, owed);
+  // Only selectors that reach the user target need the operator home.
+  const home = options.userTarget ?? stateOptions.homeDirectory;
+  if (home === undefined)
+    return yield* new StateConfigurationError({
+      message: "The operator home directory is unavailable.",
+    });
+  const canonicalPath =
+    profileApplicationFor(state, { _tag: "user" }) === undefined
+      ? path.resolve(home)
+      : yield* (yield* FileSystem.FileSystem)
+          .realPath(home)
+          .pipe(Effect.orElseSucceed(() => path.resolve(home)));
+  return selectionOf(selector, inspections, [{ _tag: "user", canonicalPath }, ...owed]);
 });
