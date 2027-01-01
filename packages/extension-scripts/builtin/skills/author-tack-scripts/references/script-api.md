@@ -1,6 +1,6 @@
 # Write a Tack script
 
-A script is a TypeScript module declared under `scripts` in the source's `tack.yaml`. It default-exports one `defineScript` definition imported from `@tackup/cli`. Tack provides that import at run time, from the Tack that runs the script: **never install `@tackup/cli`** (or the unrelated `tack` package) in a source, and do not add a `package.json` only for it, except [to export the script in a bundle](scripts-in-profiles.md#bundles). An installed copy is ignored when the script runs.
+A script is a TypeScript module declared under `scripts` in the source's `tack.yaml`. It default-exports one `defineScript` definition imported from `@tackup/cli`. Tack provides that import at run time, from the Tack that runs the script: **never install `@tackup/cli`** (or the unrelated `tack` package) in a source, and do not add a `package.json` only for it. An installed copy is ignored when the script runs.
 
 ```ts
 import { defineScript } from "@tackup/cli";
