@@ -67,9 +67,7 @@ export const makeStyle = (options: {
   readonly references?: ReferenceIndex;
 }): Style => {
   const index = options.references;
-  const homes = [options.homeDirectory, options.canonicalHome].filter(
-    (home) => home !== undefined && home !== "",
-  );
+  const homes = [options.homeDirectory, options.canonicalHome].filter((home) => home !== undefined);
   return {
     bold: paint(options.color, 1, 22),
     dim: paint(options.color, 2, 22),

@@ -240,6 +240,17 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
     }),
   );
 
+  completionIt.effect("offers nothing under ~ without a home, rather than the root folder", () =>
+    Effect.gen(function* () {
+      for (const environment of [{}, { HOME: "" }])
+        expect(
+          yield* completeTack(["source", "add"], "~/").pipe(
+            Effect.provideService(HostEnvironment, environment),
+          ),
+        ).toEqual([]);
+    }),
+  );
+
   completionIt.effect("skips a dangling link among the paths", () =>
     Effect.gen(function* () {
       const { root, complete } = yield* fixture;

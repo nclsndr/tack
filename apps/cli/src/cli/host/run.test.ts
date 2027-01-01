@@ -294,11 +294,14 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
 });
 
 it.layer(LiveTestLayer)("CLI host environment", (test) => {
-  test.effect("needs HOME to locate the default state", () =>
+  test.effect.each([
+    ["unset", undefined],
+    ["empty", ""],
+  ])("needs HOME to locate the default state, and refuses one that is %s", ([, home]) =>
     Effect.gen(function* () {
       const { tack } = yield* world;
       const envelope = yield* withEnvironment(
-        { HOME: undefined, TACK_STATE_DIR: undefined },
+        { HOME: home, TACK_STATE_DIR: undefined },
         tack(["catalog"], false),
       );
       expect(envelope).toMatchObject({

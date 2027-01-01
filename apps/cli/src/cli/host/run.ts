@@ -1,4 +1,5 @@
 import { Context, Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
+import { operatorHome } from "../../domain/setup/operator-home.ts";
 import { canonicalHome } from "../../features/file-access.ts";
 import { harnessesFoundIn } from "../../features/setup/machine-init.ts";
 import { commandLine } from "../envelope/command-line.ts";
@@ -132,7 +133,7 @@ type Output = {
 
 const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Output) {
   const stdio = yield* Stdio.Stdio;
-  const homeDirectory = output.terminal.environment["HOME"];
+  const homeDirectory = operatorHome(output.terminal.environment);
   const resolvedHome = yield* canonicalHome(homeDirectory);
   const styleWith = (references: ReferenceIndex | undefined) =>
     makeStyle({

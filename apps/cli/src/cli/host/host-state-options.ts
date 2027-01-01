@@ -1,13 +1,14 @@
 import { Config, ConfigProvider, Effect, Option } from "effect";
+import { operatorHome } from "../../domain/setup/operator-home.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { HostConfigurationError } from "../envelope/errors.ts";
 import { HostEnvironment } from "./host-environment.ts";
 
 /**
  * The state options the host reads from its environment: the state directory from `--state-dir`
- * (`stateDirectory`) or `TACK_STATE_DIR`, and `HOME` whenever it is set. An unset `HOME` fails only
- * where it is needed: to locate the default state, or when `homeWhenConfigured` asks for it even
- * though a state directory is set.
+ * (`stateDirectory`) or `TACK_STATE_DIR`, and the home whenever `HOME` names one. Without one it
+ * fails only where the home is needed: to locate the default state, or when `homeWhenConfigured`
+ * asks for it even though a state directory is set.
  */
 export const hostStateOptions = Effect.fnUntraced(function* (
   stateDirectory: string | undefined,
@@ -40,7 +41,7 @@ export const hostStateOptions = Effect.fnUntraced(function* (
     stateDirectory ?? Option.getOrUndefined(environmentStateDirectory);
   const located: StateOptions =
     configuredStateDirectory === undefined ? {} : { stateDirectory: configuredStateDirectory };
-  const homeDirectory = hostEnvironment["HOME"];
+  const homeDirectory = operatorHome(hostEnvironment);
   if (homeDirectory !== undefined) return { ...located, homeDirectory } satisfies StateOptions;
   return configuredStateDirectory === undefined || homeWhenConfigured
     ? yield* new HostConfigurationError({

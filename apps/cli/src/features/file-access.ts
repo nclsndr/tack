@@ -27,10 +27,10 @@ export const resolvedFolder = Effect.fnUntraced(function* (folder: string) {
 
 /**
  * The operator's home folder with its symbolic links resolved, as project roots are, so the two
- * compare. An empty `HOME` names no folder, so it is as unknown as an unset one.
+ * compare.
  */
 export const canonicalHome = Effect.fnUntraced(function* (home: string | undefined) {
-  return home === undefined || home.length === 0 ? undefined : yield* resolvedFolder(home);
+  return home === undefined ? undefined : yield* resolvedFolder(home);
 });
 
 /** What one failed filesystem call touched and why it failed, in terms an operator can act on. */

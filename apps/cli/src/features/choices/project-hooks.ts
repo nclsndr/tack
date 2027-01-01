@@ -72,7 +72,7 @@ export type ProjectHooksRequest = {
 
 /**
  * Turning the hooks on or off, with the operator's home folder, whose hook file no project may take.
- * To turn them on, an unknown or empty home is refused, never taken as no conflict.
+ * To turn them on, an unknown home is refused, never taken as no conflict.
  */
 export type ProjectHooksSwitch = { readonly enabled: boolean; readonly home: string | undefined };
 

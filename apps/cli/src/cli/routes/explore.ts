@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { InvocationError } from "../commands/index.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
+import { operatorHome } from "../../domain/setup/operator-home.ts";
 import { makeExplorerEditor, loadExplorer } from "../explorer/editor.ts";
 import { frameWidth } from "../explorer/frame.ts";
 import { initialExplorerState } from "../explorer/model.ts";
@@ -39,7 +40,7 @@ const containingProject = Effect.fnUntraced(function* (stateOptions: StateOption
 export const explorerStyle = (terminal: TerminalContextShape, resolvedHome: string | undefined) =>
   makeStyle({
     color: colorEnabled(terminal),
-    homeDirectory: terminal.environment["HOME"],
+    homeDirectory: operatorHome(terminal.environment),
     canonicalHome: resolvedHome,
     width: frameWidth(terminal.columns),
   });
@@ -61,7 +62,7 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
       message:
         "tack explore requires an interactive terminal. Agents should use tack catalog, tack pick or tack status.",
     });
-  const plain = explorerStyle(terminal, yield* canonicalHome(terminal.environment["HOME"]));
+  const plain = explorerStyle(terminal, yield* canonicalHome(operatorHome(terminal.environment)));
   const edit = options.destination ?? (yield* containingProject(stateOptions, options.cwd));
   const { report, entries, fixedBy, profiles } = yield* loadExplorer(stateOptions, plain, edit);
   // Every screen names a resource by its shortest reference in the catalog it browses.

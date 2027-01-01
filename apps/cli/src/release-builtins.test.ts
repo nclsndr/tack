@@ -40,7 +40,7 @@ it("keeps built-ins under TACK_BUILTINS_DIR in any run, else in a package's home
   const home = { HOME: "/home/ada", TACK_BUILTINS_DIR: "", TACK_STATE_DIR: "/state" };
   expect(builtInsRoot(home, true)).toBe("/home/ada/.tack/builtins");
   expect(builtInsRoot(home, false)).toBeUndefined();
-  expect(builtInsRoot({}, true)).toBeUndefined();
+  for (const homeless of [{}, { HOME: "" }]) expect(builtInsRoot(homeless, true)).toBeUndefined();
 });
 
 it("reads the shipped built-ins without a root, and one version's copy of all of them with one", async () => {

@@ -1,5 +1,6 @@
 import { type ExtensionId, ExtensionIdSchema } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import { operatorHome } from "../../domain/setup/operator-home.ts";
 import { stateFileName } from "../../domain/state/state-format.ts";
 import { readVersionRequest } from "../commands/version-request.ts";
 import { HostEnvironment } from "./host-environment.ts";
@@ -36,11 +37,11 @@ export const readEnabledExtensions = Effect.fnUntraced(function* (
   if (readVersionRequest(arguments_) !== undefined) return new Set<ExtensionId>();
   const environment = yield* HostEnvironment;
   const path = yield* Path.Path;
-  const home = environment["HOME"];
+  const home = operatorHome(environment);
   const directory =
     stateDirectoryArgument(arguments_) ??
     environment["TACK_STATE_DIR"] ??
-    (home === undefined || home.length === 0 ? undefined : path.join(home, ".tack"));
+    (home === undefined ? undefined : path.join(home, ".tack"));
   if (directory === undefined || directory.length === 0) return new Set<ExtensionId>();
   const text = yield* (yield* FileSystem.FileSystem)
     .readFileString(path.join(path.resolve(directory), stateFileName))

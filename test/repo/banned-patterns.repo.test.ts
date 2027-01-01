@@ -391,6 +391,16 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Use `Schema.decodeUnknownEffect` or `Schema.decodeUnknownResult` and report the failure: " +
       "what an operator wrote can be invalid, and a throw ends the command in `internal-error`.",
   },
+  {
+    writes: "the operator's home read from the environment by hand (`environment.HOME`)",
+    pattern: /"HOME"|\.HOME\b/g,
+    files: ["apps/cli/src/**/*.{ts,tsx}"],
+    home: "apps/cli/src/domain/setup/operator-home.ts",
+    allowed: {},
+    useInstead:
+      "Use `operatorHome` of `apps/cli/src/domain/setup/operator-home.ts`: an empty `HOME` names " +
+      "no folder, and a path joined to it falls in the current folder.",
+  },
 ];
 
 /** The line of each site where a row's pattern appears, by repository-relative file. */
