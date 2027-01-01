@@ -525,6 +525,8 @@ export const renderPlan = (
     readonly pending?: number;
     /** The conflicts the other parts meet, which the statement counts with the links'. */
     readonly attention?: number;
+    /** Whether a part keeps what a later command takes out, so nothing may be called up to date. */
+    readonly staying?: boolean;
   } = { body: [], hints: [] },
 ): string | undefined =>
   Option.match(decodePlan(envelope.plan), {
@@ -545,7 +547,7 @@ export const renderPlan = (
           ? [
               `Nothing was written.${
                 pending > 0 ? ` ${plural(pending, "change")} planned.` : " No change is planned."
-              }${attention > 0 ? ` ${needAttention(attention, "item")}.` : pending === 0 ? " Everything is up to date." : ""}`,
+              }${attention > 0 ? ` ${needAttention(attention, "item")}.` : pending === 0 && extra.staying !== true ? " Everything is up to date." : ""}`,
             ]
           : [appliedStatement(applied, extra.pending ?? 0, extra.attention ?? 0)];
       const units = unitSections(plan, applied, style);

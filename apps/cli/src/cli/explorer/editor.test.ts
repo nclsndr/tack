@@ -575,6 +575,37 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
+  test.effect("lists a project's hook that stays in the user's own hook file", () =>
+    Effect.gen(function* () {
+      const { path, root, options, editorFor } = yield* workspace(["codex"]);
+      const project = { _tag: "project", projectName: "demo" } as const;
+      const { review } = yield* editorFor(project);
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: {
+          ...state.data,
+          // The project's root is the home folder, where Codex reads the user's own hooks.
+          projects: (state.data.projects ?? []).map((each) => ({ ...each, roots: [root] })),
+          settingsEntries: [
+            {
+              settingsPath: path.join(root, ".codex", "hooks.json"),
+              adapter: "codex",
+              target: { _tag: "project-root", projectName: "demo", canonicalPath: root },
+              resource: { ...review, kind: "hook", name: "done" },
+              entries: [
+                { event: "Stop", group: { hooks: [{ type: "command", command: "say done" }] } },
+              ],
+            },
+          ],
+        },
+      }));
+      const { editor } = yield* editorFor(project);
+      expect(yield* editor.preview([])).toContain(
+        "  stays       .codex/hooks.json  hook source:done (recorded for this project, and a sync of the user takes it out)",
+      );
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
   test.effect("notes an attached resource its source no longer declares", () =>
     Effect.gen(function* () {
       const { fs, path, source, editorFor } = yield* workspace();

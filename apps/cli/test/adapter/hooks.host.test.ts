@@ -726,7 +726,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             "--detach",
             world.homeDirectory,
           ]);
-          yield* addHookSource(world);
+          const team = yield* addHookSource(world);
           expectSuccess(yield* hostTack(world, ["adapter", "enable", "codex", "--apply"]));
           const project = ["--project", "workspace"];
           expectSuccess(
@@ -776,6 +776,13 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(upToDate).toContain(left);
           expect(upToDate).toContain(takesOut);
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
+          const again = flat(yield* humanTack(world, ["sync", ...project]));
+          expect(again).toContain("Nothing was written. No change is planned.");
+          expect(again).not.toContain("Everything is up to date");
+          // A sync of another source says nothing of it, as the command it names would not help.
+          expect(
+            flat(yield* humanTack(world, ["sync", ...project, "--source", "source"])),
+          ).not.toContain(left);
           // A sync that takes it out itself has nothing to suggest.
           const everywhere = flat(yield* humanTack(world, ["sync", "--all"]));
           expect(everywhere).toContain("remove review-batches");
@@ -840,6 +847,22 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expectSuccess(yield* hostTack(world, ["sync", ...project, "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(edited);
           yield* write(userFile, JSON.stringify(both));
+          // A pick of a hook Codex no longer runs whole does not keep the entry: the user's sync
+          // takes it out, so the project's sync says so.
+          const hookFile = path.join(team, "hooks", "review-batches.json");
+          const hookText = yield* fs.readFileString(hookFile);
+          yield* fs.writeFileString(
+            hookFile,
+            JSON.stringify({
+              description: "Reviews each batch.",
+              hooks: { UserPromptSubmit: [reviewGroup], Notification: [reviewGroup] },
+            }),
+          );
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).toContain(left);
+          expect(flat(yield* humanTack(world, ["sync", "--user"]))).toContain(
+            "remove review-batches",
+          );
+          yield* fs.writeFileString(hookFile, hookText);
           expectSuccess(yield* hostTack(world, ["pick", "remove", ...user]));
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);

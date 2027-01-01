@@ -18,6 +18,7 @@ import {
   type UnsyncedHookEntries,
 } from "../../domain/settings-entries/plan-schema.ts";
 import {
+  adapterRunsHook,
   documentAfter,
   planSettingsFile,
   recordsAfter,
@@ -220,7 +221,18 @@ export const planHookEntries = Effect.fnUntraced(function* (
       sharedFile === "user-file"
         ? resolveContextSelection(state, catalog, options.layers, { _tag: "user" }).resolution
         : unit.resolution;
-    const kept = new Set(selectedDependencyAddresses(resolution).map(resourceAddressIdentity));
+    // The user's sync also takes out a hook the user selects that the harness does not run whole.
+    const kept = new Set(
+      selectedDependencyAddresses(resolution)
+        .map(resourceAddressIdentity)
+        .filter((identity) => {
+          const hook = hooks.get(identity);
+          return (
+            hook !== undefined &&
+            (sharedFile === "home-unknown" || adapterRunsHook(unit.adapter, selectedHookOf(hook)))
+          );
+        }),
+    );
     return fileRecords.flatMap(({ adapter, resource, target }) =>
       adapter === unit.adapter &&
       managedLinkTargetIdentity(target) === managedLinkTargetIdentity(unit.target) &&

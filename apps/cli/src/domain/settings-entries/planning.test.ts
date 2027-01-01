@@ -788,6 +788,16 @@ describe("equal handlers of several hooks", () => {
       after: [group("theirs")],
     },
     {
+      case: "ends each record of one hook whose file they spell in two ways",
+      input: { records: [a, { ...a, settingsPath: "/linked/.claude/settings.json" }] },
+      held: [group("theirs"), group("lint")],
+      actions: [
+        { _tag: "entry-remove", record: a },
+        { _tag: "entry-remove", record: { settingsPath: "/linked/.claude/settings.json" } },
+      ],
+      after: [group("theirs")],
+    },
+    {
       case: "keeps the copy of a hook of a source the sync does not cover",
       input: { records: [a], fileRecords: [a, b] },
       held: [group("lint")],

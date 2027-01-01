@@ -178,6 +178,7 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
         // Each generated skill the sync writes is a change, as each hook entry is.
         pending: hookCounts.pending + writtenSkills(plan.generatedSkills ?? []).length,
         attention: hookCounts.attention,
+        staying: (plan.settingsEntries ?? []).some(({ staying }) => staying !== undefined),
       },
     );
   }
