@@ -164,10 +164,20 @@ const removalPlan = (
   });
 };
 
+/** A cleanup plan for the one root of project demo. */
+const demoPlan = (actions: ReadonlyArray<RemovalAction>, extra?: Partial<RemovalPlan>) =>
+  removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, actions, extra);
+
 const appliedOutcomeOf = (action: RemovalAction): RemovalActionOutcome =>
   action._tag === "blocked"
     ? { _tag: "skipped", action, reason: action.message }
     : { _tag: "applied", action };
+const failedOutcomeOf = (action: RemovalAction, message: string): RemovalActionOutcome => ({
+  _tag: "failed",
+  action,
+  code: "filesystem-failure",
+  message,
+});
 
 const removalResult = (
   actions: ReadonlyArray<RemovalActionOutcome>,
@@ -213,16 +223,16 @@ const bareSelection = {
 };
 const userSelection = { selector: { _tag: "user" }, targets: [userTarget] };
 
+/** What `state clean --project demo` publishes. */
+const cleanDemo = (plan: RemovalPlan, applied?: RemovalResult) =>
+  cleanupEnvelope("state-clean", plan, applied, projectSelection);
+
 const review = evidence("review");
 const notes = evidence("notes");
 const stale = evidence("stale");
 const foreign = evidence("foreign");
 
-const mixedPlan = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, [
-  removeOf(review),
-  retireOf(stale),
-  blockedOf(foreign),
-]);
+const mixedPlan = demoPlan([removeOf(review), retireOf(stale), blockedOf(foreign)]);
 
 /**
  * Rows with indentation and column padding collapsed. The lines a row wrapped or stacked onto, and
@@ -245,6 +255,12 @@ const rowsOf = (output: string) =>
 const expectRow = (output: string, expected: string) =>
   expect(rowsOf(output).some((row) => row.startsWith(expected))).toBe(true);
 
+/** A row's text after its action: the link of a Claude skill, or the docs link of a project. */
+const linkRow = (name: string, root = "/home/me/demo") =>
+  `${root}/.claude/skills/${name} skill ${sourceRegistrationId}:${name} · claude`;
+const docsLinkRow = (name: string, project = "demo") =>
+  `/home/me/${project}/docs/${name} docs ${sourceRegistrationId}:${name} · project ${project}`;
+
 /** The statement block that follows the header, with its wrapped lines joined. */
 const statementOf = (output: string) =>
   (output.split("\n\n")[1] ?? "").trim().split("\n").join(" ");
@@ -256,7 +272,7 @@ const operationsOf = (output: string) => Effect.runPromise(parseHintsIn(output))
 describe("clean", () => {
   it.effect("previews every planned action, states nothing was written and hints --apply", () =>
     Effect.gen(function* () {
-      const output = render(cleanupEnvelope("state-clean", mixedPlan, undefined, projectSelection));
+      const output = render(cleanDemo(mixedPlan));
       const rows = lines(output);
       expect(rows[0]).toBe("tack state clean · project demo · ! partial");
       expect(statementOf(output)).toBe(
@@ -265,19 +281,10 @@ describe("clean", () => {
       expect(rows).toContain("Targets");
       expect(rows).toContain("  project demo  /home/me/demo");
       expect(rows).toContain("Actions");
-      expectRow(
-        output,
-        `! blocked /home/me/demo/.claude/skills/foreign skill ${sourceRegistrationId}:foreign · claude`,
-      );
+      expectRow(output, `! blocked ${linkRow("foreign")}`);
       expect(output).toContain("blocked: The destination is an existing directory.");
-      expectRow(
-        output,
-        `− remove /home/me/demo/.claude/skills/review skill ${sourceRegistrationId}:review · claude`,
-      );
-      expectRow(
-        output,
-        `· forget /home/me/demo/.claude/skills/stale skill ${sourceRegistrationId}:stale · claude`,
-      );
+      expectRow(output, `− remove ${linkRow("review")}`);
+      expectRow(output, `· forget ${linkRow("stale")}`);
       expect(hintsIn(output)).toEqual([
         "tack state clean --project demo --apply",
         "tack status --project demo",
@@ -300,9 +307,7 @@ describe("clean", () => {
     "counts the %j generated skill folders a preview removes with their last link",
     (folders, line) => {
       const plan = { ...mixedPlan, ...(folders.length === 0 ? {} : { generatedFolders: folders }) };
-      const preview = flat(
-        render(cleanupEnvelope("state-clean", plan, undefined, projectSelection)),
-      );
+      const preview = flat(render(cleanDemo(plan)));
       if (line === undefined) expect(preview).not.toContain("generated skill folder");
       else expect(preview).toContain(line);
     },
@@ -315,7 +320,7 @@ describe("clean", () => {
     expect(hintsIn(render(cleanupEnvelope("state-clean", user, undefined, userSelection)))).toEqual(
       ["tack state clean --user --apply"],
     );
-    const bare = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, [removeOf(review)]);
+    const bare = demoPlan([removeOf(review)]);
     const output = render(cleanupEnvelope("state-clean", bare, undefined, bareSelection));
     expect(hintsIn(output)).toEqual(["tack state clean --cwd /home/me/demo --apply"]);
     expect(await operationsOf(output)).toEqual(["state clean"]);
@@ -342,22 +347,12 @@ describe("clean", () => {
   it.effect("applies with per-action outcomes, retained obligations and retry hints", () =>
     Effect.gen(function* () {
       const failing = removeOf(notes);
-      const plan = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, [
-        removeOf(review),
-        retireOf(stale),
-        failing,
-        blockedOf(foreign),
-      ]);
+      const plan = demoPlan([removeOf(review), retireOf(stale), failing, blockedOf(foreign)]);
       const result = removalResult(
         [
           { _tag: "applied", action: removeOf(review) },
           { _tag: "applied", action: retireOf(stale) },
-          {
-            _tag: "failed",
-            action: failing,
-            code: "filesystem-failure",
-            message: "EACCES: permission denied",
-          },
+          failedOutcomeOf(failing, "EACCES: permission denied"),
           appliedOutcomeOf(blockedOf(foreign)),
         ],
         {
@@ -373,7 +368,7 @@ describe("clean", () => {
           ].sort((a, b) => compareCodeUnits(a.destinationPath, b.destinationPath)),
         },
       );
-      const envelope = cleanupEnvelope("state-clean", plan, result, projectSelection);
+      const envelope = cleanDemo(plan, result);
       expect(envelope.status).toBe("partial");
       // Wide enough that every action row fits on one line, so each reads back whole.
       const output = render(envelope, 120);
@@ -382,14 +377,8 @@ describe("clean", () => {
       expect(statementOf(output)).toBe(
         "Applied: 1 removed, 1 forgotten, 1 failed, 1 skipped, 2 cleanup obligations still pending.",
       );
-      expectRow(
-        output,
-        `✓ applied remove /home/me/demo/.claude/skills/review skill ${sourceRegistrationId}:review · claude`,
-      );
-      expectRow(
-        output,
-        `✓ applied forget /home/me/demo/.claude/skills/stale skill ${sourceRegistrationId}:stale · claude`,
-      );
+      expectRow(output, `✓ applied remove ${linkRow("review")}`);
+      expectRow(output, `✓ applied forget ${linkRow("stale")}`);
       expect(output).toContain("      EACCES: permission denied\n      filesystem-failure\n");
       expect(output).toContain("skipped: The destination is an existing directory.");
       expect(rows).toContain("Pending cleanup");
@@ -401,63 +390,40 @@ describe("clean", () => {
   );
 
   it("applies cleanly with no hint", () => {
-    const plan = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, [removeOf(review)]);
-    const output = render(
-      cleanupEnvelope(
-        "state-clean",
-        plan,
-        removalResult([{ _tag: "applied", action: removeOf(review) }]),
-        projectSelection,
-      ),
-    );
+    const applied = removalResult([{ _tag: "applied", action: removeOf(review) }]);
+    const output = render(cleanDemo(demoPlan([removeOf(review)]), applied));
     expect(statementOf(output)).toBe("Applied: 1 removed.");
     expect(hintsIn(output)).toEqual([]);
   });
 
   it("states there is nothing to remove, with no hint", () => {
-    const plan = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, []);
-    const preview = render(cleanupEnvelope("state-clean", plan, undefined, projectSelection));
+    const plan = demoPlan([]);
+    const preview = render(cleanDemo(plan));
     expect(statementOf(preview)).toBe("Preview only: nothing was written. Nothing to remove.");
     expect(hintsIn(preview)).toEqual([]);
-    const applied = render(
-      cleanupEnvelope("state-clean", plan, removalResult([]), projectSelection),
-    );
+    const applied = render(cleanDemo(plan, removalResult([])));
     expect(statementOf(applied)).toBe("Applied. Nothing to remove.");
   });
 
   it("lists docs links the cleanup removes", () => {
     const docs = mountLink("demo", "/home/me/demo");
-    const plan = removalPlan(
-      { _tag: "selected-targets", targets: [demoRoot] },
-      [removeOf(review)],
-      { mountActions: [{ action: "remove", evidence: docs }] },
-    );
-    const preview = render(cleanupEnvelope("state-clean", plan, undefined, projectSelection));
+    const plan = demoPlan([removeOf(review)], {
+      mountActions: [{ action: "remove", evidence: docs }],
+    });
+    const preview = render(cleanDemo(plan));
     expect(lines(preview)).toContain("Docs links");
-    expectRow(
-      preview,
-      `− remove /home/me/demo/docs/guide docs ${sourceRegistrationId}:guide · project demo`,
-    );
+    expectRow(preview, `− remove ${docsLinkRow("guide")}`);
     expect(preview).toContain("1 docs link to remove");
-    const applied = render(
-      cleanupEnvelope(
-        "state-clean",
-        plan,
-        removalResult([{ _tag: "applied", action: removeOf(review) }], {
-          mountActions: [{ _tag: "applied", action: { action: "remove", evidence: docs } }],
-        }),
-        projectSelection,
-      ),
-    );
+    const result = removalResult([{ _tag: "applied", action: removeOf(review) }], {
+      mountActions: [{ _tag: "applied", action: { action: "remove", evidence: docs } }],
+    });
+    const applied = render(cleanDemo(plan, result));
     expect(applied).toContain("1 docs link removed");
-    expectRow(
-      applied,
-      `✓ applied remove /home/me/demo/docs/guide docs ${sourceRegistrationId}:guide · project demo`,
-    );
+    expectRow(applied, `✓ applied remove ${docsLinkRow("guide")}`);
   });
 
   it("previews a docs link apply would refuse as a conflict, with no apply hint", () => {
-    const plan = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, [], {
+    const plan = demoPlan([], {
       mountActions: [
         {
           action: "conflict",
@@ -468,11 +434,8 @@ describe("clean", () => {
         },
       ],
     });
-    const preview = render(cleanupEnvelope("state-clean", plan, undefined, projectSelection));
-    expectRow(
-      preview,
-      `! conflict /home/me/demo/docs/guide docs ${sourceRegistrationId}:guide · project demo`,
-    );
+    const preview = render(cleanDemo(plan));
+    expectRow(preview, `! conflict ${docsLinkRow("guide")}`);
     expect(flat(preview)).toContain(
       "conflict: The recorded destination was changed; ownership does not authorize removing it.",
     );
@@ -497,28 +460,24 @@ describe("clean", () => {
   );
 
   it("keeps the view contract with long and wide-character paths", () => {
-    const wideRoot = {
-      _tag: "project-root",
-      canonicalPath: "/home/me/代码/非常长的项目目录名称/demo-with-a-long-checkout-name",
-      projectName: "demo",
-    } as const;
+    const wideRoot = targetProject(
+      "demo",
+      "/home/me/代码/非常长的项目目录名称/demo-with-a-long-checkout-name",
+    );
     const wide = evidence("review", wideRoot);
     const plan = removalPlan({ _tag: "selected-targets", targets: [wideRoot] }, [
       removeOf(wide),
       blockedOf(evidence("foreign", wideRoot)),
     ]);
-    expectViewContract(cleanupEnvelope("state-clean", plan, undefined, projectSelection));
+    expectViewContract(cleanDemo(plan));
     for (const width of [40, 80, 120]) {
-      const output = render(
-        cleanupEnvelope("state-clean", plan, undefined, projectSelection),
-        width,
-      );
+      const output = render(cleanDemo(plan), width);
       expect(output).toContain("非常长的项目目录名称");
       expect(rowsOf(output).join(" ")).toContain(
         "blocked: The destination is an existing directory.",
       );
     }
-    const narrow = render(cleanupEnvelope("state-clean", plan, undefined, projectSelection), 40);
+    const narrow = render(cleanDemo(plan), 40);
     expect(lines(narrow)).toEqual(
       expect.arrayContaining([
         "  − remove",
@@ -533,12 +492,7 @@ describe("clean", () => {
 describe("retry", () => {
   it.effect("previews pending obligations of a bare selector and reproduces it", () =>
     Effect.gen(function* () {
-      const goneRoot = {
-        _tag: "project-root",
-        canonicalPath: "/home/me/gone",
-        projectName: "gone",
-      } as const;
-      const pending = evidence("old", goneRoot);
+      const pending = evidence("old", targetProject("gone", "/home/me/gone"));
       const plan = removalPlan({ _tag: "maintenance" }, [removeOf(pending)], {
         cause: "clean",
         expectedPendingRemovals: [
@@ -564,25 +518,12 @@ describe("retry", () => {
 
   it.effect("reports a still-blocked application with the same retry command", () =>
     Effect.gen(function* () {
-      const plan = removalPlan({ _tag: "retry-targets", targets: [userTarget] }, [
-        removeOf(evidence("review", userTarget)),
-      ]);
-      const failed: RemovalActionOutcome = {
-        _tag: "failed",
-        action: removeOf(evidence("review", userTarget)),
-        code: "filesystem-failure",
-        message: "EBUSY",
-      };
-      const output = render(
-        cleanupEnvelope(
-          "state-clean",
-          plan,
-          removalResult([failed], {
-            pendingRemovals: [pendingOf(evidence("review", userTarget), "clean")],
-          }),
-          userSelection,
-        ),
-      );
+      const link = evidence("review", userTarget);
+      const plan = removalPlan({ _tag: "retry-targets", targets: [userTarget] }, [removeOf(link)]);
+      const result = removalResult([failedOutcomeOf(removeOf(link), "EBUSY")], {
+        pendingRemovals: [pendingOf(link, "clean")],
+      });
+      const output = render(cleanupEnvelope("state-clean", plan, result, userSelection));
       expect(lines(output)[0]).toBe("tack state clean · user · ! partial");
       expect(hintsIn(output)).toEqual(["tack state clean --pending --user"]);
       expect(yield* parseHintsIn(output)).toEqual(["state clean"]);
@@ -852,20 +793,28 @@ const adapterResult = (removal: RemovalResult): AdapterDisablementResult =>
     version: 1,
   });
 
-const adapterEnvelope = (plan: AdapterDisablementPlan, applied?: AdapterDisablementResult) =>
+/** The envelope of a command whose plan holds one cleanup, built by the production outcome builder. */
+const removalEnvelope = (
+  command: "adapter disable" | "source remove" | "project remove",
+  plan: { readonly removal: RemovalPlan },
+  applied?: { readonly removal: RemovalResult },
+) =>
   createPublicEnvelope(
-    "adapter disable",
+    command,
     removalOutcome(
       { plan, ...(applied === undefined ? {} : { applied }) },
       { planned: [plan.removal], applied: applied === undefined ? undefined : [applied.removal] },
     ),
   );
 
+const adapterEnvelope = (plan: AdapterDisablementPlan, applied?: AdapterDisablementResult) =>
+  removalEnvelope("adapter disable", plan, applied);
+
 describe("adapter disable", () => {
+  const cursorRemoval = (actions: ReadonlyArray<RemovalAction>) =>
+    removalPlan({ _tag: "adapter", adapter: "cursor" }, actions, { cause: "adapter-disable" });
   const cursorLink = evidence("review", demoRoot, "cursor");
-  const removal = removalPlan({ _tag: "adapter", adapter: "cursor" }, [removeOf(cursorLink)], {
-    cause: "adapter-disable",
-  });
+  const removal = cursorRemoval([removeOf(cursorLink)]);
 
   it.effect("previews the setting change and the cleanup", () =>
     Effect.gen(function* () {
@@ -884,9 +833,7 @@ describe("adapter disable", () => {
   );
 
   it("says when the adapter is not enabled and there is nothing to remove", () => {
-    const empty = removalPlan({ _tag: "adapter", adapter: "cursor" }, [], {
-      cause: "adapter-disable",
-    });
+    const empty = cursorRemoval([]);
     const output = render(adapterEnvelope(adapterPlan(empty, ["claude"])));
     expect(lines(output)).toContain("Enabled adapters  claude (cursor is not enabled)");
     expect(statementOf(output)).toBe("Preview only: nothing was written. Nothing to remove.");
@@ -898,24 +845,12 @@ describe("adapter disable", () => {
 
   it.effect("applies partially, retaining the obligation with a retry hint", () =>
     Effect.gen(function* () {
-      const result = removalResult(
-        [
-          {
-            _tag: "failed",
-            action: removeOf(cursorLink),
-            code: "filesystem-failure",
-            message: "EIO: i/o error",
-          },
+      const message = "EIO: i/o error";
+      const result = removalResult([failedOutcomeOf(removeOf(cursorLink), message)], {
+        pendingRemovals: [
+          pendingOf(cursorLink, "adapter-disable", { _tag: "filesystem-failure", message }),
         ],
-        {
-          pendingRemovals: [
-            pendingOf(cursorLink, "adapter-disable", {
-              _tag: "filesystem-failure",
-              message: "EIO: i/o error",
-            }),
-          ],
-        },
-      );
+      });
       const envelope = adapterEnvelope(adapterPlan(removal), adapterResult(result));
       expect(envelope.status).toBe("partial");
       const output = render(envelope);
@@ -943,13 +878,7 @@ describe("adapter disable", () => {
     { targets: "one target", others: [] },
     { targets: "several targets", others: [removeOf(evidence("u1", userTarget, "cursor"))] },
   ])("names a link by its target and place in a plan of $targets", ({ others }) => {
-    const plan = removalPlan(
-      { _tag: "adapter", adapter: "cursor" },
-      [removeOf(cursorLink), ...others].sort((left, right) =>
-        compareCodeUnits(left.destinationPath, right.destinationPath),
-      ),
-      { cause: "adapter-disable" },
-    );
+    const plan = cursorRemoval([removeOf(cursorLink), ...others]);
     const output = flat(renderView(adapterEnvelope(adapterPlan(plan)), { views, width: 160 }));
     expect(output).toContain("− remove demo:.cursor/skills/review ");
     expect(output).not.toContain("/home/me/demo/");
@@ -960,16 +889,9 @@ describe("adapter disable", () => {
       ...adapterPlan(removal),
       hookEntriesKept: [keptHooks("/home/me/.cursor/hooks.json")],
     });
-    for (const output of [
-      render(adapterEnvelope(plan)),
-      render(
-        adapterEnvelope(
-          plan,
-          adapterResult(removalResult([appliedOutcomeOf(removeOf(cursorLink))])),
-        ),
-      ),
-    ]) {
-      expect(flat(output)).toContain(
+    const result = adapterResult(removalResult([appliedOutcomeOf(removeOf(cursorLink))]));
+    for (const applied of [undefined, result]) {
+      expect(flat(render(adapterEnvelope(plan, applied)))).toContain(
         "Hook entries stay in /home/me/.cursor/hooks.json and keep running: fmt, guard. They stay until cursor is enabled again and synced, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.",
       );
     }
@@ -977,20 +899,14 @@ describe("adapter disable", () => {
   });
 
   // The user target and project demo through two roots: 2 + 6 + 6 = 14 actions, over the cap.
-  const demoWorktree = {
-    _tag: "project-root",
-    canonicalPath: "/home/me/demo-fix",
-    projectName: "demo",
-  } as const;
+  const demoWorktree = targetProject("demo", "/home/me/demo-fix");
   const skillNames = ["a1", "a2", "a3", "a4", "a5", "a6"];
   const wideActions = [
     ...["u1", "u2"].map((name) => removeOf(evidence(name, userTarget, "cursor"))),
     ...skillNames.map((name) => removeOf(evidence(name, demoRoot, "cursor"))),
     ...skillNames.map((name) => removeOf(evidence(name, demoWorktree, "cursor"))),
   ];
-  const wide = removalPlan({ _tag: "adapter", adapter: "cursor" }, wideActions, {
-    cause: "adapter-disable",
-  });
+  const wide = cursorRemoval(wideActions);
   const actionRowsOf = (output: string) =>
     rowsOf(output).filter((row) => /^[−·!✓✗] (remove|forget|blocked|applied|failed)/.test(row));
 
@@ -1036,11 +952,10 @@ describe("adapter disable", () => {
   });
 
   it("lists actions that need attention before the cap hides them", () => {
-    const withBlocked = removalPlan(
-      { _tag: "adapter", adapter: "cursor" },
-      [...wideActions, blockedOf(evidence("zz", demoRoot, "cursor"))],
-      { cause: "adapter-disable" },
-    );
+    const withBlocked = cursorRemoval([
+      ...wideActions,
+      blockedOf(evidence("zz", demoRoot, "cursor")),
+    ]);
     const output = render(adapterEnvelope(adapterPlan(withBlocked)));
     expect(actionRowsOf(output)[0]).toMatch(/^! blocked/);
     expect(lines(output)).toContain("cursor → demo (2 roots) · 12 to remove, 1 blocked");
@@ -1084,16 +999,10 @@ describe("adapter disable", () => {
 
   it("says why the last reader's disable removes another adapter's links, not that all go", () => {
     const codexLink = evidence("review", demoRoot, "codex");
-    const plan = adapterPlan(
-      removalPlan(
-        { _tag: "adapter", adapter: "cursor" },
-        [removeOf(codexLink), removeOf(cursorLink)].sort((left, right) =>
-          compareCodeUnits(left.destinationPath, right.destinationPath),
-        ),
-        { cause: "adapter-disable" },
-      ),
-      ["claude", "cursor"],
-    );
+    const plan = adapterPlan(cursorRemoval([removeOf(codexLink), removeOf(cursorLink)]), [
+      "claude",
+      "cursor",
+    ]);
     const output = render(adapterEnvelope(plan));
     expect(flat(output)).toContain(
       "The links of codex that no other enabled adapter's agent harness reads go too.",
@@ -1177,20 +1086,6 @@ const guideAttachment = {
 } as const;
 const notesAttachment = { projectName: "demo", sourceRegistrationId, name: "notes" } as const;
 
-/** The envelope a registration removal route produces, built by the production outcome builder. */
-const registrationEnvelope = (
-  command: "source remove" | "project remove",
-  plan: { readonly removal: RemovalPlan },
-  applied?: { readonly removal: RemovalResult },
-) =>
-  createPublicEnvelope(
-    command,
-    removalOutcome(
-      { plan, ...(applied === undefined ? {} : { applied }) },
-      { planned: [plan.removal], applied: applied === undefined ? undefined : [applied.removal] },
-    ),
-  );
-
 describe("source remove", () => {
   const sourceScope = { _tag: "source", sourceRegistrationId } as const;
   const sourcePlan = (
@@ -1231,10 +1126,23 @@ describe("source remove", () => {
       ],
       ...extra,
     });
+  const sourceEnvelope = (plan: SourceRemovalPlan, removal?: RemovalResult) =>
+    removalEnvelope(
+      "source remove",
+      plan,
+      removal === undefined
+        ? undefined
+        : Schema.decodeUnknownSync(SourceRemovalResultSchema)({
+            kind: "source-removal-application",
+            version: 1,
+            source: plan.source,
+            removal,
+          }),
+    );
 
   it.effect("previews the cleanup, the intent it deletes and what it leaves dangling", () =>
     Effect.gen(function* () {
-      const output = render(registrationEnvelope("source remove", sourcePlan([removeOf(review)])));
+      const output = render(sourceEnvelope(sourcePlan([removeOf(review)])));
       expect(lines(output)[0]).toBe("tack source remove · source brain · ✓ success");
       expect(statementOf(output)).toBe(
         "Preview only: nothing was written. 1 to remove, 2 picks to delete, 1 docs attachment to detach, 1 source registration to remove. Add --apply to remove the source.",
@@ -1270,7 +1178,7 @@ describe("source remove", () => {
       profileApplications: [],
       dependants: [],
     });
-    const output = render(registrationEnvelope("source remove", plan));
+    const output = render(sourceEnvelope(plan));
     expect(lines(output)[0]).toBe(
       `tack source remove · source ${sourceRegistrationId} · ✓ success`,
     );
@@ -1282,18 +1190,10 @@ describe("source remove", () => {
 
   it.effect("applies with a blocked link left pending and names the retry", () =>
     Effect.gen(function* () {
-      const plan = sourcePlan([blockedOf(foreign)]);
-      const applied = Schema.decodeUnknownSync(SourceRemovalResultSchema)({
-        kind: "source-removal-application",
-        version: 1,
-        source: plan.source,
-        removal: removalResult([appliedOutcomeOf(blockedOf(foreign))], {
-          pendingRemovals: [
-            pendingOf(foreign, "clean", { _tag: "blocked", message: "in the way" }),
-          ],
-        }),
+      const result = removalResult([appliedOutcomeOf(blockedOf(foreign))], {
+        pendingRemovals: [pendingOf(foreign, "clean", { _tag: "blocked", message: "in the way" })],
       });
-      const envelope = registrationEnvelope("source remove", plan, applied);
+      const envelope = sourceEnvelope(sourcePlan([blockedOf(foreign)]), result);
       expect(envelope.status).toBe("partial");
       const output = render(envelope);
       expect(statementOf(output)).toContain(
@@ -1305,23 +1205,17 @@ describe("source remove", () => {
   );
 
   it("keeps the view contract", () => {
-    expectViewContract(registrationEnvelope("source remove", sourcePlan([removeOf(review)])));
+    expectViewContract(sourceEnvelope(sourcePlan([removeOf(review)])));
   });
 
   it("names the hooks whose settings entries stay until a sync of every target", () => {
     const plan = sourcePlan([], { hookEntriesKept: [keptHooks("/home/me/.claude/settings.json")] });
-    const preview = render(registrationEnvelope("source remove", plan));
+    const preview = render(sourceEnvelope(plan));
     expect(flat(preview)).toContain(
       "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes those that no other picked hook needs, once the source is removed.",
     );
     expect(hintsIn(preview)).toEqual(["tack source remove brain --apply"]);
-    const applied = Schema.decodeUnknownSync(SourceRemovalResultSchema)({
-      kind: "source-removal-application",
-      version: 1,
-      source: plan.source,
-      removal: removalResult([]),
-    });
-    const output = render(registrationEnvelope("source remove", plan, applied));
+    const output = render(sourceEnvelope(plan, removalResult([])));
     expect(flat(output)).toContain(
       "Hook entries stay in /home/me/.claude/settings.json and keep running: fmt, guard. The next `tack sync --all --apply` removes those that no other picked hook needs.",
     );
@@ -1329,35 +1223,23 @@ describe("source remove", () => {
   });
 
   it("says that the user's resources skill lists a source when the plan says so, until the next user sync", () => {
-    const plan = sourcePlan([removeOf(evidence("u1", userTarget, "codex"))], {
+    const userLink = removeOf(evidence("u1", userTarget, "codex"));
+    const plan = sourcePlan([userLink], {
       profileApplications: [],
       dependants: [],
       listedForUser: true,
     });
     const line =
       "The skill tack-user-resources still lists this source until the next `tack sync --user --apply` rewrites it.";
-    expect(flat(render(registrationEnvelope("source remove", plan)))).toContain(line);
-    const applied = Schema.decodeUnknownSync(SourceRemovalResultSchema)({
-      kind: "source-removal-application",
-      version: 1,
-      source: plan.source,
-      removal: removalResult([appliedOutcomeOf(removeOf(evidence("u1", userTarget, "codex")))]),
-    });
-    const output = render(registrationEnvelope("source remove", plan, applied));
+    expect(flat(render(sourceEnvelope(plan)))).toContain(line);
+    const output = render(sourceEnvelope(plan, removalResult([appliedOutcomeOf(userLink)])));
     expect(flat(output)).toContain(line);
     expect(hintsIn(output)).toEqual(["tack sync --user --apply"]);
     // A plan that does not say so, such as of a source linked for the user while that skill is
     // excluded or not linked, has no such line.
-    expect(
-      flat(
-        render(
-          registrationEnvelope(
-            "source remove",
-            sourcePlan([removeOf(evidence("u1", userTarget, "codex"))]),
-          ),
-        ),
-      ),
-    ).not.toContain("tack-user-resources");
+    expect(flat(render(sourceEnvelope(sourcePlan([userLink]))))).not.toContain(
+      "tack-user-resources",
+    );
   });
 
   it("keeps the exclude of a guidance skill whose source Tack cannot tell, and says so", () => {
@@ -1370,7 +1252,7 @@ describe("source remove", () => {
         },
       ],
     });
-    expect(flat(render(registrationEnvelope("source remove", plan)))).toContain(
+    expect(flat(render(sourceEnvelope(plan)))).toContain(
       "The exclude of lost-guidance-tk in project demo stays: Tack cannot tell whether it is this source's guidance skill.",
     );
   });
@@ -1381,14 +1263,14 @@ describe("source remove", () => {
       ...names.map((name) => removeOf(evidence(name))),
       removeOf(evidence("u1", userTarget, "codex")),
     ]);
-    const output = render(registrationEnvelope("source remove", plan));
+    const output = render(sourceEnvelope(plan));
     const rows = lines(output);
     expect(rows).toContain("Scope  every project and the user target");
     expect(rows).toContain("claude → demo · 11 to remove");
     expect(rows).toContain("codex → user · 1 to remove");
     expect(rows).toContain("  2 more; use --details");
     expect(output).not.toContain("/home/me/demo/.claude/skills/s9");
-    const detailed = renderView(registrationEnvelope("source remove", plan), { details: true });
+    const detailed = renderView(sourceEnvelope(plan), { details: true });
     expect(detailed).not.toContain("more; use --details");
     expect(detailed).toContain("/home/me/demo/.claude/skills/s9");
   });
@@ -1398,9 +1280,7 @@ describe("source remove", () => {
     { targets: "several targets", others: [removeOf(evidence("u1", userTarget, "codex"))] },
   ])("names a link by its path in a plan of $targets", ({ others }) => {
     const plan = sourcePlan([removeOf(review), ...others]);
-    const output = flat(
-      renderView(registrationEnvelope("source remove", plan), { views, width: 160 }),
-    );
+    const output = flat(renderView(sourceEnvelope(plan), { views, width: 160 }));
     expect(output).toContain("− remove /home/me/demo/.claude/skills/review ");
     expect(output).not.toContain("demo:.claude");
   });
@@ -1430,12 +1310,23 @@ describe("project remove", () => {
       },
       ...extra,
     });
+  const projectEnvelope = (plan: ProjectRemovalPlan, removal?: RemovalResult) =>
+    removalEnvelope(
+      "project remove",
+      plan,
+      removal === undefined
+        ? undefined
+        : Schema.decodeUnknownSync(ProjectRemovalResultSchema)({
+            kind: "project-removal-application",
+            version: 1,
+            project: "demo",
+            removal,
+          }),
+    );
 
   it.effect("previews the cleanup and the project's intent", () =>
     Effect.gen(function* () {
-      const output = render(
-        registrationEnvelope("project remove", projectPlan([removeOf(review)])),
-      );
+      const output = render(projectEnvelope(projectPlan([removeOf(review)])));
       expect(lines(output)[0]).toBe("tack project remove · project demo · ✓ success");
       expect(lines(output)).toContain("Scope  every root of project demo");
       expect(lines(output)).toContain("claude → demo · 1 to remove");
@@ -1456,32 +1347,23 @@ describe("project remove", () => {
   it("says when the project holds nothing but its registration", () => {
     const plan = projectPlan([], { picks: [], docsAttachments: [], profileLayers: [] });
     const { profileApplication: _dropped, ...withoutApplication } = plan;
-    const output = render(registrationEnvelope("project remove", withoutApplication));
+    const output = render(projectEnvelope(withoutApplication));
     expect(statementOf(output)).toBe(
       "Preview only: nothing was written. The project holds no links, picks or docs attachments.",
     );
   });
 
   it("keeps a blocked project and names the second apply", () => {
-    const plan = projectPlan([blockedOf(foreign)]);
-    const applied = Schema.decodeUnknownSync(ProjectRemovalResultSchema)({
-      kind: "project-removal-application",
-      version: 1,
-      project: "demo",
-      removal: removalResult([appliedOutcomeOf(blockedOf(foreign))], {
-        pendingRemovals: [
-          pendingOf(foreign, "project-removal", { _tag: "blocked", message: "in the way" }),
-        ],
-      }),
+    const result = removalResult([appliedOutcomeOf(blockedOf(foreign))], {
+      pendingRemovals: [
+        pendingOf(foreign, "project-removal", { _tag: "blocked", message: "in the way" }),
+      ],
     });
-    const output = render(registrationEnvelope("project remove", plan, applied));
+    const output = render(projectEnvelope(projectPlan([blockedOf(foreign)]), result));
     expect(statementOf(output)).toContain("project kept until its cleanup settles.");
     expect(hintsIn(output)).toEqual(["tack project remove demo --apply"]);
-    const finished = Schema.decodeUnknownSync(ProjectRemovalResultSchema)({
-      ...applied,
-      removal: removalResult([], { finalizedProject: true }),
-    });
-    const done = render(registrationEnvelope("project remove", projectPlan([]), finished));
+    const finished = removalResult([], { finalizedProject: true });
+    const done = render(projectEnvelope(projectPlan([]), finished));
     expect(statementOf(done)).toBe(
       "Applied: 1 project registration removed, 1 pick deleted, 1 docs attachment detached.",
     );
@@ -1489,14 +1371,14 @@ describe("project remove", () => {
   });
 
   it("keeps the view contract", () => {
-    expectViewContract(registrationEnvelope("project remove", projectPlan([removeOf(review)])));
+    expectViewContract(projectEnvelope(projectPlan([removeOf(review)])));
   });
 
   it("names the hooks whose settings entries stay until the project is registered again", () => {
     const plan = projectPlan([], {
       hookEntriesKept: [keptHooks("/home/me/demo/.claude/settings.local.json")],
     });
-    expect(flat(render(registrationEnvelope("project remove", plan)))).toContain(
+    expect(flat(render(projectEnvelope(plan)))).toContain(
       "Hook entries stay in /home/me/demo/.claude/settings.local.json and keep running: fmt, guard. They stay until project demo is registered again, until `tack state clean --all --apply` takes them out with every managed link, or until you remove them by hand.",
     );
   });
@@ -1505,21 +1387,12 @@ describe("project remove", () => {
     const own = { ...keptHooks("/home/me/.codex/hooks.json"), sharedFile: "user-file" } as const;
     const leaves =
       "Hook entries stay in /home/me/.codex/hooks.json and keep running: fmt, guard. They stay until `tack sync --user --apply` or `tack sync --all --apply` takes them out, except those of a hook you also picked for yourself.";
-    const alone = flat(
-      render(registrationEnvelope("project remove", projectPlan([], { hookEntriesKept: [own] }))),
-    );
+    const leaving = (...hookEntriesKept: NonNullable<ProjectRemovalPlan["hookEntriesKept"]>) =>
+      flat(render(projectEnvelope(projectPlan([], { hookEntriesKept }))));
+    const alone = leaving(own);
     expect(alone).toContain(leaves);
     expect(alone).not.toContain("is registered again");
-    const both = flat(
-      render(
-        registrationEnvelope(
-          "project remove",
-          projectPlan([], {
-            hookEntriesKept: [keptHooks("/home/me/demo/.claude/settings.local.json"), own],
-          }),
-        ),
-      ),
-    );
+    const both = leaving(keptHooks("/home/me/demo/.claude/settings.local.json"), own);
     expect(both).toContain("They stay until project demo is registered again");
     expect(both).toContain(leaves);
   });
@@ -1636,21 +1509,11 @@ describe("sync", () => {
       expect(statementOf(output)).toBe(
         "Preview only: nothing was written. 1 docs link to create, 1 docs link to remove, 1 docs link unchanged, 1 docs conflict.",
       );
-      expectRow(
-        output,
-        `+ create /home/me/demo/docs/guide docs ${sourceRegistrationId}:guide · project demo`,
-      );
-      expectRow(
-        output,
-        `− remove /home/me/demo/docs/old docs ${sourceRegistrationId}:old · project demo`,
-      );
-      expectRow(
-        output,
-        `· keep /home/me/demo/docs/keep docs ${sourceRegistrationId}:keep · project demo`,
-      );
+      expectRow(output, `+ create ${docsLinkRow("guide")}`);
+      expectRow(output, `− remove ${docsLinkRow("old")}`);
+      expectRow(output, `· keep ${docsLinkRow("keep")}`);
       expect(output).toContain("conflict: Existing entries are not adopted or overwritten.");
       expect(rows).toContain("Issues");
-      expect(output).toContain("docs-resource-unavailable");
       expect(output).toContain("docs-resource-unavailable");
       // The preview planned docs only, so the apply command must not widen it to harness links.
       expect(hintsIn(output)).toEqual(["tack sync --project demo --no-adapters --apply"]);
@@ -1681,10 +1544,7 @@ describe("sync", () => {
       expect(statementOf(output)).toBe(
         "Applied: 1 docs link created, 1 docs link unchanged, 1 docs link failed, 1 docs link skipped (conflict).",
       );
-      expectRow(
-        output,
-        `✓ applied create /home/me/demo/docs/guide docs ${sourceRegistrationId}:guide · project demo`,
-      );
+      expectRow(output, `✓ applied create ${docsLinkRow("guide")}`);
       expect(output).toContain(
         "failed: The destination changed after planning; retry reconciliation.",
       );
@@ -2024,18 +1884,12 @@ describe("project refresh", () => {
   });
 
   const handoffRoot = "/home/me/workspace-old";
-  const handoffLink = evidence("review", {
-    _tag: "project-root",
-    canonicalPath: handoffRoot,
-    projectName: "workspace",
-  });
+  const handoffTarget = targetProject("workspace", handoffRoot);
+  const handoffLink = evidence("review", handoffTarget);
   const handoffPlan = refreshPlan({
     project: {
-      additions: ["/home/me/workspace-feature"],
       expectedManagedLinks: [handoffLink],
       expectedProject: workspaceRecord(["/home/me/workspace", handoffRoot]),
-      observedRoots: ["/home/me/workspace", "/home/me/workspace-feature"],
-      reactivations: [],
       removals: [
         {
           action: "handoff",
@@ -2047,32 +1901,12 @@ describe("project refresh", () => {
       ],
     },
     removals: [
-      removalPlan(
-        {
-          _tag: "retry-targets",
-          targets: [{ _tag: "project-root", canonicalPath: handoffRoot, projectName: "workspace" }],
-        },
-        [
-          removeOf(handoffLink),
-          blockedOf(
-            evidence("foreign", {
-              _tag: "project-root",
-              canonicalPath: handoffRoot,
-              projectName: "workspace",
-            }),
-          ),
-        ],
-      ),
+      removalPlan({ _tag: "retry-targets", targets: [handoffTarget] }, [
+        removeOf(handoffLink),
+        blockedOf(evidence("foreign", handoffTarget)),
+      ]),
     ],
-    mounts: [
-      {
-        actions: [{ action: "create", evidence: mountLink("workspace", "/home/me/workspace") }],
-        complete: true,
-        issues: [],
-        kind: "mount-plan",
-        owner: "docs",
-      },
-    ],
+    mounts: [docsReport([{ action: "create", evidence: mountLink("workspace") }])],
   });
 
   it.effect("previews root changes, the cleanup and the docs links it mounts", () =>
@@ -2088,15 +1922,9 @@ describe("project refresh", () => {
       expectRow(output, "+ add /home/me/workspace-feature");
       expectRow(output, "− handoff /home/me/workspace-old has managed links · root unreachable");
       expect(rows).toContain("Cleanup targets");
-      expectRow(
-        output,
-        `− remove /home/me/workspace-old/.claude/skills/review skill ${sourceRegistrationId}:review · claude`,
-      );
+      expectRow(output, `− remove ${linkRow("review", "/home/me/workspace-old")}`);
       expect(rows).toContain("Docs links");
-      expectRow(
-        output,
-        `+ create /home/me/workspace/docs/guide docs ${sourceRegistrationId}:guide · project workspace`,
-      );
+      expectRow(output, `+ create ${docsLinkRow("guide", "workspace")}`);
       expect(hintsIn(output)).toEqual([
         "tack project refresh --project workspace --apply",
         "tack status --project workspace",
@@ -2132,23 +1960,14 @@ describe("project refresh", () => {
       if (removalPlanned === undefined) throw new Error("The fixture plans one cleanup.");
       const applied = refreshResult({
         mounts: [
-          {
-            actions: [
-              {
-                _tag: "failed",
-                action: {
-                  action: "create",
-                  evidence: mountLink("workspace", "/home/me/workspace"),
-                },
-                code: "docs-destination-changed",
-                message: "The destination changed before mutation; retry reconciliation.",
-              },
-            ],
-            complete: false,
-            issues: [],
-            kind: "mount-application",
-            owner: "docs",
-          },
+          docsApplication([
+            {
+              _tag: "failed",
+              action: { action: "create", evidence: mountLink("workspace") },
+              code: "docs-destination-changed",
+              message: "The destination changed before mutation; retry reconciliation.",
+            },
+          ]),
         ],
         refresh: {
           changes: [
@@ -2166,12 +1985,7 @@ describe("project refresh", () => {
           removalResult(
             removalPlanned.actions.map((action) =>
               action._tag === "remove"
-                ? {
-                    _tag: "failed" as const,
-                    action,
-                    code: "filesystem-failure" as const,
-                    message: "EACCES: permission denied",
-                  }
+                ? failedOutcomeOf(action, "EACCES: permission denied")
                 : appliedOutcomeOf(action),
             ),
             {
@@ -2297,7 +2111,7 @@ describe("undecodable payloads", () => {
       }
     }
     // A readable plan with an unreadable application is declined too.
-    const cleaned = cleanupEnvelope("state-clean", mixedPlan, undefined, projectSelection);
+    const cleaned = cleanDemo(mixedPlan);
     expect(
       renderDedicated({ ...cleaned, applied: { kind: "other" } }, styleOf(), allViews),
     ).toBeUndefined();
