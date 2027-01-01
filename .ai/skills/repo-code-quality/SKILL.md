@@ -123,7 +123,7 @@ The main modules of the CLI kit:
 - Runners: `tack-process.ts` spawns an isolated Tack (`runTack`, `tackEnvironment`), `host-runner.ts` runs it in process (`runHost`, `runTackInProcess`), `process.ts` runs any other process. `envelope.ts` decodes the envelope; its `expectSuccess` and `expectPartial` assert the exit status, an empty stderr and the run's classification.
 - Git: `git.ts` is the fixture Git runner, which refuses a push, remote or clone outside the temporary folder; `fake-git.ts`, `git-remote-fixture.ts`, and `git-shim.ts` (a logging, failing or slow `git` on a spawned Tack's `PATH`).
 - Layers and fakes: `live-test-layer.ts`, `faults.ts` (file-system faults and stalls), `forge-provider.ts`, `file-system-contract.ts`.
-- Builders and worlds: `source-tree.ts` (`write`, `skillText`, `seedSource`), `state-fixture.ts` (`withStateFixture`, `evidenceFor`), `profile-fixture.ts`, `bundle-fixture.ts`, and the worlds that seed through `seedSource`: `tack-world.ts` (`withTackWorld`), `docs-world.ts`, `import-world.ts`, `builtin-world.ts`.
+- Builders and worlds: `source-tree.ts` (`write`, `skillText`, `seedSource`), `state-fixture.ts` (`withStateFixture`, `evidenceFor`), `profile-fixture.ts`, `bundle-fixture.ts`, and the worlds that seed through `seedSource`: `tack-world.ts` (`withTackWorld`, and `onTackWorld`, which also gives the test body the commands and file writes it repeats), `docs-world.ts`, `import-world.ts`, `builtin-world.ts`.
 
 ### Coverage
 

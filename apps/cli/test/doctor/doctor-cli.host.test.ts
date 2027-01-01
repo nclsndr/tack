@@ -1,23 +1,22 @@
-import { bareSkillText, skillText } from "#test/support/source-tree.ts";
-import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
+import { bareSkillText, declare, skillText } from "#test/support/source-tree.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { type TackRun } from "#test/support/tack-process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
-import { recordFilesOf, type SkillFile } from "../../src/features/imports/import-files.ts";
+import { recordFilesOf } from "../../src/features/imports/import-files.ts";
 import { writeImports } from "../../src/features/imports/import-write.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+import { onTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 const decodeReport = Schema.decodeUnknownSync(DoctorReportSchema, { onExcessProperty: "error" });
 const doctorOf = (result: TackRun) => {
   expect(result.stderr).toBe("");
   const envelope = decodeEnvelope(result.stdout);
-  return { envelope, report: decodeReport(envelope.result), exitCode: result.exitCode };
+  const report = decodeReport(envelope.result);
+  const check = (id: string) => report.checks.find((candidate) => candidate.id === id);
+  return { envelope, report, check, exitCode: result.exitCode };
 };
-
-const outcomeOf = (report: ReturnType<typeof decodeReport>, id: string) =>
-  report.checks.find((check) => check.id === id);
 
 const snapshot = Effect.fnUntraced(function* (fixture: TackWorld) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -36,329 +35,229 @@ const snapshot = Effect.fnUntraced(function* (fixture: TackWorld) {
   );
 });
 
+/** A declaration of the world's skills without its guidance, followed by the given lines. */
+const declaration = (...lines: ReadonlyArray<string>) =>
+  declare("source", "skills:", "  - path: skills", ...lines);
+
 // The doctor command's process-level smoke test is in `doctor.system.test.ts`.
 it.layer(LiveTestLayer)("doctor", (doctorIt) => {
   doctorIt.effect(
     "is healthy on delivered links, built-in skills included, and changes nothing",
     () =>
-      withTackWorld((fixture) =>
-        Effect.gen(function* () {
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
-          expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
-          expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
-          const before = yield* snapshot(fixture);
-          const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-          expect(exitCode).toBe(0);
-          expect(outcomeOf(report, "state")?.outcome).toBe("ok");
-          expect(outcomeOf(report, "projects")?.outcome).toBe("ok");
-          expect(outcomeOf(report, "links")?.outcome).toBe("ok");
-          expect(report.summary.failed).toBe(0);
-          expect(yield* snapshot(fixture)).toEqual(before);
-        }),
-      ),
+      onTackWorld(function* ({ must, tack, ...world }) {
+        yield* must("adapter", "enable", "codex", "--apply");
+        yield* must("sync", "--project", "workspace", "--apply");
+        yield* must("sync", "--user", "--apply");
+        const before = yield* snapshot(world);
+        const { report, check, exitCode } = doctorOf(yield* tack("doctor"));
+        expect(exitCode).toBe(0);
+        expect(check("state")?.outcome).toBe("ok");
+        expect(check("projects")?.outcome).toBe("ok");
+        expect(check("links")?.outcome).toBe("ok");
+        expect(report.summary.failed).toBe(0);
+        expect(yield* snapshot(world)).toEqual(before);
+      }),
   );
 
   doctorIt.effect("checks imported skills, treating local edits as information", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const files: ReadonlyArray<SkillFile> = [
-          {
-            path: "SKILL.md",
-            bytes: new TextEncoder().encode(bareSkillText("pdf")),
-            executable: false,
-          },
-        ];
-        const recorded = recordFilesOf(files);
-        yield* writeImports(fixture.sourceDirectory, [
-          {
-            name: "pdf",
+    onTackWorld(function* ({ fs, path, sourceDirectory, stateDirectory, tack, writeSource }) {
+      const files = [
+        {
+          path: "SKILL.md",
+          bytes: new TextEncoder().encode(bareSkillText("pdf")),
+          executable: false,
+        },
+      ];
+      const recorded = recordFilesOf(files);
+      yield* writeImports(sourceDirectory, [
+        {
+          name: "pdf",
+          path: "skills/pdf",
+          files,
+          newFolders: [],
+          record: {
             path: "skills/pdf",
-            files,
-            newFolders: [],
-            record: {
-              path: "skills/pdf",
-              location: "github:acme/skills",
-              transport: "https",
-              "ref-kind": "default",
-              revision: "a".repeat(40),
-              "upstream-path": "skills/pdf",
-              "upstream-tree": "b".repeat(40),
-              "imported-at": "2026-11-11T12:40:00Z",
-              digest: recorded.digest,
-              files: recorded.files,
-            },
+            location: "github:acme/skills",
+            transport: "https",
+            "ref-kind": "default",
+            revision: "a".repeat(40),
+            "upstream-path": "skills/pdf",
+            "upstream-tree": "b".repeat(40),
+            "imported-at": "2026-11-11T12:40:00Z",
+            digest: recorded.digest,
+            files: recorded.files,
           },
-        ]);
-        const quiet = doctorOf(yield* hostTack(fixture, ["doctor"])).report;
-        expect(outcomeOf(quiet, "imports")).toMatchObject({
-          outcome: "ok",
-          message: expect.stringContaining("1 imported skill, all present and cataloged"),
-        });
-        yield* fs.writeFileString(
-          path.join(fixture.sourceDirectory, "skills/pdf/SKILL.md"),
-          skillText("pdf", { description: "edited", body: "" }),
-        );
-        const edited = doctorOf(yield* hostTack(fixture, ["doctor"])).report;
-        expect(outcomeOf(edited, "imports")).toMatchObject({ outcome: "ok" });
-        yield* fs.remove(path.join(fixture.sourceDirectory, "skills/pdf"), { recursive: true });
-        const { report } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(outcomeOf(report, "imports")).toMatchObject({
-          outcome: "failed",
-          subjects: [expect.stringMatching(/:pdf$/)],
-          next: [
-            "tack",
-            "import",
-            "remove",
-            expect.stringMatching(/:pdf$/),
-            "--state-dir",
-            fixture.stateDirectory,
-          ],
-        });
-      }),
-    ),
+        },
+      ]);
+      expect(doctorOf(yield* tack("doctor")).check("imports")).toMatchObject({
+        outcome: "ok",
+        message: expect.stringContaining("1 imported skill, all present and cataloged"),
+      });
+      yield* writeSource({
+        "skills/pdf/SKILL.md": skillText("pdf", { description: "edited", body: "" }),
+      });
+      expect(doctorOf(yield* tack("doctor")).check("imports")).toMatchObject({ outcome: "ok" });
+      yield* fs.remove(path.join(sourceDirectory, "skills/pdf"), { recursive: true });
+      const pdf = expect.stringMatching(/:pdf$/);
+      expect(doctorOf(yield* tack("doctor")).check("imports")).toMatchObject({
+        outcome: "failed",
+        subjects: [pdf],
+        next: ["tack", "import", "remove", pdf, "--state-dir", stateDirectory],
+      });
+    }),
   );
 
   doctorIt.effect("warns about a source that declares nothing without failing the report", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* fs.remove(path.join(fixture.sourceDirectory, "skills"), { recursive: true });
-        yield* fs.writeFileString(
-          path.join(fixture.sourceDirectory, "tack.yaml"),
-          "version: 1\nname: source\n",
-        );
-        const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(exitCode).toBe(0);
-        expect(outcomeOf(report, "sources")).toMatchObject({
-          outcome: "warning",
-          message: expect.stringContaining("manage-tack-sources"),
-          subjects: [fixture.sourceDirectory],
-        });
-      }),
-    ),
+    onTackWorld(function* ({ fs, path, sourceDirectory, tack, writeSource }) {
+      yield* fs.remove(path.join(sourceDirectory, "skills"), { recursive: true });
+      yield* writeSource({ "tack.yaml": declare("source") });
+      const { check, exitCode } = doctorOf(yield* tack("doctor"));
+      expect(exitCode).toBe(0);
+      expect(check("sources")).toMatchObject({
+        outcome: "warning",
+        message: expect.stringContaining("manage-tack-sources"),
+        subjects: [sourceDirectory],
+      });
+    }),
   );
 
   doctorIt.effect(
     "fails the sources check for a source with undeclared resource folders and carries its message",
     () =>
-      withTackWorld((fixture) =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          yield* fs.writeFileString(
-            path.join(fixture.sourceDirectory, "tack.yaml"),
-            "version: 1\nname: source\n",
-          );
-          const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-          expect(exitCode).toBe(1);
-          expect(outcomeOf(report, "sources")).toMatchObject({
-            outcome: "failed",
-            message: expect.stringContaining("Tack reads resources only from declarations"),
-          });
-          expect(outcomeOf(report, "sources")?.message).toContain("`skills/`");
-        }),
-      ),
+      onTackWorld(function* ({ tack, writeSource }) {
+        yield* writeSource({ "tack.yaml": declare("source") });
+        const { check, exitCode } = doctorOf(yield* tack("doctor"));
+        expect(exitCode).toBe(1);
+        expect(check("sources")).toMatchObject({
+          outcome: "failed",
+          message: expect.stringContaining("Tack reads resources only from declarations"),
+        });
+        expect(check("sources")?.message).toContain("`skills/`");
+      }),
   );
 
   doctorIt.effect("groups declaration problems per source in the sources check", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* fs.writeFileString(
-          path.join(fixture.sourceDirectory, "tack.yaml"),
-          "version: 1\nname: source\nskills:\n  - path: skills\n  - path: nowhere\n  - pth: typo\n",
-        );
-        yield* fs.makeDirectory(path.join(fixture.sourceDirectory, "skills", "broken"));
-        yield* fs.writeFileString(
-          path.join(fixture.sourceDirectory, "skills", "broken", "SKILL.md"),
-          "no frontmatter",
-        );
-        const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(exitCode).toBe(0);
-        const sources = outcomeOf(report, "sources");
-        expect(sources).toMatchObject({
-          outcome: "warning",
-          subjects: [fixture.sourceDirectory],
-          next: ["tack", "catalog", "--state-dir", fixture.stateDirectory],
-        });
-        expect(sources?.message).toContain("3 catalog candidates quarantined in 1 source");
-        expect(sources?.message).toContain("2 declaration problems");
-        expect(sources?.message).toContain("1 other problem");
-      }),
-    ),
+    onTackWorld(function* ({ sourceDirectory, stateDirectory, tack, writeSource }) {
+      yield* writeSource({
+        "tack.yaml": declaration("  - path: nowhere", "  - pth: typo"),
+        "skills/broken/SKILL.md": "no frontmatter",
+      });
+      const { check, exitCode } = doctorOf(yield* tack("doctor"));
+      expect(exitCode).toBe(0);
+      expect(check("sources")).toMatchObject({
+        outcome: "warning",
+        subjects: [sourceDirectory],
+        next: ["tack", "catalog", "--state-dir", stateDirectory],
+      });
+      const message = check("sources")?.message;
+      expect(message).toContain("3 catalog candidates quarantined in 1 source");
+      expect(message).toContain("2 declaration problems");
+      expect(message).toContain("1 other problem");
+    }),
   );
 
   doctorIt.effect(
     "reports every pick as pinned and names dependency sources that need registration",
     () =>
-      withTackWorld((fixture) =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          expectSuccess(
-            yield* hostTack(fixture, [
-              "pick",
-              "include",
-              "source:skill:valid",
-              "--project",
-              "workspace",
-            ]),
-          );
-          yield* fs.writeFileString(
-            path.join(fixture.sourceDirectory, "tack.yaml"),
-            "version: 1\nname: source\nskills:\n  - path: skills\ndepends-on:\n  - missing\n",
-          );
-          yield* fs.makeDirectory(path.join(fixture.sourceDirectory, "skills", "needs-lint"));
-          yield* fs.writeFileString(
-            path.join(fixture.sourceDirectory, "skills", "needs-lint", "SKILL.md"),
-            skillText("needs-lint", {
-              description: "Needs lint",
-              tack: ["dependencies:", "  - missing:skill:lint"],
-              body: "",
-            }),
-          );
-          const { report } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-          expect(outcomeOf(report, "unregistered-dependency-source")).toMatchObject({
-            outcome: "warning",
-            message: expect.stringContaining("tack source add"),
-          });
-        }),
-      ),
+      onTackWorld(function* ({ must, tack, writeSource }) {
+        yield* must("pick", "include", "source:skill:valid", "--project", "workspace");
+        yield* writeSource({
+          "tack.yaml": declaration("depends-on:", "  - missing"),
+          "skills/needs-lint/SKILL.md": skillText("needs-lint", {
+            description: "Needs lint",
+            tack: ["dependencies:", "  - missing:skill:lint"],
+            body: "",
+          }),
+        });
+        const { check } = doctorOf(yield* tack("doctor"));
+        expect(check("unregistered-dependency-source")).toMatchObject({
+          outcome: "warning",
+          message: expect.stringContaining("tack source add"),
+        });
+      }),
   );
 
   doctorIt.effect("fails on a drifted link, names the project preview and exits 1", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
-        expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
-        expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
-        const link = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
-        yield* fileSystem.remove(link);
-        yield* fileSystem.symlink(fixture.repositoryRoot, link);
-        const before = yield* snapshot(fixture);
-        const { envelope, report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(exitCode).toBe(1);
-        expect(envelope).toMatchObject({ classification: "domain", status: "failure" });
-        expect(envelope.diagnostics).toEqual([
-          expect.objectContaining({ code: "doctor-check-failed", details: { check: "links" } }),
-        ]);
-        expect(outcomeOf(report, "links")).toMatchObject({
-          outcome: "failed",
-          subjects: ["workspace"],
-          next: ["tack", "sync", "--project", "workspace", "--state-dir", fixture.stateDirectory],
-        });
-        expect(outcomeOf(report, "projects")?.outcome).toBe("ok");
-        expect(yield* snapshot(fixture)).toEqual(before);
-        expect(yield* fileSystem.readLink(link)).toBe(fixture.repositoryRoot);
-      }),
-    ),
+    onTackWorld(function* ({ fs, must, path, tack, ...world }) {
+      yield* must("adapter", "enable", "codex", "--apply");
+      yield* must("sync", "--project", "workspace", "--apply");
+      yield* must("sync", "--user", "--apply");
+      const link = path.join(world.primaryRoot, ".agents", "skills", "valid");
+      yield* fs.remove(link);
+      yield* fs.symlink(world.repositoryRoot, link);
+      const before = yield* snapshot(world);
+      const { envelope, check, exitCode } = doctorOf(yield* tack("doctor"));
+      expect(exitCode).toBe(1);
+      expect(envelope).toMatchObject({ classification: "domain", status: "failure" });
+      expect(envelope.diagnostics).toEqual([
+        expect.objectContaining({ code: "doctor-check-failed", details: { check: "links" } }),
+      ]);
+      expect(check("links")).toMatchObject({
+        outcome: "failed",
+        subjects: ["workspace"],
+        next: ["tack", "sync", "--project", "workspace", "--state-dir", world.stateDirectory],
+      });
+      expect(check("projects")?.outcome).toBe("ok");
+      expect(yield* snapshot(world)).toEqual(before);
+      expect(yield* fs.readLink(link)).toBe(world.repositoryRoot);
+    }),
   );
 
   doctorIt.effect("points an unmounted attached docs resource at its mount preview", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* fileSystem.makeDirectory(path.join(fixture.sourceDirectory, "notes"), {
-          recursive: true,
-        });
-        yield* fileSystem.writeFileString(
-          path.join(fixture.sourceDirectory, "notes", "a.md"),
-          "# A\n",
-        );
-        yield* fileSystem.writeFileString(
-          path.join(fixture.sourceDirectory, "tack.yaml"),
-          "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: notes\n    path: notes\n",
-        );
-        expectSuccess(
-          yield* hostTack(fixture, ["docs", "attach", "notes", "--project", "workspace"]),
-        );
-        const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(exitCode).toBe(0);
-        expect(outcomeOf(report, "docs")).toMatchObject({
-          outcome: "warning",
-          subjects: ["workspace"],
-          next: ["tack", "sync", "--project", "workspace", "--state-dir", fixture.stateDirectory],
-        });
-      }),
-    ),
+    onTackWorld(function* ({ must, stateDirectory, tack, writeSource }) {
+      yield* writeSource({
+        "notes/a.md": "# A\n",
+        "tack.yaml": declaration("docs:", "  - name: notes", "    path: notes"),
+      });
+      yield* must("docs", "attach", "notes", "--project", "workspace");
+      const { check, exitCode } = doctorOf(yield* tack("doctor"));
+      expect(exitCode).toBe(0);
+      expect(check("docs")).toMatchObject({
+        outcome: "warning",
+        subjects: ["workspace"],
+        next: ["tack", "sync", "--project", "workspace", "--state-dir", stateDirectory],
+      });
+    }),
   );
 
   doctorIt.effect("fails on a docs resource whose reader configuration is broken", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* fileSystem.makeDirectory(path.join(fixture.sourceDirectory, "broken"), {
-          recursive: true,
-        });
-        yield* fileSystem.writeFileString(
-          path.join(fixture.sourceDirectory, "broken", "a.md"),
-          "# A\n",
-        );
-        yield* fileSystem.writeFileString(
-          path.join(fixture.sourceDirectory, "broken.reader.yaml"),
-          "version: 1\ncontent: [unterminated\n",
-        );
-        yield* fileSystem.writeFileString(
-          path.join(fixture.sourceDirectory, "tack.yaml"),
-          "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: broken\n    path: broken\n    reader: broken.reader.yaml\n",
-        );
-        expectSuccess(
-          yield* hostTack(fixture, ["docs", "attach", "broken", "--project", "workspace"]),
-        );
-        const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(exitCode).toBe(1);
-        expect(outcomeOf(report, "docs")).toMatchObject({
-          outcome: "failed",
-          subjects: ["workspace"],
-        });
-      }),
-    ),
+    onTackWorld(function* ({ must, tack, writeSource }) {
+      yield* writeSource({
+        "broken/a.md": "# A\n",
+        "broken.reader.yaml": "version: 1\ncontent: [unterminated\n",
+        "tack.yaml": declaration(
+          "docs:",
+          "  - name: broken",
+          "    path: broken",
+          "    reader: broken.reader.yaml",
+        ),
+      });
+      yield* must("docs", "attach", "broken", "--project", "workspace");
+      const { check, exitCode } = doctorOf(yield* tack("doctor"));
+      expect(exitCode).toBe(1);
+      expect(check("docs")).toMatchObject({ outcome: "failed", subjects: ["workspace"] });
+    }),
   );
 
   doctorIt.effect("fails the state check on a newer format and skips the rest", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* fileSystem.writeFileString(
-          path.join(fixture.stateDirectory, "state.json"),
-          '{"format":99,"data":{}}\n',
-        );
-        const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
-        expect(exitCode).toBe(1);
-        expect(outcomeOf(report, "state")).toMatchObject({
-          outcome: "failed",
-          next: ["tack", "upgrade"],
-        });
-        expect(outcomeOf(report, "links")?.outcome).toBe("skipped");
-      }),
-    ),
+    onTackWorld(function* ({ fs, stateDirectory, tack }) {
+      yield* fs.writeFileString(`${stateDirectory}/state.json`, '{"format":99,"data":{}}\n');
+      const { check, exitCode } = doctorOf(yield* tack("doctor"));
+      expect(exitCode).toBe(1);
+      expect(check("state")).toMatchObject({ outcome: "failed", next: ["tack", "upgrade"] });
+      expect(check("links")?.outcome).toBe("skipped");
+    }),
   );
 
   doctorIt.effect("exits 3 when the state document is corrupt", () =>
-    withTackWorld((fixture) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* fileSystem.writeFileString(
-          path.join(fixture.stateDirectory, "state.json"),
-          '{"format":1,',
-        );
-        const result = yield* hostTack(fixture, ["doctor"]);
-        expect(result.exitCode).toBe(3);
-        expect(decodeEnvelope(result.stdout)).toMatchObject({
-          classification: "persistence",
-          result: null,
-        });
-      }),
-    ),
+    onTackWorld(function* ({ fs, stateDirectory, tack }) {
+      yield* fs.writeFileString(`${stateDirectory}/state.json`, '{"format":1,');
+      const result = yield* tack("doctor");
+      expect(result.exitCode).toBe(3);
+      expect(decodeEnvelope(result.stdout)).toMatchObject({
+        classification: "persistence",
+        result: null,
+      });
+    }),
   );
 });
