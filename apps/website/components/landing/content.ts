@@ -11,19 +11,20 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI that combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.";
+  "Tack is an open-source CLI your agents use to manage your skills and harness setup: it combines the skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your team own, brings each to the agent harnesses, projects and Git worktrees that use it, and shows what it will link before it does.";
 
 /**
  * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
  * has an adapter for, the visual and the three messages. The messages go in audience order: a team,
- * then CI and remote agents, then one developer. Tack does not pull from Git, so the first one says
- * who does. `lights` names the parts of the visual each message lights. Text in `backticks` shows
- * as inline code.
+ * then CI and remote agents, then one developer. Each one says what to ask an agent, then what Tack
+ * does. Tack does not pull from Git, so the first one says who does. Tack prints a plan, and whether
+ * an agent asks before it applies one is up to the agent, so no line says that it waits. `lights`
+ * names the parts of the visual each message lights. Text in `backticks` shows as inline code.
  */
 export const hero = {
-  headline: "One setup. Every harness, project and worktree.",
+  headline: "The CLI your agents use to manage your skills and harness setup.",
   subhead:
-    "Combine your team's skills and docs with your own. Tack links them into every agent harness you use.",
+    "Tell your agent what you want. It runs Tack to combine your team's skills, hooks and docs with your own, and to put them where your harnesses read them, in each project and worktree.",
   free: ["Free and open source, MIT", "No account", "No telemetry"],
   agents: "Claude Code, Codex, Cursor, OpenCode, Pi, Copilot and more.",
   visual: {
@@ -37,18 +38,18 @@ export const hero = {
   },
   messages: [
     {
-      title: "Your team's skills come from Git",
-      text: "A teammate pushes, you run `git pull`, and every agent harness reads the new version. Tack links what is new after you confirm.",
+      title: "Ask for your team's skills",
+      text: '"Pull the team\'s skills and link what is new." Your agent runs `git pull` and Tack, and Tack shows the plan before it links.',
       lights: ["team", "agents"],
     },
     {
-      title: "The same set in CI and remote agents",
-      text: "A profile your team reviewed travels to a runner in one bundle file, with no source to fetch.",
+      title: "Ask for the same set in CI",
+      text: '"Pack our reviewed profile for the runner." Tack writes one bundle file, which sets it up there with no source to fetch.',
       lights: ["bundle"],
     },
     {
-      title: "Yours beside the team's",
-      text: "Alone or in a team, keep your skills once and link them into each project and worktree. Tack shows the links before it makes them.",
+      title: "Ask for your own beside the team's",
+      text: '"Use my review skill in this project too." Tack links it from the folder you keep it in, into the project and its worktrees.',
       lights: ["team", "yours", "agents"],
     },
   ],
@@ -58,7 +59,7 @@ export const hero = {
 export const docsHref = "/docs/";
 
 /** The landing page's title, for the browser tab and for a shared link. */
-export const pageTitle = "Tack: one setup for every harness, project and worktree";
+export const pageTitle = "Tack: the CLI your agents use to manage your skills and harness setup";
 
 /**
  * The story plate, right after the hero: the metaphor of what Tack does. The agent is the horse and
@@ -118,7 +119,7 @@ export const entryView = {
  * (skills and team docs) and two Git projects. The page says nothing about how it runs.
  */
 export const demo = {
-  heading: "See it run",
+  heading: "Watch an agent set it up",
   lead: "It opens with the prompt that Get started lets you copy.",
   yourTurn: "Your turn. Tab completes commands, flags and names; reset restores the machine.",
   screenLabel: "Demo terminal output",
@@ -157,7 +158,7 @@ export const features = {
   heading: "Share skills like code.",
   /** The features page's problem: the team's pain, then one developer's. */
   problem: intro.problem,
-  intro: "Six parts, each one sync away. Every part has its page section, with every command.",
+  intro: "Six parts, one CLI. Your agent runs it, and the features page has every command.",
   parts: [
     {
       id: "sources",
@@ -172,7 +173,7 @@ export const features = {
     {
       id: "agents",
       name: "Agent harnesses",
-      line: `Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode, Pi, and ${sharedAgents.rows.length} more agent harnesses that read the same folders.`,
+      line: `Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode, Pi, and ${sharedAgents.rows.length} more agent harnesses that read the same folders. All of them get skills; Claude Code also gets agent definitions, and Claude Code and Codex get hooks.`,
     },
     {
       id: "profiles",
@@ -236,6 +237,16 @@ export const getStarted = {
 
 /** Questions, from the common objections, the likeliest first. */
 export const questions = [
+  {
+    question: "Do I have to learn the commands?",
+    answer:
+      "No. tack init links Tack's own skills into each harness it enables, and they teach your agent to run it. Every step is still a plain command that you can read, run yourself or put in a script.",
+  },
+  {
+    question: "Does Tack manage my whole harness config?",
+    answer:
+      "No. It manages skills in every harness it has an adapter for, agent definitions in Claude Code, and hooks in Claude Code and Codex, with docs and scripts beside them. MCP servers, permissions, models and your AGENTS.md stay yours to edit.",
+  },
   {
     question: "I can symlink my skills myself.",
     answer:

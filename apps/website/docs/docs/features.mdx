@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Everything Tack does, in the six parts of the features page - sources, agent harnesses, projects, docs, scripts and profiles - with the command for each and every harness Tack reaches.
+description: What your agents can manage with Tack, in the six parts of the features page - sources, agent harnesses, projects, docs, scripts and profiles - with the command for each and every harness Tack reaches.
 ---
 
 # Features
@@ -80,8 +80,9 @@ Guides: [Choose what each project gets](./guides/choose-skills), [Add a worktree
 
 ## Agent harnesses
 
-**One skill, in every agent harness's folder.** Each harness looks for skills in its own folder.
-Tack links one skill folder into each of them, so an edit reaches every harness at once.
+**One skill, whatever harness reads it.** Agent harnesses read skills from a few folders: most read
+`.agents/skills`, Claude Code reads `.claude/skills`, and some read a folder of their own. Tack links
+one skill folder into the folder of each harness you turn on, so an edit reaches all of them at once.
 
 Tack has an adapter for eight agent harnesses. `tack init --adapter ID` enables the ones you name;
 without `--adapter`, a first `tack init` enables each one whose folder exists in your home.
@@ -223,7 +224,7 @@ Guide: [Run a script](./guides/run-a-script).
 | Leave cleanly              | `tack state reset --apply` removes every link and [hook entry](./reference/tack-yaml#hooks) Tack made, and its state. Your files stay.                                                                                                                                                                                                                                                                                                                                   | `tack state reset` |
 | Links, never copies        | Tack records every link it makes and removes only those. Files it did not make stay where they are. Only hooks are written, not linked: each harness reads them from a settings file, where Tack records its own entries. A project file your team may commit gets them only after you [turn that on for the project](./reference/commands/project#tack-project-hooks-enable).                                                                                           |                    |
 | Local and quiet            | Tack calls no model and has no telemetry. It reaches the network only for `tack import add` and `tack import check`.                                                                                                                                                                                                                                                                                                                                                     |                    |
-| Built for agents too       | Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.                                                                                                                                                                                                                                                                                                                    |                    |
+| Built for agents first     | Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.                                                                                                                                                                                                                                                                                                                    |                    |
 
 Guides: [Check health](./guides/check-health), [Remove a source, a project or Tack](./guides/remove).
 
@@ -241,6 +242,8 @@ Guides: [Check health](./guides/check-health), [Remove a source, a project or Ta
 
 - **Pull for you.** Teammates run `git pull`; Tack links what is on disk.
 - **Convert skills.** Every agent harness gets a link to the same `SKILL.md` folder.
+- **Manage the rest of a harness's config.** Permissions, models and `AGENTS.md` stay yours to edit.
+  In a settings file, Tack writes only hook entries.
 - **Find skills for you.** Tack runs no registry and no marketplace. Find a skill where you like,
   then `tack import add` keeps your own copy.
 - **Host anything.** No hosted service and no account: the docs reader runs on your machine.

@@ -5,12 +5,20 @@ description: What Tack is, what it links into which agent harness, and where to 
 
 # Tack docs
 
-Tack is an open-source CLI that combines the skills, agent definitions, hooks, docs and scripts in the
-folders and Git repositories you and your team own into one setup, links it into every agent harness, project
-and Git worktree, and shows what it will link before it does. It links skills into Claude Code,
+Tack is an open-source CLI your agents use to manage your skills and harness setup: it combines the
+skills, agent definitions, hooks, docs and scripts in the folders and Git repositories you and your
+team own, brings each to the agent harnesses, projects and Git worktrees that use it, and shows what
+it will link before it does. It links skills into Claude Code,
 Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode and Pi. Each harness gets a
 symbolic link back to your files, which stay where they are. Hooks are the exception: Tack writes
 them into the settings file the harness reads.
+
+## Your agent runs it
+
+`tack init` links Tack's own skills into each agent harness it enables, and they teach your agent the
+commands. Ask in plain words, such as "link the team's review skill into this project". A command that
+changes links to your files prints its plan and writes only with `--apply`; to approve each plan
+yourself, say so when you ask. Every step is a plain command, so you can also run it yourself.
 
 ## What Tack manages
 

@@ -12,10 +12,10 @@
   <a href="https://github.com/nclsndr/tack/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/nclsndr/tack/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
 </p>
 
-<p align="center"><strong>One setup. Every harness, project and worktree.</strong></p>
+<p align="center"><strong>The CLI your agents use to manage your skills and harness setup.</strong></p>
 
 <p align="center">
-  Combine your team's skills and docs with your own. Tack links them into every agent harness you use.
+  Tell your agent what you want. It runs Tack to combine your team's skills, hooks and docs with your own, and to put them where your harnesses read them, in each project and worktree.
 </p>
 
 <p align="center">
@@ -44,6 +44,9 @@ Tack combines your own sources with your team's into one setup. It keeps one cop
 where you maintain it, and links it where it is needed: into the agent harness each teammate uses,
 into every project and worktree you register, and onto a CI runner or a remote agent from one bundle
 file.
+
+Your agent runs it. Tack links its own skills into each harness you turn on, and they teach your
+agent the commands, so you ask in plain words: "link the team's review skill into this project".
 
 | You write | What your agent harnesses get                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- |

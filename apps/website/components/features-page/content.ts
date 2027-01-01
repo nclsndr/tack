@@ -35,15 +35,15 @@ export const keyDetails = 3;
 
 /** The page's title and description, for the browser tab, a shared link and `llms.txt`. */
 export const pageMeta = {
-  title: "Tack features: every part, every command",
+  title: "Tack features: what your agents can manage",
   description:
-    "Every Tack feature, by what you care about: sources that host your skills and your team's, every project and worktree, every agent harness, a fixed set for a CI runner, docs and scripts.",
+    "What your agents can manage with Tack, in six parts: sources that host your skills and your team's, every project and worktree, every agent harness, a fixed set for a CI runner, docs and scripts.",
 } as const;
 
 /** The page's head: the problem Tack solves, and the way to what it does not do yet. */
 export const intro = {
   label: "Features",
-  heading: "Everything Tack does, in six parts.",
+  heading: "What your agents can do with Tack, in six parts.",
   /** The team's pain, then one developer's, then what both share. */
   problem:
     "A team's skills end up copied into each repository, each worktree and each laptop, and never reach the CI runner. Working alone, you copy the same skills into each project and each new worktree, or write a link script that covers one folder. You fix one copy and the others drift.",
@@ -449,9 +449,9 @@ export const lenses = [
     proof: "tack sync --project app",
     details: [
       {
-        title: "Add an agent harness at any time.",
-        text: "Enabling it previews every skill you already use in its folder; --apply links them.",
-        command: "tack adapter enable opencode pi",
+        title: "Your agent can run Tack.",
+        text: "After `tack init`, every enabled harness has Tack's built-in skills, `use-tack` among them, and `tack guide onboarding` prints setup steps for an agent to follow.",
+        command: "tack guide onboarding",
       },
       {
         title: "Agents where Claude Code reads them.",
@@ -463,9 +463,9 @@ export const lenses = [
         command: "tack pick include team:hook:review-batches --user",
       },
       {
-        title: "Your agent can run Tack.",
-        text: "After `tack init`, every enabled harness has Tack's built-in skills, `use-tack` among them, and `tack guide onboarding` prints setup steps for an agent to follow.",
-        command: "tack guide onboarding",
+        title: "Add an agent harness at any time.",
+        text: "Enabling it previews every skill you already use in its folder; --apply links them.",
+        command: "tack adapter enable opencode pi",
       },
       {
         title: "Turn an agent harness off cleanly.",
@@ -656,7 +656,7 @@ export const groundRules = {
       text: "Tack calls no model and has no telemetry. Tack itself reaches the network only for `tack import add` and `tack import check`, to fetch from GitHub.",
     },
     {
-      title: "Built for agents too.",
+      title: "Built for agents first.",
       text: "Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.",
     },
   ],
@@ -684,6 +684,10 @@ export const groundRules = {
     {
       title: "Convert skills.",
       text: "Every agent harness gets a link to the same `SKILL.md` folder.",
+    },
+    {
+      title: "Manage the rest of a harness's config.",
+      text: "Permissions, models and `AGENTS.md` stay yours to edit. In a settings file, Tack writes only hook entries.",
     },
     {
       title: "Find skills for you.",
