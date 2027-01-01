@@ -1,20 +1,16 @@
 // @vitest-environment jsdom
 import { resolve } from "node:path";
 import { act, createElement } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { interactionContext } from "../browser.ts";
 import { System } from "./system.tsx";
 import type { SystemProps } from "./system-model.ts";
 import { capturePath } from "./system-fixtures.ts";
 import { checkFigures, staticFigures } from "./check.ts";
 import { NotStatic } from "./static-props.ts";
-import { testRoot, waitForReact } from "../react.test-support.ts";
+import { figurePage } from "./figure-page.test-support.ts";
 
-const ui = testRoot();
-
-beforeEach(() => {
-  window.history.replaceState(null, "", "/system");
-});
+const { ui, find, button, click, renderLaidOut } = figurePage("/system");
 
 const props = {
   ...capturePath,
@@ -22,41 +18,11 @@ const props = {
   startWith: ["redis"],
 } satisfies SystemProps;
 
-/** Renders a `System` and waits until its drawing is laid out. */
-async function render(input: SystemProps = props): Promise<HTMLElement> {
-  await ui.render(createElement(System, input));
-  // The first layout loads the engine, which can take a few seconds on a busy machine.
-  await waitForReact(
-    () => {
-      expect(ui.container.querySelector(".tack-system svg.tack-map")).not.toBeNull();
-    },
-    { timeout: 15_000 },
-  );
-  const figure = ui.container.querySelector<HTMLElement>("figure.tack-figure");
-  if (figure === null) throw new Error("no figure");
-  return figure;
-}
+const render = (input: SystemProps = props) =>
+  renderLaidOut("tack-system", createElement(System, input));
 
-const box = (id: string): SVGGElement => {
-  const found = ui.container.querySelector<SVGGElement>(`.tack-map-box[data-box="${id}"]`);
-  if (found === null) throw new Error(`no box ${id}`);
-  return found;
-};
-const link = (id: string): SVGPathElement => {
-  const found = ui.container.querySelector<SVGPathElement>(`.tack-map-link[data-link="${id}"]`);
-  if (found === null) throw new Error(`no link ${id}`);
-  return found;
-};
-const chip = (name: string): HTMLButtonElement => {
-  const found = [...ui.container.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent === name,
-  );
-  if (found === undefined) throw new Error(`no button ${name}`);
-  return found;
-};
-const click = async (element: Element): Promise<void> => {
-  await act(async () => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-};
+const box = (id: string) => find(`.tack-map-box[data-box="${id}"]`);
+const link = (id: string) => find(`.tack-map-link[data-link="${id}"]`);
 
 describe("System", () => {
   it("draws each kind by its shape, groups as tinted regions, and every link at rest", async () => {
@@ -130,14 +96,14 @@ describe("System", () => {
 
   it("replays one event through nodes and links, and inks only the reply at step 4", async () => {
     const figure = await render();
-    await click(chip("One event"));
+    await click(button("One event"));
     expect(box("feed").dataset["ink"]).toBe("focus");
     expect(box("collector").dataset["ink"]).toBe("focus");
     expect(link("capture").dataset).toMatchObject({ kind: "trace", last: "" });
     expect(box("pg").dataset["ink"]).toBe("dim");
-    await click(chip("Next"));
-    await click(chip("Next"));
-    await click(chip("Next"));
+    await click(button("Next"));
+    await click(button("Next"));
+    await click(button("Next"));
     expect(ui.container.querySelector(".tack-figure-count")?.textContent).toBe("Step 4 of 4");
     expect(link("ack").dataset).toMatchObject({ kind: "trace", last: "" });
     expect(link("insert").dataset["kind"]).toBe("trace");
@@ -158,7 +124,7 @@ describe("System", () => {
 
   it("strikes the broken parts of a failure lens and fades the rest", async () => {
     const figure = await render();
-    await click(chip("Postgres down"));
+    await click(button("Postgres down"));
     expect(box("pg").dataset["ink"]).toBe("broken");
     expect(link("insert").dataset).toMatchObject({ kind: "broken" });
     expect(link("insert").getAttribute("marker-end")).toMatch(/stop/);
@@ -171,7 +137,7 @@ describe("System", () => {
 
   it("lets a pointer preview override the active case without changing it", async () => {
     await render();
-    await click(chip("Postgres down"));
+    await click(button("Postgres down"));
     await act(async () =>
       box("feed").dispatchEvent(new MouseEvent("mouseover", { bubbles: true })),
     );
@@ -238,11 +204,11 @@ describe("System", () => {
         },
       ],
     });
-    await click(chip("Postgres fails"));
+    await click(button("Postgres fails"));
     expect(box("consumer").dataset["ink"]).toBe("focus");
     expect(box("pg").dataset["ink"]).toBe("broken");
     expect(link("insert").dataset["kind"]).toBe("broken");
-    await click(chip("Next"));
+    await click(button("Next"));
     expect(box("redis").dataset["ink"]).toBe("broken");
     expect(box("consumer").dataset["ink"]).toBe("visited");
     expect(box("pg").dataset["ink"]).toBe("dim");

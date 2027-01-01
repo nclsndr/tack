@@ -1,19 +1,15 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { describe, expect, it } from "vitest";
 import { links as tackLinks } from "../../fixtures/figures/cli-imports.ts";
 import { interactionContext } from "../browser.ts";
 import { ArchitectureMap } from "./architecture-map.tsx";
 import type { ArchitectureMapProps } from "./architecture-map-model.ts";
 import { architectureMapIssues } from "./catalog.ts";
 import { issueLine } from "./issues.ts";
-import { testRoot } from "../react.test-support.ts";
+import { figurePage } from "./figure-page.test-support.ts";
 
-const ui = testRoot();
-
-beforeEach(() => {
-  window.history.replaceState(null, "", "/map");
-});
+const { ui, find, kinds, button, labelledButton, figure, fire, click, key } = figurePage("/map");
 
 const small: ArchitectureMapProps = {
   id: "web-map",
@@ -65,40 +61,8 @@ async function render(props: ArchitectureMapProps): Promise<void> {
   await ui.render(createElement(ArchitectureMap, props));
 }
 
-const box = (label: string): SVGGElement => {
-  const element = ui.container.querySelector<SVGGElement>(`g.tack-map-box[aria-label^="${label}"]`);
-  if (element === null) throw new Error(`Missing box ${label}`);
-  return element;
-};
-const button = (text: string): HTMLButtonElement => {
-  const element = [...ui.container.querySelectorAll("button")].find(
-    (item) => item.textContent === text || item.firstChild?.textContent === text,
-  );
-  if (element === undefined) throw new Error(`Missing button ${text}`);
-  return element;
-};
-const required = (selector: string): Element => {
-  const found = ui.container.querySelector(selector);
-  if (found === null) throw new Error(`Missing ${selector}`);
-  return found;
-};
-const figure = (): HTMLElement => {
-  const element = ui.container.querySelector("figure");
-  if (element === null) throw new Error("Missing figure");
-  return element;
-};
-async function fire(element: Element, event: Event): Promise<void> {
-  await act(async () => {
-    element.dispatchEvent(event);
-  });
-}
-const click = (element: Element) => fire(element, new MouseEvent("click", { bubbles: true }));
-const key = (element: Element, value: string) =>
-  fire(element, new KeyboardEvent("keydown", { key: value, bubbles: true }));
-const links = () =>
-  [...ui.container.querySelectorAll("path.tack-map-link")].map((path) =>
-    path.getAttribute("data-kind"),
-  );
+const box = (label: string) => find(`g.tack-map-box[aria-label^="${label}"]`);
+const links = () => kinds("path.tack-map-link");
 
 describe("ArchitectureMap", () => {
   it("draws boxes and no links at rest, on the architecture ground, as text on the page", async () => {
@@ -133,13 +97,13 @@ describe("ArchitectureMap", () => {
       "web-map": { pin: "home", case: null, step: null },
     });
     expect(interactionContext(figure()).readable).toContain("View: pinned pages/home");
-    await click(button("orders"));
+    await click(labelledButton("orders"));
     expect(window.location.search).toBe("?reader.web-map.pin=orders");
     expect(ui.container.textContent).toContain("Owns every query.");
     await key(box("orders"), "Escape");
     expect(window.location.search).toBe("");
     await click(button("pages/home"));
-    await click(required("svg.tack-map"));
+    await click(find("svg.tack-map"));
     expect(window.location.search).toBe("");
     await key(box("db"), " ");
     await key(box("db"), "Enter");
@@ -201,7 +165,7 @@ describe("ArchitectureMap", () => {
     expect(overlay?.getAttribute("role")).toBe("dialog");
     expect(ui.container.querySelectorAll("svg.tack-map")).toHaveLength(2);
     expect(overlay?.querySelector(".tack-figure-panel")).not.toBeNull();
-    await key(required(".tack-figure-overlay"), "Escape");
+    await key(find(".tack-figure-overlay"), "Escape");
     expect(ui.container.querySelector(".tack-figure-overlay")).toBeNull();
     expect(document.activeElement).toBe(expand);
     await click(button("Expand"));
