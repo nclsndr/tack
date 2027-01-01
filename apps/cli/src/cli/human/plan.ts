@@ -527,6 +527,8 @@ export const renderPlan = (
     readonly attention?: number;
     /** Whether a part keeps what a later command takes out, so nothing may be called up to date. */
     readonly staying?: boolean;
+    /** What the other parts could not deliver and why, which the statement ends with. */
+    readonly undelivered?: string | undefined;
   } = { body: [], hints: [] },
 ): string | undefined =>
   Option.match(decodePlan(envelope.plan), {
@@ -547,9 +549,10 @@ export const renderPlan = (
           ? [
               `Nothing was written.${
                 pending > 0 ? ` ${plural(pending, "change")} planned.` : " No change is planned."
-              }${attention > 0 ? ` ${needAttention(attention, "item")}.` : pending === 0 && extra.staying !== true ? " Everything is up to date." : ""}`,
+              }${attention > 0 ? ` ${needAttention(attention, "item")}.` : pending === 0 && extra.staying !== true && extra.undelivered === undefined ? " Everything is up to date." : ""}`,
             ]
           : [appliedStatement(applied, extra.pending ?? 0, extra.attention ?? 0)];
+      if (extra.undelivered !== undefined) statement.push(extra.undelivered);
       const units = unitSections(plan, applied, style);
       return sections(
         headerLines(envelope, scopeText(plan), style),

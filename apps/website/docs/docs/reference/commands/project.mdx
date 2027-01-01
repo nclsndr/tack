@@ -253,7 +253,8 @@ Codex yourself, pick it with `--user`.
 
 While the project's hooks are on and `HOME` is unset or empty, `tack sync --project NAME` writes no
 Codex hook in any root and takes none out. It lists the selected hooks as `skip` and those no longer
-selected as `stays`: set `HOME`, then sync again.
+selected as `stays`. The entries already written keep running and no longer follow their source, so
+the sync says that the hooks were not delivered: set `HOME`, then sync again.
 
 ## tack project hooks disable
 

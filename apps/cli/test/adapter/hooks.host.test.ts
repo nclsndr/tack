@@ -869,9 +869,21 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
 
           // Without a home folder to compare with, no root's file is written or cleaned.
           const homeless = { ...world, homeDirectory: "" };
-          expect(flat(yield* humanTack(homeless, ["sync", ...project]))).toContain(
+          const undelivered =
+            "Project hooks were not delivered to codex, because HOME is not set: those already written stay as they are. Set HOME, then sync again.";
+          const unknownHome = flat(yield* humanTack(homeless, ["sync", ...project]));
+          expect(unknownHome).toContain(
             `${shared} · codex · project workspace skip review-batches · codex may read your own hooks from this project's root, which Tack cannot tell without your home folder`,
           );
+          // The hook is still picked and its entry still runs, but it no longer follows its source.
+          expect(unknownHome).toContain(
+            `Nothing was written. No change is planned. ${undelivered}`,
+          );
+          expect(unknownHome).not.toContain("Everything is up to date");
+          expect(flat(yield* humanTack(homeless, ["sync", ...project, "--apply"]))).toContain(
+            `Nothing was applied: no change was planned. ${undelivered}`,
+          );
+          expect(flat(yield* humanTack(world, ["sync", ...project]))).not.toContain(undelivered);
           expectSuccess(
             yield* hostTack(world, ["pick", "exclude", "team:hook:review-batches", ...project]),
           );

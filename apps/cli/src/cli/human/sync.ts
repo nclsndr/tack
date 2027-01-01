@@ -1,6 +1,11 @@
 import { Option } from "effect";
 import { frameView } from "./frame.ts";
-import { hookEntriesSection, settingsEntryCounts, stayingHints } from "./hook-entries.ts";
+import {
+  hookEntriesSection,
+  settingsEntryCounts,
+  stayingHints,
+  undeliveredNote,
+} from "./hook-entries.ts";
 import type { HumanView } from "./human-view.ts";
 import { attentionOf, renderPlan, unitSections, workOf } from "./plan.ts";
 import { docsSyncPart, type DocsSyncPart } from "./removal-views.ts";
@@ -179,6 +184,7 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
         pending: hookCounts.pending + writtenSkills(plan.generatedSkills ?? []).length,
         attention: hookCounts.attention,
         staying: (plan.settingsEntries ?? []).some(({ staying }) => staying !== undefined),
+        undelivered: undeliveredNote(plan.settingsEntries ?? []),
       },
     );
   }

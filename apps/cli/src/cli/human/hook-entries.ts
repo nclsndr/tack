@@ -12,7 +12,7 @@ import {
   unreadableConflictOf,
 } from "../../domain/settings-entries/planning.ts";
 import { placedHandlerText } from "../../domain/settings-entries/settings-document.ts";
-import { orList } from "../../domain/word-lists.ts";
+import { andList, orList } from "../../domain/word-lists.ts";
 import { managedLinkTargetIdentity } from "../../domain/links/managed-link-schema.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { Style } from "./style.ts";
@@ -68,6 +68,21 @@ export const stayingHints = (plans: ReadonlyArray<SettingsFilePlan>): ReadonlyAr
   plans.some(({ staying }) => staying?.sharedFile === "user-file")
     ? [commandLine("sync", "--user", "--apply")]
     : [];
+
+/**
+ * What a sync says when an unknown home folder kept a project's hooks from their files: an entry
+ * written before still runs, and no longer follows its source. Absent when none was kept out so.
+ */
+export const undeliveredNote = (plans: ReadonlyArray<SettingsFilePlan>): string | undefined => {
+  const adapters = new Set(
+    plans.flatMap(({ adapter, skipped, staying }) =>
+      [staying, ...skipped].some((kept) => kept?.sharedFile === "home-unknown") ? [adapter] : [],
+    ),
+  );
+  return adapters.size === 0
+    ? undefined
+    : `Project hooks were not delivered to ${andList(adapters)}, because HOME is not set: those already written stay as they are. Set HOME, then sync again.`;
+};
 
 /** The actions a run plans, or once applied, those of the files it wrote. */
 const standingActions = (
