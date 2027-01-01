@@ -30,6 +30,6 @@ bundle-support:
     prerequisites: [Bun runtime, Install the packages of package.json (picomatch) before script run]
 ```
 
-A script with no package dependencies declares `package: none` in its `bundle-support` entry. The `@tackup/cli` import is not one: the Tack that runs the script provides it. Otherwise include `package.json` and lock information, and name each package the script imports in the prerequisites, as `picomatch` above, or export reports `profile-bundle-incomplete`.
+A script with no package dependencies declares `package: none` in its `bundle-support` entry. The `@tackup/cli` import counts as no package: the Tack that runs the script provides it. Otherwise include `package.json` and lock information, and name each package the script imports in the prerequisites, as `picomatch` above, or export reports `profile-bundle-incomplete`.
 
 `bundle inspect` and `bundle check` never run scripts, and no package hook runs. The recipient installs the declared packages before `tack script run`.
