@@ -3,6 +3,8 @@ import { HandMadeEntrySchema } from "../../domain/adapters/hand-made-entry.ts";
 import { ManagedLinkEvidenceCollectionSchema } from "../../domain/links/managed-link-schema.ts";
 import { MountApplicationSchema, MountPlanSchema } from "../../domain/links/mount-schema.ts";
 import {
+  ReaderCachesPlanSchema,
+  ReaderCachesResultSchema,
   RemovalPlanSchema,
   RemovalResultSchema,
 } from "../../domain/reconciliation/removal-schema.ts";
@@ -98,6 +100,8 @@ export const ProjectRefreshCommandPlanSchema = Schema.Struct({
       "Entries in the folders for skills and agents of the enabled adapters, in the roots this refresh adds or reactivates, that Tack has no record of. Refresh leaves them untouched.",
   }),
   kind: Schema.Literal("project-refresh-command-plan"),
+  /** The reader caches of each project the root changes alone forget; a cleanup names its own. */
+  readerCaches: ReaderCachesPlanSchema,
   refresh: ProjectRefreshPlanSchema,
   removals: Schema.Array(RemovalPlanSchema),
   selection: ProjectRefreshSelectionSchema,
@@ -108,6 +112,7 @@ export const ProjectRefreshCommandPlanSchema = Schema.Struct({
 export const ProjectRefreshCommandResultSchema = Schema.Struct({
   mounts: Schema.Array(MountApplicationSchema),
   kind: Schema.Literal("project-refresh-command-application"),
+  readerCaches: ReaderCachesResultSchema,
   refresh: ProjectRefreshResultSchema,
   removals: Schema.Array(RemovalResultSchema),
   version: Schema.Literal(projectRefreshCommandVersion),

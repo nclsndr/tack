@@ -11,7 +11,7 @@ import {
   type ReaderCorpusService,
 } from "@tackup/extension-docs/services/reader-corpus";
 import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
-import { readerCacheDirectory } from "@tackup/extension-docs/docs-reader-cache";
+import { readerCacheDirectory } from "@tackup/definitions";
 import { Git } from "../../src/services/git.ts";
 
 import { runHost } from "#test/support/host-runner.ts";

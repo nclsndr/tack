@@ -2,7 +2,9 @@ import { Effect, FileSystem, Path } from "effect";
 import { deepStrictEqual } from "../../domain/identity/portable.ts";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import {
+  resolveStateDirectory,
   type StateCheckpointWriter,
+  type StateOptions,
   type StatePersistenceError,
 } from "../../services/state-store.ts";
 import {
@@ -22,6 +24,7 @@ import { applyHookEntries, withHookEntryRecords } from "../settings-entries/hook
 import type { BundleRevisionOutcome } from "../../domain/state/bundle-revision-schema.ts";
 import { planBundleRevisions, withoutBundleRevisions } from "../../domain/state/bundle-use.ts";
 import { removeBundleRevisions, removeBundlesFolder } from "./bundle-revisions.ts";
+import { freedReaderCaches, removeReaderCaches } from "./reader-caches.ts";
 import {
   mountLink,
   mountPendingRemovalsOf,
@@ -56,6 +59,7 @@ import {
   stateProjects,
 } from "./removal-plan.ts";
 import type {
+  ReaderCacheOutcome,
   RemovalAction,
   RemovalActionOutcome,
   RemovalPlan,
@@ -190,7 +194,8 @@ export const isMinimalRecoveryState = (state: State) =>
 
 /**
  * Whether a plan is a reset, or the retry of one that did not finish, which deletes the state once
- * nothing is left in it. `prepared` is the state as the plan prepares it.
+ * nothing is left in it, and every reader cache at once, as it registers no project. `prepared` is
+ * the state as the plan prepares it.
  */
 const endsReset = ({ scope }: RemovalPlan, prepared: State) =>
   scope._tag === "reset" ||
@@ -220,32 +225,41 @@ const stateWithout = (prepared: State, plan: RemovalPlan, links: ReadonlyArray<L
     plan,
   );
 
+/** The state `plan` prepares from `state`, once the hook entries it takes out are gone. */
+const preparedState = (state: State, plan: RemovalPlan) =>
+  prepareRemovalState(withHookEntryRecords(state, plan.settingsEntries ?? []), plan);
+
+/** The link of each action of a plan, and whether something blocks it. */
+const linksOfActions = (plan: RemovalPlan) => [
+  ...plan.actions.map((action) => ({
+    link: harnessLink(action.evidence),
+    blocked: action._tag === "blocked",
+  })),
+  ...(plan.mountActions ?? []).map((action) => ({
+    link: mountLink(storedMountLink(action.evidence)),
+    blocked: action.action === "conflict",
+  })),
+];
+
+/** The links a plan can remove. */
+const removableLinks = (plan: RemovalPlan) =>
+  linksOfActions(plan).flatMap(({ link, blocked }) => (blocked ? [] : [link]));
+
 /**
  * The plan with what its removal does to the state beyond its links, by the same transitions
  * applying it makes: with the bundle revisions, once every link and hook entry it can remove is
  * gone, and whether the state goes too, once what blocks the others is cleared as well.
  */
-export const planWithStateOutcome = (state: State, plan: RemovalPlan): RemovalPlan => {
-  const prepared = prepareRemovalState(
-    withHookEntryRecords(state, plan.settingsEntries ?? []),
-    plan,
+const planWithStateOutcome = (state: State, plan: RemovalPlan): RemovalPlan => {
+  const prepared = preparedState(state, plan);
+  const bundleRevisions = planBundleRevisions(
+    state,
+    stateWithout(prepared, plan, removableLinks(plan)),
   );
-  const links = [
-    ...plan.actions.map((action) => ({
-      link: harnessLink(action.evidence),
-      blocked: action._tag === "blocked",
-    })),
-    ...(plan.mountActions ?? []).map((action) => ({
-      link: mountLink(storedMountLink(action.evidence)),
-      blocked: action.action === "conflict",
-    })),
-  ];
-  const removable = links.flatMap(({ link, blocked }) => (blocked ? [] : [link]));
-  const bundleRevisions = planBundleRevisions(state, stateWithout(prepared, plan, removable));
   const settled = stateWithout(
     prepared,
     plan,
-    links.map(({ link }) => link),
+    linksOfActions(plan).map(({ link }) => link),
   );
   const freed = planBundleRevisions(state, settled)?.removed ?? [];
   const remaining = withoutBundleRevisions(settled, new Set(freed.map(({ identity }) => identity)));
@@ -255,6 +269,28 @@ export const planWithStateOutcome = (state: State, plan: RemovalPlan): RemovalPl
     ...(endsReset(plan, prepared) && nothingLeft(remaining) ? { deletesState: true } : {}),
   };
 };
+
+/** The plan with the reader caches its removal deletes. */
+export const planWithReaderCaches = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
+  state: State,
+  plan: RemovalPlan,
+) {
+  const prepared = preparedState(state, plan);
+  const readerCaches = yield* freedReaderCaches(
+    yield* resolveStateDirectory(stateOptions),
+    state,
+    endsReset(plan, prepared) ? undefined : stateWithout(prepared, plan, removableLinks(plan)),
+  );
+  return {
+    ...plan,
+    ...(readerCaches.length === 0 ? {} : { readerCaches }),
+  } satisfies RemovalPlan;
+});
+
+/** The plan with what its removal does to the state, and the reader caches it deletes. */
+export const planWithFreedFiles = (stateOptions: StateOptions, state: State, plan: RemovalPlan) =>
+  planWithReaderCaches(stateOptions, state, planWithStateOutcome(state, plan));
 
 // Application
 
@@ -337,10 +373,10 @@ const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
  *    right before it unlinks. A link that cannot be removed safely keeps its obligation.
  * 3. **Settle.** One checkpoint records every result, finalizes the scope the plan names and clears
  *    the journal, deciding an unlink that did not run or did not finish by observation as recovery
- *    does. It removes the bundle revisions the plan names right before it writes, so the state
- *    forgets each one only once its files are gone. It runs when the actions end however they end. A
- *    terminal cleanup that leaves nothing owed, no settings entry record and no source deletes the
- *    state document instead of writing it.
+ *    does. It removes the bundle revisions the plan names, and the reader caches of the projects it
+ *    forgets, right before it writes, so the state forgets each one only once its files are gone. It
+ *    runs when the actions end however they end. A terminal cleanup that leaves nothing owed, no
+ *    settings entry record and no source deletes the state document instead of writing it.
  */
 export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
@@ -356,7 +392,8 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   const terminalCleanup = endsReset(plan, prepare(writer.current()));
   let finalized = false;
   let bundleRevisions: ReadonlyArray<BundleRevisionOutcome> = [];
-  const linksBefore = writer.current().data.links;
+  let readerCaches: ReadonlyArray<ReaderCacheOutcome> = [];
+  const stateBefore = writer.current();
   const extension: PreparedBatchExtension = {
     prepare,
     // An unlink that was still running when the apply ended may or may not have happened.
@@ -376,6 +413,14 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
         plan.bundleRevisions,
       );
       bundleRevisions = outcomes;
+      readerCaches = yield* removeReaderCaches(
+        writer.stateDirectory,
+        yield* freedReaderCaches(
+          writer.stateDirectory,
+          stateBefore,
+          terminalCleanup ? undefined : state,
+        ),
+      );
       if (terminalCleanup && nothingLeft(state)) {
         yield* removeBundlesFolder(writer.stateDirectory);
         yield* writer.deleteState();
@@ -402,7 +447,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
   // The skills Tack generated for the links it removed go with them, so none waits for a sync.
   yield* pruneUnlinkedGeneratedSkills(
     writer.stateDirectory,
-    linksBefore,
+    stateBefore.data.links,
     writer.current().data.links,
   );
   return {
@@ -410,6 +455,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     ...(mountActions.length === 0 ? {} : { mountActions }),
     ...(settingsEntries.length === 0 ? {} : { settingsEntries }),
     ...(bundleRevisions.length === 0 ? {} : { bundleRevisions }),
+    ...(readerCaches.length === 0 ? {} : { readerCaches }),
     finalizedProject: finalized,
     ...(writer.stateExists() ? {} : { stateDeleted: true as const }),
     kind: "managed-removal-application" as const,

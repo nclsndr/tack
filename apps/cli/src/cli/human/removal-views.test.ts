@@ -740,6 +740,44 @@ describe("reset", () => {
     });
   });
 
+  describe("reader caches", () => {
+    const cache = (name: string) => `/home/me/.tack/cache/reader/${name}-0123456789ab`;
+    const plan = {
+      ...resetPlan,
+      actions: [],
+      expectedManagedLinks: [],
+      readerCaches: [cache("app"), cache("demo")],
+    };
+
+    it("lists each one that goes, and offers the apply when nothing else does", () => {
+      const output = render(cleanupEnvelope("state-reset", plan));
+      expect(statementOf(output)).toBe(
+        "Preview only: nothing was written. 2 reader caches to remove.",
+      );
+      expect(rowsOf(output).join(" ")).toContain(`− remove ${cache("app")}`);
+      expect(hintsIn(output)).toEqual(["tack state reset --apply"]);
+      expectViewContract(cleanupEnvelope("state-reset", plan));
+    });
+
+    it("says which one a running reader still holds, and what removes it", () => {
+      const output = render(
+        cleanupEnvelope("state-reset", plan, {
+          ...removalResult([]),
+          readerCaches: [
+            { _tag: "removed", path: cache("app") },
+            { _tag: "in-use", path: cache("demo") },
+          ],
+        }),
+      );
+      expect(statementOf(output)).toContain("1 reader cache removed, 1 reader cache in use");
+      const text = rowsOf(output).join(" ");
+      expect(text).toContain(`✓ removed ${cache("app")}`);
+      expect(text).toContain(`! in use ${cache("demo")}`);
+      expect(text).toContain("tack docs serve still runs on it, and removes it at its end");
+      expect(text).toContain("delete the folder yourself if it is killed first");
+    });
+  });
+
   it("keeps the view contract", () => {
     expectViewContract(cleanupEnvelope("state-reset", resetPlan));
     expectViewContract(
@@ -1923,6 +1961,7 @@ const refreshPlan = (
     ],
     handMade: overrides.handMade ?? [],
     kind: "project-refresh-command-plan",
+    ...(overrides.readerCaches === undefined ? {} : { readerCaches: overrides.readerCaches }),
     refresh: {
       kind: "project-refresh-plan",
       projects: [
@@ -1953,6 +1992,7 @@ const refreshResult = (
       { actions: [], complete: true, issues: [], kind: "mount-application", owner: "docs" },
     ],
     kind: "project-refresh-command-application",
+    ...(overrides.readerCaches === undefined ? {} : { readerCaches: overrides.readerCaches }),
     refresh: overrides.refresh ?? {
       changes: [
         { action: "added", canonicalRoot: "/home/me/workspace-feature", projectName: "workspace" },
@@ -1982,6 +2022,21 @@ const refreshEnvelope = (plan: ProjectRefreshCommandPlan, applied?: ProjectRefre
   );
 
 describe("project refresh", () => {
+  it("lists the reader caches of a project that goes with its last root", () => {
+    const cache = "/home/me/.tack/cache/reader/workspace-0123456789ab";
+    const plan = refreshPlan({ readerCaches: [cache] });
+    const preview = render(refreshEnvelope(plan), 120);
+    expect(statementOf(preview)).toContain("1 root change, 1 reader cache to remove");
+    expectRow(preview, `− remove ${cache}`);
+    const applied = refreshEnvelope(
+      plan,
+      refreshResult({ readerCaches: [{ _tag: "removed", path: cache }] }),
+    );
+    expect(statementOf(render(applied, 120))).toContain("1 reader cache removed");
+    expectRow(render(applied, 120), `✓ removed ${cache}`);
+    expectViewContract(applied);
+  });
+
   const handoffRoot = "/home/me/workspace-old";
   const handoffLink = evidence("review", {
     _tag: "project-root",

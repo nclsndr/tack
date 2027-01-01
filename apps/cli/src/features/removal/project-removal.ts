@@ -19,7 +19,7 @@ import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import { canonicalHome } from "../file-access.ts";
-import { applyRemovalWithWriter, planWithStateOutcome } from "./removal-apply.ts";
+import { applyRemovalWithWriter, planWithFreedFiles } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import {
@@ -64,13 +64,15 @@ export const ProjectRemovalResultSchema = Schema.Struct({
 export type ProjectRemovalPlan = typeof ProjectRemovalPlanSchema.Type;
 
 const planFromState = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
   state: State,
   projectName: string,
-  homeDirectory: string | undefined,
 ) {
+  const { homeDirectory } = stateOptions;
   const project = state.data.projects.find((candidate) => candidate.name === projectName);
   if (project === undefined) return yield* new RemovalProjectNotFoundError({ projectName });
-  const removal = planWithStateOutcome(
+  const removal = yield* planWithFreedFiles(
+    stateOptions,
     state,
     yield* planRemoval(state, {
       cause: "project-removal",
@@ -126,7 +128,7 @@ const applyPlan = Effect.fnUntraced(function* (
 /**
  * Plans or applies the removal of one whole registered project: every link and docs mount Tack
  * made in its roots, then the project with its picks, docs settings, profile layers and fixed profile application,
- * then each bundle revision nothing refers to any more.
+ * then each bundle revision nothing refers to any more and the project's reader caches.
  * A link that cannot be removed safely keeps the project in removal until a later apply or
  * `state clean --pending` settles it. The worktrees are never touched.
  */
@@ -137,7 +139,7 @@ export const removeProject = Effect.fn("removal.removeProject")(function* (
 ) {
   return yield* previewOrApply(stateOptions, {
     apply: options.apply,
-    plan: ({ state }) => planFromState(state, projectName, stateOptions.homeDirectory),
+    plan: ({ state }) => planFromState(stateOptions, state, projectName),
     applyPlan,
   });
 });

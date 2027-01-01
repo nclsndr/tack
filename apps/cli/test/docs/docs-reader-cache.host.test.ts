@@ -1,23 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Path, Scope } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { readerCacheDirectory } from "@tackup/extension-docs/docs-reader-cache";
+import { readerCacheDirectory } from "@tackup/definitions";
 import { holdReaderCache } from "@tackup/extension-docs/reader/reader-cache";
 
 const project = { name: "demo", root: "/Users/ada/code/app" };
-
-it.each([
-  { other: project, same: true },
-  { other: { ...project, root: "/Users/ada/code/app-review" }, same: false },
-  { other: { ...project, name: "handbook" }, same: false },
-])(
-  "derives one cache directory per project root: $other.name at $other.root",
-  ({ other, same }) => {
-    const directory = readerCacheDirectory("/Users/ada/.tack", project);
-    expect(directory).toMatch(/^\/Users\/ada\/\.tack\/cache\/reader\/demo-[0-9a-f]{12}$/);
-    expect(readerCacheDirectory("/Users/ada/.tack", other) === directory).toBe(same);
-  },
-);
 
 const withStateDirectory = <A, E, R>(use: (stateDirectory: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {

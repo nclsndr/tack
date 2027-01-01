@@ -35,6 +35,7 @@ import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { hookEntriesSection, hookRemovalSummary, settingsEntryCounts } from "./hook-entries.ts";
 import type { HumanView } from "./human-view.ts";
+import { readerCachesSection, readerCachesSummary } from "./reader-caches.ts";
 import { blockedStatusHints, leftEntryHints, retryHints, uniqueHints } from "./removal-hints.ts";
 import {
   cleanupDocsRows,
@@ -127,6 +128,7 @@ const cleanupSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =
   ...cleanupDocsSummary(plan, applied),
   ...hookRemovalSummary(plan.settingsEntries ?? [], applied?.settingsEntries),
   ...bundleRevisionsSummary(bundleRevisionsOf(plan, applied)),
+  ...readerCachesSummary(plan, applied),
 ];
 
 /** The bundle revisions of one cleanup; an application that removed none reports none. */
@@ -137,7 +139,7 @@ const bundleRevisionsOf = (plan: RemovalPlan, applied: RemovalResult | undefined
 
 /**
  * The count per adapter and target, the action rows (capped unless `details`), docs rows, hook
- * entries per settings file, bundle revisions and retained obligations of one cleanup.
+ * entries per settings file, bundle revisions, reader caches and retained obligations of one cleanup.
  *
  * @param naming - Whether the action and pending rows name a link by its path, or by its place.
  */
@@ -165,6 +167,7 @@ const cleanupBlocks = (
     docs.length === 0 ? [] : [style.bold("Docs links"), ...docs],
     ...hookEntriesSection(plan.settingsEntries ?? [], applied?.settingsEntries, style),
     bundleRevisionsSection(bundleRevisionsOf(plan, applied), style),
+    readerCachesSection(plan, applied, style),
     applied === undefined || applied.pendingRemovals.length === 0
       ? []
       : [
@@ -942,6 +945,7 @@ export const projectRefreshView = removalView<"project-refresh">(
         : applied.refresh.changes.length;
     const summary = [
       ...(rootChanges === 0 ? [] : [plural(rootChanges, "root change")]),
+      ...readerCachesSummary(plan, applied),
       ...plan.removals.flatMap((removal, index) =>
         cleanupSummary(removal, applied?.removals[index]),
       ),
@@ -978,6 +982,7 @@ export const projectRefreshView = removalView<"project-refresh">(
         statementLines(applied !== undefined, summary, "Everything is up to date.", style),
         ...projectBlocks({ plan, applied }, style),
         handMadeLines(plan.handMade, style),
+        readerCachesSection(plan, applied, style),
         ...refreshCleanupBlocks({ plan, applied }, style, details),
         docsBlock.length === 0 ? [] : [style.bold("Docs links"), ...docsBlock],
         docsIssueLines(

@@ -283,7 +283,7 @@ export const runCli = Effect.fnUntraced(function* () {
                   return yield* restore(exit.value.serve);
                 }
                 const routeEnvelope = envelopeFromExit(command, exit, {
-                  onFailure: outcomeForError,
+                  onFailure: (error) => outcomeForError(error, args),
                   onSuccess: (value) => ("serve" in value ? value.outcome : value),
                 });
                 if (Exit.isFailure(exit) && routeEnvelope.classification === "internal")

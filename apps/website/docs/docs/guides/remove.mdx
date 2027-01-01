@@ -206,6 +206,10 @@ its picks, its enabled profiles and its docs attachments:
 
 <Terminal commands={["tack project remove app --apply"]} output={projectApplyOutput} />
 
+When you served the project's docs, the preview also lists its reader caches, the compiled pages Tack
+keeps in its state directory. One that a running `tack docs serve` uses shows as `! in use` once
+applied, and goes when that reader stops.
+
 The repository and its worktrees stay as they are. A single worktree you deleted leaves through
 `tack project refresh --apply` instead. To give a project another name, do not remove it and add it
 again, which drops its picks and settings:
@@ -222,7 +226,7 @@ see
 
 `tack state reset` previews removing every link and every [hook entry](../reference/tack-yaml#hooks) Tack made, at user level and in every project,
 then all of its state: sources, projects, picks, enabled profiles, which extensions are on, reviews of
-pages and script history. Your source folders and
+pages, the reader's compiled pages and script history. Your source folders and
 repositories stay.
 
 <Terminal commands={["tack state reset"]} output={resetOutput} />
