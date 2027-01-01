@@ -347,10 +347,7 @@ const withSkippedHooks = (
     );
   const byAdapter = Map.groupBy(
     units.filter(
-      ({ delivery, keptBy, target }) =>
-        delivery.hook === "delivered" &&
-        keptBy === undefined &&
-        choiceNamespaceIdentity(managedLinkTargetNamespace(target)) === place,
+      ({ target }) => choiceNamespaceIdentity(managedLinkTargetNamespace(target)) === place,
     ),
     ({ adapter }) => adapter,
   );

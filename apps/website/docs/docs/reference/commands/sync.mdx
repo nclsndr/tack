@@ -312,7 +312,7 @@ warnings and each source's folder with the field of each, which `tack source che
   conflict with its fix. It also fails while a root that left its project still owes the removal of
   hook entries (`settings-entry-owed` in `tack status`), and names `tack state clean --pending`. It
   only warns on entries left running by a removed project or a disabled adapter; one a removed project
-  left in your own Codex hook file is a change the next sync makes, so it fails. A hook a harness
+  left in your own Codex hook file is, while Codex is enabled, a change the next sync makes, so it fails. A hook a harness
   skips is no problem.
 
 Each check has an outcome of `ok`, `warning`, `failed` or `skipped`, a message and, when a cause is

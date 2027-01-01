@@ -1,4 +1,11 @@
-import { agentText, bareSkillText, hookText, writeUnder } from "#test/support/source-tree.ts";
+import {
+  agentText,
+  bareSkillText,
+  declare,
+  hookText,
+  writeUnder,
+} from "#test/support/source-tree.ts";
+import { teamGuidance } from "#test/support/tack-world.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -584,9 +591,7 @@ it.layer(LiveTestLayer)("the guidance skills", (test) => {
       const team = f.path.join(f.root, "team");
       yield* writeUnder(team)(
         "tack.yaml",
-        handbookYaml("Ask the team.")
-          .replace("name: team-handbook", "name: team")
-          .replace(/skills: [^]*$/u, "hooks: [{ path: hooks }]\n"),
+        declare("team", ...teamGuidance, "hooks: [{ path: hooks }]"),
       );
       yield* writeUnder(team)("hooks/fmt.json", hookText("fmt"));
       const { registration } = yield* registerSource(f.options, { sourcePath: team });

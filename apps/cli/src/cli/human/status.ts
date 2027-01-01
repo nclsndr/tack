@@ -530,7 +530,6 @@ const keptOutHookLines = (report: StatusPayload, style: Style) =>
     (report.settingsEntries ?? []).map((file) => ({ ...file, actions: [] })),
     undefined,
     style,
-    false,
   );
 
 /** The removals a status report says are owed: harness links, docs mounts and hook entries. */

@@ -118,11 +118,13 @@ type NamespaceLinks = {
 
 /**
  * The identities of the hooks that a sync of one namespace writes into the settings file of at least
- * one enabled adapter, in at least one of its targets. A hook that each of them skips is none.
+ * one enabled adapter, in at least one of its targets, or that such a file still holds. A hook that
+ * each of them skips and none still holds is none.
  */
-const writableHooksIn = (
+const heldHooksIn = (
   { adapters, catalog, home, state, userTarget }: LinkedSourcesInput,
   namespace: Namespace,
+  hookAdapters: ReturnType<typeof projectHookAdaptersOf>,
 ) => {
   const targets =
     namespace._tag === "project"
@@ -134,12 +136,6 @@ const writableHooksIn = (
       : userTarget === undefined
         ? []
         : [{ _tag: "user", canonicalPath: userTarget } as const];
-  const hookAdapters = projectHookAdaptersOf(
-    state.data,
-    namespace._tag === "project"
-      ? { _tag: "project-root", projectName: namespace.projectName }
-      : namespace,
-  );
   const files = adapters.flatMap((adapter) =>
     targets.flatMap((target) => {
       const settingsPath = hookSettingsPath(adapter, target, hookAdapters);
@@ -159,8 +155,8 @@ const writableHooksIn = (
 
 /**
  * What one namespace links: each selected skill and agent that an enabled adapter delivers there,
- * and as sources, those of the selected hooks that a sync writes for an enabled adapter, none that
- * every one skips, and for a project the source of each folder it mounts. A resource no enabled
+ * and as sources, those of the selected hooks that a sync writes for an enabled adapter or that its
+ * settings file still holds, and for a project the source of each folder it mounts. A resource no enabled
  * adapter delivers, such as an agent where only Codex is on, is not linked, while one that a single
  * adapter delivers is. A project leaves out a resource that every adapter leaves to the user's
  * link, as the planner does, so a source linked only for the user is the user's alone. A fixed user
@@ -175,12 +171,11 @@ const namespaceLinksOf = (
     namespace._tag === "project"
       ? ({ _tag: "project-root", projectName: namespace.projectName } as const)
       : ({ _tag: "user" } as const);
-  const hookAdapters = projectHookAdaptersOf(input.state.data, target);
   const deliveredBy = (adapter: AdapterId) => (address: { readonly kind: HarnessKind }) =>
-    deliversKindTo(adapter, target, address.kind, hookAdapters);
+    deliversKindTo(adapter, target, address.kind);
   const addresses = selectedDependencyAddresses(resolution);
-  const writable = writableHooksIn(input, namespace);
-  const hooks = addresses.filter((address) => writable.has(resourceAddressIdentity(address)));
+  const held = heldHooksIn(input, namespace, projectHookAdaptersOf(input.state.data, target));
+  const hooks = addresses.filter((address) => held.has(resourceAddressIdentity(address)));
   const selected = addresses.filter(isLinkableAddress);
   const readers = input.adapters.map((adapter) => ({
     delivers: deliveredBy(adapter),
