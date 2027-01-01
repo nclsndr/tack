@@ -44,6 +44,8 @@ The reader refuses any other key, an empty pattern, a pattern that starts with `
 
 A `navigation`, `layouts` or `components` module that does not compile, or that imports a file or a package that cannot be found, is refused the same way: its docs resource loads no document, in the reader, in `docs search` and in `docs`.
 
+`Navigation` receives `pages`, `current` and `children`: the pages that match the search and filters, across every attached docs resource, the page on screen, and the built-in page list. Each layout receives `page` and `children`: the page on screen and its content. A document names its layout with `layout` in its frontmatter; the one named `default` applies to the others.
+
 ## What documents import
 
 A document loads when the reader can load everything it imports, through the `.mdx` files it includes too: each file exists inside the source, each package is installed in a `node_modules` folder the document can reach, and each module compiles. One bad import skips that document alone; the other documents of the resource load. React, React DOM, `@mdx-js/react` and `@tackup/docs` come from the reader; Tack installs no other package.

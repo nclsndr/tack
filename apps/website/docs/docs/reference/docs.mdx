@@ -238,6 +238,12 @@ export function Callout() {
 export const components = { Callout };
 ```
 
+`Navigation` receives `pages`, `current` and `children`. `pages` holds the pages of every attached
+docs resource that match the reader's search and filters, `current` is the page on screen, and
+`children` is the built-in page list. Each layout receives `page` and `children`. `page` is the page on
+screen and `children` its content. A document names its layout in the `layout` field of its
+frontmatter; the layout named `default` applies to those that name none.
+
 Each module the settings name is compiled when the docs load, and never run. One that does not
 compile, imports a file or a package that cannot be found, or reaches outside the source makes that
 resource unavailable, in the reader, in search and in `tack docs`; the other docs stay. A saved

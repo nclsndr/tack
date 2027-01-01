@@ -8,7 +8,7 @@ description: When a link script, one shared .agents/skills folder, the skills CL
 Most of the tools on this page link or copy one skill into several agent harnesses. They differ in
 where your skills live, what else they deliver, and how a team and a CI runner get the same set.
 This page says when each one fits, and when you need no tool at all. The rows about other tools come
-from their own docs, linked from each row, as they read on 2026-11-27.
+from their own docs, linked from each row, as they read on 2027-01-01.
 
 ## The short answer
 
@@ -17,7 +17,7 @@ from their own docs, linked from each row, as they read on 2026-11-27.
 | One agent harness, one machine                                                                                                                                                                                                      | The harness's own skills folder, no tool |
 | One repository, and harnesses that all read `.agents/skills`                                                                                                                                                                        | A committed folder, no tool              |
 | Public skills installed fast, with updates tracked in a lockfile                                                                                                                                                                    | The `skills` CLI                         |
-| A manifest and a lockfile in each project, installed with one command                                                                                                                                                               | APM or dotagents                         |
+| A manifest in each project, installed with one command; APM commits a lockfile too                                                                                                                                                  | APM or dotagents                         |
 | Your skills and your team's, from several repositories, linked into every project and worktree for each harness, with a preview of what Tack will link before it does, docs and scripts beside them, and one bundle for a CI runner | Tack                                     |
 
 ## Why not a link script?
@@ -64,12 +64,12 @@ tool's docs did not say, not that the tool cannot.
 
 ### Projects, worktrees and agent harnesses
 
-| Tool         | Preview before a write                    | A set for each project                                  | Git worktrees                                                       | Agent harnesses                                          |
-| ------------ | ----------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
-| Tack         | By default: `--apply` writes              | Picks and profiles for each project, and skill metadata | Every worktree of a registered project; one refresh after a new one | 8 with an adapter, 19 more through the folders they fill |
-| `skills` CLI | Questions as it goes; no dry run on `add` | Project scope by default, in `skills-lock.json`         | Not documented                                                      | 79                                                       |
-| APM          | The `--dry-run` flag                      | `apm.yml` in the project                                | Not documented                                                      | 9, named in its README                                   |
-| dotagents    | Not documented                            | `agents.toml`, with `--project`                         | Not documented                                                      | 9, named in its README                                   |
+| Tool         | Preview before a write                                                             | A set for each project                                  | Git worktrees                                                                         | Agent harnesses                                          |
+| ------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Tack         | By default: `--apply` writes                                                       | Picks and profiles for each project, and skill metadata | Every worktree of a registered project; one refresh after a new one                   | 8 with an adapter, 19 more through the folders they fill |
+| `skills` CLI | Questions as it goes; `--dry-run` on `install`, `sync` and `migrate`, not on `add` | Project scope by default, in `skills-lock.json`         | Not documented                                                                        | 78                                                       |
+| APM          | The `--dry-run` flag                                                               | `apm.yml` in the project                                | Gaps documented for Claude Code plugins: a worktree can load the main checkout's copy | 10, named in its README                                  |
+| dotagents    | Not documented                                                                     | `agents.toml`, with `--project`                         | Not documented                                                                        | 10, named in its README                                  |
 
 ### Third-party skills, CI and platforms
 
@@ -78,16 +78,17 @@ tool's docs did not say, not that the tool cannot.
 | Tack         | `tack import add` copies them with their revision and a SHA-256 for each file; `tack import check` (experimental) reports upstream changes on request | A profile bundle, applied without the source and without fetching                     | No account, no telemetry                                          | macOS and Linux; Windows is untested |
 | `skills` CLI | A lockfile with the commit; `check` and `update`                                                                                                      | A frozen lockfile, by default in CI                                                   | Anonymous usage data by default, off with an environment variable | Not documented                       |
 | APM          | `apm.lock.yaml`, with the commit and a SHA-256 for each file                                                                                          | `install --frozen`, a GitHub Action, and bundles from `apm pack` that install offline | No account, no telemetry                                          | macOS, Linux and Windows             |
-| dotagents    | `agents.lock` records the commit; pin with `ref`                                                                                                      | Not documented                                                                        | Not documented                                                    | Not documented                       |
+| dotagents    | Pin with `ref`; `agents.lock` records the commit for information and is not committed                                                                 | No frozen install: `--frozen` is deprecated and installs as usual                     | Not documented                                                    | Not documented                       |
 
-Of the tools in these tables, Tack is the one that previews by default, and the one that links docs and
-runs scripts beside the skills.
+Of the tools in these tables, Tack is the one that previews by default, and the one that links docs
+beside the skills. APM also runs scripts: `apm run`, experimental, runs the commands a project's
+`apm.yml` declares.
 
 ## Where Tack is not the right choice
 
 - **You want MCP servers or rules files written for each agent harness, or hooks in more than two.**
-  APM and dotagents write them. Tack writes hooks for Claude Code and Codex only, and no MCP server
-  or rules file yet.
+  APM writes all three; dotagents writes MCP servers and hooks. Tack writes hooks for Claude Code
+  and Codex only, and no MCP server or rules file yet.
 - **You work on Windows.** Tack's links are untested there. APM documents Windows.
 - **You want third-party skills updated from a lockfile.** The `skills` CLI and APM track
   updates. Tack keeps your own copy; `tack import check`, experimental, reports an upstream change when you
@@ -105,6 +106,6 @@ runs scripts beside the skills.
 
 ## How this page is kept
 
-Each row about another tool was checked against that tool's own docs on 2026-11-27. A row is
-checked again at each Tack release, and a row nobody could check is removed rather than left to go
-stale. If a row is wrong, [open an issue](https://github.com/nclsndr/tack/issues).
+Each row about another tool was checked against that tool's own docs on the date at the top of this
+page. A row is checked again at each Tack release, and a row nobody could check is removed rather
+than left to go stale. If a row is wrong, [open an issue](https://github.com/nclsndr/tack/issues).
