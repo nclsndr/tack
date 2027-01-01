@@ -10,12 +10,8 @@ import {
   parseInvocation,
   unknownCommandName,
 } from "../commands/index.ts";
-import { jsonRecordOf } from "../../domain/identity/portable.ts";
-import {
-  lineWithStateDirectory,
-  stateDirectoryArgument,
-  withStateDirectory,
-} from "../../domain/hints/state-directory.ts";
+import { stateDirectoryArgument } from "../../domain/hints/state-directory.ts";
+import { envelopeWithStateDirectory } from "../envelope/state-directory.ts";
 import { hostStateOptions } from "./host-state-options.ts";
 import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
@@ -139,37 +135,9 @@ type Output = {
   readonly views: HumanViews;
 };
 
-const isArgv = Schema.is(Schema.Array(Schema.String));
-
-/**
- * The details of a diagnostic, whose `next` is the command that settles it as an argv or a line,
- * with the `--state-dir` of the run in that command.
- */
-const detailsWithStateDirectory = (
-  details: Schema.Json,
-  stateDirectory: string | undefined,
-): Schema.Json => {
-  const record = jsonRecordOf(details);
-  const next = record?.["next"];
-  if (isArgv(next)) return { ...record, next: [...withStateDirectory(next, stateDirectory)] };
-  return typeof next === "string"
-    ? { ...record, next: lineWithStateDirectory(next, stateDirectory) }
-    : details;
-};
-
 const render = Effect.fnUntraced(function* (outcome: PublicEnvelope, output: Output) {
   const { stateDirectory } = output;
-  const envelope = {
-    ...outcome,
-    diagnostics: outcome.diagnostics.map((diagnostic) =>
-      diagnostic.details === undefined
-        ? diagnostic
-        : {
-            ...diagnostic,
-            details: detailsWithStateDirectory(diagnostic.details, stateDirectory),
-          },
-    ),
-  };
+  const envelope = envelopeWithStateDirectory(outcome, stateDirectory);
   const stdio = yield* Stdio.Stdio;
   const homeDirectory = operatorHome(output.terminal.environment);
   const resolvedHome = yield* canonicalHome(homeDirectory);

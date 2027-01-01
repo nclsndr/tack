@@ -112,6 +112,27 @@ it.each([
   },
 );
 
+it("names the state directory the operator chose in the command of a sentence", () => {
+  expect(
+    dependencyBlockerSentences(
+      {
+        blockers: [
+          {
+            _tag: "required-quarantined",
+            dependency: { kind: "skill", name: "notes", source: "me" },
+            requester: lint,
+          },
+        ],
+        members: [lint],
+        namespace,
+      },
+      { ...labelled, stateDirectory: "/state" },
+    ),
+  ).toEqual([
+    "lint needs me:skill:notes, which is quarantined. Run tack --state-dir /state catalog to see why, then fix it.",
+  ]);
+});
+
 it("names the rename that may explain an edge to a label no source carries", () => {
   expect(
     dependencyBlockerSentences(

@@ -4,6 +4,7 @@ import { hintsIn } from "#test/support/hints.ts";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
+import { flat } from "#test/support/tack-world.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 
@@ -106,6 +107,28 @@ it.layer(LiveTestLayer)("the commands a run with --state-dir suggests", (test) =
           },
         },
       ]);
+    }),
+  );
+
+  test.effect("name it where a message or a finding of a result says what to run", () =>
+    Effect.gen(function* () {
+      const { state, project, run } = yield* machine;
+      const words = (...command: ReadonlyArray<string>) => ["--state-dir", state, ...command];
+      const check = words("source", "check", project);
+      const guide = `tack --state-dir ${state} guide tack-yaml lists every key.`;
+      const report = decodeEnvelope((yield* run(["--json", ...check])).stdout);
+      expect(report.result).toMatchObject({
+        findings: [{ remedy: `Declare the source in a tack.yaml at its root; ${guide}` }],
+      });
+      expect(flat((yield* run(check)).stdout)).toContain(guide);
+
+      const add = words("source", "add", project);
+      const refused = decodeEnvelope((yield* run(["--json", ...add])).stdout);
+      expect(refused.diagnostics[0]?.message).toContain(
+        `preview it with tack --state-dir ${state} source add ${project} --config`,
+      );
+      expect(refused.diagnostics[0]?.message).toContain(guide);
+      expect(flat((yield* run(add)).stdout)).toContain(guide);
     }),
   );
 
