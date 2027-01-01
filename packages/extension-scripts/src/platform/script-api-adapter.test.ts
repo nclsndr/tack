@@ -21,7 +21,8 @@ import {
   prepareScript,
 } from "./script-api-adapter.ts";
 import { runProgram } from "./script-run.ts";
-import type { ShellCommand, ShellService } from "./shell.ts";
+import { secretScrubber } from "./secrets.ts";
+import { makeLiveShell, type ShellCommand, type ShellService } from "./shell.ts";
 
 /** What `run` gets, whatever the script declares. */
 type AnyContext = ScriptContext<Record<string, ArgSpec>, string>;
@@ -522,6 +523,14 @@ describe("the adapted script's program", () => {
 
   it.each<[string, (context: AnyContext) => Promise<unknown>]>([
     ["throws", () => Promise.reject(new Error("cleanup canary"))],
+    [
+      "throws an AbortError of its own",
+      () => Promise.reject(new DOMException("own", "AbortError")),
+    ],
+    [
+      "throws an error of its own caused by the abort",
+      ({ signal }) => Promise.reject(new Error("own", { cause: signal.reason })),
+    ],
     ["starts another exec", ({ exec }) => exec("docker", ["rm", "app"])],
   ])("reports a cleanup failure when finally %s after a stopped exec", async (_name, cleanup) => {
     const outcome = await cancelledDuring(async (context) => {
@@ -537,6 +546,36 @@ describe("the adapted script's program", () => {
       primary: { code: "interrupted" },
       finalization: { status: "failed" },
     });
+  });
+
+  it("gives the script the Shell's own error when an exec fails by itself", async () => {
+    const live = makeLiveShell({
+      cwd: await testFolder(),
+      environment: {},
+      scrubber: secretScrubber([]),
+      onOutput: () => undefined,
+      onStart: () => undefined,
+      onEnd: () => undefined,
+    });
+    const { outcome } = await run(
+      adapted({ run: ({ exec }) => exec("/missing/command") }),
+      undefined,
+      undefined,
+      { execute: live.execute },
+    );
+
+    expect(outcome).toMatchObject({
+      code: "executed_defect",
+      primary: { message: "The command could not be started." },
+    });
+  });
+
+  it("keeps what the Shell logs in the run's logs", async () => {
+    const { logs } = await run(adapted({ run: ({ exec }) => exec("echo") }), undefined, undefined, {
+      execute: (command) => Effect.andThen(Effect.logInfo("Shell canary"), shell.execute(command)),
+    });
+
+    expect(logs).toEqual(["Shell canary"]);
   });
 
   it("writes files relative to the run's directory", async () => {

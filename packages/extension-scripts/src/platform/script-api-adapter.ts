@@ -333,10 +333,10 @@ type ScriptCapabilities = {
  * abort is stopped as it starts and keeps its own error: cleanup that needed it did not complete.
  */
 const executeUntilAborted =
-  (shell: ShellService, signal: AbortSignal) =>
+  (runExit: typeof Effect.runPromiseExit, shell: ShellService, signal: AbortSignal) =>
   async (command: ShellCommand): Promise<ExecResult> => {
     const startedLate = signal.aborted;
-    const exit = await Effect.runPromiseExit(shell.execute(command), { signal });
+    const exit = await runExit(shell.execute(command), { signal });
     const stopped =
       startedLate === false && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause);
     return Effect.runPromise(stopped === true ? Effect.fail(signal.reason) : exit);
@@ -402,7 +402,11 @@ export const adaptScript = (
               secrets,
               log,
               fs: makeFiles(cwd, signal),
-              exec: makeExec(executeUntilAborted(shell, signal), cwd, scrub),
+              exec: makeExec(
+                executeUntilAborted(Effect.runPromiseExitWith(context), shell, signal),
+                cwd,
+                scrub,
+              ),
               cwd,
               signal,
               fail: (message, details) => {
