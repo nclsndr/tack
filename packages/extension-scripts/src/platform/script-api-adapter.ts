@@ -337,10 +337,9 @@ const executeUntilAborted =
   async (command: ShellCommand): Promise<ExecResult> => {
     const startedLate = signal.aborted;
     const exit = await Effect.runPromiseExit(shell.execute(command), { signal });
-    if (Exit.isSuccess(exit)) return exit.value;
-    throw startedLate === false && Cause.hasInterruptsOnly(exit.cause)
-      ? signal.reason
-      : Cause.squash(exit.cause);
+    const stopped =
+      startedLate === false && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause);
+    return Effect.runPromise(stopped === true ? Effect.fail(signal.reason) : exit);
   };
 
 /**
