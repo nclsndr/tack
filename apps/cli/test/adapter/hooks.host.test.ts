@@ -678,13 +678,13 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
               message: expect.stringContaining(`${userFile} is your own codex hook file`),
             },
           ]);
-          // An empty HOME names no folder to compare with, so it is refused too, and writes nothing.
+          // An empty HOME is refused as an unset one is, and writes nothing.
           const statePath = path.join(world.stateDirectory, "state.json");
           const stored = yield* fs.readFileString(statePath);
           const homeless = decodeEnvelope(
             (yield* hostTack({ ...world, homeDirectory: "" }, enable)).stdout,
           );
-          expect(homeless.diagnostics).toMatchObject([{ code: "project-hooks-home-unknown" }]);
+          expect(homeless.diagnostics).toMatchObject([{ code: "home-directory-unavailable" }]);
           expect(yield* fs.readFileString(statePath)).toBe(stored);
 
           // Even a state with them on, as a Tack without the refusal left, never lets the

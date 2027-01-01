@@ -241,8 +241,8 @@ Claude Code has no such file Tack writes: `tack project hooks enable claude` is 
 `project-hooks-unsupported`, and the project's hooks for it stay in each person's
 `.claude/settings.local.json`. You cannot turn the hooks on for a project with a root at your home
 folder: that root's `.codex/hooks.json` is your own Codex hook file, and the command is refused with
-`project-hooks-user-file`. When `HOME` is empty, Tack cannot tell whether a root is your home
-folder, and refuses with `project-hooks-home-unknown`.
+`project-hooks-user-file`. While `HOME` is unset or empty, Tack cannot tell whether a root is your
+home folder, and refuses with `home-directory-unavailable`.
 
 Every sync follows the same rule. When your home folder joins the project after you turned the hooks
 on, such as with [`tack project refresh`](#tack-project-refresh), the project's other roots keep

@@ -16,6 +16,10 @@ before the command, to use another location. The flag takes precedence over `TAC
 state directory must be on a local machine: writer lock recovery uses process IDs and does not
 support a home directory shared across machines.
 
+Tack finds your home folder in `HOME`. While `HOME` is unset or empty, a command that needs it, to
+locate `~/.tack` or to reach the user scope as `tack init` and `tack sync --all` do, is refused with
+`home-directory-unavailable` and writes nothing.
+
 [tack state init](./commands/state#tack-state-init) creates the state directory, a `state.json`
 file and an operator-owned `.env` file; an installed Tack also keeps its copy of the built-in skills
 in `~/.tack/builtins`, whatever the state directory. `tack init` runs it first.

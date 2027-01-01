@@ -11,6 +11,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { adapterIds } from "../../domain/adapters/adapter.ts";
 import { guideTopics } from "../../domain/guides/guide-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
+import { operatorHome } from "../../domain/setup/operator-home.ts";
 import { catalogSelectableEntries } from "../../domain/sources/catalog-schema.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { shortestReference } from "../../features/sources/resource-reference.ts";
@@ -198,7 +199,7 @@ const stateValues = Effect.fnUntraced(function* (
 export const completePath = Effect.fnUntraced(function* (partial: string, files: boolean) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = (yield* HostEnvironment)["HOME"];
+  const home = operatorHome(yield* HostEnvironment);
   const expanded =
     home !== undefined && partial.startsWith("~/") ? `${home}${partial.slice(1)}` : partial;
   const typedFolder = partial.slice(0, partial.lastIndexOf("/") + 1);

@@ -9,7 +9,7 @@ import { GitCommandError, type GitService } from "../../src/services/git.ts";
 import { validatePublicEnvelope } from "../../src/cli/host/run.ts";
 import { exitCodeForEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import { type TerminalContextShape } from "../../src/cli/human/terminal-context.ts";
-import { runHost } from "#test/support/host-runner.ts";
+import { inDirectory, runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { ExecutionWorker } from "@tackup/extension-scripts/services/execution-platform";
 import { interruptSignals } from "../../src/platform/process/main-runtime.ts";
@@ -852,7 +852,10 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
     }),
   );
 
-  hostIt.effect("refuses the user scope to an in-process run that names no throwaway HOME", () =>
+  hostIt.effect.each([
+    ["names no throwaway HOME", undefined],
+    ["names an empty HOME, and links nothing in the current folder", ""],
+  ])("refuses the user scope to an in-process run that %s", ([, runHome]) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -867,16 +870,21 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       // Run without the helper, which names the test's root as the home.
       for (const argv of [
         ["sync", "--user", "--apply"],
+        ["sync", "--all", "--apply"],
         ["status", "--user"],
+        ["init", "--adapter", "claude"],
       ])
         expect(
           envelopeFrom(
             yield* runHost({
               args: ["--json", "--state-dir", state, ...argv],
               git: fakeGit(root, [{ path: root }]),
-            }),
+              env: { HOME: runHome },
+            }).pipe(inDirectory(root)),
           ),
+          argv.join(" "),
         ).toMatchObject({ diagnostics: [{ code: "home-directory-unavailable" }] });
+      expect(yield* fileSystem.exists(path.join(root, ".claude"))).toBe(false);
       expect(process.env["HOME"]).toBe(home);
     }),
   );

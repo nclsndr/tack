@@ -21,6 +21,7 @@ import {
   type ExtensionManifest,
 } from "@tackup/definitions";
 import type { InstallKind, PayloadPackage, UnsupportedManager } from "./domain/self/packages.ts";
+import { operatorHome } from "./domain/setup/operator-home.ts";
 import { currentVersionReport } from "./version.ts";
 
 /**
@@ -120,7 +121,7 @@ export const builtInsRoot = (
 ): string | undefined => {
   const configured = environment["TACK_BUILTINS_DIR"];
   if (configured !== undefined && configured !== "") return resolve(configured);
-  const home = environment["HOME"];
+  const home = operatorHome(environment);
   return inPackage && home !== undefined ? join(home, ".tack/builtins") : undefined;
 };
 
