@@ -135,7 +135,7 @@ export const sharedFileKeptOut: Readonly<Record<SharedHookFileIssue, string>> = 
   "user-file":
     "reads your own hooks from this project's root at your home folder, so Tack writes none of the project's there: pick it with --user instead",
   "home-unknown":
-    "may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME, then sync again",
+    "may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME to an absolute path, then sync again",
 };
 
 /** The events and handlers an adapter's harness runs, as a settings file's plan takes them. */

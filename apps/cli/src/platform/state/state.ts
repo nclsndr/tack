@@ -5,6 +5,7 @@ import { routeStateDocument, stateFileName, stateFormat } from "../../domain/sta
 import { decodeState, encodeState, likelyWrittenByNewer } from "../../domain/state/state-codec.ts";
 import { extensionsDirectory } from "@tackup/definitions";
 import { generatedFolder } from "../../domain/generated/generated-skill.ts";
+import { homeUnavailableMessage } from "../../domain/setup/operator-home.ts";
 import {
   acquireExclusiveLock,
   processLockProtocol,
@@ -306,7 +307,7 @@ export const makeStateStoreService = (
 
     if (options.homeDirectory === undefined || options.homeDirectory.length === 0) {
       return yield* new StateConfigurationError({
-        message: "The operator home directory is unavailable.",
+        message: homeUnavailableMessage,
       });
     }
 

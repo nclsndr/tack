@@ -56,8 +56,8 @@ export type Route<I extends Invocation> = {
       readonly statelessFor?: (invocation: I) => boolean;
       /**
        * Whether the operator home is needed beyond locating default state, because the user
-       * target may be selected. The host refuses an unset HOME when this holds or when no state
-       * directory is configured, and passes a set one either way.
+       * target may be selected. The host refuses an unknown home when this holds or when no state
+       * directory is configured, and passes a known one either way.
        */
       readonly needsHome: (invocation: I) => boolean;
     }

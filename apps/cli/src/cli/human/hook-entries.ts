@@ -81,7 +81,7 @@ export const undeliveredNote = (plans: ReadonlyArray<SettingsFilePlan>): string 
   );
   return adapters.size === 0
     ? undefined
-    : `Project hooks were not delivered to ${andList(adapters)}, because HOME is not set: those already written stay as they are. Set HOME, then sync again.`;
+    : `Project hooks were not delivered to ${andList(adapters)}, because HOME is not set to an absolute path: those already written stay as they are. Set it, then sync again.`;
 };
 
 /** The actions a run plans, or once applied, those of the files it wrote. */

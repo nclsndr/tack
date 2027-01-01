@@ -16,7 +16,7 @@ before the command, to use another location. The flag takes precedence over `TAC
 state directory must be on a local machine: writer lock recovery uses process IDs and does not
 support a home directory shared across machines.
 
-Tack finds your home folder in `HOME`. While `HOME` is unset or empty, a command that needs it, to
+Tack finds your home folder in `HOME`. While `HOME` is unset, empty or not an absolute path, a command that needs it, to
 locate `~/.tack` or to reach the user scope as `tack init` and `tack sync --all` do, is refused with
 `home-directory-unavailable` and writes nothing.
 

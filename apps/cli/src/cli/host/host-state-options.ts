@@ -1,5 +1,5 @@
 import { Config, ConfigProvider, Effect, Option } from "effect";
-import { operatorHome } from "../../domain/setup/operator-home.ts";
+import { homeUnavailableMessage, operatorHome } from "../../domain/setup/operator-home.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { HostConfigurationError } from "../envelope/errors.ts";
 import { HostEnvironment } from "./host-environment.ts";
@@ -46,7 +46,7 @@ export const hostStateOptions = Effect.fnUntraced(function* (
   return configuredStateDirectory === undefined || homeWhenConfigured
     ? yield* new HostConfigurationError({
         code: "home-directory-unavailable",
-        message: "The operator home directory is unavailable.",
+        message: homeUnavailableMessage,
       })
     : located;
 });

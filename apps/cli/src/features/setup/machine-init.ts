@@ -3,6 +3,7 @@ import type { HandMadeEntry } from "../../domain/adapters/hand-made-entry.ts";
 import { adapterIds } from "../../domain/adapters/adapter.ts";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import type { HarnessDetection } from "../../domain/setup/machine-init-schema.ts";
+import { homeUnavailableMessage } from "../../domain/setup/operator-home.ts";
 import {
   initializeState,
   resolveStateDirectory,
@@ -135,7 +136,7 @@ const planMachineInit = Effect.fnUntraced(function* (
   /* v8 ignore next -- @preserve */
   if (home === undefined)
     return yield* new StateConfigurationError({
-      message: "The operator home directory is unavailable.",
+      message: homeUnavailableMessage,
     });
   const user = { _tag: "user", canonicalPath: path.resolve(home) } as const;
   const enabled = snapshot.state.data.enabledAdapters;

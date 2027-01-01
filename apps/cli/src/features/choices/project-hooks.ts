@@ -159,7 +159,7 @@ const requireSharedHookFile = Effect.fnUntraced(function* (
   return yield* refused.issue === "home-unknown"
     ? new ProjectHooksError({
         code: "project-hooks-home-unknown",
-        message: `Tack does not know your home folder, so it cannot tell whether project ${projectName} has a root there, whose ${adapter} hook file is your own. Set HOME, then try again.`,
+        message: `Tack does not know your home folder, so it cannot tell whether project ${projectName} has a root there, whose ${adapter} hook file is your own. Set HOME to an absolute path, then try again.`,
       })
     : new ProjectHooksError({
         code: "project-hooks-user-file",

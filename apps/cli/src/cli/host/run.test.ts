@@ -297,6 +297,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
   test.effect.each([
     ["unset", undefined],
     ["empty", ""],
+    ["relative", "relative/x"],
   ])("needs HOME to locate the default state, and refuses one that is %s", ([, home]) =>
     Effect.gen(function* () {
       const { tack } = yield* world;
