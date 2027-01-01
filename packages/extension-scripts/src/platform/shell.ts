@@ -2,7 +2,7 @@ import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
 import { Data, Effect } from "effect";
 import { executionLimits } from "@tackup/definitions";
-import { secretScrubber } from "./secrets.ts";
+import type { secretScrubber } from "./secrets.ts";
 
 /** One command a script runs: an executable and its arguments, never a shell command line. */
 export type ShellCommand = {
@@ -45,8 +45,10 @@ export const signalCommandTree = (pid: number, signal: NodeJS.Signals): void => 
   }
 };
 
+type Scrubber = ReturnType<typeof secretScrubber>;
+
 /** Decodes one output stream of a command into the text a run shows, its secret values replaced. */
-const shownOutput = (scrubber: ReturnType<typeof secretScrubber>) => {
+const shownOutput = (scrubber: Scrubber) => {
   const decoder = new StringDecoder("utf8");
   const stream = scrubber.stream();
   return {
@@ -57,12 +59,13 @@ const shownOutput = (scrubber: ReturnType<typeof secretScrubber>) => {
 
 /**
  * Creates captured non-interactive Shell calls owned by their individual Effect lifetimes. A call
- * returns what the command printed; `onOutput` gets the same text with `secrets` replaced.
+ * returns what the command printed; `onOutput` gets that text scrubbed.
  */
 export const makeLiveShell = (options: {
   readonly cwd: string;
   readonly environment: NodeJS.ProcessEnv;
-  readonly secrets: ReadonlyArray<string>;
+  /** Replaces the run's secret values; built once for all its commands. */
+  readonly scrubber: Scrubber;
   readonly onOutput: (content: string) => void;
   readonly onStart: (pid: number) => void;
   readonly onEnd: (pid: number) => void;
@@ -79,9 +82,8 @@ export const makeLiveShell = (options: {
           });
           const pid = child.pid;
           if (pid !== undefined) options.onStart(pid);
-          const scrubber = secretScrubber(options.secrets);
-          const shownStdout = shownOutput(scrubber);
-          const shownStderr = shownOutput(scrubber);
+          const shownStdout = shownOutput(options.scrubber);
+          const shownStderr = shownOutput(options.scrubber);
           const show = (text: string) => {
             if (text.length > 0) options.onOutput(text);
           };

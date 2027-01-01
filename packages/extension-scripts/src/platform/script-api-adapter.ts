@@ -237,7 +237,7 @@ class ExecFailed extends Error {}
 
 /**
  * Runs commands on the live Shell capability without a shell, throwing on a non-zero exit. The
- * error quotes the start of the command's stderr, scrubbed first so the cut never splits a secret.
+ * error quotes the command or the start of its stderr, scrubbed before it is split, quoted or cut.
  */
 export const makeExec =
   (
@@ -246,10 +246,13 @@ export const makeExec =
     scrub: (text: string) => string,
   ): Exec =>
   async (command, args = [], options = {}) => {
-    if (args.length === 0 && /\s/.test(command.trim()))
+    if (args.length === 0 && /\s/.test(command.trim())) {
+      // Scrubbed before the split and the quoting, which would hide a secret from a later scrub.
+      const [executable, ...words] = scrub(command).trim().split(/\s+/);
       throw new ExecFailed(
-        `exec runs one executable without a shell. Write exec(${JSON.stringify(command.trim().split(/\s+/)[0])}, ${JSON.stringify(command.trim().split(/\s+/).slice(1))}).`,
+        `exec runs one executable without a shell. Write exec(${JSON.stringify(executable)}, ${JSON.stringify(words)}).`,
       );
+    }
     const result = await execute({
       executable: command,
       args,

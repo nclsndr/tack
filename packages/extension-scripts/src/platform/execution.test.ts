@@ -20,6 +20,7 @@ import {
   minimalWorkerEnvironment,
   redactDiagnostic,
   redactOwnedJson,
+  secretScrubber,
 } from "./secrets.ts";
 import { encodeFrame, FrameDecoder, maximumFrameBytes } from "./protocol.ts";
 import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
@@ -318,7 +319,7 @@ describe("live Shell", () => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
-        secrets: [],
+        scrubber: secretScrubber([]),
         onOutput: () => undefined,
         onStart: () => undefined,
         onEnd: () => undefined,
@@ -756,7 +757,7 @@ describe("worker failure and termination evidence", () => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
-        secrets: [],
+        scrubber: secretScrubber([]),
         onOutput: () => undefined,
         onStart: (pid) => {
           ownedPid = pid;
@@ -1082,11 +1083,11 @@ describe("bounded run logs", () => {
 });
 
 describe("live Shell output bounds and termination", () => {
-  const shellIn = (directory: string, outputs: string[] = []) =>
+  const shellIn = (directory: string, outputs: string[] = [], secrets: string[] = []) =>
     makeLiveShell({
       cwd: directory,
       environment: process.env,
-      secrets: [],
+      scrubber: secretScrubber(secrets),
       onOutput: (content) => outputs.push(content),
       onStart: () => undefined,
       onEnd: () => undefined,
@@ -1106,6 +1107,21 @@ describe("live Shell output bounds and termination", () => {
       );
       expect(result).toEqual({ stdout: "", stderr: "", exitCode: 0 });
       expect(outputs).toEqual(["�", "�"]);
+    }));
+
+  it("shows output that ends like the start of a secret once the command closes", () =>
+    withScratchFolder(async (directory) => {
+      const outputs: string[] = [];
+      await Effect.runPromise(
+        shellIn(directory, outputs, ["s3cret"]).execute({
+          executable: process.execPath,
+          args: [
+            "-e",
+            "require('fs').writeSync(1,'done s3c');require('fs').writeSync(2,'warn s3')",
+          ],
+        }),
+      );
+      expect(outputs.toSorted()).toEqual(["done ", "s3", "s3c", "warn "]);
     }));
 
   it("keeps the first MiB of each stream and marks both as truncated", () =>
@@ -1149,7 +1165,7 @@ describe("live Shell output bounds and termination", () => {
       const shell = makeLiveShell({
         cwd: directory,
         environment: process.env,
-        secrets: [],
+        scrubber: secretScrubber([]),
         onOutput: (content) => {
           outputs.push(content);
           if (content.includes("ignoring")) controller.abort();

@@ -98,7 +98,8 @@ export type ExecResult = {
 
 /**
  * Runs one executable with an argument list, without a shell. Throws on a non-zero exit. The result
- * holds what the command printed; the run shows and keeps it with the declared secrets replaced.
+ * holds what the command printed; the run shows and keeps it with the declared secrets replaced. The
+ * error quotes stderr with them replaced too: pass `allowFailure` to read the real output.
  */
 export type Exec = (
   command: string,

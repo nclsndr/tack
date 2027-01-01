@@ -1,7 +1,7 @@
 import { Config, ConfigProvider, Effect, Option } from "effect";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { literalPattern } from "./literal-pattern.ts";
+import { literalRegExpSource } from "./literal-regexp-source.ts";
 
 /** Only execution essentials are inherited by a worker; secrets travel privately. */
 export const minimalWorkerEnvironment = (environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
@@ -83,7 +83,7 @@ const secretPattern = (values: ReadonlyArray<string>) =>
     : new RegExp(
         [...values]
           .sort((left, right) => right.length - left.length)
-          .map(literalPattern)
+          .map(literalRegExpSource)
           .join("|"),
         "g",
       );

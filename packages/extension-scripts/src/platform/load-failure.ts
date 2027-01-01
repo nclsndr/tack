@@ -13,7 +13,7 @@ import {
   textProperty,
   type ReportContext,
 } from "./error-report.ts";
-import { literalPattern } from "./literal-pattern.ts";
+import { literalRegExpSource } from "./literal-regexp-source.ts";
 import type { WorkerFailure } from "./protocol.ts";
 import { pathInside, pathOfPlace } from "./source-path.ts";
 
@@ -128,7 +128,7 @@ const importLocation = (
   { sourcePath }: ReportContext,
 ): ErrorLocation | undefined => {
   const quoted = new RegExp(
-    `(["'])${literalPattern(written)}${orBelow === true ? "(?:/[^\"']*)?" : ""}\\1`,
+    `(["'])${literalRegExpSource(written)}${orBelow === true ? "(?:/[^\"']*)?" : ""}\\1`,
   );
   try {
     const lines = readFileSync(referrer, "utf8").split("\n");

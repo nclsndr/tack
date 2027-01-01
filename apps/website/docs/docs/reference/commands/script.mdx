@@ -134,7 +134,7 @@ Tack replaces each declared value with `<redacted>` on screen, in the JSON resul
 - the errors it throws, and the report of where it threw them
 - the output of the commands it runs with `exec`
 
-The script itself still receives the real output of `exec`.
+The script itself still receives the real output of `exec`. The error of a failed `exec` holds the masked stderr: pass `allowFailure` to read the real output.
 
 #### What Tack does not mask
 
@@ -143,14 +143,12 @@ The rest is the script author's responsibility:
 - **`console.log` and other direct writes to the terminal.** The plain value shows on screen and stays in the result and the history. Use `log` instead.
 - **Files, and what the script passes to a command or sends elsewhere.**
 - **A secret the script does not declare**, such as one it reads from `.env` itself.
-- **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it.
+- **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it. A `log` line is masked as text, so there even a number that holds the value shows `<redacted>`.
 - **Arguments.** The history keeps them as typed, so declare a secret instead of passing it as an argument.
 
 `tack script history clear --apply` deletes the history, and any plain value in it.
 
 ### Output
-
-`exec` takes an executable and an argument list without shell parsing, and throws on a non-zero exit unless the script passes `allowFailure`.
 
 Standard output holds the text view, or one JSON envelope with `--json`. The script's captured output, logs and `exec` output are
 mirrored to standard error in the order they came, within bounds. `--quiet` stops the mirroring and
@@ -171,6 +169,8 @@ failure, classed `domain`, so the run exits `1`. A worker that ends any other wa
 outcome is `unexpected_worker_exit`, an `internal` failure. A result, or `fail` details, over 1 MiB
 of JSON ends the run with `boundary_too_large`. A cleanup failure keeps the primary result and makes
 the run unsuccessful.
+
+`exec` takes an executable and an argument list without shell parsing, and throws on a non-zero exit unless the script passes `allowFailure`.
 
 ## tack script show
 

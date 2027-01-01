@@ -205,13 +205,13 @@ describe("the adapted script's program", () => {
     script: ReturnType<typeof adaptScript>,
     signal = new AbortController().signal,
     uncaught = new Promise<unknown>(() => undefined),
-    token = "s3cret",
+    { token = "s3cret", execute = shell.execute } = {},
   ) => {
     const logs: string[] = [];
     const outcome = await runProgram(
       script.program({
         secrets: { API_TOKEN: token, UNDECLARED: "kept out" },
-        shell,
+        shell: { execute },
         uncaught,
       }),
       { signal, onLog: (content) => logs.push(content) },
@@ -252,13 +252,15 @@ describe("the adapted script's program", () => {
   });
 
   it.each([
-    ["quotes and line breaks", 'pa"ss\\word\nnext'],
-    ["only digits", "42"],
-  ])("scrubs a secret of %s from logged, returned and failed JSON values", async (_, token) => {
+    ["quotes and line breaks", 'pa"ss\\word\nnext', "42"],
+    ["words with a space", "pass word", "42"],
+    // A log line is masked as text, its numbers included; a result keeps its numbers.
+    ["only digits", "42", "<redacted>"],
+  ])("scrubs a secret of %s from JSON values and the exec usage error", async (_, token, count) => {
     const values = (secret = "") => ({ [secret]: [{ token: `Bearer ${secret}` }], count: 42 });
     const hidden = { "<redacted>": [{ token: "Bearer <redacted>" }], count: 42 };
     const runWith = (options: Parameters<typeof defineScript>[0]) =>
-      run(adapted({ secrets: ["API_TOKEN"], ...options }), undefined, undefined, token);
+      run(adapted({ secrets: ["API_TOKEN"], ...options }), undefined, undefined, { token });
 
     const returned = await runWith({
       run: ({ secrets, log }) => {
@@ -268,6 +270,9 @@ describe("the adapted script's program", () => {
     });
     const refused = await runWith({
       run: ({ secrets }) => ({ [secrets["API_TOKEN"] ?? ""]: new Date(0) }),
+    });
+    const misused = await runWith({
+      run: ({ secrets, exec }) => exec(`deploy --token=${secrets["API_TOKEN"]}`),
     });
     const failed = await runWith({
       run: ({ secrets, fail }) => fail("Refused.", values(secrets["API_TOKEN"])),
@@ -281,8 +286,27 @@ describe("the adapted script's program", () => {
     expect(refused.outcome.primary).toMatchObject({
       message: "result.<redacted> is a Date (use .toISOString()); return JSON data.",
     });
-    expect(returned.logs).toHaveLength(1);
-    expect(returned.logs[0]).toContain('sent {"<redacted>":[{"token":"Bearer <redacted>"}]');
+    expect(misused.outcome.primary).toMatchObject({
+      message:
+        'exec runs one executable without a shell. Write exec("deploy", ["--token=<redacted>"]).',
+    });
+    expect(returned.logs).toEqual([
+      `sent {"<redacted>":[{"token":"Bearer <redacted>"}],"count":${count}} `,
+    ]);
+  });
+
+  it("scrubs the stderr that a failed exec quotes before cutting it", async () => {
+    const stderr = `${"x".repeat(1995)}s3cret`;
+    const { outcome } = await run(
+      adapted({ secrets: ["API_TOKEN"], run: ({ exec }) => exec("deploy") }),
+      undefined,
+      undefined,
+      { execute: () => Effect.succeed({ stdout: "", stderr, exitCode: 1 }) },
+    );
+
+    expect(outcome.primary).toMatchObject({
+      message: `deploy exited with 1: ${"x".repeat(1995)}<reda`,
+    });
   });
 
   it("turns fail(), a throw, a non-Error throw and a non-JSON result into readable outcomes", async () => {
