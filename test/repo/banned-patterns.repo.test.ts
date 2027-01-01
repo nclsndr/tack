@@ -384,7 +384,7 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
   },
   {
     writes: "the operator's home read from the environment by hand (`environment.HOME`)",
-    pattern: /\[\s*"HOME"\s*\]|\.HOME\b/g,
+    pattern: /"HOME"|\.HOME\b/g,
     files: ["apps/cli/src/**/*.{ts,tsx}"],
     home: "apps/cli/src/domain/setup/operator-home.ts",
     allowed: {},

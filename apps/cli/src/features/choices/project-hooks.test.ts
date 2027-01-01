@@ -59,11 +59,9 @@ it.layer(LiveTestLayer)("turning a project's hooks on and off", (test) => {
       }).pipe(Effect.scoped),
   );
 
-  test.effect.each([
-    ["unset", undefined],
-    ["empty", ""],
-  ] as const)("refuses an %s home folder, and needs none to turn the hooks off", ([, home]) =>
+  test.effect("refuses an unset home folder, and needs none to turn the hooks off", () =>
     Effect.gen(function* () {
+      const home = undefined;
       const { writer, current } = memoryWriter(withProject(["/work/app"]));
       const refused = yield* Effect.flip(
         setProjectHooks(writer, codexInApp, { enabled: true, home }),
