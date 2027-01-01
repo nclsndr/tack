@@ -5,7 +5,7 @@ import { DoctorReportSchema } from "../../src/domain/doctor/doctor-schema.ts";
 import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { runGit } from "#test/support/git.ts";
-import { declare, write } from "#test/support/source-tree.ts";
+import { declare, hookText, write } from "#test/support/source-tree.ts";
 import {
   addHookSource,
   flat,
@@ -726,7 +726,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             "--detach",
             world.homeDirectory,
           ]);
-          const team = yield* addHookSource(world);
+          const team = yield* addHookSource(world, { "hooks/guard.json": hookText("lab-guard") });
           expectSuccess(yield* hostTack(world, ["adapter", "enable", "codex", "--apply"]));
           const project = ["--project", "workspace"];
           expectSuccess(
@@ -850,7 +850,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           // A pick of a hook Codex no longer runs whole does not keep the entry: the user's sync
           // takes it out, so the project's sync says so.
           const hookFile = path.join(team, "hooks", "review-batches.json");
-          const hookText = yield* fs.readFileString(hookFile);
+          const whole = yield* fs.readFileString(hookFile);
           yield* fs.writeFileString(
             hookFile,
             JSON.stringify({
@@ -862,7 +862,7 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(flat(yield* humanTack(world, ["sync", "--user"]))).toContain(
             "remove review-batches",
           );
-          yield* fs.writeFileString(hookFile, hookText);
+          yield* fs.writeFileString(hookFile, whole);
           expectSuccess(yield* hostTack(world, ["pick", "remove", ...user]));
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
@@ -895,6 +895,17 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
           expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+
+          // Nor does an unknown home folder then keep a project from taking out what it recorded.
+          yield* writtenByEarlierTack();
+          expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
+          // A file that holds the user's entries too is left as it is.
+          expectSuccess(yield* hostTack(world, ["pick", "include", "team:hook:guard", "--user"]));
+          expectSuccess(yield* hostTack(world, ["sync", "--user", "--apply"]));
+          yield* writtenByEarlierTack();
+          expectSuccess(yield* hostTack(homeless, ["sync", ...project, "--apply"]));
+          expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(both);
         }),
       ),
   );
