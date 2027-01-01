@@ -36,10 +36,14 @@ import type {
   ReconciliationConflict,
   ReconciliationPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
+import type { SettingsFilePlan } from "../../domain/settings-entries/plan-schema.ts";
+import { holdsSkippedHook } from "../../domain/settings-entries/planning.ts";
+import type { SettingsEntryRecord } from "../../domain/settings-entries/record-schema.ts";
 import { observeUnsyncedHookEntries, planHookEntries } from "../settings-entries/hook-entries.ts";
 import { collisionReasons } from "../../domain/choices/selection.ts";
 import {
   managedLinkEvidenceEqual,
+  managedLinkTargetIdentity,
   managedLinkTargetNamespace,
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
@@ -315,6 +319,53 @@ const statusNamespace = (
           : [];
       });
     }),
+  };
+};
+
+/**
+ * A namespace with the hooks that each adapter skips added to what is not delivered, from the plan
+ * of its settings files. A hook that one of the adapter's files takes, such as in another root of
+ * the project, or still holds, reaches the adapter, so it is none of them.
+ */
+const withSkippedHooks = (
+  namespace: StatusNamespace,
+  units: ReconciliationPlan["units"],
+  files: ReadonlyArray<SettingsFilePlan>,
+  records: ReadonlyArray<SettingsEntryRecord>,
+): StatusNamespace => {
+  const place = choiceNamespaceIdentity(namespace.namespace);
+  const skippedIn = (unit: ReconciliationPlan["units"][number], identity: string) =>
+    files.some(
+      (file) =>
+        file.adapter === unit.adapter &&
+        managedLinkTargetIdentity(file.target) === managedLinkTargetIdentity(unit.target) &&
+        file.skipped.some(
+          (skipped) =>
+            resourceAddressIdentity(skipped.resource) === identity &&
+            holdsSkippedHook(skipped, file, records) === false,
+        ),
+    );
+  const byAdapter = Map.groupBy(
+    units.filter(
+      ({ target }) => choiceNamespaceIdentity(managedLinkTargetNamespace(target)) === place,
+    ),
+    ({ adapter }) => adapter,
+  );
+  const skipped = namespace.desired.flatMap((address) =>
+    [...byAdapter].flatMap(([adapter, own]): StatusNamespace["undelivered"] =>
+      own.every((unit) => skippedIn(unit, resourceAddressIdentity(address)))
+        ? [{ address, adapter, reason: "hook-skipped" }]
+        : [],
+    ),
+  );
+  return {
+    ...namespace,
+    undelivered: [...namespace.undelivered, ...skipped].sort((left, right) =>
+      compareCodeUnits(
+        resourceAddressIdentity(left.address),
+        resourceAddressIdentity(right.address),
+      ),
+    ),
   };
 };
 
@@ -757,6 +808,8 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     sources: sourceInspections,
     selections: namespaces.filter((namespace) => namespace.lifecycle === "active"),
     stateDirectory,
+    home,
+    userTarget,
   });
   const { plan, destinations } = yield* statusDestinations(
     state,
@@ -778,8 +831,10 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     home: stateOptions.homeDirectory,
     layers,
   });
-  const unsyncedHookEntries = yield* observeUnsyncedHookEntries(state, (target) =>
-    scopeIncludesTarget(scope, target),
+  const unsyncedHookEntries = yield* observeUnsyncedHookEntries(
+    state,
+    (target) => scopeIncludesTarget(scope, target),
+    stateOptions.homeDirectory,
   );
   const excludes = userLinkedExcludes(
     userLinks,
@@ -838,7 +893,9 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     imports: statusImports(importsDisplay),
     ...(keptMounts.length === 0 ? {} : { keptMounts }),
     kind: "skill-status",
-    namespaces,
+    namespaces: namespaces.map((namespace) =>
+      withSkippedHooks(namespace, plan.units, settingsEntries, state.data.settingsEntries ?? []),
+    ),
     pendingRemovals: owedRemovalsOf(
       pendingRemovals.map((pending) => reportPendingRemoval(pending)),
       mountPendingRemovals,

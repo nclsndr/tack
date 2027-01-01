@@ -788,6 +788,19 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
           expect(everywhere).toContain("remove review-batches");
           expect(everywhere).not.toContain(left);
           expect(everywhere).not.toContain(takesOut);
+          // Status shows the same: the project's says what stays and what takes it out, and the one
+          // that covers the user reports a change the next sync makes.
+          const projectStatus = flat(yield* humanTack(world, ["status", ...project]));
+          expect(projectStatus).toContain(skipped);
+          expect(projectStatus).toContain(left);
+          expect(projectStatus).toContain(takesOut);
+          const fullStatus = flat(yield* humanTack(world, ["status", "--all"]));
+          expect(fullStatus).toContain("`tack sync --all --apply` writes or removes them");
+          expect(fullStatus).not.toContain(left);
+          // The project's other root takes the hook, so Codex gets it.
+          expect(
+            expectSuccess(yield* hostTack(world, ["status", ...project])).result,
+          ).toMatchObject({ namespaces: [{ undelivered: [] }] });
           expectSuccess(yield* hostTack(world, ["sync", "--all", "--apply"]));
           expect(JSON.parse(yield* fs.readFileString(userFile))).toEqual(own);
 
@@ -927,6 +940,21 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
             "Hook entries stay in ~/.codex/hooks.json and keep running: review-batches. They stay until `tack sync --user --apply` or `tack sync --all --apply` takes them out",
           );
           expectSuccess(yield* hostTack(world, [...remove, "--apply"]));
+          // A sync of the user plans that entry, so status never says that no sync does.
+          const removed = flat(yield* humanTack(world, ["status", "--all"]));
+          expect(removed).toContain("The hook entries of review-batches in");
+          expect(removed).not.toContain("No sync plans them");
+          const doctor = Schema.decodeUnknownSync(DoctorReportSchema)(
+            decodeEnvelope((yield* hostTack(world, ["doctor"])).stdout).result,
+          ).checks.find(({ id }) => id === "settings-entries");
+          expect(doctor?.message).toContain("with hook entries a sync would change");
+          expect(doctor?.message).not.toContain("no sync plans");
+          // Once Codex is off, no sync plans it any more.
+          expectSuccess(yield* hostTack(world, ["adapter", "disable", "codex", "--apply"]));
+          expect(flat(yield* humanTack(world, ["status", "--all"]))).toContain(
+            "No sync plans them: no registered project holds its root.",
+          );
+          yield* hostTack(world, ["adapter", "enable", "codex", "--apply"]);
           yield* hostTack(world, ["sync", "--user", "--apply"]);
           expect(JSON.parse(yield* fs.readFileString(userFile)).hooks).not.toHaveProperty(
             "UserPromptSubmit",
@@ -979,6 +1007,25 @@ it.layer(LiveTestLayer)("hooks in harness settings", (hookIt) => {
         ).toEqual({
           hooks: { Stop: [judgeGroup, theirGroup], Notification: [theirGroup] },
         });
+        // Status says so after the sync too: both are undelivered to Codex, each with its reason.
+        expect(expectSuccess(yield* hostTack(world, ["status", "--user"])).result).toMatchObject({
+          namespaces: [
+            {
+              undelivered: ["judge", "notify"].map((name) => ({
+                adapter: "codex",
+                address: { kind: "hook", name },
+                reason: "hook-skipped",
+              })),
+            },
+          ],
+        });
+        expect(flat(yield* humanTack(world, ["status", "--user"]))).toContain(
+          "Hook entries ~/.codex/hooks.json · codex skip judge · codex runs no prompt handler " +
+            "skip notify · codex runs no Notification hook",
+        );
+        expect(flat(yield* humanTack(world, ["status", "--user", "--details"]))).toContain(
+          "not delivered hook judge → codex (skipped, as Hook entries says)",
+        );
       }),
     ),
   );

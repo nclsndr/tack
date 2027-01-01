@@ -5,6 +5,7 @@ import { allChoices, projectHookAdaptersOf } from "../../domain/state/state-inte
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import {
   catalogLinkableEntries,
+  isEntryOfKind,
   isLinkableAddress,
   resourceAddressIdentity,
   sourceResourceNames,
@@ -39,8 +40,13 @@ import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind, deliversKindTo } from "../../domain/adapters/adapter-layout.ts";
+import {
+  deliversKind,
+  deliversKindTo,
+  hookSettingsPath,
+} from "../../domain/adapters/adapter-layout.ts";
 import type { HarnessKind } from "../../domain/resources/kinds.ts";
+import { selectedHookOf, settingsFileHoldsHook } from "../../domain/settings-entries/planning.ts";
 import { StateStorageError, type StateCheckpointWriter } from "../../services/state-store.ts";
 import { fileAccessFailure, writeFileStaged } from "../file-access.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
@@ -93,6 +99,10 @@ type LinkedSourcesInput = {
    * leaves in place: each one with a user link record whose link still resolves to it.
    */
   readonly userLinkedBuiltins: ReadonlySet<string>;
+  /** The operator's canonical home folder, or undefined when unknown. */
+  readonly home: string | undefined;
+  /** The folder of the user target the command covers, or undefined when it covers none. */
+  readonly userTarget: string | undefined;
 };
 
 /** What one namespace links and excludes, which its generated skills are written from. */
@@ -107,9 +117,46 @@ type NamespaceLinks = {
 };
 
 /**
+ * The identities of the hooks that a sync of one namespace writes into the settings file of at least
+ * one enabled adapter, in at least one of its targets, or that such a file still holds. A hook that
+ * each of them skips and none still holds is none.
+ */
+const heldHooksIn = (
+  { adapters, catalog, home, state, userTarget }: LinkedSourcesInput,
+  namespace: Namespace,
+  hookAdapters: ReturnType<typeof projectHookAdaptersOf>,
+) => {
+  const targets =
+    namespace._tag === "project"
+      ? state.data.projects.flatMap(({ name, roots }) =>
+          name === namespace.projectName
+            ? roots.map((canonicalPath) => ({ _tag: "project-root", canonicalPath }) as const)
+            : [],
+        )
+      : userTarget === undefined
+        ? []
+        : [{ _tag: "user", canonicalPath: userTarget } as const];
+  const files = adapters.flatMap((adapter) =>
+    targets.flatMap((target) => {
+      const settingsPath = hookSettingsPath(adapter, target, hookAdapters);
+      return settingsPath === undefined ? [] : [{ adapter, target, settingsPath }];
+    }),
+  );
+  const records = state.data.settingsEntries ?? [];
+  return new Set(
+    catalog.entries.flatMap((entry) =>
+      isEntryOfKind(entry, "hook") &&
+      files.some((file) => settingsFileHoldsHook(selectedHookOf(entry), file, { home, records }))
+        ? [resourceAddressIdentity(entry.address)]
+        : [],
+    ),
+  );
+};
+
+/**
  * What one namespace links: each selected skill and agent that an enabled adapter delivers there,
- * and as sources, those of the selected hooks where an enabled adapter takes hooks, one the sync
- * skips included, and for a project the source of each folder it mounts. A resource no enabled
+ * and as sources, those of the selected hooks that a sync writes for an enabled adapter or that its
+ * settings file still holds, and for a project the source of each folder it mounts. A resource no enabled
  * adapter delivers, such as an agent where only Codex is on, is not linked, while one that a single
  * adapter delivers is. A project leaves out a resource that every adapter leaves to the user's
  * link, as the planner does, so a source linked only for the user is the user's alone. A fixed user
@@ -124,16 +171,11 @@ const namespaceLinksOf = (
     namespace._tag === "project"
       ? ({ _tag: "project-root", projectName: namespace.projectName } as const)
       : ({ _tag: "user" } as const);
-  const hookAdapters = projectHookAdaptersOf(input.state.data, target);
-  // Whether an enabled adapter takes this kind here; a sync can still skip one hook of a kind it takes.
   const deliveredBy = (adapter: AdapterId) => (address: { readonly kind: HarnessKind }) =>
-    deliversKindTo(adapter, target, address.kind, hookAdapters);
+    deliversKindTo(adapter, target, address.kind);
   const addresses = selectedDependencyAddresses(resolution);
-  const hooks = addresses.flatMap((address) =>
-    address.kind === "hook" && input.adapters.some((adapter) => deliveredBy(adapter)(address))
-      ? [address]
-      : [],
-  );
+  const held = heldHooksIn(input, namespace, projectHookAdaptersOf(input.state.data, target));
+  const hooks = addresses.filter((address) => held.has(resourceAddressIdentity(address)));
   const selected = addresses.filter(isLinkableAddress);
   const readers = input.adapters.map((adapter) => ({
     delivers: deliveredBy(adapter),
@@ -423,6 +465,10 @@ export const generatedSkillsFor = Effect.fnUntraced(function* (input: {
   readonly sources: ReadonlyArray<SourceInspection>;
   readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
   readonly stateDirectory: string;
+  /** The operator's canonical home folder, whose hook files no project takes. */
+  readonly home: string | undefined;
+  /** The folder of the user target the command covers, or undefined when it covers none. */
+  readonly userTarget: string | undefined;
   /** The built-in sources whose skills the command links for the user itself, by registration ID. */
   readonly linkingBuiltins?: ReadonlySet<string>;
 }) {
@@ -674,6 +720,28 @@ export const recordGuidanceOwners = (
   writer.checkpoint((state) =>
     Effect.succeed({ state: withGuidanceOwners(state, skills), value: undefined }),
   );
+
+/**
+ * The link records a sync of one source alone settles: those of its resources, and those of the
+ * guidance skill recorded as its own, which outlives its last delivered hook until a sync.
+ */
+export const linksOfSource = (
+  { data }: State,
+  sourceRegistrationId: string,
+): ReadonlyArray<LinkRecord> => {
+  const guidance = new Set(
+    (data.guidanceOwners ?? []).flatMap((owner) =>
+      owner.sourceRegistrationId === sourceRegistrationId
+        ? [resourceAddressIdentity(generatedSkillAddress(owner.name))]
+        : [],
+    ),
+  );
+  return data.links.filter(
+    ({ resource }) =>
+      resource.sourceRegistrationId === sourceRegistrationId ||
+      guidance.has(resourceAddressIdentity(resource)),
+  );
+};
 
 /**
  * Gives each selection of a planned namespace the generated skills of its namespace, none

@@ -4,7 +4,8 @@ import type { ManagedLinkTarget } from "../links/managed-link-schema.ts";
 import { resourceAddressIdentity, type HookCatalogEntry } from "../sources/catalog-schema.ts";
 import {
   sharedHookSettingsPath,
-  type AdapterLayoutTarget,
+  targetHookFileIssue,
+  type HookFile,
   type SharedHookFileIssue,
 } from "../adapters/adapter-layout.ts";
 import { namesHookFolder } from "./hook-folder.ts";
@@ -121,13 +122,7 @@ const runsWhole = (parts: Pick<SkippedHook, "events" | "handlerTypes" | "handler
  * hook folder: a team may commit the file, and the path exists on this machine only.
  */
 export const keepsHookFolderOut = (
-  {
-    settingsPath,
-    adapter,
-    target,
-  }: Pick<SettingsFileInput, "settingsPath" | "adapter"> & {
-    readonly target: AdapterLayoutTarget;
-  },
+  { settingsPath, adapter, target }: HookFile,
   hook: Pick<SelectedHook, "namesFolder">,
 ) => hook.namesFolder === true && settingsPath === sharedHookSettingsPath(adapter, target);
 
@@ -143,18 +138,80 @@ export const sharedFileKeptOut: Readonly<Record<SharedHookFileIssue, string>> = 
     "may read your own hooks from this project's root, which Tack cannot tell without your home folder: set HOME, then sync again",
 };
 
+/** The events and handlers an adapter's harness runs, as a settings file's plan takes them. */
+export const harnessRuns = (adapter: AdapterId): Pick<SettingsFileInput, "events" | "handlers"> => {
+  const { hookEvents, hookHandlers } = adapterDescriptor(adapter);
+  return {
+    ...(hookEvents === undefined ? {} : { events: hookEvents }),
+    ...(hookHandlers === undefined ? {} : { handlers: hookHandlers }),
+  };
+};
+
 /**
  * Whether an adapter's harness runs every part of a hook as written, so the adapter gets it: a hook
  * goes to a harness whole or not at all.
  */
-export const adapterRunsHook = (adapter: AdapterId, hook: Pick<SelectedHook, "entries">) => {
-  const { hookEvents, hookHandlers } = adapterDescriptor(adapter);
-  return runsWhole(
-    unrunParts(hook, {
-      ...(hookEvents === undefined ? {} : { events: hookEvents }),
-      ...(hookHandlers === undefined ? {} : { handlers: hookHandlers }),
-    }),
+export const adapterRunsHook = (adapter: AdapterId, hook: Pick<SelectedHook, "entries">) =>
+  runsWhole(unrunParts(hook, harnessRuns(adapter)));
+
+/**
+ * Why a settings file does not get a selected hook, or undefined when it gets it whole. A hook goes
+ * to a harness whole or not at all: part of it would run another hook than written.
+ */
+const skippedHookOf = (
+  hook: SelectedHook,
+  file: HookFile & Pick<SettingsFileInput, "events" | "handlers" | "sharedFile">,
+): SkippedHook | undefined => {
+  const unrun = unrunParts(hook, file);
+  const { sharedFile } = file;
+  const keptOut = sharedFile === undefined && keepsHookFolderOut(file, hook);
+  return runsWhole(unrun) && keptOut === false && sharedFile === undefined
+    ? undefined
+    : {
+        resource: hook.resource,
+        ...unrun,
+        ...(keptOut ? { hookFolder: true } : {}),
+        ...(sharedFile === undefined ? {} : { sharedFile }),
+      };
+};
+
+/**
+ * Whether a settings file still holds a hook its plan skips. While the home folder is unknown, a sync
+ * writes no hook into a shared hook file and takes none out, so a hook Tack recorded there stays.
+ */
+export const holdsSkippedHook = (
+  skipped: SkippedHook,
+  file: HookFile,
+  records: ReadonlyArray<SettingsEntryRecord>,
+) =>
+  skipped.sharedFile === "home-unknown" &&
+  records.some(
+    ({ adapter, resource, settingsPath }) =>
+      adapter === file.adapter &&
+      settingsPath === file.settingsPath &&
+      resourceAddressIdentity(resource) === resourceAddressIdentity(skipped.resource),
   );
+
+/** Whether a settings file holds a selected hook once a sync applied, as the file's plan decides. */
+export const settingsFileHoldsHook = (
+  hook: SelectedHook,
+  file: HookFile,
+  {
+    home,
+    records,
+  }: {
+    /** The operator's canonical home folder, or undefined when unknown. */
+    readonly home: string | undefined;
+    readonly records: ReadonlyArray<SettingsEntryRecord>;
+  },
+) => {
+  const sharedFile = targetHookFileIssue(file, home);
+  const skipped = skippedHookOf(hook, {
+    ...file,
+    ...harnessRuns(file.adapter),
+    ...(sharedFile === undefined ? {} : { sharedFile }),
+  });
+  return skipped === undefined || holdsSkippedHook(skipped, file, records);
 };
 
 /** The handlers Tack's records say it wrote. */
@@ -299,28 +356,9 @@ export const planSettingsFile = (input: SettingsFileInput): SettingsFilePlan => 
       skipped: [],
     };
   const document = input.observation._tag === "document" ? input.observation.document : {};
-  // A hook goes to a harness whole or not at all: part of it would run another hook than written.
-  const checked = input.selected.map((hook) => {
-    const unrun = unrunParts(hook, input);
-    const { sharedFile } = input;
-    const keptOut = sharedFile === undefined && keepsHookFolderOut(input, hook);
-    return {
-      hook,
-      skips:
-        runsWhole(unrun) && keptOut === false && sharedFile === undefined
-          ? []
-          : [
-              {
-                resource: hook.resource,
-                ...unrun,
-                ...(keptOut ? { hookFolder: true } : {}),
-                ...(sharedFile === undefined ? {} : { sharedFile }),
-              },
-            ],
-    } satisfies { hook: SelectedHook; skips: ReadonlyArray<SkippedHook> };
-  });
-  const skipped = checked.flatMap(({ skips }) => skips);
-  const runnable = checked.flatMap(({ hook, skips }) => (skips.length === 0 ? [hook] : []));
+  const checked = input.selected.map((hook) => ({ hook, skip: skippedHookOf(hook, input) }));
+  const skipped = checked.flatMap(({ skip }) => (skip === undefined ? [] : [skip]));
+  const runnable = checked.flatMap(({ hook, skip }) => (skip === undefined ? [hook] : []));
   const recordOf = new Map(
     input.records.map((record) => [resourceAddressIdentity(record.resource), record]),
   );

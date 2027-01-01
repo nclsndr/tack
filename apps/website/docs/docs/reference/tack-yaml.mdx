@@ -481,7 +481,8 @@ Tack never removes a copy that a hook that stays still needs: the hook that leav
 
 A write that fails, such as on a read-only file, is reported as `settings-file-unwritable` and leaves
 the file and Tack's records as they were. `tack status` lists a picked hook as undelivered with
-`capability-unsupported` where its adapter reads no hooks.
+`capability-unsupported` where its adapter reads no hooks, and with `hook-skipped` where the adapter
+skips it, with the reason under `Hook entries`.
 
 `tack status` plans the hook entries of its targets as a sync would, without writing, and reports
 each conflict with the code and the words a sync uses, so a drifted, foreign or unreadable file

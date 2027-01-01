@@ -236,7 +236,7 @@ export const hookEntriesSection = (
                 ],
                 { width: style.width, indent: 2, hang: 4 },
               ),
-              ...(keptOut === false &&
+              ...(plan.actions.length > 0 &&
               plan.settingsPath === sharedHookSettingsPath(plan.adapter, plan.target)
                 ? wrapText(sharedHookFileNote, style.width - 4).map(
                     (line) => `    ${style.yellow(line)}`,

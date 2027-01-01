@@ -283,7 +283,8 @@ Preview the rewrite with `tack sync --project app`, then apply it:
 
 - Tack writes these skills in its state directory, never in a source or a project, and links them
   into the skills folder of every enabled adapter.
-- A project gets the guidance skill of each source it links a skill, agent or docs resource from.
+- A project gets the guidance skill of each source it links a skill, agent or docs resource from, or
+  whose hook a sync writes for it. A hook that every enabled adapter skips brings none.
   You get `tack-user-resources` once you link at least one skill or agent that is not built in.
 - `tack-user-resources` and the `LABEL-guidance-tk` name of each source present with guidance, the
   built-in ones included, are taken like any skill name: a source skill with one of them stops every

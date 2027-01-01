@@ -232,6 +232,7 @@ it.layer(LiveTestLayer)("applying hook entries", (test) => {
         const unsynced = yield* observeUnsyncedHookEntries(
           { ...state, data: { ...state.data, settingsEntries: [record, other] } },
           () => true,
+          undefined,
         );
         expect(unsynced).toMatchObject([
           { hooks: ["twin"], reason: "root-unregistered", target: { _tag: "project-root" } },

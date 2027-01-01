@@ -150,7 +150,9 @@ A [hook](../reference/tack-yaml#hooks) has no link: Tack writes it into a harnes
 remove by hand. `settings-file-unwritable` comes from a command with `--apply`, when the file is
 read-only: repair the file and run the command again. `tack status` also lists, under
 `Hook entries left running`, the hooks that a removed project or a disabled adapter
-[left behind](./remove#take-hooks-out-first), and `tack doctor` warns of them.
+[left behind](./remove#take-hooks-out-first), and `tack doctor` warns of them. Under `Hook entries` it lists
+each selected hook that Codex does not get, as `skip` with the reason, and each one a project left in your own
+Codex hook file, as `stays` with what takes it out. A `skip` fails no check.
 
 ## Before anyone uses it
 

@@ -102,8 +102,8 @@ _Avoid_: rules, policy, contribution guide, source instructions
 **Guidance skill**:
 The skill Tack generates at each sync, in its state directory, never in a source, for each source
 that declares guidance and has a label of its own, in each namespace where an enabled adapter
-links a skill or agent of it, or takes hooks while one of its hooks is selected, a hook the sync
-skips included, or, for a project, that mounts its docs:
+links a skill or agent of it, or a sync writes one of its selected hooks or the settings file still
+holds it, not one that every adapter skips and no file holds, or, for a project, that mounts its docs:
 `<label>-guidance-tk`, such as `tack-guidance-tk`. Each sync records the source of each guidance
 skill it plans, so `source remove` unlinks it, and drops its excludes, whatever that source reads
 since; it keeps an exclude whose source it cannot tell. A source whose `<label>-guidance-tk` passes the 64
@@ -623,7 +623,9 @@ running, and list them as the hook entries that stay. `status` and `doctor` plan
 active targets against their files as a sync would, without writing, and report each conflict and
 each pending change (`settings-entry-pending`). They also report the records no sync plans: those of
 a root that left its project, whose removal is owed (`settings-entry-owed`), and those of a removed
-project or a disabled adapter, as entries left running. State format 1 keeps these records in the
+project or a disabled adapter, as entries left running. An entry that a removed project left in the
+user's own hook file is a pending change instead while the adapter is enabled, as a sync of the user
+then takes it out. State format 1 keeps these records in the
 optional `settingsEntries` collection.
 _Avoid_: link record (one per link destination), entry list
 

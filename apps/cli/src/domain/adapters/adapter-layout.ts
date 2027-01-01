@@ -116,6 +116,13 @@ export const hookSettingsPath = (
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
+/** One settings file an adapter writes a target's hooks into. */
+export type HookFile = {
+  readonly adapter: AdapterId;
+  readonly target: AdapterLayoutTarget;
+  readonly settingsPath: string;
+};
+
 /** Why Tack keeps a project's hooks out of a root's shared hook file. */
 export const sharedHookFileIssues = ["user-file", "home-unknown"] as const;
 export type SharedHookFileIssue = (typeof sharedHookFileIssues)[number];
@@ -137,6 +144,20 @@ export const sharedHookFileIssue = (
     ? "user-file"
     : undefined;
 };
+
+/**
+ * Why Tack keeps every hook of a target out of one settings file: the {@link sharedHookFileIssue} of
+ * a project root's shared hook file. Absent for any other file, which is the target's own.
+ *
+ * @param home The operator's home folder, canonical as project roots are.
+ */
+export const targetHookFileIssue = (
+  { adapter, target, settingsPath }: HookFile,
+  home: string | undefined,
+): SharedHookFileIssue | undefined =>
+  settingsPath === sharedHookSettingsPath(adapter, target)
+    ? sharedHookFileIssue(adapter, settingsPath, home)
+    : undefined;
 
 /**
  * Whether an adapter delivers a kind to a target kind, a hook included in a project that turned its

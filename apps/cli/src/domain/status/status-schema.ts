@@ -155,11 +155,21 @@ export const StatusNamespaceSchema = Schema.Struct({
   /** The profile layers enabled in the namespace, as their sources declare them now. */
   layers: Schema.optionalKey(Schema.Array(ResolvedProfileLayerSchema)),
   desired: Schema.Array(SelectableAddressSchema),
+  /**
+   * The desired resources an adapter does not get, each with the reason. `hook-skipped` is a hook
+   * that a sync skips in every settings file it would write for the adapter here, and that none of
+   * them still holds; the `skipped` of those files' `settingsEntries` say why.
+   */
   undelivered: Schema.Array(
     Schema.Struct({
       address: SelectableAddressSchema,
       adapter: Schema.optionalKey(AdapterIdSchema),
-      reason: Schema.Literals(["capability-unsupported", "linked-for-user", "no-enabled-adapter"]),
+      reason: Schema.Literals([
+        "capability-unsupported",
+        "hook-skipped",
+        "linked-for-user",
+        "no-enabled-adapter",
+      ]),
     }),
   ),
   lifecycle: Schema.Literals(["active", "suspended-removing"]),
