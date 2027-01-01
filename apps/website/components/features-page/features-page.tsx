@@ -1,7 +1,10 @@
 import { motion } from "motion/react";
+import type { ReactNode } from "react";
 import { DraftingSheet, InView, settle } from "../landing/drafting-sheet.tsx";
 import { InlineCode, Proof } from "../landing/inline-code.tsx";
+import { mediaUrl, recordingFiles } from "../media.ts";
 import { Terminal } from "../terminal.tsx";
+import { TerminalVideo } from "../terminal-video.tsx";
 import { docsHref } from "../landing/content.ts";
 import { Footer, Header } from "../landing/landing.tsx";
 import {
@@ -11,12 +14,58 @@ import {
   lenses,
   install,
   previewFigure,
+  recordings,
   sharedAgents,
   step,
   type Detail,
 } from "./content.ts";
 import { lensFigures, wideFigures } from "./figures.tsx";
 import { featuresMarkdown } from "./markdown.ts";
+
+/**
+ * One of the page's recordings in its frame, with its caption. `instead` is what the page shows
+ * where the recording cannot be: in a build without a media address, and on a narrow screen.
+ */
+function Recording({
+  recording,
+  instead,
+}: {
+  readonly recording: (typeof recordings)[keyof typeof recordings];
+  readonly instead: ReactNode;
+}) {
+  const files = recordingFiles(mediaUrl, "features", recording.name);
+  if (files === undefined) return <>{instead}</>;
+  return (
+    <TerminalVideo
+      files={files}
+      title={recording.title}
+      label={recording.label}
+      width={recording.width}
+      height={recording.height}
+      play="loop"
+      caption={
+        <p className="fp-preview-caption">
+          <InlineCode text={recording.caption} />
+        </p>
+      }
+      narrow={instead}
+    />
+  );
+}
+
+/** The static `tack sync` preview, which the recording replaces where it can be read. */
+function StaticPreview() {
+  return (
+    <>
+      <Terminal
+        commands={[previewFigure.command]}
+        output={previewFigure.output}
+        title="~/code/app"
+      />
+      <p className="fp-preview-caption">{previewFigure.caption}</p>
+    </>
+  );
+}
 
 /** The details' delays, so they arrive one after another with shrinking gaps. */
 const detailDelay = (index: number) => 0.04 + Math.min(index, 5) * 0.05;
@@ -144,6 +193,13 @@ function LensSection({
             <Figure />
           </div>
         </InView>
+        {lens.id === "projects" ? (
+          <InView as="div" className="fp-recording" amount={0.2}>
+            <motion.div data-intro="" variants={settle(0, 16)}>
+              <Recording recording={recordings.projects} instead={null} />
+            </motion.div>
+          </InView>
+        ) : null}
         <InView as="div" className="fp-details-frame" amount={0.15}>
           <DetailList details={key} label={`${lens.name}: key features`} />
           {more.length === 0 ? null : (
@@ -213,12 +269,7 @@ function GroundRules() {
             </motion.h2>
           </div>
           <motion.div className="fp-preview" data-intro="" variants={settle(0.16, 16)}>
-            <Terminal
-              commands={[previewFigure.command]}
-              output={previewFigure.output}
-              title="~/code/app"
-            />
-            <p className="fp-preview-caption">{previewFigure.caption}</p>
+            <Recording recording={recordings.preview} instead={<StaticPreview />} />
           </motion.div>
         </InView>
         <InView as="div" className="fp-details-frame" amount={0.15}>
