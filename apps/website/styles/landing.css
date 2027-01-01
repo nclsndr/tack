@@ -571,8 +571,10 @@ html:has(.landing) {
   letter-spacing: -0.045em;
 }
 
+/* One sentence of the headline, over as many even lines as it needs: no last word alone. */
 .landing-hero-line {
   display: block;
+  text-wrap: balance;
 }
 
 /* Each word rises out of a mask; the padding keeps the descenders of g, p and y inside it. */

@@ -8,7 +8,8 @@ project documentation, and trusted local programs. Resource identity, selection,
 ### Sources and identity
 
 **Operator**:
-The person who registers sources and projects, makes local choices, and runs Tack operations.
+The person who registers sources and projects, makes local choices, and runs Tack operations, often
+through an agent.
 _Avoid_: detected user
 
 **Source**:
@@ -482,6 +483,12 @@ harnesses may read too. What it delivers follows from those destinations: a kind
 directory or settings file for is not delivered. Enabling an adapter is an operator decision,
 independent of installed-harness detection.
 _Avoid_: agent adapter, detected harness, harness installation
+
+**Harness setup**:
+In public copy, what an operator brings to their harnesses with Tack: skills, agent definitions,
+hooks, docs and scripts. It is not all that a harness can be configured with: MCP servers,
+permissions and models are outside it. A page that uses it lists the kinds close to it.
+_Avoid_: harness config
 
 **Harness kind**:
 A kind an adapter delivers into a harness: a skill or agent as a managed link, a hook as

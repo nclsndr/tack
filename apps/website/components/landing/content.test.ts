@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { existsSync } from "node:fs";
-import { agentsFigure, intro, lenses, sharedAgents } from "../features-page/content.ts";
+import {
+  agentsFigure,
+  groundRules,
+  intro,
+  lenses,
+  sharedAgents,
+} from "../features-page/content.ts";
 import { repositoryUrl, siteUrl } from "../site.ts";
 import {
   definingSentence,
@@ -11,6 +17,7 @@ import {
   footer,
   getStarted,
   hero,
+  pageTitle,
   questions,
 } from "./content.ts";
 import { landingMarkdown } from "./markdown.ts";
@@ -76,6 +83,19 @@ describe("the tagline, lead line and defining sentence", () => {
     expect(JSON.parse(repoFile(path)).description).toBe(definingSentence);
   });
 
+  it("describe the package in the README npm shows", () => {
+    expect(repoFile("apps/cli/npm-readme.md")).toContain(definingSentence);
+  });
+
+  it("say who runs Tack and what for, in the same words, in the page title too", () => {
+    const line = "CLI your agents use to manage your skills and harness setup";
+    for (const text of [hero.headline, pageTitle, definingSentence]) expect(text).toContain(line);
+  });
+
+  it("fit the description of a GitHub repository", () => {
+    expect(definingSentence.length).toBeLessThanOrEqual(350);
+  });
+
   it("open the docs overview", () => {
     const overview = folded(repoFile("apps/website/docs/docs/index.mdx"));
     expect(overview).toContain(`# Tack docs ${definingSentence}`);
@@ -83,10 +103,11 @@ describe("the tagline, lead line and defining sentence", () => {
 });
 
 describe("the problem the site states", () => {
-  /** Every line of copy on the landing page, the features page and the README. */
+  /** Every line of copy on the landing page, the features page, the docs' own and the README. */
   const copy = [
     JSON.stringify([hero, features, questions, intro, lenses]),
     folded(repoFile("README.md")),
+    folded(repoFile("apps/website/docs/docs/features.mdx")),
   ];
 
   it.each(["own folder", "its own place", "wherever your agents look"])(
@@ -117,6 +138,39 @@ describe("the problem the site states", () => {
       expect(text).toContain(team);
       expect(text.indexOf(alone)).toBeGreaterThan(text.indexOf(team));
     }
+  });
+});
+
+describe("the claims the site does not make", () => {
+  const copy = [
+    JSON.stringify([hero, features, questions, intro, lenses, groundRules]),
+    definingSentence,
+    folded(repoFile("README.md")),
+    folded(repoFile("apps/website/docs/docs/index.mdx")),
+    folded(repoFile("apps/website/docs/docs/features.mdx")),
+  ];
+
+  it.each([
+    ["that it is the best", /\bbest\b(?!-)/iu],
+    [
+      "that an agent waits for a yes, which Tack does not enforce",
+      /\b(?:after you (?:confirm|approve)|waits? for you)/iu,
+    ],
+  ])("is never %s", (_claim, pattern) => {
+    for (const text of copy) expect(text).not.toMatch(pattern);
+  });
+
+  it("says which parts of a harness's config Tack leaves, in the question and the limits alike", () => {
+    const answer = questions.find((item) => item.question.includes("whole harness config"))?.answer;
+    const limit = groundRules.limits.find((item) => item.title.includes("other settings"))?.text;
+    const docs = folded(repoFile("apps/website/docs/docs/features.mdx"));
+    expect(docs).toContain(limit);
+    for (const part of [/permissions/iu, /models/u, /AGENTS\.md/u]) {
+      expect(answer).toMatch(part);
+      expect(limit).toMatch(part);
+    }
+    expect(answer).toContain("does not write MCP servers yet");
+    expect(groundRules.notYet.map((item) => item.title)).toContain("Write MCP server definitions.");
   });
 });
 
