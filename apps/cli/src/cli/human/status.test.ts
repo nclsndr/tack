@@ -70,20 +70,28 @@ describe("status view", () => {
     const link = (
       name: string,
       target: typeof project | typeof user,
-      keptBy: readonly ["cursor"] | readonly ["copilot", "cursor"] | undefined,
-      _tag: "matching" | "expected-absent" = "matching",
+      by: readonly ["cursor"] | readonly ["copilot", "cursor"] | undefined,
+      _tag: "matching" | "drift" | "expected-absent" = "matching",
     ) => ({
       _tag,
       adapter: "claude" as const,
       address: { kind: "skill" as const, name, sourceRegistrationId: sourceId },
       destinationPath: `${target.canonicalPath}/.claude/skills/${name}`,
-      ...(keptBy === undefined ? {} : { keptBy }),
+      ...(by === undefined
+        ? {}
+        : {
+            kept: {
+              by,
+              state: _tag === "expected-absent" ? ("absent" as const) : ("linked" as const),
+            },
+          }),
       target,
       targetHealth: "healthy" as const,
     });
     // Copilot CLI reads `.claude/skills` in a project only, so it reads none of the user's links.
     const destinations = [
-      link("notes", user, ["cursor"]),
+      // Deselected and not synced yet: a sync removes it, and it is neither gone nor changed.
+      link("notes", user, ["cursor"], "drift"),
       link("lint", project, ["copilot", "cursor"]),
       link("review", project, ["copilot", "cursor"], "expected-absent"),
       // A pick no sync has linked yet is not kept: there is no link.

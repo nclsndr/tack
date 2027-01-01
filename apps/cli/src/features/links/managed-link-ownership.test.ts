@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
-import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { isOwnedLink, linkResolvesToEvidence } from "./managed-link-ownership.ts";
+import {
+  linkResolvesToEvidence,
+  type DestinationObservation,
+} from "../../domain/reconciliation/destination-observation-schema.ts";
+import { isOwnedLink } from "./managed-link-ownership.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
 
 const evidence = {

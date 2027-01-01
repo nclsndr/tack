@@ -16,7 +16,10 @@ import {
   choiceNamespaceIdentity,
 } from "../choices/choice-schema.ts";
 import { DependencyResolutionSchema } from "../choices/dependency-resolution.ts";
-import { DestinationObservationSchema } from "../reconciliation/destination-observation-schema.ts";
+import {
+  DestinationObservationSchema,
+  linkResolvesToEvidence,
+} from "../reconciliation/destination-observation-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { OwedRemovalsSchema } from "../links/mount-schema.ts";
 import {
@@ -291,15 +294,17 @@ const StatusImportsSchema = Schema.Struct({
   problems: Schema.Array(StatusImportProblemSchema),
 });
 
+/** What a kept mount or link is now, whether or not a sync has work for it. */
+const KeptStateSchema = Schema.Literals(["linked", "absent", "changed"]).annotate({
+  description: "`linked`: as recorded. `absent`: gone. `changed`: replaced, or its source is gone.",
+});
+
 /** A mount of an extension that is off: the core keeps its link and its record as they are. */
 const KeptMountSchema = Schema.Struct({
   destinationPath: CanonicalPathSchema,
   owner: ExtensionIdSchema,
   projectName: ProjectNameSchema,
-  state: Schema.Literals(["linked", "absent", "changed"]).annotate({
-    description:
-      "`linked`: as recorded. `absent`: gone. `changed`: replaced, or its source is gone.",
-  }),
+  state: KeptStateSchema,
 });
 
 /**
@@ -424,11 +429,14 @@ const publicDestinationFields = {
   /** Every selected resource that needs this destination; present for a `selection-conflict`. */
   candidates: Schema.optionalKey(Schema.Array(SelectableAddressSchema)),
   destinationPath: CanonicalPathSchema,
-  /**
-   * The enabled adapters that keep this link of a disabled adapter, because their harness reads its
-   * folder, as an adapter disable names them; absent when Tack recorded no link here to keep.
-   */
-  keptBy: Schema.optionalKey(Schema.NonEmptyArray(AdapterIdSchema)),
+  /** Present on a link of a disabled adapter that stays, as an adapter disable lists it. */
+  kept: Schema.optionalKey(
+    Schema.Struct({
+      /** The enabled adapters whose harness reads the link's folder, in canonical order. */
+      by: Schema.NonEmptyArray(AdapterIdSchema),
+      state: KeptStateSchema,
+    }),
+  ),
   observed: Schema.optionalKey(ObservedEntrySchema),
   pendingRemoval: Schema.optionalKey(ReportedPendingRemovalSchema),
   /** Present when an operator's directory alias makes another adapter reach this directory. */
@@ -551,16 +559,30 @@ export const descriptionsOf = (
   });
 };
 
+/**
+ * Who keeps the recorded link of a disabled adapter, and what it is now. A link that owes its
+ * removal goes with the next cleanup, so nothing keeps it.
+ */
+const keptOf = (
+  { evidence, observation, pendingRemoval }: StatusDestination,
+  enabledAdapters: ReadonlyArray<AdapterId>,
+): StatusPayloadDestination["kept"] => {
+  if (evidence === undefined || pendingRemoval !== undefined) return undefined;
+  const [kept] = keptAdapters([evidence], enabledAdapters);
+  if (kept === undefined) return undefined;
+  if (observation._tag === "absent") return { by: kept.by, state: "absent" };
+  return {
+    by: kept.by,
+    state: linkResolvesToEvidence(observation, evidence) ? "linked" : "changed",
+  };
+};
+
 const payloadDestination = (
   destination: StatusDestination,
   enabledAdapters: ReadonlyArray<AdapterId>,
 ): StatusPayloadDestination => {
   const address = destinationAddress(destination);
-  // A link that owes its removal goes with the next cleanup, so nothing keeps it.
-  const [kept] =
-    destination.evidence === undefined || destination.pendingRemoval !== undefined
-      ? []
-      : keptAdapters([destination.evidence], enabledAdapters);
+  const kept = keptOf(destination, enabledAdapters);
   const { _tag, adapter, destinationPath, pendingRemoval, sharing, target, targetHealth } =
     destination;
   const observation = destination.observation;
@@ -573,7 +595,7 @@ const payloadDestination = (
       ? { candidates: destination.desired.map((desired) => desired.address) }
       : {}),
     destinationPath,
-    ...(kept === undefined ? {} : { keptBy: kept.by }),
+    ...(kept === undefined ? {} : { kept }),
     ...(_tag === "matching" ? {} : { observed }),
     ...(pendingRemoval === undefined ? {} : { pendingRemoval }),
     ...(sharing === undefined ? {} : { sharing }),

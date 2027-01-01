@@ -323,10 +323,15 @@ const brokenText = (broken: number) => (broken === 0 ? "" : `, ${broken} gone or
  * adapter and readers, since a harness can read a folder in a project and not in the home.
  */
 const keptLinkTexts = ({ destinations }: StatusPayload) => {
-  const kept = destinations.flatMap(({ _tag, adapter, keptBy }) =>
-    keptBy === undefined
+  const kept = destinations.flatMap((destination) =>
+    destination.kept === undefined
       ? []
-      : [{ broken: _tag !== "matching", text: `${adapter}, ${readByText(keptBy)}` }],
+      : [
+          {
+            broken: destination.kept.state !== "linked",
+            text: `${destination.adapter}, ${readByText(destination.kept.by)}`,
+          },
+        ],
   );
   return [...Map.groupBy(kept, ({ text }) => text)].map(
     ([text, links]) =>

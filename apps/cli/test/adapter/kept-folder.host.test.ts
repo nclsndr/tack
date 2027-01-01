@@ -104,6 +104,12 @@ it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) 
           inStatus: healthy.inStatus,
         });
 
+        // A deselected link stays as Tack made it until the next sync removes it.
+        const valid = ["source:skill:valid", "--project", "workspace"];
+        expectSuccess(yield* hostTack(fixture, ["pick", "exclude", ...valid]));
+        expect(yield* kept).toEqual(healthy);
+        expectSuccess(yield* hostTack(fixture, ["pick", "remove", ...valid]));
+
         // A link removed by hand keeps its record; a pick no sync has linked yet has none.
         yield* fileSystem.remove(path.join(fixture.primaryRoot, ".agents", "skills", "valid"));
         yield* seedSource(fixture.sourceDirectory, {

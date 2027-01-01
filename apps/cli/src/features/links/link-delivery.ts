@@ -8,9 +8,12 @@ import {
   type MountConflictCode,
 } from "../../domain/links/mount-schema.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
-import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
+import {
+  linkResolvesToEvidence,
+  type DestinationObservation,
+} from "../../domain/reconciliation/destination-observation-schema.ts";
 import { removeEmptyFolders } from "../empty-folders.ts";
-import { linkResolvesToEvidence, ownsObservedLink } from "./managed-link-ownership.ts";
+import { ownsObservedLink } from "./managed-link-ownership.ts";
 
 /**
  * Whether the directories above a link are safe to act through. An unsafe parent names the stable

@@ -78,7 +78,7 @@ it("names each destination's resource once and drops the repeated evidence", () 
   }
 });
 
-it("names the adapters that keep a recorded link of a disabled adapter, healthy or not", () => {
+it("says who keeps a recorded link of a disabled adapter, and whether it is as Tack made it", () => {
   const trouble = fixture("trouble");
   const target = { _tag: "project-root", canonicalPath: "/fx/app", projectName: "app" } as const;
   const sourceRegistrationId = "0d5b3402-2162-4620-ae41-ddc81538eb23";
@@ -97,20 +97,42 @@ it("names the adapters that keep a recorded link of a disabled adapter, healthy 
       desired: [evidence],
       destinationPath,
       evidence,
-      observation: { _tag: "absent" as const, destinationPath },
+      observation: {
+        _tag: "relative-link" as const,
+        canonicalTarget: evidence.sourceDirectoryPath,
+        destinationPath,
+        rawTarget: `../../../source/skills/${name}`,
+      },
       target,
       targetHealth: "healthy" as const,
     };
   };
-  const { evidence: _, ...neverLinked } = link("codex", "d");
-  const owed = link("codex", "c");
-  const keptByOf = (enabledAdapters: ReadonlyArray<"claude" | "codex" | "cursor">) =>
+  const gone = link("codex", "c");
+  const replaced = link("codex", "d");
+  const owed = link("codex", "e");
+  const { evidence: _, ...neverLinked } = link("codex", "f");
+  const keptOf = (enabledAdapters: ReadonlyArray<"claude" | "codex" | "cursor">) =>
     statusPayload({
       ...trouble,
       enabledAdapters,
       destinations: [
         link("codex", "a"),
-        { ...link("codex", "b"), _tag: "expected-absent" as const },
+        // Deselected, and no sync has removed it yet: it needs work, and is as Tack made it.
+        { ...link("codex", "b"), _tag: "drift" as const, desired: [] },
+        {
+          ...gone,
+          _tag: "expected-absent" as const,
+          observation: { _tag: "absent" as const, destinationPath: gone.destinationPath },
+        },
+        {
+          ...replaced,
+          _tag: "drift" as const,
+          observation: {
+            _tag: "entry" as const,
+            destinationPath: replaced.destinationPath,
+            entryType: "directory" as const,
+          },
+        },
         {
           ...owed,
           pendingRemoval: {
@@ -119,14 +141,27 @@ it("names the adapters that keep a recorded link of a disabled adapter, healthy 
             evidence: owed.evidence,
           },
         },
-        { ...neverLinked, _tag: "expected-absent" as const },
+        {
+          ...neverLinked,
+          _tag: "expected-absent" as const,
+          observation: { _tag: "absent" as const, destinationPath: neverLinked.destinationPath },
+        },
         link("cursor", "a"),
       ],
-    }).destinations.map(({ keptBy }) => keptBy);
+    }).destinations.map(({ kept }) => kept);
   // Cursor reads `.agents/skills`. A link that owes its removal goes, and a pick has no link yet.
-  expect(keptByOf(["cursor"])).toEqual([["cursor"], ["cursor"], undefined, undefined, undefined]);
+  const by = ["cursor"];
+  expect(keptOf(["cursor"])).toEqual([
+    { by, state: "linked" },
+    { by, state: "linked" },
+    { by, state: "absent" },
+    { by, state: "changed" },
+    undefined,
+    undefined,
+    undefined,
+  ]);
   for (const enabled of [["codex", "cursor"], ["claude"]] as const)
-    expect(keptByOf(enabled)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(keptOf(enabled).every((kept) => kept === undefined)).toBe(true);
 });
 
 it("keeps what was observed at a destination that needs attention, without its path", () => {
