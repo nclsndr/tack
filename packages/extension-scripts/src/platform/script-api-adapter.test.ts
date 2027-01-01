@@ -183,6 +183,13 @@ describe("exec", () => {
     await expect(failing("deploy")).rejects.toThrow(
       new Error(`deploy exited with 1: ${"x".repeat(1995)}<reda`),
     );
+    // The Shell keeps 1 MiB of stderr, which can end inside a secret: blank text must not pull it in.
+    const cut = makeExec(
+      async () => ({ stdout: "", stderr: `${" ".repeat(2000)}s3c`, exitCode: 1 }),
+      "/work",
+      (text) => text,
+    );
+    await expect(cut("deploy")).rejects.toThrow(new Error("deploy exited with 1."));
     expect(await failing("deploy", [], { allowFailure: true })).toEqual({
       stdout: "s3cret",
       stderr,

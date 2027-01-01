@@ -134,7 +134,7 @@ Tack replaces each declared value with `<redacted>` on screen, in the JSON resul
 - the errors it throws, and the report of where it threw them
 - the output of the commands it runs with `exec`
 
-The script itself still receives the real output of `exec`. The error of a failed `exec` holds the masked stderr: pass `allowFailure` to read the real output.
+The script itself still receives the real output of `exec`. The error of a failed `exec` quotes the start of the masked stderr: pass `allowFailure` to read the real output.
 
 #### What Tack does not mask
 
@@ -142,8 +142,8 @@ The rest is the script author's responsibility:
 
 - **`console.log` and other direct writes to the terminal.** The plain value shows on screen and stays in the result and the history. Use `log` instead.
 - **Files, and what the script passes to a command or sends elsewhere.**
-- **A secret the script does not declare**, such as one it reads from `.env` itself.
-- **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it. A `log` line is masked as text, so there even a number that holds the value shows `<redacted>`.
+- **A secret the script does not declare**, such as one it reads from `.env` itself, or a declared one that its top-level code reads there: Tack looks the values up after the script loads.
+- **A changed value.** Tack looks for the exact value, not for an encoded form such as Base64, a part of it, or a number made from it. A number in the returned value or in `fail` details shows its digits. A `log` line, `exec` output and an error message are masked as text, digits included.
 - **Arguments.** The history keeps them as typed, so declare a secret instead of passing it as an argument.
 
 `tack script history clear --apply` deletes the history, and any plain value in it.

@@ -260,7 +260,7 @@ export const makeExec =
       ...(options.env === undefined ? {} : { env: options.env }),
     });
     if (result.exitCode !== 0 && options.allowFailure !== true) {
-      const reason = scrub(result.stderr).trim().slice(0, 2000);
+      const reason = scrub(result.stderr).slice(0, 2000).trim();
       throw new ExecFailed(
         `${command} exited with ${result.exitCode}${reason === "" ? "." : `: ${reason}`}`,
       );
