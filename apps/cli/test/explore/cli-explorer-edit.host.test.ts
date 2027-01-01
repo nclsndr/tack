@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { skillText } from "#test/support/source-tree.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -359,13 +360,14 @@ const scriptedTerminal = Effect.fnUntraced(function* (keys: ReadonlyArray<Termin
 });
 const projectNamespace: Namespace = { _tag: "project", projectName: "demo" };
 
-const withWorkspace = Effect.fnUntraced(function* () {
+/** A home with a registered source in `sourceFolder`, and the project `demo`. */
+const withWorkspace = Effect.fnUntraced(function* (sourceFolder = "source") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.realPath(
     yield* fs.makeTempDirectoryScoped({ prefix: "tack-browse-edit-" }),
   );
-  const source = path.join(root, "source");
+  const source = path.join(root, sourceFolder);
   const skill = path.join(source, "skills", "review");
   const options = stateOptionsAt(path.join(root, "state"), root);
   const project = path.join(root, "demo");
@@ -447,6 +449,39 @@ it.each([80, 100])("wraps what it shows at %i columns to the width of a frame", 
 });
 
 it.layer(LiveTestLayer)("explore write sessions", (test) => {
+  test.effect("shows the whole of a path wider than the window, in the review and a failure", () =>
+    Effect.gen(function* () {
+      const folder = "s".repeat(120);
+      const { fs, path, root, options } = yield* withWorkspace(folder);
+      const profiles = path.join(root, folder, "profiles");
+      yield* fs.makeDirectory(profiles, { mode: 0o555 });
+      // The chooser lists browse only, user, project demo, then the new profile.
+      const { terminal, displayed } = yield* scriptedTerminal([
+        input("d"),
+        input("down", ""),
+        input("down", ""),
+        input("down", ""),
+        input("return", ""),
+        input("ci"),
+        input("return", ""),
+        input("c"),
+        input("y"),
+        input("q"),
+        input("q"),
+      ]);
+      yield* runEditing(options, terminal);
+      const frames = yield* Ref.get(displayed);
+      /** The text of the last frame that shows `title`, its lines joined where they were broken. */
+      const joined = (title: string) =>
+        (frames.findLast((frame) => frame.includes(title)) ?? "")
+          .split("\u001b[K")
+          .map((line) => stripVTControlCharacters(line).trim())
+          .join("");
+      expect(joined("Review: profile ci")).toContain(path.join(profiles, "ci.yaml"));
+      expect(joined("Stopped: profile ci")).toContain(path.join(profiles, ".profile-"));
+    }),
+  );
+
   test.effect("writes nothing while previewing, and nothing when the operator declines", () =>
     Effect.gen(function* () {
       const { fs, userLink, options } = yield* withWorkspace();
