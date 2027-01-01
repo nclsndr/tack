@@ -1,6 +1,7 @@
 import { afterAll } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { rm } from "node:fs/promises";
+import type { FileTree } from "@tackup/test-kit/folders";
 import type { StateOptions } from "../../src/services/state-store.ts";
 import { runTackInProcess } from "./host-runner.ts";
 import { expectRegisteredWithoutAdapters, expectSuccess } from "./envelope.ts";
@@ -287,3 +288,37 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
     );
     return yield* use(fixture);
   });
+
+/** The world, with the commands and file writes a test repeats and the file-system and path services. */
+type TackBench = TackWorld & {
+  readonly fs: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  /** Runs one command, given as its words after `tack`, in process with `--json`. */
+  readonly tack: (...words: ReadonlyArray<string>) => ReturnType<typeof hostTack>;
+  /** {@link TackBench.tack} for a command the test needs done: it must succeed. */
+  readonly must: (...words: ReadonlyArray<string>) => Effect.Effect<void>;
+  /** Writes files of the world's source, keyed by their path in it. */
+  readonly writeSource: (files: FileTree) => ReturnType<typeof seedSource>;
+};
+
+/** Runs a test body, written as a generator, in its own {@link withTackWorld}. */
+export const onTackWorld = <E, R>(
+  body: (bench: TackBench) => Generator<Effect.Effect<unknown, E, R>, void, never>,
+) =>
+  withTackWorld((world) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tack: TackBench["tack"] = (...words) => hostTack(world, words);
+      yield* Effect.gen(() =>
+        body({
+          ...world,
+          fs,
+          path,
+          tack,
+          must: (...words) => tack(...words).pipe(Effect.map((run) => void expectSuccess(run))),
+          writeSource: (files) => seedSource(world.sourceDirectory, files),
+        }),
+      );
+    }),
+  );

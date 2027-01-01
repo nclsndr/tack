@@ -340,6 +340,15 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     useInstead: "Build it with `scriptText` of `@tackup/test-kit/texts`.",
   },
   {
+    writes: "a step of `onTackWorld` that never runs (`must(…)` with no `yield*`)",
+    pattern: /^\s*(?:must|writeSource)\(/gm,
+    files: ["apps/cli/{src,test}/**/*.ts"],
+    tests: true,
+    allowed: {},
+    useInstead:
+      "Write `yield* must(…)` or `yield* writeSource(…)`: alone, the call only builds it.",
+  },
+  {
     writes:
       'a plain-object test by hand (`typeof value === "object" && value !== null && Array.isArray(value) === false`)',
     pattern:
