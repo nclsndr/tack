@@ -2,7 +2,13 @@ import { Schema } from "effect";
 import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { StatusPayloadSchema, type StatusPayload } from "../../domain/status/status-schema.ts";
-import { envelopeOf, flat, hintRecorder, humanFixture } from "./human.test-support.ts";
+import {
+  envelopeOf,
+  expectViewContract,
+  flat,
+  hintRecorder,
+  humanFixture,
+} from "./human.test-support.ts";
 import { renderDedicated } from "./render.ts";
 import { views as humanViews } from "#test/support/views.ts";
 
@@ -13,20 +19,19 @@ const sourceId = "0d5b3402-2162-4620-ae41-ddc81538eb23";
 const [namespace] = payload.namespaces;
 if (namespace === undefined) throw new Error("The status-trouble fixture has no namespace.");
 
+/** The fixture's status envelope with `changes` applied. */
+const envelopeFor = (changes: Partial<StatusPayload>) =>
+  envelopeOf({
+    command: "status",
+    classification: trouble.classification,
+    diagnostics: trouble.diagnostics,
+    result: { ...payload, ...changes },
+  });
+
 /** Renders the fixture's status with `changes` applied, recording the Next hints. */
 const render = (changes: Partial<StatusPayload>, details = false) => {
   const { hints, style } = hintRecorder();
-  const text = renderDedicated(
-    envelopeOf({
-      command: "status",
-      classification: trouble.classification,
-      diagnostics: trouble.diagnostics,
-      result: { ...payload, ...changes },
-    }),
-    style,
-    humanViews,
-    details,
-  );
+  const text = renderDedicated(envelopeFor(changes), style, humanViews, details);
   if (text === undefined) throw new Error("The changed status payload no longer decodes.");
   return { hints, text, flatText: flat(text) };
 };
@@ -59,44 +64,48 @@ describe("status view", () => {
     );
   });
 
-  it("counts the links kept for a disabled adapter and names the adapters that read them", () => {
+  it("counts the links kept for a disabled adapter, per readers, and those gone or changed", () => {
     const project = { _tag: "project-root", canonicalPath: root, projectName: "demo" } as const;
     const user = { _tag: "user", canonicalPath: "/fx/home" } as const;
     const link = (
-      adapter: "claude" | "cursor",
       name: string,
-      target: typeof project | typeof user = project,
+      target: typeof project | typeof user,
+      keptBy: readonly ["cursor"] | readonly ["copilot", "cursor"] | undefined,
+      _tag: "matching" | "expected-absent" = "matching",
     ) => ({
-      _tag: "matching" as const,
-      adapter,
+      _tag,
+      adapter: "claude" as const,
       address: { kind: "skill" as const, name, sourceRegistrationId: sourceId },
-      destinationPath: `${target.canonicalPath}/.${adapter}/skills/${name}`,
+      destinationPath: `${target.canonicalPath}/.claude/skills/${name}`,
+      ...(keptBy === undefined ? {} : { keptBy }),
       target,
       targetHealth: "healthy" as const,
     });
-    // Copilot CLI reads `.claude/skills` in a project only, so it reads none of the user's link.
+    // Copilot CLI reads `.claude/skills` in a project only, so it reads none of the user's links.
     const destinations = [
-      link("claude", "notes", user),
-      link("claude", "lint"),
-      link("claude", "review"),
-      link("cursor", "lint"),
+      link("notes", user, ["cursor"]),
+      link("lint", project, ["copilot", "cursor"]),
+      link("review", project, ["copilot", "cursor"], "expected-absent"),
+      // A pick no sync has linked yet is not kept: there is no link.
+      link("triage", project, undefined, "expected-absent"),
     ];
-    const kept = render({ destinations, enabledAdapters: ["copilot", "cursor"], keptMounts: [] });
-    expect(kept.flatText).toContain(
-      "Kept 1 link of claude, read by cursor 2 links of claude, read by copilot, cursor State",
+    const kept = { destinations, keptMounts: [] };
+    expect(render(kept).flatText).toContain(
+      "Kept 1 link of claude, read by cursor 2 links of claude, read by copilot, cursor, 1 gone or changed State",
     );
+    expectViewContract(envelopeFor(kept), { homeDirectory: "/fx/home", views: humanViews });
     const mount = {
       destinationPath: `${root}/.tack/docs/a`,
       owner: "docs" as const,
       projectName: "demo",
       state: "linked" as const,
     };
-    const both = render({ destinations, enabledAdapters: ["cursor"], keptMounts: [mount] });
-    expect(both.flatText).toContain(
-      "Kept 1 mount of docs, off on this machine 3 links of claude, read by cursor State",
+    expect(
+      render({ destinations: destinations.slice(0, 1), keptMounts: [mount] }).flatText,
+    ).toContain("Kept 1 mount of docs, off on this machine 1 link of claude, read by cursor State");
+    expect(render({ destinations: destinations.slice(3), keptMounts: [] }).flatText).not.toContain(
+      "Kept",
     );
-    const on = render({ destinations, enabledAdapters: ["claude", "cursor"], keptMounts: [] });
-    expect(on.flatText).not.toContain("Kept");
   });
 
   it("always lists the hook entries no sync plans, with why and what takes them out", () => {

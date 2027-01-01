@@ -8,9 +8,7 @@ import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.
 import { layerOverrides } from "../../domain/choices/selection.ts";
 import { declaresNothing } from "../../domain/sources/source-inspection.ts";
 import { labelClashCode } from "../../domain/sources/source-schema.ts";
-import { keptAdapters } from "../../domain/adapters/adapter-layout.ts";
 import {
-  isLinkableAddress,
   resourceAddressIdentity,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
@@ -317,18 +315,22 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
   ),
 ];
 
+/** `, 1 gone or changed`: how many of the kept links or mounts are no longer as Tack made them. */
+const brokenText = (broken: number) => (broken === 0 ? "" : `, ${broken} gone or changed`);
+
 /**
- * `2 links of claude, read by cursor`: the healthy links kept for an adapter that is off, one text
- * per adapter and readers, since a harness can read a folder in a project and not in the home.
+ * `2 links of claude, read by cursor`: the links kept for an adapter that is off, one text per
+ * adapter and readers, since a harness can read a folder in a project and not in the home.
  */
-const keptLinkTexts = ({ destinations, enabledAdapters }: StatusPayload) => {
-  const kept = destinations.flatMap(({ _tag, adapter, address, target }) =>
-    _tag === "matching" && address !== undefined && isLinkableAddress(address)
-      ? keptAdapters([{ adapter, address, target }], enabledAdapters)
-      : [],
+const keptLinkTexts = ({ destinations }: StatusPayload) => {
+  const kept = destinations.flatMap(({ _tag, adapter, keptBy }) =>
+    keptBy === undefined
+      ? []
+      : [{ broken: _tag !== "matching", text: `${adapter}, ${readByText(keptBy)}` }],
   );
-  return [...Map.groupBy(kept, ({ adapter, by }) => `${adapter}, ${readByText(by)}`)].map(
-    ([text, links]) => `${plural(links.length, "link")} of ${text}`,
+  return [...Map.groupBy(kept, ({ text }) => text)].map(
+    ([text, links]) =>
+      `${plural(links.length, "link")} of ${text}${brokenText(links.filter(({ broken }) => broken).length)}`,
   );
 };
 
@@ -340,7 +342,7 @@ const keptFacts = (report: StatusPayload) => {
     ...(mounts.length === 0
       ? []
       : [
-          `${plural(mounts.length, "mount")} of ${[...new Set(mounts.map(({ owner }) => owner))].join(", ")}, off on this machine${broken === 0 ? "" : `, ${broken} gone or changed`}`,
+          `${plural(mounts.length, "mount")} of ${[...new Set(mounts.map(({ owner }) => owner))].join(", ")}, off on this machine${brokenText(broken)}`,
         ]),
     ...keptLinkTexts(report),
   ].map((text, index) => [index === 0 ? "Kept" : "", [cell(text)]] as const);

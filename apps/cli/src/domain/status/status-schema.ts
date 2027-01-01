@@ -48,6 +48,7 @@ import {
   type CatalogEntryOf,
 } from "../sources/catalog-schema.ts";
 import { adapterDescriptor } from "../adapters/adapter.ts";
+import { keptAdapters } from "../adapters/adapter-layout.ts";
 import {
   SourceIssueCodeSchema,
   SourceRegistrationSchema,
@@ -423,6 +424,11 @@ const publicDestinationFields = {
   /** Every selected resource that needs this destination; present for a `selection-conflict`. */
   candidates: Schema.optionalKey(Schema.Array(SelectableAddressSchema)),
   destinationPath: CanonicalPathSchema,
+  /**
+   * The enabled adapters that keep this link of a disabled adapter, because their harness reads its
+   * folder, as an adapter disable names them; absent when Tack recorded no link here to keep.
+   */
+  keptBy: Schema.optionalKey(Schema.NonEmptyArray(AdapterIdSchema)),
   observed: Schema.optionalKey(ObservedEntrySchema),
   pendingRemoval: Schema.optionalKey(ReportedPendingRemovalSchema),
   /** Present when an operator's directory alias makes another adapter reach this directory. */
@@ -545,8 +551,16 @@ export const descriptionsOf = (
   });
 };
 
-const payloadDestination = (destination: StatusDestination): StatusPayloadDestination => {
+const payloadDestination = (
+  destination: StatusDestination,
+  enabledAdapters: ReadonlyArray<AdapterId>,
+): StatusPayloadDestination => {
   const address = destinationAddress(destination);
+  // A link that owes its removal goes with the next cleanup, so nothing keeps it.
+  const [kept] =
+    destination.evidence === undefined || destination.pendingRemoval !== undefined
+      ? []
+      : keptAdapters([destination.evidence], enabledAdapters);
   const { _tag, adapter, destinationPath, pendingRemoval, sharing, target, targetHealth } =
     destination;
   const observation = destination.observation;
@@ -559,6 +573,7 @@ const payloadDestination = (destination: StatusDestination): StatusPayloadDestin
       ? { candidates: destination.desired.map((desired) => desired.address) }
       : {}),
     destinationPath,
+    ...(kept === undefined ? {} : { keptBy: kept.by }),
     ...(_tag === "matching" ? {} : { observed }),
     ...(pendingRemoval === undefined ? {} : { pendingRemoval }),
     ...(sharing === undefined ? {} : { sharing }),
@@ -583,6 +598,8 @@ export const statusPayload = (report: StatusReport): StatusPayload => {
       resources: report.catalog.resources.length,
       unavailable: report.catalog.issues.length - ofResources.length,
     },
-    destinations: report.destinations.map(payloadDestination),
+    destinations: report.destinations.map((destination) =>
+      payloadDestination(destination, report.enabledAdapters),
+    ),
   };
 };

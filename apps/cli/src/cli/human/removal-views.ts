@@ -43,6 +43,8 @@ import {
   keptSummary,
   keptSummaryLines,
   labelLines,
+  linkPaths,
+  linkPlaces,
   pendingRows,
   removalAppliedSummary,
   removalHasChanges,
@@ -136,16 +138,25 @@ const bundleRevisionsOf = (plan: RemovalPlan, applied: RemovalResult | undefined
 /**
  * The count per adapter and target, the action rows (capped unless `details`), docs rows, hook
  * entries per settings file, bundle revisions and retained obligations of one cleanup.
+ *
+ * @param naming - Whether the action and pending rows name a link by its path, or by its place.
  */
 const cleanupBlocks = (
   plan: RemovalPlan,
   applied: RemovalResult | undefined,
   base: Style,
-  showTarget: boolean,
   details: boolean,
+  naming: "path" | "place" = "path",
 ): ReadonlyArray<ReadonlyArray<string>> => {
   const style = withBundleLabels(base, removedSources(plan.bundleRevisions));
-  const actions = removalRows(plan, applied, style, showTarget, details);
+  const placeOf = naming === "place" ? linkPlaces(plan, style) : undefined;
+  const actions = removalRows(
+    plan,
+    applied,
+    style,
+    placeOf ?? linkPaths(spansTargets(plan), style),
+    details,
+  );
   const docs = cleanupDocsRows(plan, applied, style);
   const pending = splitOwedRemovals(applied?.pendingRemovals ?? []);
   return [
@@ -156,7 +167,10 @@ const cleanupBlocks = (
     bundleRevisionsSection(bundleRevisionsOf(plan, applied), style),
     applied === undefined || applied.pendingRemovals.length === 0
       ? []
-      : [style.bold("Pending cleanup"), ...pendingRows(pending.harness, pending.mounts, style)],
+      : [
+          style.bold("Pending cleanup"),
+          ...pendingRows(pending.harness, pending.mounts, placeOf ?? linkPaths(true, style), style),
+        ],
   ];
 };
 
@@ -240,7 +254,7 @@ const selectedRemovalView = (command: SelectedCommand) =>
               ),
             ]
           : []),
-        ...cleanupBlocks(plan, applied, style, spansTargets([plan]), details),
+        ...cleanupBlocks(plan, applied, style, details),
         applied === undefined ? finalizeLines(plan, style) : [],
         applied === undefined ? generatedFolderLines(plan.generatedFolders ?? [], style) : [],
       ],
@@ -349,8 +363,8 @@ export const adapterDisableView = removalView<"adapter-disable">(
               `The links of ${lastReaderOf.join(", ")} that no other enabled adapter's agent harness reads go too.`,
               { width: style.width, paint: style.dim },
             ),
-        // The scope is every target, so each row names its own.
-        ...cleanupBlocks(plan.removal, removal, style, true, details),
+        // The scope is every target, so each row names its own, however many the plan holds.
+        ...cleanupBlocks(plan.removal, removal, style, details, "place"),
         keptLines.length === 0 ? [] : [style.bold("Kept"), ...keptLines],
         keptHookEntryLines(
           plan.hookEntriesKept,
@@ -573,7 +587,7 @@ export const sourceRemoveView = removalView<"source-remove">(
           ...labelLines("Source", `${name}  ${style.path(plan.source.canonicalPath)}`, style),
           ...removalScopeBlock(plan.removal.scope, undefined, style),
         ],
-        ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
+        ...cleanupBlocks(plan.removal, removal, style, details),
         // The removed source has no registration left to take its label from after an apply.
         ...intentBlocks(
           plan.picks,
@@ -645,7 +659,7 @@ export const projectRemoveView = removalView<"project-remove">(
           style,
         ),
         removalScopeBlock(plan.removal.scope, undefined, style),
-        ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
+        ...cleanupBlocks(plan.removal, removal, style, details),
         ...intentBlocks(plan.picks, plan.docsAttachments, plan.profileLayers, style),
         application === undefined
           ? []
@@ -890,7 +904,7 @@ const refreshCleanupBlocks = (
             })
           : []),
       ],
-      ...cleanupBlocks(removal, result, style, spansTargets([removal]), details),
+      ...cleanupBlocks(removal, result, style, details),
     ];
   });
 

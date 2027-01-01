@@ -28,6 +28,8 @@ package. Read it before writing a helper.
 - `keptSummary` in `apps/cli/src/cli/human/removal-rows.ts`: The summary phrase of the links an adapter disable keeps.
 - `keptSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter, target and readers for the links an adapter disable keeps, in the words of {@link targetSummaryLines}: `codex → app · 12 to keep, read by cursor, opencode`, `12 kept` once applied, and `12 still kept` when an earlier disable kept them.
 - `labelLines` in `apps/cli/src/cli/human/removal-rows.ts`: A block-level `Label text` line, such as `Scope` or `Enabled adapters`.
+- `linkPaths` in `apps/cli/src/cli/human/removal-rows.ts`: Names each link by its path, and by its target too when `showTarget`.
+- `linkPlaces` in `apps/cli/src/cli/human/removal-rows.ts`: Names each link of one cleanup as `status` does, `app:.claude/skills/review`.
 - `pendingRows` in `apps/cli/src/cli/human/removal-rows.ts`: Retained obligations after an application, harness links then docs mounts: what is still pending, and why.
 - `removalAppliedSummary` in `apps/cli/src/cli/human/removal-rows.ts`: Summary phrases of a removal application: `2 removed`, `1 failed`.
 - `removalHasChanges` in `apps/cli/src/cli/human/removal-rows.ts`: Whether applying a removal plan would change anything: a link or a bundle revision to remove, or a record to forget.
@@ -36,7 +38,7 @@ package. Read it before writing a helper.
 - `removalScopeBlock` in `apps/cli/src/cli/human/removal-rows.ts`: The body block that states what a removal plan covers.
 - `removalScopeText` in `apps/cli/src/cli/human/removal-rows.ts`: The short scope a header names for a removal plan.
 - `rowLines` in `apps/cli/src/cli/human/removal-rows.ts`: Lays the rows of one block out as one table, so they share their columns, with each row's notes wrapped under it.
-- `spansTargets` in `apps/cli/src/cli/human/removal-rows.ts`: Whether the actions of a plan, or of several, span more than one target.
+- `spansTargets` in `apps/cli/src/cli/human/removal-rows.ts`: Whether the actions of a plan span more than one target.
 - `statementLines` in `apps/cli/src/cli/human/removal-rows.ts`: The statement that opens a preview/apply view: that nothing was written, or what was applied.
 - `targetSummaryLines` in `apps/cli/src/cli/human/removal-rows.ts`: One line per adapter and target before the rows of a removal, in the words `tack sync` heads its units with: `cursor → user · 5 to remove`, `cursor → app (3 roots) · 36 removed`.
 - `docsSyncPart` in `apps/cli/src/cli/human/removal-views.ts`: The docs part of a sync for one project.

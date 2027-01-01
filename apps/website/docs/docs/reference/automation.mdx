@@ -89,7 +89,9 @@ which are errors and no quarantined candidates), `nameClashes` (skills and agent
 resource of another source holds since a later edit, errors too) and `unavailable` (run `tack catalog` for the resources), and each destination names
 its resource once as `address` (`candidates` for a `selection-conflict`) and carries `observed`, what
 is on disk, only when it is not `matching`. A healthy link has `_tag: "matching"`; every other `_tag`
-needs attention, and `expected-absent` means a link is expected and missing. `descriptions`
+needs attention, and `expected-absent` means a link is expected and missing. A link that stays
+[for a disabled adapter](./commands/adapter#tack-adapter-disable), whatever its `_tag`, carries
+`keptBy`: the enabled adapters whose agent harness reads its folder. `descriptions`
 holds one entry per enabled adapter, in the order of `enabledAdapters`: its `adapter`, the distinct
 skills and agents it links with a `matching` link and its harness lists to the model as `skills`
 and `agents`, and their descriptions' total length as `characters`. The payload schemas describe each of these values.

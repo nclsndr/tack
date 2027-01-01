@@ -78,6 +78,57 @@ it("names each destination's resource once and drops the repeated evidence", () 
   }
 });
 
+it("names the adapters that keep a recorded link of a disabled adapter, healthy or not", () => {
+  const trouble = fixture("trouble");
+  const target = { _tag: "project-root", canonicalPath: "/fx/app", projectName: "app" } as const;
+  const sourceRegistrationId = "0d5b3402-2162-4620-ae41-ddc81538eb23";
+  const link = (adapter: "codex" | "cursor", name: string) => {
+    const destinationPath = `/fx/app/.${adapter === "codex" ? "agents" : adapter}/skills/${name}`;
+    const evidence = {
+      adapter,
+      address: { kind: "skill" as const, name, sourceRegistrationId },
+      sourceDirectoryPath: `/fx/source/skills/${name}`,
+      sourceRegistrationId,
+      target,
+    };
+    return {
+      _tag: "matching" as const,
+      adapter,
+      desired: [evidence],
+      destinationPath,
+      evidence,
+      observation: { _tag: "absent" as const, destinationPath },
+      target,
+      targetHealth: "healthy" as const,
+    };
+  };
+  const { evidence: _, ...neverLinked } = link("codex", "d");
+  const owed = link("codex", "c");
+  const keptByOf = (enabledAdapters: ReadonlyArray<"claude" | "codex" | "cursor">) =>
+    statusPayload({
+      ...trouble,
+      enabledAdapters,
+      destinations: [
+        link("codex", "a"),
+        { ...link("codex", "b"), _tag: "expected-absent" as const },
+        {
+          ...owed,
+          pendingRemoval: {
+            cause: "clean" as const,
+            destinationPath: owed.destinationPath,
+            evidence: owed.evidence,
+          },
+        },
+        { ...neverLinked, _tag: "expected-absent" as const },
+        link("cursor", "a"),
+      ],
+    }).destinations.map(({ keptBy }) => keptBy);
+  // Cursor reads `.agents/skills`. A link that owes its removal goes, and a pick has no link yet.
+  expect(keptByOf(["cursor"])).toEqual([["cursor"], ["cursor"], undefined, undefined, undefined]);
+  for (const enabled of [["codex", "cursor"], ["claude"]] as const)
+    expect(keptByOf(enabled)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+});
+
 it("keeps what was observed at a destination that needs attention, without its path", () => {
   const drifted = statusPayload(fixture("trouble")).destinations.find(
     ({ _tag }) => _tag === "drift",

@@ -128,8 +128,8 @@ tack adapter disable cursor --apply
 Like every cleanup view (`tack state clean`, `tack state reset`, `tack source remove`,
 `tack project remove`, `tack project refresh`), the disable preview counts the actions per adapter
 and target, such as `cursor → user · 5 to remove` and `cursor → app (3 roots) · 36 to remove`, then
-lists the first 10 actions; `--details` lists them all. A disable, and any cleanup of several
-targets, names each link by its target and place, such as `app:.cursor/skills/review` or
+lists the first 10 actions; `--details` lists them all. The other views name a link by its full
+path. A disable names each link by its target and place, such as `app:.cursor/skills/review` or
 `user:.cursor/skills/review`; a project with links to remove in several roots shows full paths
 instead. After a settled `--apply`, its `Next` is `tack status --all`.
 

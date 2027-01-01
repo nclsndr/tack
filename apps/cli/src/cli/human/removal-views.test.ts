@@ -623,10 +623,9 @@ describe("reset", () => {
       expect(rows.filter((row) => /^ {2}[−·] (remove|forget)/.test(row)).length).toBe(3);
       expect(rows).toContain("claude → demo · 1 to remove, 1 to forget");
       expect(rows).toContain("codex → user · 1 to remove");
-      expect(output).toContain("user:.agents/skills/review");
-      expect(output).toContain("demo:.claude/skills/stale");
+      expect(output).toContain("/home/me/.agents/skills/review");
       expect(rowsOf(output).join(" ")).toContain(
-        `skill ${sourceRegistrationId}:stale · claude · pending (clean)`,
+        `skill ${sourceRegistrationId}:stale · claude · project demo · pending (clean)`,
       );
       expect(output).toContain("last attempt interrupted: Cleanup was interrupted.");
       expect(hintsIn(output)).toEqual(["tack state reset --apply"]);
@@ -892,13 +891,37 @@ describe("adapter disable", () => {
       expect(lines(output)).toContain("Enabled adapters  now claude, codex");
       expect(statementOf(output)).toBe("Applied: 1 failed, 1 cleanup obligation still pending.");
       expect(output).toContain("      EIO: i/o error\n      filesystem-failure\n");
+      // The pending row names the link as its action row does.
+      expectRow(
+        output,
+        `! pending demo:.cursor/skills/review skill ${sourceRegistrationId}:review · cursor · adapter-disable`,
+      );
+      // The warning below the rows is the diagnostic's own text, which names the full path.
+      expect(output.split("\nWarnings\n")[0]).not.toContain("/home/me/demo/");
       expect(hintsIn(output)).toEqual(["tack state clean --pending --project demo"]);
       expect(yield* parseHintsIn(output)).toEqual(["state clean"]);
+      expectViewContract(envelope, { views });
     }),
   );
 
   it("keeps the view contract", () => {
     expectViewContract(adapterEnvelope(adapterPlan(removal)), { views });
+  });
+
+  it.each([
+    { targets: "one target", others: [] },
+    { targets: "several targets", others: [removeOf(evidence("u1", userTarget, "cursor"))] },
+  ])("names a link by its target and place in a plan of $targets", ({ others }) => {
+    const plan = removalPlan(
+      { _tag: "adapter", adapter: "cursor" },
+      [removeOf(cursorLink), ...others].sort((left, right) =>
+        compareCodeUnits(left.destinationPath, right.destinationPath),
+      ),
+      { cause: "adapter-disable" },
+    );
+    const output = flat(renderView(adapterEnvelope(adapterPlan(plan)), { views, width: 160 }));
+    expect(output).toContain("− remove demo:.cursor/skills/review ");
+    expect(output).not.toContain("/home/me/demo/");
   });
 
   it("names the hooks whose settings entries stay running, and what removes them", () => {
@@ -949,7 +972,7 @@ describe("adapter disable", () => {
     expect(rows.indexOf("cursor → user · 2 to remove")).toBeLessThan(rows.indexOf("Actions"));
   });
 
-  it("names a link by its target and place, and by its path where a project has several roots", () => {
+  it("names a link by its path where its project has several roots", () => {
     const result = adapterResult(removalResult(wideActions.map(appliedOutcomeOf)));
     const resource = (name: string) => `skill ${sourceRegistrationId}:${name} · cursor`;
     for (const [lead, applied] of [
@@ -1090,16 +1113,17 @@ describe("adapter disable", () => {
     );
     expect(statementOf(applied)).toBe("Applied: 1 removed.");
     expect(lines(applied)).toContain("codex → demo · 1 still kept, read by opencode");
+    expectViewContract(adapterEnvelope(later), { views });
 
     // Codex is off already: disabling it again changes nothing, and still says what is kept.
-    const again = render(
-      adapterEnvelope(
-        Schema.decodeUnknownSync(AdapterDisablementPlanSchema)({
-          ...codexKeeps,
-          expectedEnabledAdapters: codexKeeps.enabledAdapters,
-        }),
-      ),
+    const repeated = adapterEnvelope(
+      Schema.decodeUnknownSync(AdapterDisablementPlanSchema)({
+        ...codexKeeps,
+        expectedEnabledAdapters: codexKeeps.enabledAdapters,
+      }),
     );
+    expectViewContract(repeated, { views });
+    const again = render(repeated);
     expect(statementOf(again)).toBe("Preview only: nothing was written. Nothing to remove.");
     expect(lines(again)).toContain("codex → demo · 2 still kept, read by cursor, opencode");
     expect(hintsIn(again)).toEqual([]);
@@ -1332,10 +1356,22 @@ describe("source remove", () => {
     expect(rows).toContain("claude → demo · 11 to remove");
     expect(rows).toContain("codex → user · 1 to remove");
     expect(rows).toContain("  2 more; use --details");
-    expect(output).not.toContain("demo:.claude/skills/s9");
+    expect(output).not.toContain("/home/me/demo/.claude/skills/s9");
     const detailed = renderView(registrationEnvelope("source remove", plan), { details: true });
     expect(detailed).not.toContain("more; use --details");
-    expect(detailed).toContain("demo:.claude/skills/s9");
+    expect(detailed).toContain("/home/me/demo/.claude/skills/s9");
+  });
+
+  it.each([
+    { targets: "one target", others: [] },
+    { targets: "several targets", others: [removeOf(evidence("u1", userTarget, "codex"))] },
+  ])("names a link by its path in a plan of $targets", ({ others }) => {
+    const plan = sourcePlan([removeOf(review), ...others]);
+    const output = flat(
+      renderView(registrationEnvelope("source remove", plan), { views, width: 160 }),
+    );
+    expect(output).toContain("− remove /home/me/demo/.claude/skills/review ");
+    expect(output).not.toContain("demo:.claude");
   });
 });
 
