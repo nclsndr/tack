@@ -12,8 +12,8 @@ import {
   deliversKindTo,
   deliversKind,
   hookSettingsPath,
-  sharedHookFileIssue,
   sharedHookSettingsPath,
+  targetHookFileIssue,
   managedLinkDestinationPath,
 } from "../adapters/adapter-layout.ts";
 import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
@@ -167,7 +167,7 @@ export const profileDelivery = (
           isLinkableKind(kind) === false && destination === sharedHookSettingsPath(adapter, target);
         const issue =
           isShared && destination !== undefined
-            ? sharedHookFileIssue(adapter, destination, home)
+            ? targetHookFileIssue({ adapter, target, settingsPath: destination }, home)
             : undefined;
         if (issue !== undefined)
           return {

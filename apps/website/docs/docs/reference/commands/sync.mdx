@@ -132,7 +132,7 @@ A `skip` is a hook the harness cannot run whole, one that
 the sync then says that the project's hooks were not delivered, and to set it. In such a file, a
 `stays` is a hook that Tack recorded there for the project, that no longer belongs there, and that this
 sync may not take out: it keeps running, and the line says what takes it out. The block names the project, as
-the same file can have a block of its own for the user.
+the same file can have a block of its own for the user. `tack status` lists each `skip` and `stays` in the same words.
 
 `--force` acts on hook entries only: it writes again a hook whose entries were changed outside Tack, as
 [Hooks](../tack-yaml#hooks) says, and never replaces a link, a file or a folder. In JSON, the plan and
@@ -143,7 +143,7 @@ the result carry `settingsEntries`, as [Automation](../automation#diagnostics) d
 `--source SOURCE` limits a sync to one source, named by its label, its registration ID or its
 folder, as [Name a source](../commands#name-a-source) says. It plans that source's links, hook
 entries and docs mounts, and the generated skills of each namespace that has one written from the
-source or still holds one of its links. Every other link, hook entry, mount and generated skill
+source or still holds one of its links, its guidance skill's included. Every other link, hook entry, mount and generated skill
 stays as it is, even with a change pending. Each decision is
 still made from the whole selection: a name the source shares with another source's selected
 resource is a collision, so the existing link of that name is removed. The plan reports only the

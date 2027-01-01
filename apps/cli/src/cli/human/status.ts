@@ -20,6 +20,7 @@ import { collisionCommands, userExcludeCommands } from "../envelope/collision-hi
 import { collisionReasons } from "../../domain/choices/selection.ts";
 import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
 import { commandLine } from "../envelope/command-line.ts";
+import { hookEntriesSection, stayingHints } from "./hook-entries.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
 import { cell, paragraph, sanitize, table, wrapText, type Cell } from "./text.ts";
@@ -208,6 +209,7 @@ const undeliveredReasons: {
   readonly [K in StatusNamespace["undelivered"][number]["reason"]]: string;
 } = {
   "capability-unsupported": "adapter cannot deliver this kind",
+  "hook-skipped": "skipped, as Hook entries says",
   "linked-for-user": "linked for the user instead",
   "no-enabled-adapter": "no adapter enabled",
 };
@@ -519,6 +521,17 @@ const unsyncedLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
       ),
     ]);
 
+/**
+ * The hooks a harness does not get and those that stay where no sync of these targets may take them
+ * out, per settings file, as a sync lists them. What a sync would change is a warning instead.
+ */
+const keptOutHookLines = (report: StatusPayload, style: Style) =>
+  hookEntriesSection(
+    (report.settingsEntries ?? []).map((file) => ({ ...file, actions: [] })),
+    undefined,
+    style,
+  );
+
 /** The removals a status report says are owed: harness links, docs mounts and hook entries. */
 const obligationCount = (report: StatusPayload) =>
   report.pendingRemovals.length +
@@ -595,6 +608,7 @@ const nextSteps = (report: StatusPayload, style: Style): ReadonlyArray<string> =
       ...(undelivered
         ? [commandLine("sync", ...flags), commandLine("sync", ...flags, "--apply")]
         : []),
+      ...stayingHints(report.settingsEntries ?? []),
       ...(obligationCount(report) > 0 ? [commandLine("state-clean", "--pending", ...flags)] : []),
       ...(report.catalog.quarantined + report.catalog.unavailable > 0
         ? [commandLine("catalog")]
@@ -629,6 +643,7 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
         ...(details
           ? [keptLines(report, style), aliasLines(report, style), ...ignoreLines(report, style)]
           : []),
+        ...keptOutHookLines(report, style),
         unsyncedLines(report, style),
         diagnosticLines(
           (details ? envelope.diagnostics : envelope.diagnostics.slice(0, cappedRows)).filter(

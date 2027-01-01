@@ -137,6 +137,43 @@ describe("status view", () => {
     expect(text("root-handed-off")).toContain("tack state clean --pending");
   });
 
+  it("lists the hooks a harness skips and those that stay, and leaves a pending change to its warning", () => {
+    const hook = (name: string) => ({
+      kind: "hook" as const,
+      name,
+      sourceRegistrationId: sourceId,
+    });
+    const settingsEntries = [
+      {
+        settingsPath: "/fx/home/.codex/hooks.json",
+        adapter: "codex" as const,
+        target: { _tag: "project-root" as const, canonicalPath: "/fx/home", projectName: "demo" },
+        actions: [
+          {
+            _tag: "entry-add" as const,
+            resource: hook("fmt"),
+            entries: [{ event: "Stop", group: { hooks: [{ type: "command", command: "fmt" }] } }],
+          },
+        ],
+        conflicts: [],
+        skipped: [
+          { resource: hook("ask"), events: ["Notification"], handlerTypes: [], handlerKeys: [] },
+        ],
+        staying: { sharedFile: "user-file" as const, resources: [hook("lint")] },
+      },
+    ];
+    const { flatText } = render({ settingsEntries });
+    expect(flatText).toContain(
+      "Hook entries /fx/home/.codex/hooks.json · codex · project demo skip ask · codex runs no Notification hook stays lint · recorded for this project, and a sync of the user takes it out",
+    );
+    expect(flatText).toContain("tack sync --user --apply");
+    expect(flatText).not.toContain("write fmt");
+    expectViewContract(envelopeFor({ settingsEntries }), {
+      homeDirectory: "/fx/home",
+      views: humanViews,
+    });
+  });
+
   it("says whether each project's hooks are on, only with --details", () => {
     const [demo] = payload.projects;
     if (demo === undefined) throw new Error("The status-trouble fixture has no project.");

@@ -4,6 +4,7 @@ import {
   hookSettingsPath,
   sharedHookFileIssue,
   sharedHookSettingsPath,
+  targetHookFileIssue,
   type SharedHookFileIssue,
 } from "../../domain/adapters/adapter-layout.ts";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
@@ -198,7 +199,7 @@ export const planHookEntries = Effect.fnUntraced(function* (
   // out what a project recorded there.
   const planned = identifiedUnits.flatMap(({ place: unit, file }) => {
     const isShared = unit.settingsPath === sharedHookSettingsPath(unit.adapter, unit.target);
-    const issue = isShared ? sharedHookFileIssue(unit.adapter, unit.settingsPath, home) : undefined;
+    const issue = targetHookFileIssue(unit, home);
     const sharedFile = issue === "home-unknown" && unit.delivers === false ? undefined : issue;
     return sharedFile === undefined && isShared && ownersOf(file).size > 1
       ? []
@@ -330,18 +331,30 @@ export const planHookEntryRemoval = (
 /**
  * The recorded hook entries that no sync plans and that their settings file still holds, or that it
  * may hold when Tack cannot read it: per reason and file, what a cleanup would take out. One cleanup
- * of them all is planned, so a copy that hooks of two reasons claim is reported for both.
+ * of them all is planned, so a copy that hooks of two reasons claim is reported for both. An entry
+ * a removed project left in the user's own hook file of an enabled adapter is not one of them: the
+ * user's plan covers every record of that file, so a sync of the user takes it out.
  *
  * @param included - Whether a target is one the caller reports on.
+ * @param operatorHome - The operator's home folder, or undefined when unknown.
  */
 export const observeUnsyncedHookEntries = Effect.fnUntraced(function* (
   state: State,
   included: (target: SettingsEntryRecord["target"]) => boolean,
+  operatorHome: string | undefined,
 ) {
+  const home = yield* canonicalHome(operatorHome);
   const records = yield* identified(
     (state.data.settingsEntries ?? []).filter(({ target }) => included(target)),
   );
-  const reasonOf = (record: SettingsEntryRecord) => unsyncedReasonOf(state.data, record);
+  const reasonOf = (record: SettingsEntryRecord) => {
+    const reason = unsyncedReasonOf(state.data, record);
+    return reason === "root-unregistered" &&
+      state.data.enabledAdapters.includes(record.adapter) &&
+      sharedHookFileIssue(record.adapter, record.settingsPath, home) === "user-file"
+      ? undefined
+      : reason;
+  };
   const files = yield* identified(
     yield* planHookEntryRemoval(
       state.data.settingsEntries ?? [],

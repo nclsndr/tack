@@ -163,8 +163,8 @@ the `links` check of `tack doctor` fails on it.
 
 Each source that declares `guidance` gets a skill of its own, `<label>-guidance-tk`, such as
 `team-handbook-guidance-tk`, in each namespace where an enabled adapter links one of its skills or
-agents, or takes hooks while one of its hooks is selected, or, for a project, that mounts its docs.
-A selected hook counts also when the sync skips it, as Codex's does for a hook it cannot run whole. `tack-user-resources`
+agents, or a sync writes one of its selected hooks, or, for a project, that mounts its docs.
+A hook that the sync skips for every enabled adapter does not count, such as one Codex cannot run whole where only Codex is on. `tack-user-resources`
 likewise lists only what an enabled adapter links for you: an agent where only Codex is on is not
 listed. A project leaves out a skill or agent that it leaves to the user's link
 ([How links are written](#how-links-are-written)), so a source linked only for the user gets its

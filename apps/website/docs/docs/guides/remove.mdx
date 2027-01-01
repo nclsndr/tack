@@ -164,6 +164,7 @@ Without this step, three commands leave the hooks running, and their previews li
 
 When a root of the removed project is your home folder, its `.codex/hooks.json` is your own Codex hook
 file: there `tack sync --user --apply` takes the project's hooks out, and registering the project again does not.
+`tack status --all` reports them as `settings-entry-pending` until then.
 
 After any of them, `tack state clean --all --apply` also takes the hooks out, with every link Tack
 made, and the next `tack sync --all --apply` writes what is still selected again. You can also remove
