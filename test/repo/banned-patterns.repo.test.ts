@@ -134,6 +134,25 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "irregular plural, or `plural` of `@tackup/definitions` in a workspace that depends on it.",
   },
   {
+    writes: "a figure's frame, panel and view state by hand (`useFigureView(`)",
+    pattern: /(?<!function )\buseFigureView\(/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}"],
+    home: "packages/docs/src/figures/cased-figure.tsx",
+    allowed: {},
+    useInstead:
+      "Use `CasedFigure` of `packages/docs/src/figures/cased-figure.tsx`, which every drawn " +
+      "figure shares, and give it the model, the words and the drawing.",
+  },
+  {
+    writes: 'a legend square by hand (`className="tack-legend-swatch"`)',
+    pattern: /className="tack-legend-swatch"/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}"],
+    home: "packages/docs/src/figures/frame.tsx",
+    allowed: {},
+    useInstead:
+      "Use `swatch` of `packages/docs/src/figures/frame.tsx`, and `lineMark` beside it for a link.",
+  },
+  {
     writes: "a word capitalised by hand (`.charAt(0).toUpperCase()`) in the CLI",
     pattern: /\.charAt\(0\)\.toUpperCase\(\)/g,
     files: ["apps/cli/src/**/*.ts"],

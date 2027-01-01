@@ -8,12 +8,13 @@
 import { type FigureCase, readCases } from "./cases.ts";
 import { type Cubic, edgeOf, fanSpreads, pointAt, type Rect, route } from "./curves.ts";
 import {
-  claimIssues,
   type FigureIssue,
-  idIssues,
+  type FigureText,
   inputIssue,
+  knownIds,
   layoutIssue,
   list,
+  readFigureText,
   record,
   text,
 } from "./issues.ts";
@@ -42,13 +43,9 @@ export const linkStyles = ["solid", "dashed", "muted"] as const;
 export type LinkStyle = (typeof linkStyles)[number];
 
 /** The props of an authored `Figure`: the frame's, and one `Drawing` as its child. */
-export type FigureProps = {
-  readonly id: string;
-  readonly title: string;
+export type FigureProps = FigureText & {
   /** What the figure depicts; it picks the ground. Defaults to `system`. */
   readonly kind?: Exclude<FigureKind, "steps" | "quantities">;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
   readonly startWith?: readonly string[];
   readonly replays?: readonly {
     readonly id?: string;
@@ -158,12 +155,8 @@ export type AuthoredCase = FigureCase<
   }
 >;
 
-export type AuthoredModel = {
-  readonly id: string;
+export type AuthoredModel = FigureText & {
   readonly kind: FigureKind;
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
   readonly height: number;
   readonly bands: readonly AuthoredBand[];
   readonly boxes: readonly AuthoredBox[];
@@ -415,27 +408,16 @@ export function readAuthoredFigure(input: unknown): {
     };
   });
 
-  const startWith = list(raw["startWith"]).flatMap((value) => {
-    const id = text(value) ?? "?";
-    if (boxById.has(id) === true) return [id];
-    inputs.push(inputIssue(`startWith names an unknown id "${id}"`));
-    return [];
-  });
+  const isBox = (id: string): boolean => boxById.has(id);
+  const startWith = knownIds(list(raw["startWith"]), "startWith", isBox, inputs);
   const ids = (lens: Readonly<Record<string, unknown>>, key: string, name: string) =>
-    list(lens[key]).flatMap((entry) => {
-      const id = text(entry) ?? "?";
-      if (boxById.has(id) === true) return [id];
-      inputs.push(inputIssue(`${name} names an unknown id "${id}"`));
-      return [];
-    });
+    knownIds(list(lens[key]), name, isBox, inputs);
   const cases = readCases(raw, {
     steps: authoredBudget.steps,
     issues: inputs,
     step: (fields, where) => {
-      const at = text(fields["at"]) ?? "?";
-      if (boxById.has(at) === true) return { at, note: text(fields["note"]) ?? "" };
-      inputs.push(inputIssue(`${where} names an unknown id "${at}"`));
-      return undefined;
+      const [at] = knownIds([fields["at"]], where, isBox, inputs);
+      return at === undefined ? undefined : { at, note: text(fields["note"]) ?? "" };
     },
     lens: (lens, name) => ({
       focus: ids(lens, "focus", name),
@@ -517,19 +499,11 @@ export function readAuthoredFigure(input: unknown): {
   }
 
   const rawCount = of("raw").length;
-  const rule = record(raw["rule"]);
-  const ruleTitle = text(rule?.["title"]);
-  const ruleText = text(rule?.["text"]);
-  const summary = text(raw["summary"]);
+  const { words, issues: wordIssues } = readFigureText(raw, "figure");
   return {
     model: {
-      id: text(raw["id"]) ?? "figure",
+      ...words,
       kind,
-      title: text(raw["title"]) ?? "",
-      ...(summary === undefined ? {} : { summary }),
-      ...(ruleTitle === undefined || ruleText === undefined
-        ? {}
-        : { rule: { title: ruleTitle, text: ruleText } }),
       height: drawn,
       bands,
       boxes,
@@ -542,7 +516,7 @@ export function readAuthoredFigure(input: unknown): {
       cases,
       legend,
     },
-    issues: [...idIssues(raw["id"]), ...claimIssues(raw["title"]), ...inputs, ...layout],
+    issues: [...wordIssues, ...inputs, ...layout],
     unchecked:
       rawCount === 0 ? [] : [`${rawCount} raw ${rawCount === 1 ? "shape" : "shapes"} not checked`],
   };

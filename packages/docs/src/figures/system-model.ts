@@ -4,11 +4,12 @@
  * runs them without a browser and gets the same answers as the page.
  */
 import {
-  claimIssues,
   type FigureIssue,
-  idIssues,
+  type FigureText,
   inputIssue,
+  knownIds,
   list,
+  readFigureText,
   record,
   text,
 } from "./issues.ts";
@@ -59,12 +60,7 @@ export type SystemLinkInput = {
   readonly label: string;
   readonly kind?: SystemLinkKind;
 };
-export type SystemProps = {
-  readonly id: string;
-  /** The claim, as a sentence. */
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type SystemProps = FigureText & {
   /** Node ids offered as entry points. */
   readonly startWith?: readonly string[];
   readonly nodes: readonly SystemNodeInput[];
@@ -126,11 +122,7 @@ export type SystemCase = FigureCase<
   SystemStep,
   { readonly focus: readonly string[]; readonly broken: readonly string[] }
 >;
-export type SystemModel = {
-  readonly id: string;
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type SystemModel = FigureText & {
   readonly startWith: readonly string[];
   readonly nodes: readonly SystemNode[];
   readonly groups: readonly SystemGroup[];
@@ -343,20 +335,15 @@ export function readSystem(props: unknown): {
   const known = (id: string): boolean => nodeIds.has(id) === true || linkIds.has(id) === true;
 
   const caseIssues: FigureIssue[] = [];
-  const startWith = list(raw["startWith"]).flatMap((value) => {
-    const id = text(value) ?? "?";
-    if (nodeIds.has(id) === true) return [id];
-    caseIssues.push(inputIssue(`startWith names an unknown id "${id}"`));
-    return [];
-  });
+  const startWith = knownIds(
+    list(raw["startWith"]),
+    "startWith",
+    (id) => nodeIds.has(id),
+    caseIssues,
+  );
   /** The known ids among `value`, a string or a list of strings, reporting the others. */
   const ids = (value: unknown, name: string): readonly string[] =>
-    (typeof value === "string" ? [value] : list(value)).flatMap((entry) => {
-      const id = text(entry) ?? "?";
-      if (known(id) === true) return [id];
-      caseIssues.push(inputIssue(`${name} names an unknown id "${id}"`));
-      return [];
-    });
+    knownIds(typeof value === "string" ? [value] : list(value), name, known, caseIssues);
   const cases = readCases(raw, {
     steps: systemBudget.steps,
     issues: caseIssues,
@@ -370,18 +357,10 @@ export function readSystem(props: unknown): {
     lens: (lens, name) => ({ focus: ids(lens["focus"], name), broken: ids(lens["broken"], name) }),
   });
 
-  const rule = record(raw["rule"]);
-  const ruleTitle = text(rule?.["title"]);
-  const ruleText = text(rule?.["text"]);
-  const summary = text(raw["summary"]);
+  const { words, issues: wordIssues } = readFigureText(raw, "system");
   return {
     model: {
-      id: text(raw["id"]) ?? "system",
-      title: text(raw["title"]) ?? "",
-      ...(summary === undefined ? {} : { summary }),
-      ...(ruleTitle === undefined || ruleText === undefined
-        ? {}
-        : { rule: { title: ruleTitle, text: ruleText } }),
+      ...words,
       startWith,
       nodes,
       groups,
@@ -389,8 +368,7 @@ export function readSystem(props: unknown): {
       cases,
     },
     issues: [
-      ...idIssues(raw["id"]),
-      ...claimIssues(raw["title"]),
+      ...wordIssues,
       ...(list(raw["nodes"]).length === 0
         ? [inputIssue("nodes is empty; give the parts that run")]
         : []),

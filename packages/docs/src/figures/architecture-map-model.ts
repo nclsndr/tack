@@ -4,11 +4,12 @@
  * figure check runs them without a browser and gets the same answers as the page.
  */
 import {
-  claimIssues,
   type FigureIssue,
-  idIssues,
+  type FigureText,
   inputIssue,
+  knownIds,
   list,
+  readFigureText,
   record,
   text,
 } from "./issues.ts";
@@ -37,13 +38,9 @@ export type ArchitectureLink = {
   readonly to: string;
   readonly label?: string;
 };
-export type ArchitectureMapProps = {
-  readonly id: string;
-  /** The claim, as a sentence. */
-  readonly title: string;
-  readonly summary?: string;
+export type ArchitectureMapProps = FigureText & {
   /** The one rule that position encodes. */
-  readonly rule: { readonly title: string; readonly text: string };
+  readonly rule: NonNullable<FigureText["rule"]>;
   /** Top to bottom. An entry is a tier, or a row of two sibling tiers that share one band. */
   readonly tiers: readonly (ArchitectureTier | readonly ArchitectureTier[])[];
   readonly links: readonly ArchitectureLink[];
@@ -102,11 +99,7 @@ export type MapCase = FigureCase<
   { readonly at: string; readonly note: string },
   { readonly focus: readonly string[]; readonly blocked: readonly string[] }
 >;
-export type ArchitectureModel = {
-  readonly id: string;
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type ArchitectureModel = FigureText & {
   readonly rows: readonly (readonly MapTier[])[];
   readonly tiers: readonly MapTier[];
   readonly nodes: readonly MapNode[];
@@ -213,9 +206,6 @@ export function readArchitectureMap(props: unknown): {
   readonly issues: readonly FigureIssue[];
 } {
   const raw = record(props) ?? {};
-  const rule = record(raw["rule"]);
-  const ruleTitle = text(rule?.["title"]);
-  const ruleText = text(rule?.["text"]);
   const { rows, issues: tierIssues } = readTiers(list(raw["tiers"]));
   const tiers = rows.flat();
   const nodes = tiers.flatMap((tier) => tier.nodes);
@@ -305,33 +295,23 @@ export function readArchitectureMap(props: unknown): {
   });
 
   const startIssues: FigureIssue[] = [];
-  const startWith = list(raw["startWith"]).flatMap((value) => {
-    const id = text(value) ?? "?";
-    if (nodeById.has(id) === true) return [id];
-    startIssues.push(inputIssue(`startWith names an unknown id "${id}"`));
-    return [];
-  });
+  const isNode = (id: string): boolean => nodeById.has(id);
+  const startWith = knownIds(list(raw["startWith"]), "startWith", isNode, startIssues);
 
   const caseIssues: FigureIssue[] = [];
   const cases = readCases(raw, {
     steps: architectureBudget.steps,
     issues: caseIssues,
     step: (fields, where) => {
-      const at = text(fields["at"]) ?? "?";
-      if (nodeById.has(at) === true) return { at, note: text(fields["note"]) ?? "" };
-      caseIssues.push(inputIssue(`${where} names an unknown id "${at}"`));
-      return undefined;
+      const [at] = knownIds([fields["at"]], where, isNode, caseIssues);
+      return at === undefined ? undefined : { at, note: text(fields["note"]) ?? "" };
     },
     lens: (lens, name) => {
+      const isPlace = (id: string): boolean => isNode(id) === true || tierById.has(id) === true;
       const ids = (key: string): readonly string[] =>
-        list(lens[key]).flatMap((entry) => {
-          const id = text(entry) ?? "?";
-          if (nodeById.has(id) === true) return [id];
-          const tier = tierById.get(id);
-          if (tier !== undefined) return tier.nodes.map((node) => node.id);
-          caseIssues.push(inputIssue(`${name} names an unknown id "${id}"`));
-          return [];
-        });
+        knownIds(list(lens[key]), name, isPlace, caseIssues).flatMap((id) =>
+          isNode(id) === true ? [id] : (tierById.get(id)?.nodes ?? []).map((node) => node.id),
+        );
       return { focus: ids("focus"), blocked: ids("blocked") };
     },
   });
@@ -352,15 +332,10 @@ export function readArchitectureMap(props: unknown): {
         ]
       : []),
   ];
-  const summary = text(raw["summary"]);
+  const { words, issues: wordIssues } = readFigureText(raw, "architecture-map");
   return {
     model: {
-      id: text(raw["id"]) ?? "architecture-map",
-      title: text(raw["title"]) ?? "",
-      ...(summary === undefined ? {} : { summary }),
-      ...(ruleTitle === undefined || ruleText === undefined
-        ? {}
-        : { rule: { title: ruleTitle, text: ruleText } }),
+      ...words,
       rows,
       tiers,
       nodes,
@@ -370,9 +345,8 @@ export function readArchitectureMap(props: unknown): {
       cases,
     },
     issues: [
-      ...idIssues(raw["id"]),
-      ...claimIssues(raw["title"]),
-      ...(ruleTitle === undefined || ruleText === undefined
+      ...wordIssues,
+      ...(words.rule === undefined
         ? [
             inputIssue(
               "rule is missing; give { title, text }: the one rule the map's layout encodes",

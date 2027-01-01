@@ -3,18 +3,10 @@
  * written as text. One row per entry on ruled lines, symlink arrows in lanes right of the names,
  * notes and sizes in aligned columns. Lenses show moments: which temporary entries exist.
  */
-import { useId, useMemo } from "react";
-import type { ReactNode } from "react";
-import {
-  CaseControls,
-  FigureFrame,
-  type FigureView,
-  type FrameCase,
-  Legend,
-  type LegendItem,
-  useFigureView,
-} from "./frame.tsx";
-import { DetailPanel, PinChips, ReadingPanel, viewLine } from "./panel.tsx";
+import { type ReactNode, useMemo } from "react";
+import { CasedFigure } from "./cased-figure.tsx";
+import { type FigureView, type LegendItem, lineMark } from "./frame.tsx";
+import { PinChips } from "./panel.tsx";
 import { KitDefs } from "./kit.tsx";
 import {
   type FileTreeProps,
@@ -264,17 +256,7 @@ function legendItems(model: TreeModel): readonly LegendItem[] {
       ? [{ key: "temp", label: "exists only sometimes", mark: mark("data-temp") }]
       : []),
     ...(model.links.size > 0
-      ? [
-          {
-            key: "symlink",
-            label: "symlink, to where it resolves",
-            mark: (
-              <svg className="tack-legend-mark" width="22" height="8" aria-hidden="true">
-                <line x1="1" x2="21" y1="4" y2="4" className="tack-map-link" data-kind="rest" />
-              </svg>
-            ),
-          },
-        ]
+      ? [{ key: "symlink", label: "symlink, to where it resolves", mark: lineMark("rest") }]
       : []),
     ...(model.entries.some((entry) => entry.size !== undefined)
       ? [
@@ -339,73 +321,30 @@ function PinnedEntry({
  * block into this component and passes its text as `source`.
  */
 export function FileTree(props: FileTreeProps): ReactNode {
-  const read = useMemo(() => readFileTree(props), [props]);
-  const { model } = read;
+  const { model, issues } = useMemo(() => readFileTree(props), [props]);
   const layout = useMemo(() => layoutFileTree(model), [model]);
-  const issues = [...read.issues, ...fileTreeLayoutIssues(layout)];
-  const cases: readonly FrameCase[] = model.lenses.map((lens) => ({
-    id: lens.id,
-    label: lens.label,
-    kind: "lens",
-    steps: 0,
-  }));
-  const ids = useId().replaceAll(":", "");
-  const view = useFigureView(model.id, cases, (id) =>
-    model.entries.some((entry) => entry.id === id && entry.ellipsis === false),
-  );
-  const lens = model.lenses.find((item) => item.id === view.active?.id);
-  const labelOf = (id: string): string => id;
-  const panel = (
-    <div className="tack-figure-panel">
-      <ReadingPanel
-        rule={model.rule}
-        startWith={model.startWith.map((id) => ({ id, label: id }))}
-        view={view}
-      />
-      <DetailPanel
-        active={
-          lens === undefined ? undefined : { kind: "lens", label: lens.label, note: lens.note }
-        }
-        view={view}
-        labelOf={labelOf}
-        pinned={view.pin === undefined ? undefined : <PinnedEntry model={model} view={view} />}
-        hint="Point at an entry to see what points at it. Click it, or press Enter, to pin it."
-      />
-    </div>
-  );
   return (
-    <FigureFrame
-      id={model.id}
+    <CasedFigure
       kind="tree"
-      title={model.title}
-      {...(model.summary === undefined ? {} : { summary: model.summary })}
-      issues={issues}
-      readable={[
-        fileTreeReadable(model),
-        viewLine(
-          view.active === undefined ? undefined : { kind: "lens", label: view.active.label },
-          view,
-          labelOf,
-        ),
-      ]
-        .filter((line) => line !== "")
-        .join("\n")}
-      state={view.state}
       className="tack-file-tree"
-      controls={<CaseControls cases={cases} view={view} />}
-      drawing={(mode) => (
+      model={{ ...model, cases: model.lenses.map((lens) => ({ kind: "lens" as const, ...lens })) }}
+      issues={[...issues, ...fileTreeLayoutIssues(layout)]}
+      readable={fileTreeReadable(model)}
+      isPart={(id) => model.entries.some((entry) => entry.id === id && entry.ellipsis === false)}
+      labelOf={(id) => id}
+      hint="Point at an entry to see what points at it. Click it, or press Enter, to pin it."
+      pinned={(_, view) => <PinnedEntry model={model} view={view} />}
+      legend={legendItems(model)}
+      drawing={(_, { view, active, ids }) => (
         <TreeDrawing
           model={model}
           layout={layout}
           view={view}
-          lens={lens}
-          arrow={`${ids}-${mode}-arrow`}
-          hatch={`${ids}-${mode}-hatch`}
+          lens={active}
+          arrow={`${ids}-arrow`}
+          hatch={`${ids}-hatch`}
         />
       )}
-      panel={panel}
-      legend={<Legend items={legendItems(model)} />}
-      onEscape={() => view.release()}
     />
   );
 }

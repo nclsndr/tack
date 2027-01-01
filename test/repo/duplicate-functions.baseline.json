@@ -80,11 +80,6 @@
     ],
     ["packages/docs/src/app/registry.ts#subscribe", "packages/docs/src/app/router.tsx#subscribe"],
     [
-      "packages/docs/src/figures/figure.tsx#line",
-      "packages/docs/src/figures/schema.tsx#line",
-      "packages/docs/src/figures/system.tsx#line"
-    ],
-    [
       "packages/extension-docs/src/views/inspection-views.ts#referenceText",
       "packages/extension-docs/src/views/mutation-views.ts#resourceText"
     ]
