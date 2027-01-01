@@ -137,7 +137,7 @@ it("uses only the native container sign-in command and refuses unsupported CLI i
 });
 it("refuses a sign-in while another sign-in or trial holds the CLI's lock", async () => {
   await expect(runCli(["auth", "copilot"])).rejects.toThrow(
-    "Another copilot sign-in or eval trial holds the container tack-evals-auth-lock-copilot",
+    "Another copilot sign-in or eval trial holds the container tack-evals-auth-lock-copilot (ok). Wait until it ends, then run this command again.\nIf nothing uses it any more, remove it with: docker rm --force tack-evals-auth-lock-copilot\nThat command ends a sign-in or trial that still runs in it.",
   );
   expect(mocks.docker).toHaveBeenCalledWith([
     "container",
@@ -147,6 +147,28 @@ it("refuses a sign-in while another sign-in or trial holds the CLI's lock", asyn
     "tack-evals-auth-lock-copilot",
   ]);
   expect(mocks.spawnSync).not.toHaveBeenCalled();
+});
+it("names the lock's holder when another sign-in takes it just before Docker starts", async () => {
+  mocks.docker.mockResolvedValueOnce({ ...success, exitCode: 1 });
+  mocks.spawnSync.mockReturnValue({ status: 125 });
+  const refusal = expect(runCli(["auth", "claude"])).rejects;
+  await refusal.toThrow(
+    "Another claude sign-in or eval trial holds the container tack-evals-auth-lock-claude (ok). Wait until it ends, then run this command again.\nThat container belongs to a run in progress: do not remove it.",
+  );
+  // The container that just took the name belongs to a live run, never a leftover.
+  await refusal.not.toThrow("docker rm --force");
+});
+it.each([
+  { failure: "Docker fails and no container holds the lock", status: 125, laterInspect: 1 },
+  { failure: "the sign-in itself fails, whoever holds the lock", status: 1, laterInspect: 0 },
+])("reports the exit status when $failure", async ({ status, laterInspect }) => {
+  mocks.docker
+    .mockResolvedValueOnce({ ...success, exitCode: 1 })
+    .mockResolvedValue({ ...success, exitCode: laterInspect });
+  mocks.spawnSync.mockReturnValue({ status });
+  await expect(runCli(["auth", "claude"])).rejects.toThrow(
+    `Sign-in exited ${status}; no model was launched`,
+  );
 });
 it("builds outside runtime state and refuses uncommitted content unless explicitly requested", async () => {
   await runCli(["image"]);
