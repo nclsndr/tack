@@ -5,11 +5,11 @@
  * the figure check read the same tree and print the same issues.
  */
 import {
-  claimIssues,
   type FigureIssue,
-  idIssues,
+  type FigureText,
   inputIssue,
   list,
+  readFigureText,
   record,
   text,
 } from "./issues.ts";
@@ -47,11 +47,7 @@ export type TreeLens = {
   readonly present: readonly string[];
 };
 
-export type TreeModel = {
-  readonly id: string;
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type TreeModel = FigureText & {
   readonly entries: readonly TreeEntry[];
   /** The resolved symlinks, by the id of the link. */
   readonly links: ReadonlyMap<string, TreeLink>;
@@ -59,11 +55,7 @@ export type TreeModel = {
   readonly lenses: readonly TreeLens[];
 };
 
-export type FileTreeProps = {
-  readonly id: string;
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type FileTreeProps = FigureText & {
   readonly startWith?: readonly string[];
   readonly lenses?: readonly {
     readonly id?: string;
@@ -340,26 +332,17 @@ export function readFileTree(props: unknown): {
     usedIds.add(id);
     return [{ id, label: shown, note: note ?? "", focus, present }];
   });
-  const rule = record(raw["rule"]);
-  const ruleTitle = text(rule?.["title"]);
-  const ruleText = text(rule?.["text"]);
-  const summary = text(raw["summary"]);
+  const { words, issues: wordIssues } = readFigureText(raw, "file-tree");
   return {
     model: {
-      id: text(raw["id"]) ?? "file-tree",
-      title: text(raw["title"]) ?? "",
-      ...(summary === undefined ? {} : { summary }),
-      ...(ruleTitle === undefined || ruleText === undefined
-        ? {}
-        : { rule: { title: ruleTitle, text: ruleText } }),
+      ...words,
       entries,
       links: resolveLinks(entries),
       startWith,
       lenses,
     },
     issues: [
-      ...idIssues(raw["id"]),
-      ...claimIssues(raw["title"]),
+      ...wordIssues,
       ...(entries.length === 0
         ? [inputIssue("the tree is empty; write one entry per line in a ```tree block")]
         : []),

@@ -4,20 +4,11 @@
  * once the page needs it; the kit draws the cards, the group regions and every relation, from the
  * row of one column to the row of the column it joins.
  */
-import { useId, useMemo } from "react";
-import type { ReactNode } from "react";
-import {
-  CaseControls,
-  FigureFrame,
-  type FigureView,
-  type FrameCase,
-  Legend,
-  type LegendItem,
-  useFigureView,
-} from "./frame.tsx";
-import { DetailPanel, PinChips, ReadingPanel, viewLine } from "./panel.tsx";
+import { type ReactNode, useMemo } from "react";
+import { CasedFigure, engineDrawing } from "./cased-figure.tsx";
+import { type FigureView, type LegendItem, lineMark, swatch } from "./frame.tsx";
+import { PinChips } from "./panel.tsx";
 import { type Ink, kitBoxHandlers, type KitCurveKind, KitDefs, KitLink } from "./kit.tsx";
-import { type FigureIssue, layoutIssue } from "./issues.ts";
 import { useEngineLayout } from "./engine-layout.ts";
 import { figureLook } from "./look.ts";
 import {
@@ -369,19 +360,6 @@ function PinnedTable({
 
 /** The legend items the drawing uses: groups, key marks, relation styles, access stamps. */
 function legendItems(model: SchemaModel): readonly LegendItem[] {
-  const line = (kind: KitCurveKind, style: string): ReactNode => (
-    <svg className="tack-legend-mark" width="22" height="8" aria-hidden="true">
-      <line
-        x1="1"
-        x2="21"
-        y1="4"
-        y2="4"
-        className="tack-map-link"
-        data-kind={kind}
-        data-style={style}
-      />
-    </svg>
-  );
   const tag = (text: string): ReactNode => (
     <span className="tack-legend-tag" aria-hidden="true">
       {text}
@@ -395,7 +373,7 @@ function legendItems(model: SchemaModel): readonly LegendItem[] {
     ...model.groups.map((group) => ({
       key: `group:${group.id}`,
       label: group.label,
-      mark: <span className="tack-legend-swatch" data-tint={group.tint} aria-hidden="true" />,
+      mark: swatch({ "data-tint": group.tint }),
     })),
     ...(columns.some((column) => column.key === "pk")
       ? [{ key: "pk", label: "primary key", mark: tag("PK") }]
@@ -410,133 +388,61 @@ function legendItems(model: SchemaModel): readonly LegendItem[] {
       ? [{ key: "nullable", label: "nullable", mark: tag("?") }]
       : []),
     ...(keys
-      ? [{ key: "key", label: "foreign key, many to one", mark: line("rest", "solid") }]
+      ? [{ key: "key", label: "foreign key, many to one", mark: lineMark("rest", "solid") }]
       : []),
     ...(links && model.entities === false
-      ? [{ key: "link", label: "not a key", mark: line("rest", "dashed") }]
+      ? [{ key: "link", label: "not a key", mark: lineMark("rest", "dashed") }]
       : []),
     ...(access
       ? [
           { key: "rw", label: "read and write", mark: tag("RW") },
           { key: "r", label: "read", mark: tag("R") },
           { key: "w", label: "write", mark: tag("W") },
-          {
-            key: "none",
-            label: "no access",
-            mark: <span className="tack-legend-swatch" data-blocked="" aria-hidden="true" />,
-          },
+          { key: "none", label: "no access", mark: swatch({ "data-blocked": "" }) },
         ]
       : []),
     ...(model.cases.some((item) => item.kind === "replay")
-      ? [{ key: "trace", label: "replay path", mark: line("trace", "solid") }]
+      ? [{ key: "trace", label: "replay path", mark: lineMark("trace", "solid") }]
       : []),
   ];
 }
 
 /** Draws tables or entities and how they relate, from meaning only: no positions, no colours. */
 export function Schema(props: SchemaProps): ReactNode {
-  const read = useMemo(() => readSchema(props), [props]);
-  const { model } = read;
-  const laid = useEngineLayout("schema", model, layoutSchema);
-  const layouts = laid !== undefined && "layouts" in laid ? laid.layouts : undefined;
-  const layoutIssues: readonly FigureIssue[] =
-    laid === undefined
-      ? []
-      : "layouts" in laid
-        ? schemaLayoutIssues(laid.layouts.column)
-        : [layoutIssue(`the layout engine failed: ${laid.failure}`)];
-  const cases: readonly FrameCase[] = model.cases.map((item) => ({
-    id: item.id,
-    label: item.label,
-    kind: item.kind,
-    steps: item.kind === "replay" ? item.steps.length : 0,
-  }));
-  const ids = useId().replaceAll(":", "");
-  const view = useFigureView(model.id, cases, (name) =>
-    model.tables.some((table) => table.name === name),
-  );
-  const active = model.cases.find((item) => item.id === view.active?.id);
-  const name = (id: string): string => schemaLabel(model, id);
-  const pinned = model.tables.find((table) => table.name === view.pin);
-  const panelCase =
-    active?.kind === "replay"
-      ? {
-          kind: "replay" as const,
-          label: active.label,
-          steps: active.steps.map((step) => ({
-            at: step.at.map((id) => schemaPlaceLabel(model, id)).join(", "),
-            note: step.note,
-          })),
-        }
-      : active;
-  const panel = (
-    <div className="tack-figure-panel">
-      <ReadingPanel
-        rule={model.rule}
-        startWith={model.startWith.map((id) => ({ id, label: name(id) }))}
-        view={view}
-      />
-      <DetailPanel
-        active={panelCase}
-        view={view}
-        labelOf={(text) => text}
-        pinned={
-          pinned === undefined ? undefined : (
-            <PinnedTable model={model} table={pinned} view={view} />
-          )
-        }
-        hint={
-          model.entities
-            ? "Point at an entity to see what it relates to. Click it, or press Enter, to pin it."
-            : "Point at a table to see what it references. Click it, or press Enter, to pin it."
-        }
-      />
-    </div>
-  );
+  const { model, issues } = useMemo(() => readSchema(props), [props]);
+  const laid = engineDrawing(useEngineLayout("schema", model, layoutSchema), schemaLayoutIssues);
+  const tables = new Map(model.tables.map((table) => [table.name, table]));
   return (
-    <FigureFrame
-      id={model.id}
+    <CasedFigure
       kind="schema"
-      title={model.title}
-      {...(model.summary === undefined ? {} : { summary: model.summary })}
-      issues={[...read.issues, ...layoutIssues]}
-      readable={[
-        schemaReadable(model),
-        viewLine(
-          active === undefined
-            ? undefined
-            : {
-                kind: active.kind,
-                label: active.label,
-                ...(active.kind === "replay" ? { steps: active.steps.length } : {}),
-              },
-          view,
-          name,
-        ),
-      ]
-        .filter((line) => line !== "")
-        .join("\n")}
-      state={view.state}
       className="tack-schema"
-      controls={<CaseControls cases={cases} view={view} />}
-      drawing={(mode) =>
-        layouts === undefined ? (
-          <p className="tack-figure-pending" role="status">
-            {laid === undefined ? "Laying out the figure…" : "The figure could not be laid out."}
-          </p>
-        ) : (
+      model={model}
+      issues={[...issues, ...laid.issues]}
+      readable={schemaReadable(model)}
+      isPart={(name) => tables.has(name)}
+      labelOf={(id) => schemaLabel(model, id)}
+      placeOf={(id) => schemaPlaceLabel(model, id)}
+      hint={
+        model.entities
+          ? "Point at an entity to see what it relates to. Click it, or press Enter, to pin it."
+          : "Point at a table to see what it references. Click it, or press Enter, to pin it."
+      }
+      pinned={(name, view) => {
+        const table = tables.get(name);
+        return table === undefined ? null : <PinnedTable model={model} table={table} view={view} />;
+      }}
+      legend={legendItems(model)}
+      drawing={(mode, { view, active, ids }) =>
+        laid.draw(mode, (layout) => (
           <SchemaDrawing
             model={model}
-            layout={layouts[mode]}
+            layout={layout}
             view={view}
             active={active}
-            hatch={`${ids}-${mode}-hatch`}
+            hatch={`${ids}-hatch`}
           />
-        )
+        ))
       }
-      panel={panel}
-      legend={<Legend items={legendItems(model)} />}
-      onEscape={() => view.release()}
     />
   );
 }

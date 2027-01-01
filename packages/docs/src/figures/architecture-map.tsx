@@ -3,21 +3,13 @@
  * carries the rule; links stay hidden until a box is in focus. One inline SVG, states as `data-*`
  * attributes styled by `figures.css`.
  */
-import { useId, useMemo } from "react";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { centred, fanSpreads, labelSpot, pointAt, route } from "./curves.ts";
 import type { Cubic, Rect } from "./curves.ts";
-import {
-  CaseControls,
-  FigureFrame,
-  type FigureView,
-  type FrameCase,
-  Legend,
-  type LegendItem,
-  useFigureView,
-} from "./frame.tsx";
+import { CasedFigure } from "./cased-figure.tsx";
+import { type FigureView, type LegendItem, lineMark, swatch } from "./frame.tsx";
 import { figureLook } from "./look.ts";
-import { DetailPanel, PinChips, ReadingPanel, viewLine } from "./panel.tsx";
+import { PinChips } from "./panel.tsx";
 import { type Ink, KitBadge, KitBox, KitDefs, KitLink, KitLinkLabel } from "./kit.tsx";
 import {
   type ArchitectureMapProps,
@@ -356,52 +348,30 @@ function PinnedNode({
 
 /** The legend items the map's data calls for. */
 function legendItems(model: ArchitectureModel): readonly LegendItem[] {
-  const line = (kind: string): ReactNode => (
-    <svg className="tack-legend-mark" width="22" height="8" aria-hidden="true">
-      <line x1="1" x2="21" y1="4" y2="4" className="tack-map-link" data-kind={kind} />
-    </svg>
-  );
   return [
     ...model.tiers.map((tier) => ({
       key: `tier:${tier.id}`,
       label: tier.label,
-      mark: (
-        <span className="tack-legend-swatch" data-tint={tintOf(tier.order)} aria-hidden="true" />
-      ),
+      mark: swatch({ "data-tint": tintOf(tier.order) }),
     })),
-    { key: "uses", label: "uses", mark: line("out") },
-    { key: "used-by", label: "used by", mark: line("in") },
-    { key: "onward", label: "one further use", mark: line("onward") },
+    { key: "uses", label: "uses", mark: lineMark("out") },
+    { key: "used-by", label: "used by", mark: lineMark("in") },
+    { key: "onward", label: "one further use", mark: lineMark("onward") },
     ...(model.cases.some((item) => item.kind === "replay") === true
-      ? [{ key: "step", label: "replay path", mark: line("step") }]
+      ? [{ key: "step", label: "replay path", mark: lineMark("step") }]
       : []),
     ...(model.cases.some((item) => item.kind === "lens" && item.blocked.length > 0) === true
-      ? [
-          {
-            key: "blocked",
-            label: "blocked",
-            mark: <span className="tack-legend-swatch" data-blocked="" aria-hidden="true" />,
-          },
-        ]
+      ? [{ key: "blocked", label: "blocked", mark: swatch({ "data-blocked": "" }) }]
       : []),
     ...(model.links.some((link) => link.warning !== undefined) === true
-      ? [{ key: "warning", label: "against the rule", mark: line("warning") }]
+      ? [{ key: "warning", label: "against the rule", mark: lineMark("warning") }]
       : []),
   ];
 }
 
-const frameCases = (model: ArchitectureModel): readonly FrameCase[] =>
-  model.cases.map((item) => ({
-    id: item.id,
-    label: item.label,
-    kind: item.kind,
-    steps: item.kind === "replay" ? item.steps.length : 0,
-  }));
-
 /** Draws the architecture of a codebase as tiers, from meaning only: no positions, no colours. */
 export function ArchitectureMap(props: ArchitectureMapProps): ReactNode {
-  const read = useMemo(() => readArchitectureMap(props), [props]);
-  const { model } = read;
+  const { model, issues } = useMemo(() => readArchitectureMap(props), [props]);
   const layouts = useMemo(
     () => ({
       column: layoutArchitecture(model, columnWidth),
@@ -409,66 +379,28 @@ export function ArchitectureMap(props: ArchitectureMapProps): ReactNode {
     }),
     [model],
   );
-  const issues = [...read.issues, ...architectureLayoutIssues(layouts.column)];
-  const cases = frameCases(model);
-  const ids = useId().replaceAll(":", "");
-  const view = useFigureView(model.id, cases, (id) => model.nodes.some((node) => node.id === id));
-  const activeCase = model.cases.find((item) => item.id === view.active?.id);
-  const panel = (
-    <div className="tack-figure-panel">
-      <ReadingPanel
-        rule={model.rule}
-        startWith={model.startWith.map((id) => ({ id, label: labelOf(model, id) }))}
-        view={view}
-      />
-      <DetailPanel
-        active={activeCase}
-        view={view}
-        labelOf={(id) => labelOf(model, id)}
-        pinned={view.pin === undefined ? undefined : <PinnedNode model={model} view={view} />}
-        hint="Point at a box to see its links. Click it, or press Enter, to pin it."
-      />
-    </div>
-  );
   return (
-    <FigureFrame
-      id={model.id}
+    <CasedFigure
       kind="architecture"
-      title={model.title}
-      {...(model.summary === undefined ? {} : { summary: model.summary })}
-      issues={issues}
-      readable={[
-        architectureReadable(model),
-        viewLine(
-          activeCase === undefined
-            ? undefined
-            : {
-                kind: activeCase.kind,
-                label: activeCase.label,
-                ...(activeCase.kind === "replay" ? { steps: activeCase.steps.length } : {}),
-              },
-          view,
-          (id) => labelOf(model, id),
-        ),
-      ]
-        .filter((line) => line !== "")
-        .join("\n")}
-      state={view.state}
       className="tack-architecture-map"
-      controls={<CaseControls cases={cases} view={view} />}
-      drawing={(mode) => (
+      model={model}
+      issues={[...issues, ...architectureLayoutIssues(layouts.column)]}
+      readable={architectureReadable(model)}
+      isPart={(id) => model.nodes.some((node) => node.id === id)}
+      labelOf={(id) => labelOf(model, id)}
+      hint="Point at a box to see its links. Click it, or press Enter, to pin it."
+      pinned={(_, view) => <PinnedNode model={model} view={view} />}
+      legend={legendItems(model)}
+      drawing={(mode, { view, active, ids }) => (
         <ArchitectureDrawing
           model={model}
           layout={layouts[mode]}
           view={view}
-          activeCase={activeCase}
-          arrow={`${ids}-${mode}-arrow`}
-          hatch={`${ids}-${mode}-hatch`}
+          activeCase={active}
+          arrow={`${ids}-arrow`}
+          hatch={`${ids}-hatch`}
         />
       )}
-      panel={panel}
-      legend={<Legend items={legendItems(model)} />}
-      onEscape={() => view.release()}
     />
   );
 }

@@ -4,11 +4,12 @@
  * figure check runs them without a browser and gets the same answers as the page.
  */
 import {
-  claimIssues,
   type FigureIssue,
-  idIssues,
+  type FigureText,
   inputIssue,
+  knownIds,
   list,
+  readFigureText,
   record,
   text,
 } from "./issues.ts";
@@ -40,12 +41,7 @@ export type SchemaTableInput = {
   /** Column sets that are unique together. */
   readonly unique?: readonly (readonly string[])[];
 };
-export type SchemaProps = {
-  readonly id: string;
-  /** The claim, as a sentence. */
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type SchemaProps = FigureText & {
   /** Table names offered as entry points. */
   readonly startWith?: readonly string[];
   readonly tables: readonly SchemaTableInput[];
@@ -125,11 +121,7 @@ export type SchemaCase = FigureCase<
     readonly access?: ReadonlyMap<string, Access>;
   }
 >;
-export type SchemaModel = {
-  readonly id: string;
-  readonly title: string;
-  readonly summary?: string;
-  readonly rule?: { readonly title: string; readonly text: string };
+export type SchemaModel = FigureText & {
   readonly startWith: readonly string[];
   readonly tables: readonly SchemaTable[];
   readonly groups: readonly SchemaGroup[];
@@ -361,35 +353,36 @@ export function readSchema(props: unknown): {
 
   const caseIssues: FigureIssue[] = [];
   const tableNames = new Set(tables.map((table) => table.name));
-  const startWith = list(raw["startWith"]).flatMap((value) => {
-    const name = text(value) ?? "?";
-    if (tableNames.has(name) === true) return [name];
-    caseIssues.push(inputIssue(`startWith names an undeclared table "${name}"`));
-    return [];
-  });
+  const startWith = knownIds(
+    list(raw["startWith"]),
+    "startWith",
+    (name) => tableNames.has(name),
+    caseIssues,
+    "an undeclared table",
+  );
   const knownTarget = (value: string): boolean =>
     tableNames.has(value) === true || (value.endsWith(".*") && used.includes(value.slice(0, -2)));
   const cases = readCases(raw, {
     steps: schemaBudget.steps,
     issues: caseIssues,
     step: (fields, where) => {
-      const at = (typeof fields["at"] === "string" ? [fields["at"]] : list(fields["at"])).flatMap(
-        (id) => {
-          const named = text(id) ?? "?";
-          if (endOf(named, tables) !== undefined) return [named];
-          caseIssues.push(inputIssue(`${where} names an undeclared table or column "${named}"`));
-          return [];
-        },
+      const at = knownIds(
+        typeof fields["at"] === "string" ? [fields["at"]] : list(fields["at"]),
+        where,
+        (id) => endOf(id, tables) !== undefined,
+        caseIssues,
+        "an undeclared table or column",
       );
       return at.length === 0 ? undefined : { at, note: text(fields["note"]) ?? "" };
     },
     lens: (lens, name) => {
-      const focus = list(lens["focus"]).flatMap((entry) => {
-        const target = text(entry) ?? "?";
-        if (knownTarget(target) === true) return [target];
-        caseIssues.push(inputIssue(`${name} names an undeclared table or schema "${target}"`));
-        return [];
-      });
+      const focus = knownIds(
+        list(lens["focus"]),
+        name,
+        knownTarget,
+        caseIssues,
+        "an undeclared table or schema",
+      );
       const grants = record(lens["access"]);
       const access =
         grants === undefined
@@ -426,18 +419,10 @@ export function readSchema(props: unknown): {
     },
   });
 
-  const rule = record(raw["rule"]);
-  const ruleTitle = text(rule?.["title"]);
-  const ruleText = text(rule?.["text"]);
-  const summary = text(raw["summary"]);
+  const { words, issues: wordIssues } = readFigureText(raw, "schema");
   return {
     model: {
-      id: text(raw["id"]) ?? "schema",
-      title: text(raw["title"]) ?? "",
-      ...(summary === undefined ? {} : { summary }),
-      ...(ruleTitle === undefined || ruleText === undefined
-        ? {}
-        : { rule: { title: ruleTitle, text: ruleText } }),
+      ...words,
       startWith,
       tables,
       groups,
@@ -446,8 +431,7 @@ export function readSchema(props: unknown): {
       entities: typed.length === 0 && untyped.length > 0,
     },
     issues: [
-      ...idIssues(raw["id"]),
-      ...claimIssues(raw["title"]),
+      ...wordIssues,
       ...(list(raw["tables"]).length === 0
         ? [inputIssue("tables is empty; give the tables or the entities")]
         : []),

@@ -58,3 +58,50 @@ export function claimIssues(title: unknown): readonly FigureIssue[] {
       ]
     : [];
 }
+
+/** What a figure says around its drawing, in the author's props and in the model read from them. */
+export type FigureText = {
+  readonly id: string;
+  /** The claim, as a sentence. */
+  readonly title: string;
+  readonly summary?: string;
+  /** How to read the drawing. */
+  readonly rule?: { readonly title: string; readonly text: string };
+};
+
+/** Reads what a figure says around its drawing. `kind` stands in for a missing id. */
+export function readFigureText(
+  raw: Readonly<Record<string, unknown>>,
+  kind: string,
+): { readonly words: FigureText; readonly issues: readonly FigureIssue[] } {
+  const rule = record(raw["rule"]);
+  const ruleTitle = text(rule?.["title"]);
+  const ruleText = text(rule?.["text"]);
+  const summary = text(raw["summary"]);
+  return {
+    words: {
+      id: text(raw["id"]) ?? kind,
+      title: text(raw["title"]) ?? "",
+      ...(summary === undefined ? {} : { summary }),
+      ...(ruleTitle === undefined || ruleText === undefined
+        ? {}
+        : { rule: { title: ruleTitle, text: ruleText } }),
+    },
+    issues: [...idIssues(raw["id"]), ...claimIssues(raw["title"])],
+  };
+}
+
+/** The ids among `values` that `known` holds; each other one is an issue of `where`. */
+export const knownIds = (
+  values: readonly unknown[],
+  where: string,
+  known: (id: string) => boolean,
+  issues: FigureIssue[],
+  what = "an unknown id",
+): readonly string[] =>
+  values.flatMap((value) => {
+    const id = text(value) ?? "?";
+    if (known(id) === true) return [id];
+    issues.push(inputIssue(`${where} names ${what} "${id}"`));
+    return [];
+  });

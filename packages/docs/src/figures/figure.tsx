@@ -5,19 +5,12 @@
  * the frame's focus, cases, panel, legend, text equivalent and view state. The author writes no
  * handler.
  */
-import { Children, Fragment, isValidElement, useId } from "react";
+import { Children, Fragment, isValidElement } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { labelSpot, type Rect } from "./curves.ts";
-import {
-  CaseControls,
-  FigureFrame,
-  type FigureView,
-  type FrameCase,
-  Legend,
-  type LegendItem,
-  useFigureView,
-} from "./frame.tsx";
-import { DetailPanel, PinChips, ReadingPanel, viewLine } from "./panel.tsx";
+import { CasedFigure } from "./cased-figure.tsx";
+import { type FigureView, type LegendItem, lineMark, swatch } from "./frame.tsx";
+import { PinChips } from "./panel.tsx";
 import {
   type Ink,
   KitBadge,
@@ -388,19 +381,6 @@ function AuthoredDrawing({
 }
 
 function legendItems(model: AuthoredModel): readonly LegendItem[] {
-  const line = (kind: string, style?: string): ReactNode => (
-    <svg className="tack-legend-mark" width="22" height="8" aria-hidden="true">
-      <line
-        x1="1"
-        x2="21"
-        y1="4"
-        y2="4"
-        className="tack-map-link"
-        data-kind={kind}
-        data-style={style}
-      />
-    </svg>
-  );
   const styles = [...new Set(model.links.map((link) => link.style))];
   const tints = [
     ...new Set(model.boxes.flatMap((box) => (box.tint === undefined ? [] : [box.tint]))),
@@ -414,52 +394,28 @@ function legendItems(model: AuthoredModel): readonly LegendItem[] {
       const label = named(`tint-${tint + 1}`);
       return label === undefined
         ? []
-        : [
-            {
-              key: `tint-${tint}`,
-              label,
-              mark: <span className="tack-legend-swatch" data-tint={tint} aria-hidden="true" />,
-            },
-          ];
+        : [{ key: `tint-${tint}`, label, mark: swatch({ "data-tint": tint }) }];
     }),
     ...shapes.flatMap((shape) => {
       const label = named(shape);
       return label === undefined
         ? []
-        : [
-            {
-              key: `shape-${shape}`,
-              label,
-              mark: <span className="tack-legend-swatch" data-shape={shape} aria-hidden="true" />,
-            },
-          ];
+        : [{ key: `shape-${shape}`, label, mark: swatch({ "data-shape": shape }) }];
     }),
     ...styles.flatMap((style) => {
       const label = named(style);
       return label === undefined
         ? []
-        : [{ key: `style-${style}`, label, mark: line("rest", style) }];
+        : [{ key: `style-${style}`, label, mark: lineMark("rest", style) }];
     }),
     ...(model.cases.some((item) => item.kind === "replay")
-      ? [{ key: "step", label: "replay path", mark: line("step") }]
+      ? [{ key: "step", label: "replay path", mark: lineMark("step") }]
       : []),
     ...(model.cases.some((item) => item.kind === "lens" && item.blocked.length > 0)
-      ? [
-          {
-            key: "blocked",
-            label: "blocked",
-            mark: <span className="tack-legend-swatch" data-blocked="" aria-hidden="true" />,
-          },
-        ]
+      ? [{ key: "blocked", label: "blocked", mark: swatch({ "data-blocked": "" }) }]
       : []),
     ...(model.cases.some((item) => item.kind === "lens" && item.broken.length > 0)
-      ? [
-          {
-            key: "broken",
-            label: "broken",
-            mark: <span className="tack-legend-swatch" data-broken="" aria-hidden="true" />,
-          },
-        ]
+      ? [{ key: "broken", label: "broken", mark: swatch({ "data-broken": "" }) }]
       : []),
   ];
 }
@@ -523,73 +479,28 @@ export function Figure(props: FigureProps): ReactNode {
     ...(drawing.found ? { drawing: { height: drawing.height, elements: drawing.elements } } : {}),
   });
   const { model } = read;
-  const cases: readonly FrameCase[] = model.cases.map((item) => ({
-    id: item.id,
-    label: item.label,
-    kind: item.kind,
-    steps: item.kind === "replay" ? item.steps.length : 0,
-  }));
-  const ids = useId().replaceAll(":", "");
-  const view = useFigureView(model.id, cases, (id) =>
-    model.boxes.some((box) => box.named && box.id === id),
-  );
-  const active = model.cases.find((item) => item.id === view.active?.id);
-  const label = (id: string): string => authoredLabel(model, id);
-  const panel = (
-    <div className="tack-figure-panel">
-      <ReadingPanel
-        rule={model.rule}
-        startWith={model.startWith.map((id) => ({ id, label: label(id) }))}
-        view={view}
-      />
-      <DetailPanel
-        active={active}
-        view={view}
-        labelOf={label}
-        pinned={view.pin === undefined ? undefined : <PinnedBox model={model} view={view} />}
-        hint="Point at a box to see its links. Click it, or press Enter, to pin it."
-      />
-    </div>
-  );
   return (
-    <FigureFrame
-      id={model.id}
+    <CasedFigure
       kind={model.kind}
-      title={model.title}
-      {...(model.summary === undefined ? {} : { summary: model.summary })}
-      issues={read.issues}
-      readable={[
-        authoredReadable(model),
-        viewLine(
-          active === undefined
-            ? undefined
-            : {
-                kind: active.kind,
-                label: active.label,
-                ...(active.kind === "replay" ? { steps: active.steps.length } : {}),
-              },
-          view,
-          label,
-        ),
-      ]
-        .filter((line) => line !== "")
-        .join("\n")}
-      state={view.state}
       className="tack-authored-figure"
-      controls={<CaseControls cases={cases} view={view} />}
-      drawing={(mode) => (
+      model={model}
+      issues={read.issues}
+      readable={authoredReadable(model)}
+      isPart={(id) => model.boxes.some((box) => box.named && box.id === id)}
+      labelOf={(id) => authoredLabel(model, id)}
+      hint="Point at a box to see its links. Click it, or press Enter, to pin it."
+      pinned={(_, view) => <PinnedBox model={model} view={view} />}
+      legend={legendItems(model)}
+      drawing={(_, { view, active, ids }) => (
         <AuthoredDrawing
           model={model}
           raw={drawing.raw}
           view={view}
           active={active}
-          arrow={`${ids}-${mode}-arrow`}
-          hatch={`${ids}-${mode}-hatch`}
+          arrow={`${ids}-arrow`}
+          hatch={`${ids}-hatch`}
         />
       )}
-      panel={panel}
-      legend={<Legend items={legendItems(model)} />}
-      onEscape={() => view.release()}
     />
   );
 }

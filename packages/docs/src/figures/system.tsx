@@ -4,18 +4,10 @@
  * the boxes once the page needs it; the kit draws the boxes, the group regions and every link.
  * Style means kind, ink means attention: focus and cases change the ink of a link, never its style.
  */
-import { useId, useMemo } from "react";
-import type { ReactNode } from "react";
-import {
-  CaseControls,
-  FigureFrame,
-  type FigureView,
-  type FrameCase,
-  Legend,
-  type LegendItem,
-  useFigureView,
-} from "./frame.tsx";
-import { DetailPanel, PinChips, ReadingPanel, viewLine } from "./panel.tsx";
+import { type ReactNode, useMemo } from "react";
+import { CasedFigure, engineDrawing } from "./cased-figure.tsx";
+import { type FigureView, type LegendItem, lineMark, swatch } from "./frame.tsx";
+import { PinChips } from "./panel.tsx";
 import {
   type Ink,
   KitBadge,
@@ -26,7 +18,6 @@ import {
   type KitShape,
   KitShapeMark,
 } from "./kit.tsx";
-import { type FigureIssue, layoutIssue } from "./issues.ts";
 import { useEngineLayout } from "./engine-layout.ts";
 import {
   readSystem,
@@ -316,19 +307,6 @@ function PinnedNode({
 
 /** The legend items the drawing uses: groups, shapes, link kinds, the replay path, broken parts. */
 function legendItems(model: SystemModel): readonly LegendItem[] {
-  const line = (kind: KitCurveKind, style?: string): ReactNode => (
-    <svg className="tack-legend-mark" width="22" height="8" aria-hidden="true">
-      <line
-        x1="1"
-        x2="21"
-        y1="4"
-        y2="4"
-        className="tack-map-link"
-        data-kind={kind}
-        data-style={style}
-      />
-    </svg>
-  );
   const kinds = new Set(model.nodes.map((node) => node.kind));
   const linkKinds = new Set(model.links.map((link) => link.kind));
   const broken = model.cases.some((item) =>
@@ -340,7 +318,7 @@ function legendItems(model: SystemModel): readonly LegendItem[] {
     ...model.groups.map((group) => ({
       key: `group:${group.id}`,
       label: group.label,
-      mark: <span className="tack-legend-swatch" data-tint={group.tint} aria-hidden="true" />,
+      mark: swatch({ "data-tint": group.tint }),
     })),
     ...systemNodeKinds
       .filter((kind) => kinds.has(kind) === true)
@@ -351,124 +329,45 @@ function legendItems(model: SystemModel): readonly LegendItem[] {
       })),
     ...systemLinkKinds
       .filter((kind) => linkKinds.has(kind) === true)
-      .map((kind) => ({ key: `link:${kind}`, label: kind, mark: line("rest", styleOf[kind]) })),
+      .map((kind) => ({ key: `link:${kind}`, label: kind, mark: lineMark("rest", styleOf[kind]) })),
     ...(model.cases.some((item) => item.kind === "replay")
-      ? [{ key: "trace", label: "replay path", mark: line("trace") }]
+      ? [{ key: "trace", label: "replay path", mark: lineMark("trace") }]
       : []),
-    ...(broken
-      ? [
-          {
-            key: "broken",
-            label: "broken",
-            mark: <span className="tack-legend-swatch" data-broken="" aria-hidden="true" />,
-          },
-        ]
-      : []),
+    ...(broken ? [{ key: "broken", label: "broken", mark: swatch({ "data-broken": "" }) }] : []),
   ];
 }
 
 /** Draws a running system from meaning only: no positions, no sizes, no colours, no direction. */
 export function System(props: SystemProps): ReactNode {
-  const read = useMemo(() => readSystem(props), [props]);
-  const { model } = read;
-  const laid = useEngineLayout("system", model, layoutSystem);
-  const layouts = laid !== undefined && "layouts" in laid ? laid.layouts : undefined;
-  const layoutIssues: readonly FigureIssue[] =
-    laid === undefined
-      ? []
-      : "layouts" in laid
-        ? systemLayoutIssues(laid.layouts.column)
-        : [layoutIssue(`the layout engine failed: ${laid.failure}`)];
-  const cases: readonly FrameCase[] = model.cases.map((item) => ({
-    id: item.id,
-    label: item.label,
-    kind: item.kind,
-    steps: item.kind === "replay" ? item.steps.length : 0,
-  }));
-  const ids = useId().replaceAll(":", "");
-  const view = useFigureView(model.id, cases, (id) => model.nodes.some((node) => node.id === id));
-  const active = model.cases.find((item) => item.id === view.active?.id);
-  const name = (id: string): string => systemLabel(model, id);
-  const pinned = model.nodes.find((node) => node.id === view.pin);
-  const panelCase =
-    active === undefined
-      ? undefined
-      : active.kind === "replay"
-        ? {
-            kind: "replay" as const,
-            label: active.label,
-            steps: active.steps.map((step) => ({
-              at: step.at.map(name).join(", "),
-              note: step.note,
-            })),
-          }
-        : active;
-  const panel = (
-    <div className="tack-figure-panel">
-      <ReadingPanel
-        rule={model.rule}
-        startWith={model.startWith.map((id) => ({ id, label: name(id) }))}
-        view={view}
-      />
-      <DetailPanel
-        active={panelCase}
-        view={view}
-        labelOf={(text) => text}
-        pinned={
-          pinned === undefined ? undefined : <PinnedNode model={model} node={pinned} view={view} />
-        }
-        hint="Point at a part to see what it sends and receives. Click it, or press Enter, to pin it."
-      />
-    </div>
-  );
+  const { model, issues } = useMemo(() => readSystem(props), [props]);
+  const laid = engineDrawing(useEngineLayout("system", model, layoutSystem), systemLayoutIssues);
+  const nodes = new Map(model.nodes.map((node) => [node.id, node]));
   return (
-    <FigureFrame
-      id={model.id}
+    <CasedFigure
       kind="system"
-      title={model.title}
-      {...(model.summary === undefined ? {} : { summary: model.summary })}
-      issues={[...read.issues, ...layoutIssues]}
-      readable={[
-        systemReadable(model),
-        viewLine(
-          active === undefined
-            ? undefined
-            : {
-                kind: active.kind,
-                label: active.label,
-                ...(active.kind === "replay" ? { steps: active.steps.length } : {}),
-              },
-          view,
-          name,
-        ),
-      ]
-        .filter((line) => line !== "")
-        .join("\n")}
-      state={view.state}
       className="tack-system"
-      controls={<CaseControls cases={cases} view={view} />}
-      drawing={(mode) =>
-        layouts === undefined ? (
-          <p className="tack-figure-pending" role="status">
-            {laid === undefined ? "Laying out the figure…" : "The figure could not be laid out."}
-          </p>
-        ) : (
+      model={model}
+      issues={[...issues, ...laid.issues]}
+      readable={systemReadable(model)}
+      isPart={(id) => nodes.has(id)}
+      labelOf={(id) => systemLabel(model, id)}
+      hint="Point at a part to see what it sends and receives. Click it, or press Enter, to pin it."
+      pinned={(id, view) => {
+        const node = nodes.get(id);
+        return node === undefined ? null : <PinnedNode model={model} node={node} view={view} />;
+      }}
+      legend={legendItems(model)}
+      drawing={(mode, { view, active, ids }) =>
+        laid.draw(mode, (layout) => (
           <SystemDrawing
             model={model}
-            layout={layouts[mode]}
+            layout={layout}
             view={view}
             active={active}
-            ids={{
-              arrow: `${ids}-${mode}-arrow`,
-              hatch: `${ids}-${mode}-hatch`,
-              stop: `${ids}-${mode}-stop`,
-            }}
+            ids={{ arrow: `${ids}-arrow`, hatch: `${ids}-hatch`, stop: `${ids}-stop` }}
           />
-        )
+        ))
       }
-      panel={panel}
-      legend={<Legend items={legendItems(model)} />}
-      onEscape={() => view.release()}
     />
   );
 }

@@ -46,12 +46,15 @@ export function ReadingPanel({
   );
 }
 
+/** One step of a replay: the place, or places, it is at and what happens there. */
+export type PanelStep = { readonly at: string | readonly string[]; readonly note: string };
+
 /** A case as the panel shows it: a replay's steps or a lens's note. */
 export type PanelCase =
   | {
       readonly kind: "replay";
       readonly label: string;
-      readonly steps: readonly { readonly at: string; readonly note: string }[];
+      readonly steps: readonly PanelStep[];
     }
   | { readonly kind: "lens"; readonly label: string; readonly note: string };
 
@@ -80,7 +83,7 @@ export function DetailPanel({
         {step === undefined ? null : (
           <>
             <p className="tack-figure-who">
-              <strong>{labelOf(step.at)}</strong>
+              <strong>{[step.at].flat().map(labelOf).join(", ")}</strong>
             </p>
             <p>{step.note}</p>
           </>
@@ -135,15 +138,10 @@ export function PinChips({
 }
 
 /** A one-line description of the current view, appended to the text equivalent. */
-export function viewLine(
-  active:
-    | { readonly kind: "replay" | "lens"; readonly label: string; readonly steps?: number }
-    | undefined,
-  view: FigureView,
-  labelOf: (id: string) => string,
-): string {
+export function viewLine(view: FigureView, labelOf: (id: string) => string): string {
+  const { active } = view;
   if (active?.kind === "replay")
-    return `View: replay ${active.label}, step ${view.step} of ${active.steps ?? 0}`;
+    return `View: replay ${active.label}, step ${view.step} of ${active.steps}`;
   if (active?.kind === "lens") return `View: lens ${active.label}`;
   return view.pin === undefined ? "" : `View: pinned ${labelOf(view.pin)}`;
 }
