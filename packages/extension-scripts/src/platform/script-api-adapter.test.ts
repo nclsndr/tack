@@ -1,8 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { defineScript, recognizeScript, type ArgSpec } from "@tackup/core/script-api";
+import {
+  defineScript,
+  recognizeScript,
+  type ArgSpec,
+  type ScriptContext,
+} from "@tackup/core/script-api";
 import { testFolder } from "@tackup/test-kit/folders";
 import {
   adaptScript,
@@ -15,7 +21,10 @@ import {
   prepareScript,
 } from "./script-api-adapter.ts";
 import { runProgram } from "./script-run.ts";
-import type { ShellCommand } from "./shell.ts";
+import type { ShellCommand, ShellService } from "./shell.ts";
+
+/** What `run` gets, whatever the script declares. */
+type AnyContext = ScriptContext<Record<string, ArgSpec>, string>;
 
 describe("argument parsing", () => {
   const specs: Record<string, ArgSpec> = {
@@ -199,8 +208,8 @@ describe("exec", () => {
 });
 
 describe("the adapted script's program", () => {
-  const shell = {
-    execute: (command: ShellCommand) =>
+  const shell: ShellService = {
+    execute: (command) =>
       Effect.succeed({ stdout: `${command.executable} ran`, stderr: "", exitCode: 0 }),
   };
   const adapted = (options: Parameters<typeof defineScript>[0], args: unknown = {}, cwd = "/") => {
@@ -469,6 +478,59 @@ describe("the adapted script's program", () => {
     await started.promise;
     controller.abort();
     const { outcome } = await pending;
+
+    expect(outcome).toMatchObject({
+      code: "cleanup_failed",
+      primary: { code: "interrupted" },
+      finalization: { status: "failed" },
+    });
+  });
+
+  /** The outcome of a run cancelled once its script is at work, where no `exec` ends by itself. */
+  const cancelledDuring = async (
+    work: (context: AnyContext, atWork: () => void) => Promise<unknown>,
+  ) => {
+    const controller = new AbortController();
+    const started = Promise.withResolvers<void>();
+    const pending = run(
+      adapted({ run: (context) => work(context, started.resolve) }),
+      controller.signal,
+      undefined,
+      { execute: () => Effect.andThen(Effect.sync(started.resolve), Effect.never) },
+    );
+    await started.promise;
+    controller.abort();
+    return (await pending).outcome;
+  };
+
+  it.each<[string, Parameters<typeof cancelledDuring>[0]]>([
+    ["an exec", ({ exec }) => exec("sleep", ["30"])],
+    [
+      "a call whose error wraps the signal's reason",
+      ({ signal }, atWork) => {
+        atWork();
+        return sleep(30_000, undefined, { signal });
+      },
+    ],
+  ])("reports %s that the cancellation stopped as an interruption", async (_name, work) => {
+    expect(await cancelledDuring(work)).toMatchObject({
+      code: "interrupted",
+      primary: { code: "interrupted" },
+      finalization: { status: "complete" },
+    });
+  });
+
+  it.each<[string, (context: AnyContext) => Promise<unknown>]>([
+    ["throws", () => Promise.reject(new Error("cleanup canary"))],
+    ["starts another exec", ({ exec }) => exec("docker", ["rm", "app"])],
+  ])("reports a cleanup failure when finally %s after a stopped exec", async (_name, cleanup) => {
+    const outcome = await cancelledDuring(async (context) => {
+      try {
+        await context.exec("sleep", ["30"]);
+      } finally {
+        await cleanup(context);
+      }
+    });
 
     expect(outcome).toMatchObject({
       code: "cleanup_failed",
